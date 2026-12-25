@@ -53,7 +53,7 @@ def saved_journal(ctx):
     # Save without syncing, so this uses the render invalidation that happens on reopen.
     with closing(Session(path)) as s:
         s.save(glb.parent)
-        ctx.check("reopening makes the next save replace a stale render", glb.read_bytes()[:4] == b"glTF")
+        ctx.check("reopening and saving leaves any existing model.glb untouched", glb.read_bytes() == b"stale render")
 
 
 def reopened_floor(ctx):

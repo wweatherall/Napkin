@@ -66,6 +66,7 @@ MESSAGES = {
         "outside_save": dict(EVENT, model="text", rev="number|null", unsaved="bool", freecad="?bool", branch="?bool"),
         "export_progress": dict(EVENT, what="text", done="number", total="number"),
         "saved": dict(EVENT, model="text", rev="number", project="?object"),
+        "project_written": dict(EVENT, model="text", project="object"),
         "save_failed": dict(EVENT, model="text", rev="number", error="text"),
         "save_check": dict(EVENT, model="text", rev="number", differences="list", ms="number|null"),
     },

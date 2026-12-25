@@ -233,16 +233,10 @@ def _run_generations(ctx, root_dir):
               refused == S.OLD_FILE_MSG
               and {n: Path(old_dir, n).read_bytes() for n in sorted(os.listdir(old_dir))} == before_old)
 
-    # 3. Drawing export, GLB write skipping, and backup preference restoration
+    # 3. Drawing export and backup preference restoration
     prefs = App.ParamGet("User parameter:BaseApp/Preferences/Document")
     had_pref = "CreateBackupFiles" in prefs.GetBools()
     orig_pref = prefs.GetBool("CreateBackupFiles", True)
-    real_write_glb = S.write_glb
-    glb_calls = [0]
-
-    def count_glb(m, path):
-        glb_calls[0] += 1
-        return real_write_glb(m, path)
 
     try:
         draw_dir = os.path.join(root_dir, "gen-draw")
@@ -250,7 +244,6 @@ def _run_generations(ctx, root_dir):
         os.makedirs(out_dir, exist_ok=True)
         dp = os.path.join(draw_dir, "m.FCStd")
         prefs.SetBool("CreateBackupFiles", True)
-        S.write_glb = count_glb
 
         s = Session(dp, fresh=True)
         dops = _board(1)
@@ -261,20 +254,11 @@ def _run_generations(ctx, root_dir):
                   _doc_label(dp) == "m" and _fcbak_files(draw_dir) == [])
         ctx.check("a save leaves the backup preference as it found it (on)",
                   prefs.GetBool("CreateBackupFiles", False) is True and _fcbak_files(draw_dir) == [])
-        ctx.check("initial save writes model.glb", glb_calls[0] == 1 and os.path.exists(glb_path))
+        ctx.check("save does not write model.glb", not os.path.exists(glb_path))
 
-        s.set_units("in-frac:1/16")
-        s.save(out_dir)
-        ctx.check("pure set_units save skips rewriting existing model.glb", glb_calls[0] == 1)
-        os.remove(glb_path)
-        s.set_units("mm:1")
-        s.save(out_dir)
-        ctx.check("save rewrites model.glb when it is missing", glb_calls[0] == 2 and os.path.exists(glb_path))
         dops = dops + [{"id": "sm1", "type": "set_material", "targets": ["b1"], "material": "white-oak"}]
         s.sync(dops)
         s.save(out_dir)
-        ctx.check("save after geometry/material edit rewrites model.glb", glb_calls[0] == 3)
-        S.write_glb = real_write_glb
 
         before_views = (s.rev, hashlib.sha256(Path(dp).read_bytes()).hexdigest(), sorted(os.listdir(draw_dir)))
         s.write_views(out_dir)
@@ -361,7 +345,6 @@ def _run_generations(ctx, root_dir):
         ctx.check("importing session no longer changes the preference",
                   prefs.GetBool("CreateBackupFiles", False) is True)
     finally:
-        S.write_glb = real_write_glb
         if had_pref:
             prefs.SetBool("CreateBackupFiles", orig_pref)
         else:

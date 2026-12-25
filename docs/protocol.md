@@ -60,6 +60,7 @@ Examples are illustrative JSON lines. Timing values, paths, IDs and hashes vary.
 | `outside_save` (event) | — | `cmd: text`, `ok: bool`, `model: text`, `rev: number or null`, `unsaved: bool`, `freecad?: bool`, `branch?: bool` |
 | `export_progress` (event) | — | `cmd: text`, `ok: bool`, `what: text`, `done: number`, `total: number` |
 | `saved` (event) | — | `cmd: text`, `ok: bool`, `model: text`, `rev: number`, `project?: object` |
+| `project_written` (event) | — | `cmd: text`, `ok: bool`, `model: text`, `project: object` |
 | `save_failed` (event) | — | `cmd: text`, `ok: bool`, `model: text`, `rev: number`, `error: text` |
 | `save_check` (event) | — | `cmd: text`, `ok: bool`, `model: text`, `rev: number`, `differences: list`, `ms: number or null` |
 
@@ -239,7 +240,7 @@ Producer/consumer: [worker/serve.py](../worker/serve.py):`on_export_web`; [worke
 
 ### `export_glb`
 
-Request: `cmd: "export_glb"`, `model`, `outdir` (the model's output folder), `seq?`. Reply: `ok`, `cmd: "export_glb"`, `model`, `path` (`<outdir>/model.glb`), `objects` (boards in it), `seq`. It writes the render's copy as the model is now; the one an autosave leaves there can be older, or missing for a model just opened. The glb holds the visible boards in metres, Y up, with each wood's pictures and real sizes in the materials' `extras` and `grain_zup` / `across_zup` in the nodes'. The model and its save state don't change. Fails with `no boards to render`. The window then starts Blender on it, with the camera as it was when Render was picked.
+Request: `cmd: "export_glb"`, `model`, `outdir` (the model's output folder), `seq?`. Reply: `ok`, `cmd: "export_glb"`, `model`, `path` (`<outdir>/model.glb`), `objects` (boards in it), `seq`. It writes the render's copy as the model is now (saves no longer write `model.glb`, H815). The glb holds the visible boards in metres, Y up, with each wood's pictures and real sizes in the materials' `extras` and `grain_zup` / `across_zup` in the nodes'. The model and its save state don't change. Fails with `no boards to render`. The window then starts Blender on it, with the camera as it was when Render was picked.
 
 Producer/consumer: [worker/serve.py](../worker/serve.py):`on_export_glb`; [worker/export.py](../worker/export.py):`write_glb`; [viewport/render_export.gd](../viewport/render_export.gd):`start`; [tools/render.py](../tools/render.py) reads the glb inside Blender.
 
@@ -279,15 +280,21 @@ Each row is an independent request/reply example, not one stream after bye. Save
 
 Producer: [worker/serve.py](../worker/serve.py):`on_flush`, `on_bye`, `on_quit`, `save_pending`, `let_go`, `release`. Consumer: closing a window (`save_prompts.gd:request_close`, `document.gd:begin_close`) waits for the sync in flight, sends `flush` with its `model`, and closes on an ok answer with the latest revision saved; otherwise it asks Retry / Close without saving / Cancel (I55; no answer in `CLOSE_WAIT_S` asks too). Then [viewport/worker_process.gd](../viewport/worker_process.gd):`shutdown_worker` sends bye for a shared worker (waits up to 4 s) or quit for a private worker (then kills if still running); `document.gd:on_flush_reply` takes flush's answers; [worker/test_serve.py](../worker/test_serve.py) uses flush and checks lifecycle behaviour. `worker_client.gd:dispatch_reply` routes flush replies to `document.gd:on_flush_reply`. It ignores successful bye and quit replies and passes their errors to the status line.
 
-### `saved`, `save_failed`, `save_check`, `outside_save`, `focus` and `export_progress` events
+### `saved`, `project_written`, `save_failed`, `save_check`, `outside_save`, `focus` and `export_progress` events
 
-All six are unsolicited, worker → window only; there is no matching request or `seq`.
+All seven are unsolicited, worker → window only; there is no matching request or `seq`.
 
 - `export_progress`: `ok: true`, `cmd: "export_progress"`, `what: "3mf" | "web" | "glb" | "drawing"`, `done`, `total` (boards meshed so far, of all; for `drawing`, different parts drawn so far, of all), sent to the window that asked while `export_3mf`, `export_web`, `export_glb` or a `sync` with `drawing` runs, before its reply. The window's status bar shows it as an amber bar.
-- `saved`: `ok: true`, `cmd: "saved"`, `model: absolute string`, `rev: integer`, sent only to the owner after successful pending save (drives the viewport's quiet 'Saved' indicator, Q22). A model kept as a Napkin Assembly project (its file is `P/.napkin/P.FCStd`) also carries `project`: `{written: string[], removed: string[], set_aside: string[], ms: number}` (paths relative to the project folder `P`: the part files and the Assembly file the worker wrote from the model after that save, part files it removed, and files changed outside Napkin it moved to `P/.napkin/set aside/` before writing), or `{error: string}` when writing them failed; the model itself is saved either way ([worker/project_files.py](../worker/project_files.py):`write_project`).
+- `saved`: `ok: true`, `cmd: "saved"`, `model: absolute string`, `rev: integer`, sent only to the owner after successful pending save (drives the viewport's quiet 'Saved' indicator, Q22).
 
 ```json
 {"ok":true,"cmd":"saved","model":"/tmp/chair.FCStd","rev":4}
+```
+
+- `project_written`: `ok: boolean`, `cmd: "project_written"`, `model: absolute string`, `project: {written: string[], removed: string[], set_aside: string[], ms: number} | {error: string}` (paths relative to the project folder `P`: the part files and the Assembly file written together as one matching set after a pause of `SERVE_PROJECT_SAVE_S` seconds with no action, default 5 s, or immediately on flush/close/quit/switch; part files removed; and files changed outside Napkin moved to `P/.napkin/set aside/` before writing), or `{error: string}` with `ok: false` when writing them failed; the model itself is saved either way and the window shows a quiet status message if it failed or set files aside ([worker/project_files.py](../worker/project_files.py):`write_project`).
+
+```json
+{"ok":true,"cmd":"project_written","model":"/tmp/Desk/.napkin/Desk.FCStd","project":{"written":["parts/Board 1.FCStd","Desk.FCStd"],"removed":[],"set_aside":[],"ms":120.4}}
 ```
 
 - `save_failed`: `ok: false`, `cmd: "save_failed"`, `model`, `rev` (the revision it tried; the session's own revision doesn't move, so the retry saves that one) and `error` (`ExceptionType: message`; a read-only folder says so), sent to the owner after each failed attempt; the window shows "Couldn't save: <message>" until a `saved`.

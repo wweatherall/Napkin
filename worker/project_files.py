@@ -38,7 +38,7 @@ PROJECT_DIR = ".napkin"
 MANIFEST = "files.json"
 PARTS = "parts"
 PROJECT_META = "NapkinProject"      # the Assembly's Meta key: the project's journal, less what the part files hold
-PLACEMENT_OPS = ("move", "rotate")  # where a part is, not what it is: the Assembly's, even when one part is named
+PLACEMENT_OPS = ("move", "rotate", "array_spacing")  # where a part is, not what it is: the Assembly's, even when one part is named
 SET_ASIDE = "set aside"
 _UNSAFE = re.compile(r'[\x00-\x1f\x7f/\\:*?"<>|]+')     # what a Mac or Windows disk won't take in a name
 _NAME_REF = re.compile(r"(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\s*\.")
@@ -99,19 +99,154 @@ def _check_folders(folder):
             raise OSError(f"Project directory {rel} cannot be a symbolic link")
 
 
+def _worker_version():
+    """The worker's hash (serve.worker_identity): a saved record from another worker build is ignored."""
+    try:
+        from serve import worker_identity
+        return worker_identity()
+    except Exception:
+        return None
+
+
+def _pl_encode(pl):
+    return [float(v) for v in (*pl.Base, *pl.Rotation.Q)]
+
+
+def _pl_decode(vals):
+    return App.Placement(App.Vector(*vals[:3]), App.Rotation(*vals[3:7]))
+
+
+def _sig_hash(val):
+    return hashlib.sha256(json.dumps(val, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def _tuple_tree(val):
+    if isinstance(val, list):
+        return tuple(_tuple_tree(v) for v in val)
+    return val
+
+
+def _state_to_cache(state, model_sha, opened_sha, worker_ver):
+    """Turn manifest['state'] back into _SIG_CACHE entries when it matches this model and worker."""
+    if not isinstance(state, dict) or not worker_ver or state.get("worker") != worker_ver:
+        return {}
+    if state.get("model_sha") not in {h for h in (model_sha, opened_sha) if h}:
+        return {}
+    cache = {"assembly": _tuple_tree(state.get("assembly")), "record": state.get("record")}
+    units = state.get("units")
+    if not isinstance(units, dict):
+        return {}
+    for key, entry in units.items():
+        if not isinstance(entry, dict):
+            return {}
+        try:
+            cache[key] = (entry["part"], entry["where"])
+            cache["stem:" + key] = entry["stem"]
+            cache["placed:" + key] = [(bid, _pl_decode(pl), target) for bid, pl, target in entry["placed"]]
+            if entry.get("frame") is not None:
+                cache["frame:" + key] = _pl_decode(entry["frame"])
+        except (KeyError, TypeError, ValueError):
+            return {}
+    return cache
+
+
+def _cache_to_state(model_sha, worker_ver, sig, wanted, placements, frames, asm_sig, record_text):
+    """The JSON-safe record saved beside the model in .napkin/files.json."""
+    wanted_by_key = {key: rel for rel, key in wanted.items()}
+    return {
+        "model_sha": model_sha,
+        "worker": worker_ver,
+        "record": record_text,
+        "assembly": json.loads(json.dumps(asm_sig)),
+        "units": {
+            key: {
+                "stem": wanted_by_key[key],
+                "part": sig[key][0],
+                "where": sig[key][1],
+                "placed": [[bid, _pl_encode(pl), target] for bid, pl, target in placements[key]],
+                "frame": _pl_encode(frames[key]) if key in frames else None,
+            }
+            for key in wanted_by_key
+        },
+    }
+
+
 def _read_manifest(folder):
     try:
         with open(os.path.join(folder, PROJECT_DIR, MANIFEST)) as f:
             data = json.load(f)
         files = data.get("files") if isinstance(data, dict) else None
         # Only direct project outputs can ever be removed or moved by cleanup.
+        out = {"files": {}}
         if isinstance(files, dict):
-            return {"files": {rel: sha for rel, sha in files.items()
-                              if re.fullmatch(r"(?:parts/)?[^/\x00]+[.]FCStd", rel)
-                              and isinstance(sha, str) and re.fullmatch("[0-9a-f]{64}", sha)}}
-        return {"files": {}}
+            out["files"] = {rel: sha for rel, sha in files.items()
+                            if re.fullmatch(r"(?:parts/)?[^/\x00]+[.]FCStd", rel)
+                            and isinstance(sha, str) and re.fullmatch("[0-9a-f]{64}", sha)}
+        if isinstance(data, dict) and isinstance(data.get("state"), dict):
+            out["state"] = data["state"]
+        return out
     except (OSError, ValueError):
         return {"files": {}}
+
+
+def _update_assembly_placements(path, by_bid, meta):
+    """Update App::Link Placements and Meta[PROJECT_META] inside an existing Assembly .FCStd without opening any
+    part file. Returns True when every requested board matched an existing App::Link and was updated."""
+    from session import finalize_fcstd
+    with zipfile.ZipFile(path, "r") as z:
+        xml_bytes = z.read("Document.xml")
+        members = [(info, z.read(info.filename)) for info in z.infolist() if info.filename != "Document.xml"]
+    root = ET.fromstring(xml_bytes)
+    updated = set()
+    for od in root.findall("./ObjectData/Object"):
+        props = {p.get("name"): p for p in od.findall("./Properties/Property")}
+        bid_prop = props.get("NapkinBoard")
+        pl_prop = props.get("Placement")
+        if bid_prop is None or pl_prop is None:
+            continue
+        bid_el = bid_prop.find("String")
+        pl_el = pl_prop.find("PropertyPlacement")
+        if bid_el is None or pl_el is None:
+            continue
+        bid = bid_el.get("value", "")
+        if bid not in by_bid:
+            continue
+        pl = by_bid[bid]
+        b, q = pl.Base, pl.Rotation.Q
+        axis, angle = pl.Rotation.Axis, pl.Rotation.Angle
+        if abs(angle) < 1e-12 or axis.Length < 1e-12:
+            ox, oy, oz = 0.0, 0.0, 1.0
+        else:
+            ox, oy, oz = axis.x, axis.y, axis.z
+        pl_attrs = {
+            "Px": f"{b.x:.16f}", "Py": f"{b.y:.16f}", "Pz": f"{b.z:.16f}",
+            "Q0": f"{q[0]:.16f}", "Q1": f"{q[1]:.16f}", "Q2": f"{q[2]:.16f}", "Q3": f"{q[3]:.16f}",
+            "A": f"{angle:.16f}", "Ox": f"{ox:.16f}", "Oy": f"{oy:.16f}", "Oz": f"{oz:.16f}",
+        }
+        pl_el.attrib.update(pl_attrs)
+        link_pl_prop = props.get("LinkPlacement")
+        if link_pl_prop is not None:
+            link_pl_el = link_pl_prop.find("PropertyPlacement")
+            if link_pl_el is not None:
+                link_pl_el.attrib.update(pl_attrs)
+        updated.add(bid)
+    if updated != set(by_bid):
+        return False
+    meta_map = root.find("./Properties/Property[@name='Meta']/Map")
+    if meta_map is None:
+        return False
+    item = meta_map.find(f"./Item[@key='{PROJECT_META}']")
+    if item is None:
+        item = ET.SubElement(meta_map, "Item", {"key": PROJECT_META})
+    item.set("value", json.dumps(meta, separators=(",", ":")))
+    tmp = path + ".tmp"
+    with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED) as z:
+        z.writestr("Document.xml", ET.tostring(root, encoding="utf-8", xml_declaration=True))
+        for info, data in members:
+            z.writestr(info, data)
+    os.replace(tmp, path)
+    finalize_fcstd(path)
+    return True
 
 
 def _write_manifest(folder, data):
@@ -390,10 +525,27 @@ def _pl_key(pl):
     return tuple(round(v, 6) for v in (*pl.Base, *pl.Rotation.Q))
 
 
+def _board_frame(model, obj):
+    """A board's place in the world, for comparing its solid without world position."""
+    try:
+        pl = model.board(obj).placed_definition[1]
+    except Exception:
+        pl = None
+    return pl if pl is not None else obj.getGlobalPlacement()
+
+
+def _unit_frame(model, unit):
+    """The placement a unit's cached links are relative to: a row's first board's Placement (what _row divides
+    by), else the first board's _board_frame."""
+    obj = unit["boards"][0][1]
+    if unit.get("row"):
+        return getattr(obj, "Placement", App.Placement())
+    return _board_frame(model, obj)
+
+
 def signature(model, units, shares):
     """{key: (what decides the part file's bytes, what decides where its boards go)}, cheap to compare."""
     from board_kinds import outside_tip
-    from export import shape_fingerprint
     sig = {}
     for key, unit in units.items():
         if unit["group"] is not None:            # every board where it sits in the group: moving one inside it
@@ -405,10 +557,15 @@ def signature(model, units, shares):
             # A board edited from outside isn't its Body alone, so the file holds a plain solid until that's undone.
             edited = tuple(bid for bid, obj in unit["boards"] if outside_tip(obj) is not None)
             part = (unit["label"], edited, tuple((b.Name, b.Label, _local_fingerprint(b)) for b in unit["bodies"]))
-        else:                                    # plain solids are written where the boards are
-            part = (unit["label"], tuple((bid, obj.Label, shape_fingerprint(_world(model, obj)))
+        elif unit.get("row"):                    # each copy in its own frame: moving or spacing the row keeps the file
+            part = (unit["label"], tuple((bid, obj.Label,
+                                          _fingerprint_in(_world(model, obj), getattr(obj, "Placement", App.Placement())))
                                          for bid, obj in unit["boards"]))
-        where = tuple((bid, shape_fingerprint(_world(model, obj)), _pl_key(getattr(obj, "Placement", App.Placement())))
+        else:                                    # plain solids and mirrors: relative to the board's own frame
+            frame = _frame(model, unit)
+            part = (unit["label"], tuple((bid, obj.Label, _fingerprint_in(_world(model, obj), frame))
+                                         for bid, obj in unit["boards"]))
+        where = tuple((bid, _pl_key(_board_frame(model, obj)), _pl_key(getattr(obj, "Placement", App.Placement())))
                       for bid, obj in unit["boards"])
         sig[key] = ((part, json.dumps(shares[key], sort_keys=True)), where)
     return sig
@@ -417,25 +574,29 @@ def signature(model, units, shares):
 def _frame(model, unit):
     """A group's place in the world: its first board's (a move or turn of the group moves each board, not the
     group's own placement), so the boards keep their places relative to it."""
-    obj = unit["boards"][0][1]
-    try:
-        pl = model.board(obj).placed_definition[1]
-    except Exception:
-        pl = None
-    return pl if pl is not None else obj.getGlobalPlacement()
+    return _board_frame(model, unit["boards"][0][1])
 
 
 def _replace(model, unit, placed, frame=None):
     """Where each board goes now, for a part file that hasn't changed (`placed`: the last answer; `frame`: the
-    group's place when it was written), or None when the part file has to be written again."""
+    unit's place when it was written), or None when the part file has to be written again."""
     target = placed[0][2]
     if unit["group"] is not None:
         if frame is None or len(placed) != 1:
             return None
         moved = _frame(model, unit).multiply(frame.inverse())      # the whole group moved: its one Link moves with it
         return [(placed[0][0], moved.multiply(placed[0][1]), target)]
+    if unit.get("row") and target != "Part" and len(placed) == len(unit["boards"]):
+        if frame is None:
+            return None
+        solid_pl = frame.inverse().multiply(placed[0][1])
+        return [(bid, getattr(obj, "Placement", App.Placement()).multiply(solid_pl), target)
+                for bid, obj in unit["boards"]]
     if not unit["bodies"] or unit.get("plain"):
-        return None
+        if frame is None or len(placed) != 1 or len(unit["boards"]) != 1:
+            return None
+        moved = _frame(model, unit).multiply(frame.inverse())
+        return [(placed[0][0], moved.multiply(placed[0][1]), target)]
     at_zero = _at_zero(unit["bodies"][0])
     out = []
     for bid, obj in unit["boards"]:
@@ -639,8 +800,14 @@ def write_project(session):
     known = _renamed_assemblies(folder, files)
     units = plan(model)
     record, shares = split(units, session._journal(session.rev))
-    sig = signature(model, units, shares)
-    last = _SIG_CACHE.get(os.path.realpath(session.path), {})
+    sig = {key: (_sig_hash(part), _sig_hash(where)) for key, (part, where) in signature(model, units, shares).items()}
+    real_path = os.path.realpath(session.path)
+    model_sha = _sha(session.path) if os.path.isfile(session.path) else None
+    worker_ver = _worker_version()
+    last = _SIG_CACHE.get(real_path)
+    if last is None:
+        last = _state_to_cache(manifest.get("state"), model_sha, getattr(session, "opened_sha", None), worker_ver)
+    state_changed = False
     taken = set()
     stems = {key: file_stem(unit["label"], taken) for key, unit in sorted(units.items())}
     wanted = {f"{PARTS}/{stems[key]}.FCStd": key for key in units}
@@ -729,10 +896,20 @@ def write_project(session):
         record_text = json.dumps(record, sort_keys=True, separators=(",", ":"))
         asm_sig = (tuple(sorted(wanted)), tuple((bid, label, _pl_key(pl), rel, target, hide)
                                                 for bid, label, pl, rel, target, hide in links))
+        asm_no_pl = (tuple(sorted(wanted)), tuple((bid, label, rel, target, hide)
+                                                  for bid, label, pl, rel, target, hide in links))
+        last_asm = last.get("assembly")
+        last_no_pl = (
+            (last_asm[0], tuple((item[0], item[1], item[3], item[4], item[5]) for item in last_asm[1]))
+            if isinstance(last_asm, tuple) and len(last_asm) == 2 and all(len(item) == 6 for item in last_asm[1])
+            else None
+        )
         asm_path = os.path.join(folder, assembly_rel)
         meta = dict(record, rev=session.rev)
-        same_links = (last.get("assembly") == asm_sig and os.path.isfile(asm_path)
-                      and files.get(assembly_rel) == _sha(asm_path))
+        asm_ok = os.path.isfile(asm_path) and files.get(assembly_rel) == _sha(asm_path)
+        same_links = (last_asm == asm_sig and asm_ok)
+        only_placements = (not same_links and asm_ok and not note["written"] and last_no_pl == asm_no_pl)
+        updated_in_place = False
         if same_links and last.get("record") != record_text:    # only the history changed: no part file is opened
             from session import write_meta_journal
             fd, staging = tempfile.mkstemp(dir=folder, suffix=".saving.FCStd")
@@ -743,7 +920,21 @@ def write_project(session):
             staging = None
             files[assembly_rel] = _sha(asm_path)
             note["written"].append(assembly_rel)
-        elif not same_links:
+        elif only_placements:                                   # only placements moved: update the Assembly in place
+            fd, staging = tempfile.mkstemp(dir=folder, suffix=".saving.FCStd")
+            os.close(fd)
+            shutil.copyfile(asm_path, staging)
+            by_bid = {bid: pl for bid, label, pl, rel, target, hide in links}
+            if _update_assembly_placements(staging, by_bid, meta):
+                os.replace(staging, asm_path)
+                staging = None
+                files[assembly_rel] = _sha(asm_path)
+                note["written"].append(assembly_rel)
+                updated_in_place = True
+            else:
+                os.remove(staging)
+                staging = None
+        if not same_links and not updated_in_place:
             doc = App.newDocument("NapkinAssembly", name, True)
             opened.append(doc)
             # Keep relative links without ever claiming an existing file.
@@ -781,7 +972,15 @@ def write_project(session):
         done = True
     finally:
         try:                                     # what was written is Napkin's, even when a later step failed
-            _write_manifest(folder, manifest)
+            if done and model_sha and worker_ver:
+                frames = {key: _unit_frame(model, unit) for key, unit in units.items()
+                          if unit["group"] is not None or unit.get("row") or not unit["bodies"] or unit.get("plain")}
+                new_state = _cache_to_state(model_sha, worker_ver, sig, wanted, placements, frames, asm_sig, record_text)
+                if manifest.get("state") != new_state:
+                    manifest["state"] = new_state
+                    state_changed = True
+            if note["written"] or note["removed"] or note["set_aside"] or state_changed or not os.path.isfile(os.path.join(folder, PROJECT_DIR, MANIFEST)):
+                _write_manifest(folder, manifest)
         except OSError as e:
             print(f"WORKER project manifest not written: {e}", flush=True)
         for doc in opened:
@@ -798,13 +997,27 @@ def write_project(session):
         if staging and os.path.exists(staging):
             os.remove(staging)
     if done:
+        frames = {key: _unit_frame(model, unit) for key, unit in units.items()
+                  if unit["group"] is not None or unit.get("row") or not unit["bodies"] or unit.get("plain")}
         cache = dict(sig, assembly=asm_sig, record=record_text)
         cache.update({"stem:" + key: rel for rel, key in wanted.items()})
         cache.update({"placed:" + key: placed for key, placed in placements.items()})
-        cache.update({"frame:" + key: _frame(model, unit) for key, unit in units.items() if unit["group"] is not None})
-        _SIG_CACHE[os.path.realpath(session.path)] = cache
+        cache.update({"frame:" + key: fr for key, fr in frames.items()})
+        _SIG_CACHE[real_path] = cache
     note["ms"] = round((time.perf_counter() - t0) * 1000, 1)
     return note
+
+
+def needs_write(session):
+    """True for a project whose part files and Assembly don't match the model on disk (e.g. a kill during the
+    pause, or a project written before files.json kept its state). False for a plain model or an unsaved one."""
+    folder = project_folder(session.path)
+    if folder is None or not os.path.isfile(session.path):
+        return False
+    state = _read_manifest(folder).get("state")
+    if not isinstance(state, dict):
+        return True
+    return state.get("model_sha") != _sha(session.path) or state.get("worker") != _worker_version()
 
 
 def forget(model_path):

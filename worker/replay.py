@@ -19,7 +19,7 @@ Writes the model, and nothing beside it (A44):
 and into the output folder:
   meshes/<board>-<key>.bin (one per board, rewritten only when it changes)
   bodies.json for drawing.py or SERVE_BOARDS_FILE=1; status.json for SERVE_STATUS_FILE=1 (the full test)
-  model.glb at each autosave; views.json before the reply to a sync that asks for a drawing (H249)
+  model.glb on export_glb/export_web; views.json before the reply to a sync that asks for a drawing (H249)
 
 The code is split by job (T42): common.py (shared basics), model.py (the document and building blocks), one file
 per kind of action (push.py, move.py, ...: found by model.action_mixins), export.py (what the viewport reads),

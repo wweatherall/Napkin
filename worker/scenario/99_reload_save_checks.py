@@ -107,7 +107,6 @@ def reload_new_native_ids(ctx):
         folder = Path(path).parent
         s.save(folder)
         glb = folder / "model.glb"
-        old_glb = glb.read_bytes()
         s.set_units("mm:1")
         old_doc = s.doc.Name
         docs = set(App.listDocuments())
@@ -133,7 +132,7 @@ def reload_new_native_ids(ctx):
                   s.rev == 3 and not s.dirty and not s.external and s.outside_sig() is None
                   and s.same_bytes(s.disk_sig()))
         s.save(folder)
-        ctx.check("the next save refreshes the render to reflect FreeCAD's edit", glb.read_bytes() != old_glb)
+        ctx.check("the next save does not write model.glb", not glb.exists())
 
 
 def run(ctx):

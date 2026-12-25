@@ -34,7 +34,7 @@ from protocol_spec import MESSAGES, MessageCheck
 # (tools/number_protocol.py) changes it. A job that changes a message adds docs/protocol-pending/<job>.md (one line:
 # what changed) and never touches the number; until it merges its version is the base plus one per pending file.
 # Reported in hello; the window refuses a worker older than its MIN_PROTOCOL (worker_process.gd).
-PROTOCOL_BASE = 113
+PROTOCOL_BASE = 114
 PROTOCOL_PENDING_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "protocol-pending")
 PROTOCOL_VERSION = PROTOCOL_BASE + (len([n for n in os.listdir(PROTOCOL_PENDING_DIR) if n.endswith(".md")])
                                     if os.path.isdir(PROTOCOL_PENDING_DIR) else 0)
@@ -129,11 +129,14 @@ class Worker:
     def __init__(self):
         self.sessions = {}
         self.to_save = {}         # session path -> (session, outdir)
+        self.project_pending = {} # session path -> due monotonic time (parts + Assembly written after a pause, H815)
+        self.project_failed = set()  # paths in project_pending whose last write failed: retried on next save or flush
         self.unsaved_since = {}   # path in to_save -> when it first had unsaved work (H513: no window's work holds it off forever)
         self.failed = set()       # paths in to_save whose last save failed: retried on the next sync or flush, not by the timer
         self.owners = {}          # model path -> the connection (window) that has it open
         self.clients = {}         # connection -> {"buf": bytes, "models": set of paths}
         self.IDLE_SAVE_S = float(os.environ.get("SERVE_IDLE_SAVE_S") or "0.25")  # tunable [IDLE_SAVE_S]: Seconds of quiet before the worker autosaves. (A24)
+        self.PROJECT_SAVE_S = float(os.environ.get("SERVE_PROJECT_SAVE_S") or "5")  # tunable [PROJECT_SAVE_S]: Seconds of quiet before an Assembly project writes its part files and Assembly after saving its model. (A64, H815)
         self.MAX_UNSAVED_S = float(os.environ.get("SERVE_MAX_UNSAVED_S") or "5")  # tunable: longest a model's unsaved work waits for a quiet moment across all windows before the worker saves it anyway (G09, H513)
         self.WATCH_S = float(os.environ.get("SERVE_WATCH_S") or "0.25")  # tunable [WATCH_S]: How often the worker looks at each open model's file for a FreeCAD save (one stat per model); a change must hold still for one look. (A36)
         self.held = {}            # model path -> the outside save it waits on: {"rev", "since"} (nothing saves over it)
@@ -261,14 +264,10 @@ class Worker:
                     self.send(self.owners[path], dict(msg, ok=False, cmd="save_failed"))
                 continue
             print(f"WORKER saved rev {sess.rev} in {save_ms} ms", flush=True)
-            project = None
             if not recorded_native and project_files.project_folder(path) is not None:
-                try:                            # the model is saved; its project files are written from it
-                    project = project_files.write_project(sess)
-                    print(f"WORKER project files: {project}", flush=True)
-                except Exception as e:          # the next save writes them again
-                    project = {"error": f"{type(e).__name__}: {e}"}
-                    print(f"WORKER project files not written: {project['error']}", flush=True)
+                # The model is saved; its part files and Assembly follow together after a pause (H815).
+                self.project_pending[path] = time.monotonic() + self.PROJECT_SAVE_S
+                self.project_failed.discard(path)
             self.to_save.pop(path, None)
             self.unsaved_since.pop(path, None)
             self.failed.discard(path)
@@ -277,8 +276,39 @@ class Worker:
             self.unchecked[path] = {"rev": sess.rev, "sha256": sess.file_sha}
             out["saved"].append(dict({"model": sess.path, "rev": sess.rev}, **({"aside": aside} if aside else {})))
             if self.owned(path):
-                self.send(self.owners[path], {"ok": True, "cmd": "saved", **saved_fields(sess, project)})
+                self.send(self.owners[path], {"ok": True, "cmd": "saved", **saved_fields(sess)})
         return out
+
+    def write_projects(self, paths=None, force=False):
+        """Write pending Assembly project files and Assemblies together as one matching set (H815)."""
+        now = time.monotonic()
+        for path, due in list(self.project_pending.items()):
+            if paths is not None and path not in paths:
+                continue
+            if not force and (now < due or path in self.project_failed):
+                continue
+            if path in self.to_save or path in self.held:
+                continue
+            sess = self.sessions.get(path)
+            if sess is None or sess.doc is None or project_files.project_folder(path) is None:
+                self.project_pending.pop(path, None)
+                self.project_failed.discard(path)
+                continue
+            try:
+                project = project_files.write_project(sess)
+                print(f"WORKER project files: {project}", flush=True)
+                self.project_pending.pop(path, None)
+                self.project_failed.discard(path)
+                if project is not None and self.owned(path):
+                    self.send(self.owners[path], {"ok": True, "cmd": "project_written",
+                                                  "model": sess.path, "project": project})
+            except Exception as e:
+                err = f"{type(e).__name__}: {e}"
+                print(f"WORKER project files not written: {err}", flush=True)
+                self.project_failed.add(path)
+                if self.owned(path):
+                    self.send(self.owners[path], {"ok": False, "cmd": "project_written",
+                                                  "model": sess.path, "project": {"error": err}})
 
     def stop_check(self, why=""):
         """Stop the running check, if any; its save stays unchecked and is checked at the next pause."""
@@ -367,6 +397,8 @@ class Worker:
         if path in self.sessions and (fresh or (reload and self.sessions[path].changed_on_disk())):
             self.sessions.pop(path).close()
             project_files.forget(path)
+            self.project_pending.pop(path, None)
+            self.project_failed.discard(path)
             self.held.pop(path, None)               # opened afresh from the file on disk: nothing left to wait on
             self.settling.pop(path, None)
         if path not in self.sessions:
@@ -386,6 +418,7 @@ class Worker:
                     and self.held[path].get("freecad")):
                 self.to_save.setdefault(path, (sess, None))
         saves = self.save_pending(set(paths))       # whatever it changed is saved before anyone else can open it
+        self.write_projects(set(paths), force=True)
         for p in paths:
             if p in self.sessions:
                 self.sessions[p].clear_autosaves()
@@ -483,7 +516,9 @@ def on_quit(w, conn, req, t0):
         w.answer(conn, "quit", seq, w.let_go(conn, list(w.clients[conn]["models"])), stopped=False)
         w.release(conn)
         return None, None
-    w.answer(conn, "quit", seq, w.save_pending(), stopped=True)
+    saves = w.save_pending()
+    w.write_projects(force=True)
+    w.answer(conn, "quit", seq, saves, stopped=True)
     return STOP, None
 
 
@@ -495,7 +530,9 @@ def on_bye(w, conn, req, t0):
 
 def on_flush(w, conn, req, t0):             # save now (tests, closing a window: "model" saves just that one)
     only = {os.path.abspath(req["model"])} if req.get("model") else None
-    w.answer(conn, "flush", reply_seq(req), w.save_pending(only))
+    saves = w.save_pending(only)
+    w.write_projects(only, force=True)
+    w.answer(conn, "flush", reply_seq(req), saves)
     return None, None
 
 
@@ -508,6 +545,9 @@ def on_open(w, conn, req, t0):
         return {"ok": False, "cmd": "open", "error": "already_open", "model": path, "seq": seq}, None
     s = w.session_for(path, fresh=req.get("fresh", False), reload=True)
     restored = s.dirty and s.path not in w.to_save       # a project rebuilt from its files: save its model again
+    if not restored and project_files.needs_write(s):
+        w.project_pending[s.path] = time.monotonic() + w.PROJECT_SAVE_S
+        w.project_failed.discard(s.path)
     return open_reply(s, seq), ((s, None) if restored else None)
 
 
@@ -769,10 +809,13 @@ def serve(port):
         if not readable:
             if w.to_save and now - clock["active"] >= w.IDLE_SAVE_S:
                 w.save_pending(retry=False)
+            if w.project_pending and now - clock["active"] >= w.PROJECT_SAVE_S:
+                w.write_projects()
             w.finish_check(now)
             w.start_check(now)
             if w.idle_exit and not w.clients and clock["alone"] is not None and now - clock["alone"] >= w.idle_exit:
                 w.save_pending()
+                w.write_projects(force=True)
                 w.stop_check("stopping")
                 print("WORKER no windows left: stopping", flush=True)
                 return

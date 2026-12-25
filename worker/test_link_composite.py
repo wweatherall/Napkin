@@ -111,28 +111,6 @@ for line in sys.stdin:
         doc.save()
         App.closeDocument(doc.Name)
         print("HELPER_RESP:" + json.dumps({"ok": True}), flush=True)
-    elif cmd == "glb_fails":
-        import session as session_module
-        from session import Session
-        session = Session(req["model"], fresh=True)
-        session.sync(req["ops"])
-        outdir = os.path.join(os.path.dirname(req["model"]), "glb_out")
-        os.makedirs(outdir, exist_ok=True)
-        real = session_module.write_glb
-        def broken(model, path):
-            raise OSError("injected glb failure")
-        session_module.write_glb = broken
-        try:
-            session.save(outdir)
-            saved = True
-        except Exception:
-            saved = False
-        session_module.write_glb = real
-        failed_state = saved and session.glb_dirty and os.path.exists(req["model"]) and session.rev == 1
-        session.save(outdir)
-        retried = (not session.glb_dirty) and os.path.exists(os.path.join(outdir, "model.glb"))
-        session.close()
-        print("HELPER_RESP:" + json.dumps({"ok": True, "saved": failed_state, "retried": retried}), flush=True)
     elif cmd == "read_label":
         doc = App.openDocument(req["model"])
         label = doc.Label
@@ -309,10 +287,11 @@ try:
           op["ok"] and op.get("project") == {"folder": proj, "changed_outside": []}, op)
     sync(c, mp, board_ops(300))
     ps = c.wait("saved", timeout=10, model=mp)
-    written = sorted((ps or {}).get("project", {}).get("written", []))
+    pw = c.wait("project_written", timeout=10, model=mp)
+    written = sorted((pw or {}).get("project", {}).get("written", []))
     check("its save writes the board as its own part file and the Assembly that places it, and says so",
-          written == ["Desk.FCStd", "parts/Board 1.FCStd"]
-          and all(os.path.exists(os.path.join(proj, f)) for f in written), ps)
+          ps is not None and "project" not in ps and written == ["Desk.FCStd", "parts/Board 1.FCStd"]
+          and all(os.path.exists(os.path.join(proj, f)) for f in written), (ps, pw))
     c.close()
     ob2 = b.ask({"cmd": "open", "model": m1, "seq": 13}, "open")
     focus = a.wait("focus", timeout=2, model=m1)
@@ -1176,9 +1155,6 @@ try:
                    "ops": board_ops(300) + second(200)})
     check("a journal whose revision isn't the file's falls back to no ops", sm["mismatch"], sm)
     check("a failed save restores Meta and a retry saves the new revision and journal", sm["rollback"], sm)
-    gf = _fc_call({"cmd": "glb_fails", "model": fresh_model("glb_failed"), "ops": board_ops(300)})
-    check("a model.glb failure doesn't stop the model saving, and glb_dirty stays set", gf["saved"], gf)
-    check("the next save writes the model.glb again", gf["retried"], gf)
     check("a save writes no NapkinOps, and a file that had one opens with the same ops", sm["one_op_list"], sm)
 
     # T200: who may write a model, and when (fast timers so only the path under test saves).
@@ -1667,6 +1643,84 @@ try:
     finally:
         if kw.proc.poll() is None:
             kw.kill()
+
+    # H815: pause crash recovery, FreeCAD edit during pause, failed-write retry, and quit ordering.
+    p_root = os.path.join(tmp, "H815Proj")
+    p_model = os.path.join(p_root, ".napkin", "H815Proj.FCStd")
+    os.makedirs(os.path.dirname(p_model))
+    pw1 = start_worker(tmp, env={"SERVE_IDLE_SAVE_S": "0.1", "SERVE_PROJECT_SAVE_S": "10"})
+    try:
+        wc = Window(pw1.port)
+        wc.ask({"cmd": "open", "model": p_model, "fresh": True}, "open")
+        sync(wc, p_model, board_ops(300))
+        saved_ev = wc.wait("saved", timeout=10, model=p_model)
+        asm_file = os.path.join(p_root, "H815Proj.FCStd")
+        part_file = os.path.join(p_root, "parts", "Board 1.FCStd")
+        check("H815 model saves without waiting for the pause to write parts/Assembly",
+              saved_ev is not None and not os.path.exists(asm_file) and not os.path.exists(part_file), saved_ev)
+        wc.drop()
+        pw1.kill()
+    finally:
+        if pw1.proc.poll() is None:
+            pw1.kill()
+
+    pw2 = start_worker(tmp, env={"SERVE_IDLE_SAVE_S": "0.1", "SERVE_PROJECT_SAVE_S": "0.6"})
+    try:
+        wc2 = Window(pw2.port)
+        wc2.ask({"cmd": "open", "model": p_model}, "open")
+        ev_reopen = wc2.wait("project_written", timeout=10, model=p_model)
+        check("H815 after a kill during the pause, opening with no edit catches up parts and Assembly",
+              ev_reopen is not None and ev_reopen["ok"]
+              and sorted(ev_reopen["project"]["written"]) == ["H815Proj.FCStd", "parts/Board 1.FCStd"]
+              and os.path.isfile(asm_file) and os.path.isfile(part_file), ev_reopen)
+
+        # Edit a part file outside Napkin during the pause: must be set aside, not written over.
+        sync(wc2, p_model, board_ops(350))
+        wc2.wait("saved", timeout=10, model=p_model)
+        with open(part_file, "ab") as f:
+            f.write(b"\0")
+        ev_aside = wc2.wait("project_written", timeout=10, model=p_model)
+        check("H815 a part edited outside Napkin during the pause is set aside, not written over",
+              ev_aside is not None and ev_aside["ok"] and len(ev_aside["project"]["set_aside"]) == 1
+              and os.path.isfile(os.path.join(p_root, ev_aside["project"]["set_aside"][0])), ev_aside)
+
+        # Failed project write: reported once, NOT retried every pause by the timer, retried on flush.
+        parts_dir = os.path.join(p_root, "parts")
+        with read_only(parts_dir):
+            sync(wc2, p_model, board_ops(400))
+            wc2.wait("saved", timeout=10, model=p_model)
+            ev_fail = wc2.wait("project_written", timeout=10, model=p_model)
+            ev_spam = wc2.wait("project_written", timeout=1.5, model=p_model)
+        check("H815 a failed project write is reported once and not retried by the timer",
+              ev_fail is not None and not ev_fail["ok"] and "error" in ev_fail["project"] and ev_spam is None,
+              (ev_fail, ev_spam))
+        fl_ok = wc2.ask({"cmd": "flush", "model": p_model}, "flush")
+        ev_retry = wc2.wait("project_written", timeout=5, model=p_model)
+        check("H815 flush retries the failed project write once the folder is writable",
+              fl_ok is not None and fl_ok["ok"] and ev_retry is not None and ev_retry["ok"]
+              and "parts/Board 1.FCStd" in ev_retry["project"]["written"], (fl_ok, ev_retry))
+        wc2.close()
+    finally:
+        if pw2.proc.poll() is None:
+            pw2.kill()
+
+    # quit writes pending project files BEFORE answering quit.
+    pw3 = start_worker(tmp, env={"SERVE_IDLE_SAVE_S": "0.1", "SERVE_PROJECT_SAVE_S": "30"})
+    try:
+        wc3 = Window(pw3.port)
+        wc3.ask({"cmd": "open", "model": p_model}, "open")
+        before_sha = sha(part_file)
+        sync(wc3, p_model, board_ops(450))
+        wc3.wait("saved", timeout=10, model=p_model)
+        q_resp = wc3.ask({"cmd": "quit"}, "quit")
+        after_sha = sha(part_file)
+        check("H815 quit writes pending project files before answering quit",
+              q_resp is not None and q_resp["ok"] and q_resp.get("stopped") is True and after_sha != before_sha,
+              (q_resp, before_sha == after_sha))
+        wc3.drop()
+    finally:
+        if pw3.proc.poll() is None:
+            pw3.kill()
 
 finally:
     if worker.proc.poll() is None:

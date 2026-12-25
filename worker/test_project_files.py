@@ -125,9 +125,15 @@ check("a save that changed nothing rewrites nothing", note["written"] == [] and 
 
 s.sync(ops + [dict(id='mv', type='move', targets=['leg2'], vector=[0, 50, 0])])
 s.save()
+opened = []
+real_open = App.openDocument
+App.openDocument = lambda *a, **k: (opened.append(a[0]), real_open(*a, **k))[1]
 note = pf.write_project(s)
-check("moving a part rewrites only the Assembly", note["written"] == ["Bench.FCStd"], note)
-check("...and the Assembly follows", not assembly_matches(s)[0])
+App.openDocument = real_open
+check("moving a part rewrites only the Assembly and opens no part file",
+      note["written"] == ["Bench.FCStd"] and not opened, (note, opened))
+bad_mv = assembly_matches(s)[0]
+check("...and the Assembly follows", not bad_mv, bad_mv)
 
 face = lambda body: next(f for f in s.model.world_shape(s.model.body(body)).Faces if f.normalAt(0, 0).z > 0.99)
 middle = lambda body: list(face(body).CenterOfMass)
@@ -211,6 +217,19 @@ s.save()
 note = pf.write_project(s)
 check("moving a plain (turned) board rewrites only the Assembly", note["written"] == ["Bench.FCStd"], note)
 
+more.append(dict(id='mvrow', type='move', targets=['peg'], vector=[0, 40, 0]))
+s.sync(more)
+s.save()
+note = pf.write_project(s)
+check("moving a row rewrites only the Assembly", note["written"] == ["Bench.FCStd"] and not assembly_matches(s)[0], note)
+
+more.append(dict(id='sp', type='array_spacing', body='peg', row='row', vector=[120, 0, 0]))
+s.sync(more)
+s.save()
+note = pf.write_project(s)
+check("changing a row's spacing rewrites only the Assembly",
+      note["written"] == ["Bench.FCStd"] and not assembly_matches(s)[0], note)
+
 more.append(dict(id='mvt2', type='move', targets=['turned'], vector=[0, 0, 30]))
 s.sync(more)
 s.save()
@@ -283,12 +302,59 @@ pf.forget(model_path)
 s = Session(model_path)
 check("the project's model reopens with its history", len(s.applied) == len(more), len(s.applied))
 note = pf.write_project(s)
-check("a reopened project writes its files again and still matches",
-      len(parts()) == 5 and not assembly_matches(s)[0] and not note["set_aside"], note)
+check("a reopened project with no change rewrites nothing and still matches",
+      note["written"] == [] and len(parts()) == 5 and not assembly_matches(s)[0] and not note["set_aside"], note)
+s.close()
+pf.forget(model_path)
+s = Session(model_path)
+more_after_reopen = list(more) + [dict(id='g3', type='resize_stock', distance=4,
+                                       target=dict(face=dict(body='tall', normal=[0, 0, 1], point=[820, 20, 630])))]
+s.sync(more_after_reopen)
+s.save()
+note = pf.write_project(s)
+check("the first save after reopening with a change to one part rewrites only that part (and its tied board) and the Assembly",
+      "Bench.FCStd" in note["written"] and "parts/tall.FCStd" in note["written"]
+      and "parts/peg.FCStd" not in note["written"] and "parts/Leg.FCStd" not in note["written"], note)
+s.sync(more)
+s.save()
+check("needs_write is True after a save before write_project runs", pf.needs_write(s))
+note = pf.write_project(s)
+check("undoing a one-part edit rewrites only the changed part (and its tied board) and the Assembly",
+      "Bench.FCStd" in note["written"] and "parts/tall.FCStd" in note["written"]
+      and "parts/peg.FCStd" not in note["written"] and "parts/Leg.FCStd" not in note["written"]
+      and not pf.needs_write(s), note)
+s.close()
+pf.forget(model_path)
+manifest = pf._read_manifest(folder)
+manifest.pop("state", None)
+pf._write_manifest(folder, manifest)
+s = Session(model_path)
+check("a project written before files.json kept state needs a write on open", pf.needs_write(s))
+s.close()
+pf.forget(model_path)
+manifest = pf._read_manifest(folder)
+manifest["state"] = {"worker": "0" * 32, "model_sha": pf._sha(model_path)}
+pf._write_manifest(folder, manifest)
+s = Session(model_path)
+note = pf.write_project(s)
+check("a saved record from another worker version is ignored (rewrites all)",
+      len(note["written"]) == 6 and not note["set_aside"], note)
+s.close()
+pf.forget(model_path)
+manifest = pf._read_manifest(folder)
+manifest["state"]["model_sha"] = "f" * 64
+pf._write_manifest(folder, manifest)
+s = Session(model_path)
+note = pf.write_project(s)
+check("a saved record for another model hash is ignored (rewrites all)",
+      len(note["written"]) == 6 and not note["set_aside"], note)
 more.append(dict(id='accent', type='rename', kind='board', object_id='turned', label='Étagère'))
 s.sync(more)
 s.save()
-pf.write_project(s)
+note_rn = pf.write_project(s)
+check("renaming one board rewrites only that part and the Assembly, removing its old file",
+      sorted(note_rn["written"]) == ["Bench.FCStd", "parts/Étagère.FCStd"]
+      and note_rn["removed"] == ["parts/Turned.FCStd"] and not note_rn["set_aside"], note_rn)
 note = pf.write_project(s)
 check("an accented part survives a second save", (Path(folder) / "parts/Étagère.FCStd").is_file()
       and not note["set_aside"] and not assembly_matches(s)[0], note)

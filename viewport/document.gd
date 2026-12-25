@@ -128,7 +128,7 @@ func oplog() -> Dictionary:
 # ---------------- sync ----------------
 func reply_handlers() -> Dictionary:
 	"""The worker's replies and events this document takes; main.gd adds them to worker_client.gd's routing by cmd."""
-	return {"sync": on_sync_reply, "saved": on_saved, "save_failed": on_save_failed, "save_check": on_save_check,
+	return {"sync": on_sync_reply, "saved": on_saved, "project_written": on_project_written, "save_failed": on_save_failed, "save_check": on_save_check,
 		"flush": on_flush_reply, "outside_save": on_outside_save, "reload": on_reload_reply, "keep_mine": on_keep_mine_reply,
 		"inspect_properties": requests.on_reply, "face_grid": requests.on_reply, "length": requests.on_reply, "set_units": requests.on_reply}
 
@@ -258,6 +258,11 @@ func on_saved(resp: Dictionary) -> void:
 		save_error = ""
 		if resp.get("project") is Dictionary: project_written.emit(resp["project"])
 		save_changed.emit()
+
+
+func on_project_written(resp: Dictionary) -> void:
+	if requests.ours(resp) and resp.get("project") is Dictionary:
+		project_written.emit(resp["project"])
 
 
 func on_save_failed(resp: Dictionary) -> void:

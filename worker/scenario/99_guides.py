@@ -50,15 +50,14 @@ def run(ctx):
                            [entry["op"] for entry in reopened.applied][-3:] == [guide, point, delete],
                            reopened.status()[-3:]))
             how, _ = reopened.sync(model_ops)
-            checks.append(("taking back saved guides keeps the reopened cut and its GLB",
+            checks.append(("taking back saved guides keeps the reopened cut",
                            how == "undid 0, applied 0" and reopened.doc is reopened_doc and snap(reopened) == cut, how))
             reopened.save(outdir)
             glb = outdir / "model.glb"
-            glb_saved_at = glb.stat().st_mtime_ns
             reopened.sync(model_ops + [guide])
             reopened.save(outdir)
-            checks.append(("saving just a guide leaves the existing GLB untouched",
-                           glb.stat().st_mtime_ns == glb_saved_at, glb.stat().st_mtime_ns))
+            checks.append(("saving just a guide writes no model.glb",
+                           not glb.exists(), glb.exists()))
         finally:
             reopened.close()
         return checks

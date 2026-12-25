@@ -1,7 +1,7 @@
 """Session: one live document bound to one .FCStd file; sync, undo, journal, saving (A23, A44).
 
 Owns `IdRegistry` (`accept`, `seed_native` from BodyId/RectId/SSOp/AssemblyId/SSLineId), display units (`set_units`,
-`NapkinUnits` Meta), atomic single-file saves (`save()`: `glb_dirty`, disables `CreateBackupFiles`,
+`NapkinUnits` Meta), atomic single-file saves (`save()`: disables `CreateBackupFiles`,
 `<model>.saving.FCStd` -> atomic rename, `NapkinJournal` and `NapkinContentSha256` in Meta, `NapkinFloor.FCStd`
 and up to two checkpoints as deltas in `NapkinCheckpoint.FCStd`, inside the zip), the drawing's views.json from a throwaway copy (`write_views`, H249), and outside-save reload
 (`reload_outside()` with `validate_project` snapshot; `copy_outside_aside`, `aside_name`).
@@ -44,7 +44,6 @@ from export import (
     export_key,
     shape_fingerprint,
     shape_key,
-    write_glb,
 )
 from common import _MATERIALS
 from export import _ENTRY_CACHE
@@ -764,11 +763,11 @@ class Session:
         self.units = None          # saved display units (doc.Meta["NapkinUnits"], I57); kept across rebuilds
         self.hyphens = None        # what a hyphen before a fraction means here (doc.Meta["NapkinHyphens"], I143)
         self.dirty = False
-        self.glb_dirty = True
         self.session_base = 0
         self.doc = None
         self.file_sig = None
         self.file_sha = None       # the sha256 of the file as we last read or wrote it: an outside save differs (A36)
+        self.opened_sha = None     # the sha256 the file had when opened (project_files trusts its saved record once)
         self.rev_ops = {}          # rev -> the applied entries that revision of the file holds (what a reload keeps)
         self.frame_cache = {}      # board Name -> (key, shapes, stock_frame): plane_fit.cached_snapshot (H265)
         self.in_freecad = set()    # IDs of actions read back from a FreeCAD save (H639): the history says "in FreeCAD"
@@ -816,7 +815,6 @@ class Session:
         self.frame_cache = {}
         self._paths_memo = None
         self._names_cache = None
-        self.glb_dirty = True
 
     def _load_file(self, path=None):
         """Open the model file as the live document."""
@@ -867,6 +865,7 @@ class Session:
         self.units = parse_units(self.doc.Meta.get("NapkinUnits"))
         self.hyphens = parse_hyphens(self.doc.Meta.get("NapkinHyphens"))
         self.file_sha = sha256(self.path)
+        self.opened_sha = self.file_sha
         j = None
         raw_meta_j = self.doc.Meta.get("NapkinJournal")
         if raw_meta_j:
@@ -932,7 +931,6 @@ class Session:
         if j and not self.external and not outside_reload:
             self._load_checkpoint(j)
         self.file_sig = self.disk_sig()
-        self.glb_dirty = True
 
     def _load_checkpoint(self, j):
         """The saved copies of earlier points in this history (H468), as the oldest rebuild starting points: an undo
@@ -1345,7 +1343,6 @@ class Session:
             staged.frame_cache = {}
             doc.FileName = self.path
             doc.Label = os.path.splitext(os.path.basename(self.path))[0]
-            staged.glb_dirty = True
             staged.ids = deepcopy(self.ids)
             staged.ids.seed_native(doc)
             file_meta_rev = frev if back is not None else int(doc.Meta.get("NapkinRev", "0") or 0)
@@ -1636,7 +1633,6 @@ class Session:
         if how != "nothing":
             self.dirty = True
             if n_undo or any(op["type"] not in JOURNAL_ONLY_OPS for op in added):
-                self.glb_dirty = True
                 self.model.show_as_hidden()     # FreeCAD's undo doesn't take Visibility back (T28)
         # Ties are read from the document, so they can only change when it does: a sync that took nothing back and
         # applied nothing (journal-only ops, reserved IDs and history moves included) keeps the ties it had (H464).
@@ -1923,15 +1919,6 @@ class Session:
         for old in sorted(self.rev_ops)[:-50]:        # the last 50 revisions are plenty for FreeCAD's open copy
             del self.rev_ops[old]
         self.external = False   # the file is exactly our journal again; the undo floor stays (the journal keeps it)
-        if outdir:      # the render's copy comes after the model: a failure here never stops the model saving (H511)
-            glb_path = os.path.join(outdir, "model.glb")
-            if self.glb_dirty or not os.path.exists(glb_path):
-                try:
-                    write_glb(self.model, glb_path)     # the whole model, for renders (A07)
-                    self.glb_dirty = False
-                except Exception as exc:                # glb_dirty stays set: the next save tries again
-                    self.glb_dirty = True
-                    print(f"WORKER model.glb not written: {exc}", flush=True)
         return round((time.perf_counter() - t0) * 1000, 1)
 
     def save_to(self, path, outdir=None):

@@ -543,7 +543,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T583 | Quicker crossing shapes, typed fillets and Rotate, and three suspected bugs: Guide's ax... | On the board (H814) |
 | T584 | Efficiency review, the later steps: finish a save in a separate process, open from a sa... | Open |
 | T585 | Napkin doesn't see that a FreeCAD save changed only a drawing (I106's digest differs af... | Open |
-| T586 | Assembly saves write only the parts that changed, after a pause; no model.glb at a save... | On the board (H815) |
+| T586 | Assembly saves write only the parts that changed, after a pause; no model.glb at a save... | Open |
 | T588 | The follower: design one idea for fits, ties, stops, tapes, trims and riding pieces (Wi... | Open |
 | T589 | One table of commands that menus, toolbar, right-click and keys read (William, 2026-12-24) | On the board (H819) |
 | T590 | Each tool says what it is doing: the values it takes now, and its last action (William,... | On the board (H820) |
@@ -595,6 +595,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | OUTSIDE_SAVE_WAIT | `10.0` | Seconds pending actions have to land after a save in FreeCAD before Napkin takes FreeCAD's version and moves its own actions to a branch of the history. | viewport/save_prompts.gd | A36, H640 | Code |
 | OVERLAY_BIAS | `0.001` | How far highlights, drafts and lines are pulled toward the camera, as a fraction of their distance (invisible; beats flicker). | viewport/main.gd | W11, W12 | Code |
 | pigment_strength | `0.4` | Darkness of the pigment cells. | viewport/waves.gd | W03 | Code |
+| PROJECT_SAVE_S | `5` | Seconds of quiet before an Assembly project writes its part files and Assembly after saving its model. | worker/serve.py | A64, H815 | `SERVE_PROJECT_SAVE_S` environment variable |
 | PULL_S | `0.18` | Seconds amber takes to rise from the footprint to the pulled face. | viewport/light.gd | T578 | Code |
 | QUIET_AXIS_PX | `1.0` | Width of the axes when Quiet, in points. | viewport/grid.gd | T577 | Code |
 | REJECT_DUR | `0.6` | Seconds for the red rejection wave. | viewport/waves.gd | W06 | Code |

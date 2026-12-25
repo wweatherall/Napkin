@@ -317,7 +317,7 @@ try:
     check("the viewer's licence is copied in", os.path.exists(os.path.join(folder, "LICENSE-model-viewer.txt")))
 
     glb = os.path.join(out, "model.glb")
-    os.remove(glb)                                       # a model just opened has no autosaved one yet
+    check("a save does not write model.glb before a render asks", not os.path.exists(glb), glb)
     rg = w.ask({"cmd": "export_glb", "model": model, "outdir": out}, "export_glb")
     check("for a render: model.glb is written on request, one node per board",
           rg and rg["ok"] and rg["path"] == glb and os.path.exists(glb) and read_glb(glb)[0] == len(boards) == rg["objects"], rg)

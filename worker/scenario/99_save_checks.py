@@ -50,15 +50,7 @@ def render_saves(ctx):
         s.sync(board_ops(300))
         s.save(Path(path).parent)
         glb = Path(path).with_name("model.glb")
-        first = glb.read_bytes()
-        os.utime(glb, ns=(1_000_000_000, 1_000_000_000))
-        old_mtime = glb.stat().st_mtime_ns
-        s.save(glb.parent)
-        ctx.check("saving an unchanged model reuses its render file", glb.stat().st_mtime_ns == old_mtime)
-        with ctx.affects("b1"):
-            s.sync(board_ops(400))
-        s.save(glb.parent)
-        ctx.check("saving changed geometry refreshes its render file", first != glb.read_bytes())
+        ctx.check("saving a model does not write model.glb", not glb.exists())
 
 
 def autosave_limits(ctx):
