@@ -11,6 +11,7 @@ import json
 import math
 import os
 import re
+import stat
 import struct
 import weakref
 import materials as wood
@@ -313,6 +314,108 @@ def mesh_of(bid, obj, model):
 
 # ---------- per-board mesh files for the viewport (T3) ----------
 _MESH_FILES = {}    # (outdir, board id) -> (export_key, the shape it was read from, the file's name, brep fingerprint)
+
+OPEN_INDEX = "open_index.json"
+OPEN_INDEX_FORMAT = "napkin-open-index/1"
+ENTRY_CORE_KEYS = ("id", "material", "component", "grain", "across", "world_bbox", "size", "volume_mm3", "cuts", "fillets")
+_INDEX_BOARD_KEYS = ENTRY_CORE_KEYS + ("stock_frame", "mesh", "ghost", "color", "family", "array", "assembly",
+                                       "assembly_kind", "row", "station", "empty_slots", "hidden", "mirror_plane", "ties")
+
+
+def worker_version():
+    """The worker's hash (serve.worker_identity): an open index from another worker build is ignored."""
+    try:
+        from serve import worker_identity
+        return worker_identity()
+    except Exception:
+        return None
+
+
+def _valid_mesh_name(meshes_dir, name):
+    if not isinstance(name, str) or not name or os.path.basename(name) != name:
+        return False
+    try:
+        st = os.stat(os.path.join(meshes_dir, name))
+        return stat.S_ISREG(st.st_mode) and st.st_size > 0
+    except OSError:
+        return False
+
+
+def write_open_index(outdir, file_sha, boards, *, worker_ver=None):
+    """Write `outdir/open_index.json` atomically for a saved model: file sha256, worker version, and board list (H831)."""
+    ver = worker_ver or worker_version()
+    if not outdir or not file_sha or not ver:
+        return False
+    payload = {"format": OPEN_INDEX_FORMAT, "file_sha256": file_sha, "worker": ver,
+               "boards": [dict(b, broken_ties=[]) for b in boards]}
+    path = os.path.join(outdir, OPEN_INDEX)
+    tmp = path + ".tmp"
+    try:
+        os.makedirs(outdir, exist_ok=True)
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(payload, f, separators=(",", ":"))
+        os.replace(tmp, path)
+        return True
+    except OSError:
+        _remove(outdir, os.path.basename(tmp))
+        return False
+
+
+def load_open_index(model, outdir, file_sha, doc_bodies, frame_cache, *, worker_ver=None):
+    """Validate `outdir/open_index.json` against `file_sha`, this worker, `doc_bodies`, and every referenced mesh/ghost
+    file. On a match, seed _ENTRY_CACHE, _MESH_FILES, ghost caches, and `frame_cache` and return the board list;
+    in any doubt return None without touching any cache (H831)."""
+    ver = worker_ver or worker_version()
+    if not outdir or not file_sha or not ver:
+        return None
+    try:
+        with open(os.path.join(outdir, OPEN_INDEX), encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if (not isinstance(data, dict) or data.get("format") != OPEN_INDEX_FORMAT
+            or data.get("file_sha256") != file_sha or data.get("worker") != ver):
+        return None
+    boards = data.get("boards")
+    if not isinstance(boards, list) or len(boards) != len(doc_bodies):
+        return None
+    meshes_dir = os.path.join(outdir, "meshes")
+    out = []
+    for b, expected_bid in zip(boards, doc_bodies):
+        if (not isinstance(b, dict) or b.get("id") != expected_bid
+                or not all(k in b for k in _INDEX_BOARD_KEYS)
+                or not _valid_mesh_name(meshes_dir, b["mesh"])
+                or not isinstance(b["ties"], list)
+                or (b["stock_frame"] is not None and not isinstance(b["stock_frame"], dict))):
+            return None
+        ghost = b["ghost"]
+        if not isinstance(ghost, str) or (ghost and not _valid_mesh_name(meshes_dir, ghost)):
+            return None
+        out.append(dict(b, broken_ties=[]))
+    from plane_fit import snapshot_key
+    for b in out:
+        bid = b["id"]
+        obj = doc_bodies[bid]
+        ref = model.board(obj)
+        sk = ref.shape_key()
+        sig = export_key(model, sk)
+        _ENTRY_CACHE[bid] = ((sig, material_of(model, obj), component_of(model, obj), model.grain_key(obj)),
+                             {k: b[k] for k in ENTRY_CORE_KEYS})
+        _MESH_FILES[(outdir, bid)] = (sig, ref.held_shape(), b["mesh"], None)
+        fkey, fshapes = snapshot_key(obj, ref=ref, sk=sk)
+        frame_cache[obj.Name] = (fkey, fshapes, b["stock_frame"])
+        if ref.shown.steps_back:
+            ck = (outdir, bid)
+            dfn = ref.definition
+            if not b["ghost"]:
+                _GHOST_FILES.pop(ck, None)
+                _GHOST_EMPTY[ck] = _ghost_state_key(model, dfn)
+            else:
+                later = [f for f in rolled_back(dfn) if f.isValid() and not f.Shape.isNull()]
+                if later:
+                    _GHOST_EMPTY.pop(ck, None)
+                    _GHOST_FILES[ck] = (export_key(model, (later[-1].Shape.hashCode(), str(ref.definition_frame()[1].steps))), b["ghost"])
+    return out
 
 
 def _pv3(points):

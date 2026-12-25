@@ -286,9 +286,242 @@ def native_plans():
     print("Plans and both history lines restored")
 
 
+def open_index():
+    """H831: open_index.json in outdir speeds up opening without re-exporting, seeds caches for follow-up edits,
+    falls back cleanly on all four failure modes, and matches cold export on William's door and 200 boards."""
+    import FreeCAD as App
+    import shutil
+    from unittest.mock import patch
+    import export
+    import plane_fit
+    import session
+
+    def clear_caches():
+        for c in (export._ENTRY_CACHE, export._MESH_CACHE, export._MESH_FILES,
+                  export._GHOST_FILES, export._GHOST_EMPTY):
+            c.clear()
+
+    def max_num_diff(a, b):
+        if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool):
+            return abs(a - b)
+        if isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+            return max((max_num_diff(x, y) for x, y in zip(a, b)), default=0.0)
+        if isinstance(a, dict) and isinstance(b, dict) and set(a) == set(b):
+            return max((max_num_diff(a[k], b[k]) for k in a), default=0.0)
+        return 0.0 if a == b else float("inf")
+
+    def mesh_counts(path):
+        raw = Path(path).read_bytes()
+        off = 0
+        counts = []
+        for _ in range(4):
+            _, n = struct.unpack_from("<II", raw, off)
+            counts.append(n)
+            off += 8 + n * 12
+        runs = []
+        while off < len(raw):
+            _, n = struct.unpack_from("<II", raw, off)
+            runs.append(list(struct.unpack_from(f"<{n}i", raw, off + 8)))
+            off += 8 + n * 4
+        return counts, runs
+
+    # 1. Placement (A44), zero-tessellation hit, follow-up cache seeding, broken_ties cleared, and 4 failure modes.
+    model_dir = Path(tmp, "oi_model")
+    model_dir.mkdir(exist_ok=True)
+    mpath = model_dir / "pair.FCStd"
+    out = Path(tmp, "oi_out")
+    ops = board_ops(300) + board_ops(120, "r2", "b2", origin=(0, 200, 0))
+    s = session.Session(str(mpath), fresh=True)
+    s.sync(ops)
+    s._broken_ties = {"b1": [{"id": "stale_tie"}]}
+    s.export(str(out), write_boards=False, ties=s._live_ties)
+    s.save(str(out))
+    s.close()
+
+    idx_path = out / export.OPEN_INDEX
+    assert idx_path.is_file() and not (model_dir / export.OPEN_INDEX).exists(), "index only in outdir (A44)"
+    idx_data = json.loads(idx_path.read_text(encoding="utf-8"))
+    assert all(b["broken_ties"] == [] for b in idx_data["boards"]), "broken_ties never persisted in open index"
+
+    # Never written beside the model even when outdir == dirname(model).
+    s_beside = session.Session(str(model_dir / "beside.FCStd"), fresh=True)
+    s_beside.sync(board_ops(200))
+    s_beside.export(str(model_dir), write_boards=False, ties=s_beside._live_ties)
+    s_beside.save(str(model_dir))
+    s_beside.close()
+    assert not (model_dir / export.OPEN_INDEX).exists(), "index never written beside model"
+
+    # Hit path: zero tessellation, zero shape_fingerprint, zero plane_fit.snapshot; follow-up move only meshes b1.
+    clear_caches()
+    s = session.Session(str(mpath))
+    s.sync(ops)
+    with patch.object(export, "_mesh_bytes", side_effect=AssertionError("should not tessellate on index hit")), \
+         patch.object(export, "shape_fingerprint", side_effect=AssertionError("should not fingerprint mesh on hit")), \
+         patch.object(session, "shape_fingerprint", side_effect=AssertionError("should not fingerprint entry on hit")), \
+         patch.object(plane_fit, "snapshot", side_effect=AssertionError("should not snapshot frame on hit")):
+        b_hit, _ = s.export(str(out), write_boards=False, ties=s._live_ties)
+    assert len(b_hit) == 2 and all(b["broken_ties"] == [] for b in b_hit)
+
+    mesh_calls = []
+    real_mesh_bytes = export._mesh_bytes
+    with patch.object(export, "_mesh_bytes", side_effect=lambda *a, **kw: (mesh_calls.append(1), real_mesh_bytes(*a, **kw))[1]):
+        moved_ops = ops + [{"id": "mv1", "type": "move", "targets": ["b1"], "vector": [50, 0, 0]}]
+        s.sync(moved_ops)
+        b_moved, _ = s.export(str(out), write_boards=False, ties=s._live_ties)
+    assert len(mesh_calls) == 1, f"expected 1 tessellation on follow-up move, got {len(mesh_calls)}"
+    assert [b["world_bbox"] for b in b_moved if b["id"] == "b1"][0] == [50, 0, 0, 350, 100, 18]
+    s.close()
+
+    # Restore clean saved state + outdir for the 4 failure modes.
+    shutil.rmtree(out)
+    s = session.Session(str(mpath), fresh=True)
+    s.sync(ops)
+    b_ref, _ = s.export(str(out), write_boards=False, ties=s._live_ties)
+    s.save(str(out))
+    s.close()
+    orig_fcstd = mpath.read_bytes()
+    orig_idx = idx_path.read_bytes()
+
+    def reopen_expect_fallback(subdir_out, expect_ops):
+        clear_caches()
+        calls = []
+        s2 = session.Session(str(mpath))
+        if not s2.external:
+            s2.sync(expect_ops)
+        with patch.object(export, "_mesh_bytes", side_effect=lambda *a, **kw: (calls.append(1), real_mesh_bytes(*a, **kw))[1]):
+            res, _ = s2.export(str(subdir_out), write_boards=False, ties=s2._live_ties)
+        s2.close()
+        assert len(calls) == len(res) and len(calls) > 0, f"expected full fallback, got {len(calls)}/{len(res)}"
+        return res
+
+    # Failure 1: index from another worker version.
+    bad_ver = json.loads(orig_idx)
+    bad_ver["worker"] = "0" * 32
+    idx_path.write_text(json.dumps(bad_ver), encoding="utf-8")
+    b_fb1 = reopen_expect_fallback(out, ops)
+    assert [b["id"] for b in b_fb1] == ["b1", "b2"]
+
+    # Failure 2: a mesh file deleted (and 0-byte truncated mesh file).
+    idx_path.write_bytes(orig_idx)
+    victim = out / "meshes" / b_ref[0]["mesh"]
+    victim.unlink()
+    b_fb2 = reopen_expect_fallback(out, ops)
+    assert (out / "meshes" / b_fb2[0]["mesh"]).stat().st_size > 0
+    idx_path.write_bytes(orig_idx)
+    (out / "meshes" / b_ref[0]["mesh"]).write_bytes(b"")
+    reopen_expect_fallback(out, ops)
+
+    # Failure 3: index cut short by a crash (truncated JSON) and missing required field.
+    idx_path.write_bytes(orig_idx[:len(orig_idx) // 2])
+    reopen_expect_fallback(out, ops)
+    bad_fields = json.loads(orig_idx)
+    bad_fields["boards"][0].pop("color")
+    idx_path.write_text(json.dumps(bad_fields), encoding="utf-8")
+    reopen_expect_fallback(out, ops)
+
+    # Failure 4: file changed in FreeCAD -> old boards are NOT shown.
+    idx_path.write_bytes(orig_idx)
+    fc_doc = App.openDocument(str(mpath))
+    fc_doc.Pad.Length = 30.0
+    fc_doc.recompute()
+    fc_doc.save()
+    App.closeDocument(fc_doc.Name)
+    b_fc = reopen_expect_fallback(out, ops)
+    b1_fc = next(b for b in b_fc if b["id"] == "b1")
+    assert b1_fc["world_bbox"][5] == 30.0, b1_fc["world_bbox"]
+    mpath.write_bytes(orig_fcstd)
+
+    # 2. Exact board-entry parity with vs without the index on William's door and on 200 boards.
+    repo = Path(HERE).parent
+    door_ops = [step["op"] for step in json.loads((repo / "tests" / "door" / "william-five-panel-door.json").read_text(encoding="utf-8"))["steps"]]
+    fix = json.loads((repo / "tests" / "scenario_fixture.json").read_text(encoding="utf-8"))["ops"]
+    big_ops = []
+    for i in range(40):
+        dx = 700.0 * i
+        sfx = "" if i == 0 else f"_{i}"
+        ren = lambda name, sfx=sfx: name + sfx
+        for op in json.loads(json.dumps(fix)):
+            op["id"] = ren(op["id"])
+            if "body" in op:
+                op["body"] = ren(op["body"])
+            if "target" in op and "rect" in op["target"]:
+                op["target"]["rect"] = ren(op["target"]["rect"])
+            if "targets" in op:
+                op["targets"] = [ren(t) for t in op["targets"]]
+            if "new_ids" in op:
+                op["new_ids"] = [ren(t) for t in op["new_ids"]]
+            if "group" in op:
+                op["group"] = ren(op["group"])
+            if "cut" in op:
+                op["cut"] = {"body": ren(op["cut"]["body"]), "op": ren(op["cut"]["op"])}
+            pl = op.get("plane")
+            if pl:
+                if "origin" in pl:
+                    pl["origin"][0] += dx
+                if "on" in pl:
+                    pl["on"]["body"] = ren(pl["on"]["body"])
+                    pl["on"]["point"][0] += dx
+                if "point" in pl:
+                    pl["point"][0] += dx
+            big_ops.append(op)
+        big_ops.append({"id": ren("hide_shelf2"), "type": "hide", "targets": [ren("shelf2")], "hidden": True})
+
+    for label, model_ops, want_count in (("door", door_ops, 17), ("big200", big_ops, 200)):
+        p = Path(tmp, f"oi_{label}.FCStd")
+        out_idx = Path(tmp, f"oi_{label}_idx")
+        out_cold = Path(tmp, f"oi_{label}_cold")
+        s = session.Session(str(p), fresh=True)
+        s.sync(model_ops)
+        s.export(str(out_idx), write_boards=False, ties=s._live_ties)
+        s.save(str(out_idx))
+        s.close()
+
+        # First reopen (from live-built save): index hit vs cold export.
+        clear_caches()
+        s_hit = session.Session(str(p))
+        s_hit.sync(model_ops)
+        with patch.object(export, "_mesh_bytes", side_effect=AssertionError(f"{label} should hit index")):
+            b_with, _ = s_hit.export(str(out_idx), write_boards=False, ties=s_hit._live_ties)
+        s_hit.close()
+
+        clear_caches()
+        s_cold = session.Session(str(p))
+        s_cold.sync(model_ops)
+        b_without, _ = s_cold.export(str(out_cold), write_boards=False, ties=s_cold._live_ties)
+        s_cold.dirty = True
+        s_cold.save(str(out_cold))
+        s_cold.close()
+
+        assert len(b_with) == len(b_without) == want_count, (label, len(b_with), len(b_without))
+        for a, b in zip(b_with, b_without):
+            other = [k for k in set(a) | set(b) if k not in ("stock_frame", "mesh") and a.get(k) != b.get(k)]
+            assert not other, (label, a["id"], other)
+            assert max_num_diff(a["stock_frame"], b["stock_frame"]) < 1e-9, (label, a["id"])
+            assert mesh_counts(out_idx / "meshes" / a["mesh"]) == mesh_counts(out_cold / "meshes" / b["mesh"]), (label, a["id"])
+
+        # Second reopen (from reopened & saved file): 100% exact equality including mesh names and stock_frame.
+        out_cold2 = Path(tmp, f"oi_{label}_cold2")
+        clear_caches()
+        s_hit2 = session.Session(str(p))
+        s_hit2.sync(model_ops)
+        with patch.object(export, "_mesh_bytes", side_effect=AssertionError(f"{label} second open should hit index")):
+            b_with2, _ = s_hit2.export(str(out_cold), write_boards=False, ties=s_hit2._live_ties)
+        s_hit2.close()
+
+        clear_caches()
+        s_cold2 = session.Session(str(p))
+        s_cold2.sync(model_ops)
+        b_without2, _ = s_cold2.export(str(out_cold2), write_boards=False, ties=s_cold2._live_ties)
+        s_cold2.close()
+        assert b_with2 == b_without2, f"{label} second-reopen entries differed"
+
+    print("Open index verified")
+
+
 if "--native-plans" in sys.argv:
     native_plans()
     cache_lifetimes()
+    open_index()
     sys.exit(0)
 
 native = subprocess.run([sys.executable, os.path.join(HERE, "../tools/freecad_probe.py"), __file__, "--native-plans"],
@@ -297,6 +530,9 @@ check("export caches agree with cold output after edits, key collisions, swaps, 
       native.returncode == 0 and "Export cache lifetimes verified" in native.stdout, (native.stdout + native.stderr)[-2400:])
 check("native Plans survive sync, undo and reopen, and both kinds of outside save restore",
       "Plans and both history lines restored" in native.stdout,
+      (native.stdout + native.stderr)[-2400:])
+check("open index hits without tessellating, seeds caches, falls back on all 4 faults, and matches on door + 200 boards",
+      "Open index verified" in native.stdout,
       (native.stdout + native.stderr)[-2400:])
 
 

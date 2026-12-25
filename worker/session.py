@@ -43,8 +43,10 @@ from export import (
     refresh_plan_sources,
     restore_drawings,
     export_key,
+    load_open_index,
     shape_fingerprint,
     shape_key,
+    write_open_index,
 )
 from common import _MATERIALS
 from export import _ENTRY_CACHE
@@ -775,6 +777,9 @@ class Session:
         self._paths_memo = None    # (doc, ops facts, level paths): level_paths() (H464, H478)
         self._names_cache = None   # incremental ModelNames index tied to self.doc / self.model (H738)
         self._freecad_changes_cache = None  # (file_sha, (model_changed, drawings_changed)): avoids walking twice
+        self._unmodified_sha = None         # file_sha of a freshly opened Napkin file before any edit (H831)
+        self._last_export = None            # (abs_outdir, boards) from the latest export of this document state
+        self._index_written = None          # (abs_outdir, file_sha) already written to open_index.json
         self.tree = empty_tree()   # the history tree past the floor (H431, U01): journal_file's format, saved with the ops
         if self.path and not fresh and os.path.exists(self.path):
             from update_old_files import OLD_SIDECAR_SUFFIX, legacy_sidecars
@@ -814,6 +819,7 @@ class Session:
         self.frame_cache = {}
         self._paths_memo = None
         self._names_cache = None
+        self._unmodified_sha = self._last_export = None
 
     def _load_file(self, path=None):
         """Open the model file as the live document."""
@@ -946,6 +952,7 @@ class Session:
         self.rev_ops[file_meta_rev] = list(self.applied)
         self.doc.clearUndos()
         self._load_restore_points(j, outside_reload)
+        self._unmodified_sha = self.file_sha if not self.external and not outside_reload else None
         self.file_sig = self.disk_sig()
 
     def _load_restore_points(self, j, outside_reload):
@@ -1371,6 +1378,7 @@ class Session:
         self.frame_cache = {}
         self._paths_memo = None
         self._names_cache = None
+        self._unmodified_sha = self._last_export = None
         self.ids.seed_native(doc)
 
     def _dropped_to_branches(self):
@@ -1424,6 +1432,7 @@ class Session:
             staged._saved_drawings = dict(self._saved_drawings)
             staged.doc, staged.model = doc, model
             staged.frame_cache = {}
+            staged._unmodified_sha = staged._last_export = staged._index_written = None
             doc.FileName = self.path
             doc.Label = os.path.splitext(os.path.basename(self.path))[0]
             staged.ids = deepcopy(self.ids)
@@ -1670,7 +1679,6 @@ class Session:
         # Units probe: a value the window tagged with its kind ({"q": 150, "unit": "length"}) is checked against its
         # field and kept as the bare number, so the journal and the common prefix never see a tag (old files unchanged).
         ops = [untag(o) for o in ops]
-        before_ties = self._collect_ties() if self._live_ties is None else self._live_ties
         old_reserved = len(self.ids.reserved)
         self.ids.accept(ops, reserved_ids)
         if len(self.ids.reserved) != old_reserved:
@@ -1697,6 +1705,8 @@ class Session:
                        if e["status"] == "ok" and e["type"] not in JOURNAL_ONLY_OPS and e.get("undo_step", True)]
         n_undo = len(native_tail)
         added = ops[k:]
+        need_before = bool(added and not n_undo)
+        before_ties = (self._collect_ties() if self._live_ties is None else self._live_ties) if need_before else {}
         how = "nothing"
         if n_undo and (native_tail[0] < self.session_base or n_undo > self.doc.UndoCount
                        or not self._take_back([self.applied[i] for i in reversed(native_tail)])):
@@ -1730,6 +1740,8 @@ class Session:
                 how = "history"
         if how != "nothing":
             self.dirty = True
+            if how not in ("history", "reserved IDs"):
+                self._unmodified_sha = self._last_export = None
             if n_undo or any(op["type"] not in JOURNAL_ONLY_OPS for op in added):
                 self.model.show_as_hidden()     # FreeCAD's undo doesn't take Visibility back (T28)
         # Ties are read from the document, so they can only change when it does: a sync that took nothing back and
@@ -1739,7 +1751,10 @@ class Session:
         doc_changed = how == "rebuilt" or any(
             tail[i - k]["type"] not in TIE_NEUTRAL_OPS for i in native_tail) or any(
             op["type"] not in JOURNAL_ONLY_OPS and op["type"] not in TIE_NEUTRAL_OPS for op in added)
-        after_ties = self._collect_ties() if doc_changed or self._live_ties is None else self._live_ties
+        if doc_changed or (self._live_ties is None and not need_before and self._unmodified_sha is None):
+            after_ties = self._collect_ties()
+        else:
+            after_ties = self._live_ties if self._live_ties is not None else (before_ties if need_before else None)
         broken = {}
         if how != "nothing" and not n_undo and added:
             live_bodies = self.model.bodies()
@@ -1858,97 +1873,120 @@ class Session:
                 touched.update(id_strings(e["op"]))
         return names.update_paths(self.applied, k, old_tail_entries, new_tail_entries, touched)
 
+    def _write_open_index(self, outdir, boards):
+        """Record this saved file's board list in `outdir/open_index.json`, never beside the model (A44, H831)."""
+        if not outdir or not self.file_sha or self.external:
+            return
+        target = os.path.abspath(outdir)
+        if self.path and target == os.path.dirname(os.path.abspath(self.path)):
+            return
+        if self._index_written == (target, self.file_sha):
+            return
+        if write_open_index(target, self.file_sha, boards):
+            self._index_written = (target, self.file_sha)
+
     def export(self, outdir, *, write_boards=True, ties=None):
         """Return the board list and export time; publish changed meshes and an optional tool/test board file.
         `ties`: the ties sync just collected (serve.run_sync hands them over, H464), else they are read here."""
         os.makedirs(outdir, exist_ok=True)
         t0 = time.perf_counter()
         m = self.model
-        bodies = []
         doc_bodies = m.bodies()
-        refs = {bid: m.board(obj) for bid, obj in doc_bodies.items()}
-        keys = {bid: refs[bid].shape_key() for bid in doc_bodies}
-        frames_rows = self.frames_and_rows(bodies=doc_bodies, refs=refs, keys=keys)
-        empty_slots = m.empty_row_slots(bodies=doc_bodies)
-        live_ties = self._collect_ties() if ties is None else ties
-        self._live_ties = live_ties
-        assembly_kinds = {}
-        for bid, obj in doc_bodies.items():
-            ref = refs[bid]
-            sk = keys[bid]
-            assembly = m.assembly_of(obj)
-            aid = assembly.AssemblyId if assembly is not None else ""
-            if aid and aid not in assembly_kinds:
-                assembly_kinds[aid] = getattr(assembly, "SSKind", "") or (
-                    "component" if m.is_pulled_component(assembly) else "assembly")
-            mirror_ref = ref
-            if assembly is not None and getattr(m.assembly_of(assembly), "SSKind", "") == "mirror":
-                while mirror_ref.is_mirror and getattr(mirror_ref.obj, "Replaced", False):
-                    mirror_ref = m.board(mirror_ref.mirror_source)
-            # The entry's key: its world shape and placement (shape_key), paint, component name, and what the grain
-            # reads besides those (m.grain_key: the SSGrain a Turn Grain sets, through mirrors). grain_world itself
-            # (a tip bound box per board, 15 ms on 200 boards) runs only on a miss (H464, H262 section 5).
-            key = (export_key(m, sk), material_of(m, obj), component_of(m, obj), m.grain_key(obj))
-            hit = _ENTRY_CACHE.get(bid)
-            ws = fp = None
-            if not hit or hit[0] != key:
-                grain = tuple(round(c, 6) for c in m.grain_world(obj))
-                ws = ref.world_shape()
-                fp = shape_fingerprint(ws)
-                dfn = ref.definition
-                pl = getattr(obj, "Placement", None)
-                pl_key = tuple(round(v, 4) for v in (*pl.Base, *pl.Rotation.Q)) if pl is not None else ()
-                cuts_sig = tuple(
-                    (f.Name, getattr(f, "SSOp", ""), getattr(f, "SSOutsideTarget", ""))
-                    for f in getattr(dfn, "Group", [])
-                    if f.TypeId == "PartDesign::Pocket"
-                )
-                sec_key = (fp, key[1], key[2], grain,
-                           tuple(round(c, 6) for c in m.grain_world(obj, "across")),
-                           pl_key, cuts_sig)
-                if hit and len(hit) == 3 and fp is not None and hit[2] == sec_key:
-                    hit = (key, hit[1], sec_key)
-                    _ENTRY_CACHE[bid] = hit
-                else:
-                    bb = _tight_bbox(ws)
-                    tip = single_board_tip(dfn)
-                    lb = _tight_bbox(tip.Shape) if tip is not None else bb
-                    hit = (key, {"id": bid, "material": key[1], "component": key[2], "grain": list(grain),
-                                 "across": [round(c, 6) for c in m.grain_world(obj, "across")],
-                                 "world_bbox": [round(v, 6) + 0.0 for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)],
-                                 "size": sorted([round(lb.XLength, 2), round(lb.YLength, 2), round(lb.ZLength, 2)]),
-                                 "volume_mm3": round(ws.Volume, 1), "cuts": cuts_of(m, obj),
-                                 "fillets": fillets_of(m, obj)},
-                           sec_key)
-                    _ENTRY_CACHE[bid] = hit
-            mat = hit[1]["material"]
-            bodies.append(dict(hit[1], stock_frame=frames_rows[bid][0],
-                               mesh=board_mesh_file(bid, obj, m, outdir, ws=ws, fp=fp, sk=sk, ref=ref),
-                               ghost=ghost_mesh_file(bid, obj, m, outdir, ref=ref),
-                               color=list(material_color(mat)), family=ref.definition.Name,
-                               array=getattr(obj, "SSArray", "") or "",
-                               assembly=aid, assembly_kind=assembly_kinds.get(aid, ""),
-                               row=frames_rows[bid][1],
-                               station=m.copy_station(obj),
-                               empty_slots=empty_slots.get(bid, []),
-                               hidden=bool(getattr(obj, "SSHidden", False)),
-                               mirror_plane=([list(v) for v in mirror_ref.mirror_plane] if mirror_ref.is_mirror else []),
-                               ties=live_ties.get(bid, []),
-                               broken_ties=self._broken_ties.get(bid, [])))
-            support = m.face_support(obj)
-            if support is not None:
-                bodies[-1]["support"] = support.BodyId
-        shared = {}
-        for e in bodies:
-            shared[e["family"]] = shared.get(e["family"], 0) + 1
-        for e in bodies:                         # boards that share a definition: the viewport tints them while editing
-            if shared[e["family"]] < 2:
-                e["family"] = ""
+        bodies = None
+        if self._unmodified_sha and self._unmodified_sha == self.file_sha and not self.dirty and not self.external:
+            self._unmodified_sha = None
+            bodies = load_open_index(m, outdir, self.file_sha, doc_bodies, self.frame_cache)
+            if bodies is not None:
+                self._live_ties = {b["id"]: b["ties"] for b in bodies if b.get("ties")}
+                self._index_written = (os.path.abspath(outdir), self.file_sha)
+        if bodies is None:
+            bodies = []
+            refs = {bid: m.board(obj) for bid, obj in doc_bodies.items()}
+            keys = {bid: refs[bid].shape_key() for bid in doc_bodies}
+            frames_rows = self.frames_and_rows(bodies=doc_bodies, refs=refs, keys=keys)
+            empty_slots = m.empty_row_slots(bodies=doc_bodies)
+            live_ties = self._collect_ties() if ties is None else ties
+            self._live_ties = live_ties
+            assembly_kinds = {}
+            for bid, obj in doc_bodies.items():
+                ref = refs[bid]
+                sk = keys[bid]
+                assembly = m.assembly_of(obj)
+                aid = assembly.AssemblyId if assembly is not None else ""
+                if aid and aid not in assembly_kinds:
+                    assembly_kinds[aid] = getattr(assembly, "SSKind", "") or (
+                        "component" if m.is_pulled_component(assembly) else "assembly")
+                mirror_ref = ref
+                if assembly is not None and getattr(m.assembly_of(assembly), "SSKind", "") == "mirror":
+                    while mirror_ref.is_mirror and getattr(mirror_ref.obj, "Replaced", False):
+                        mirror_ref = m.board(mirror_ref.mirror_source)
+                # The entry's key: its world shape and placement (shape_key), paint, component name, and what the grain
+                # reads besides those (m.grain_key: the SSGrain a Turn Grain sets, through mirrors). grain_world itself
+                # (a tip bound box per board, 15 ms on 200 boards) runs only on a miss (H464, H262 section 5).
+                key = (export_key(m, sk), material_of(m, obj), component_of(m, obj), m.grain_key(obj))
+                hit = _ENTRY_CACHE.get(bid)
+                ws = fp = None
+                if not hit or hit[0] != key:
+                    grain = tuple(round(c, 6) for c in m.grain_world(obj))
+                    ws = ref.world_shape()
+                    fp = shape_fingerprint(ws)
+                    dfn = ref.definition
+                    pl = getattr(obj, "Placement", None)
+                    pl_key = tuple(round(v, 4) for v in (*pl.Base, *pl.Rotation.Q)) if pl is not None else ()
+                    cuts_sig = tuple(
+                        (f.Name, getattr(f, "SSOp", ""), getattr(f, "SSOutsideTarget", ""))
+                        for f in getattr(dfn, "Group", [])
+                        if f.TypeId == "PartDesign::Pocket"
+                    )
+                    sec_key = (fp, key[1], key[2], grain,
+                               tuple(round(c, 6) for c in m.grain_world(obj, "across")),
+                               pl_key, cuts_sig)
+                    if hit and len(hit) == 3 and fp is not None and hit[2] == sec_key:
+                        hit = (key, hit[1], sec_key)
+                        _ENTRY_CACHE[bid] = hit
+                    else:
+                        bb = _tight_bbox(ws)
+                        tip = single_board_tip(dfn)
+                        lb = _tight_bbox(tip.Shape) if tip is not None else bb
+                        hit = (key, {"id": bid, "material": key[1], "component": key[2], "grain": list(grain),
+                                     "across": [round(c, 6) for c in m.grain_world(obj, "across")],
+                                     "world_bbox": [round(v, 6) + 0.0 for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)],
+                                     "size": sorted([round(lb.XLength, 2), round(lb.YLength, 2), round(lb.ZLength, 2)]),
+                                     "volume_mm3": round(ws.Volume, 1), "cuts": cuts_of(m, obj),
+                                     "fillets": fillets_of(m, obj)},
+                               sec_key)
+                        _ENTRY_CACHE[bid] = hit
+                mat = hit[1]["material"]
+                bodies.append(dict(hit[1], stock_frame=frames_rows[bid][0],
+                                   mesh=board_mesh_file(bid, obj, m, outdir, ws=ws, fp=fp, sk=sk, ref=ref),
+                                   ghost=ghost_mesh_file(bid, obj, m, outdir, ref=ref),
+                                   color=list(material_color(mat)), family=ref.definition.Name,
+                                   array=getattr(obj, "SSArray", "") or "",
+                                   assembly=aid, assembly_kind=assembly_kinds.get(aid, ""),
+                                   row=frames_rows[bid][1],
+                                   station=m.copy_station(obj),
+                                   empty_slots=empty_slots.get(bid, []),
+                                   hidden=bool(getattr(obj, "SSHidden", False)),
+                                   mirror_plane=([list(v) for v in mirror_ref.mirror_plane] if mirror_ref.is_mirror else []),
+                                   ties=live_ties.get(bid, []),
+                                   broken_ties=self._broken_ties.get(bid, [])))
+                support = m.face_support(obj)
+                if support is not None:
+                    bodies[-1]["support"] = support.BodyId
+            shared = {}
+            for e in bodies:
+                shared[e["family"]] = shared.get(e["family"], 0) + 1
+            for e in bodies:                         # boards that share a definition: the viewport tints them while editing
+                if shared[e["family"]] < 2:
+                    e["family"] = ""
         if write_boards:
             atomic_json(os.path.join(outdir, "bodies.json"), bodies)
         if outdir not in _MATERIALS["outdirs"]:             # the paint list, once per output folder
             _MATERIALS["outdirs"].add(outdir)
             wood.write_library(os.path.join(outdir, "materials.json"))
+        self._last_export = (os.path.abspath(outdir), bodies)
+        if not self.dirty:
+            self._write_open_index(outdir, bodies)
         return bodies, round((time.perf_counter() - t0) * 1000, 1)
 
     def set_units(self, units, hyphens=None):
@@ -2013,6 +2051,9 @@ class Session:
         for old in sorted(self.rev_ops)[:-50]:        # the last 50 revisions are plenty for FreeCAD's open copy
             del self.rev_ops[old]
         self.external = False   # the file is exactly our journal again; the wall stays (the journal keeps it)
+        target_out = os.path.abspath(outdir) if outdir else (self._last_export[0] if self._last_export else None)
+        if target_out and self._last_export and self._last_export[0] == target_out:
+            self._write_open_index(target_out, self._last_export[1])
         return round((time.perf_counter() - t0) * 1000, 1)
 
     def save_to(self, path, outdir=None):
@@ -2024,6 +2065,7 @@ class Session:
         saving.file_sha = None
         saving.rev_ops = {}
         saving._saved_drawings = dict(self._saved_drawings)
+        saving._unmodified_sha = saving._last_export = saving._index_written = None
         meta, label = self.doc.Meta, self.doc.Label
         try:
             saving.save(outdir)
@@ -2177,3 +2219,4 @@ class Session:
         self.frame_cache = {}
         self._paths_memo = None
         self._names_cache = None
+        self._unmodified_sha = self._last_export = None
