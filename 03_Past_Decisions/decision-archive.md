@@ -656,6 +656,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T580 | Saves, projects and Properties stop working the same thing out twice: Plans page, row c... | Done |
 | T581 | Prove a change faster: merges see what changed, test data mapped to its tests, held ans... | Done |
 | T587 | Suspected faults the efficiency review found by reading: prove or clear each one, and f... | Done |
+| T594 | The follower, step 0: Untie works on every link it is offered for, every link has a nam... | Done |
 | T595 | Fixes to our own tools from the worker feedback digest (H816) and H812's follow-ups | Done |
 
 ## Details
