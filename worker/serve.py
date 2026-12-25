@@ -34,7 +34,7 @@ from protocol_spec import MESSAGES, MessageCheck
 # (tools/number_protocol.py) changes it. A job that changes a message adds docs/protocol-pending/<job>.md (one line:
 # what changed) and never touches the number; until it merges its version is the base plus one per pending file.
 # Reported in hello; the window refuses a worker older than its MIN_PROTOCOL (worker_process.gd).
-PROTOCOL_BASE = 124
+PROTOCOL_BASE = 125
 PROTOCOL_PENDING_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "protocol-pending")
 PROTOCOL_VERSION = PROTOCOL_BASE + (len([n for n in os.listdir(PROTOCOL_PENDING_DIR) if n.endswith(".md")])
                                     if os.path.isdir(PROTOCOL_PENDING_DIR) else 0)
@@ -125,7 +125,7 @@ def reply_seq(req):
 def error_reply(cmd, req, e):
     """The reply to a request that raised: the generic error envelope (an ask's also echoes request_id)."""
     resp = {"ok": False, "cmd": cmd, "error": f"{type(e).__name__}: {e}", "seq": reply_seq(req)}
-    if cmd in ("inspect_properties", "face_grid", "drawing_at", "set_units"):
+    if cmd in ("inspect_properties", "face_grid", "drawing_at", "without_step", "set_units"):
         resp["request_id"] = req.get("request_id")
     return resp
 
@@ -704,6 +704,16 @@ def on_drawing_at(w, conn, req, t0):    # the drawing a face was made from, or a
             "drawing": found["drawing"], "step": found["step"], "reason": found["reason"]}, None
 
 
+@model_handler
+def on_without_step(w, conn, req, t0):    # what a board would be with one step deleted, for the window's draft (H867)
+    model = os.path.abspath(req["model"])
+    w.claim_or_refuse(conn, model, "Model is open in another window")
+    s = w.session_for(model)
+    found = s.preview({"type": "delete_step", "body": req["body"], "object": req["object"], "of": req["of"]}, req["outdir"])
+    return {"ok": True, "cmd": "without_step", "seq": reply_seq(req), "model": model, "request_id": req["request_id"],
+            "refused": found["refused"], "boards": found["boards"], "gone": found["gone"]}, None
+
+
 def export_progress(w, conn, what):
     """A callback(done, total) that tells the window how far an export is (H521)."""
     return lambda done, total: w.export_progress(conn, what, done, total)
@@ -795,6 +805,7 @@ def unknown(w, conn, req, t0):
 HANDLERS = {"length": on_length, "hello": on_hello, "quit": on_quit, "bye": on_bye, "flush": on_flush,
             "open": on_open, "reload": on_reload, "keep_mine": on_keep_mine, "set_units": on_set_units,
             "inspect_properties": on_inspect_properties, "face_grid": on_face_grid, "drawing_at": on_drawing_at,
+            "without_step": on_without_step,
             "export_3mf": on_export_3mf, "export_web": on_export_web,
             "export_plans": on_export_plans, "export_glb": on_export_glb, "sync": on_sync}
 

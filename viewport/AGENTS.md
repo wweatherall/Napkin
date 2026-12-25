@@ -63,6 +63,8 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   and its volume. worker/revolve.py splits the same way with FreeCAD's edges (P21, `tests/quick/revolve_tool.gd`).
 - `open_drawing.gd` (H864), `m.open_drawing`: the one way into the drawing a step was made from (a double-clicked face, the
   dotted centre line, "Edit outline"): it asks the worker (`drawing_at`), then hands the answer to `tools/edit_drawing_tool.gd`.
+- `step_deletion.gd` (H867): Delete step's draft. The worker is asked what the boards would be when a step's right-click menu
+  opens (`without_step`), so the click draws FreeCAD's own answer at once, or says why the step can't go.
 - `outline_edit.gd` (H864): an outline while it is edited, pure functions on the worker's `[u, v]` lines, kept as 64-bit numbers.
   It makes the checks worker/edit_drawing.py makes (P21, `tests/quick/edit_drawing.gd`).
 - `centre_lines.gd` (H864), `pres.centre_lines`: a spun board's dotted centre line, while the board is selected or hovered.

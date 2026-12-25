@@ -303,6 +303,14 @@ def _untie(site):
         dict(id="x", type="untie", body="x_b")]
 
 
+def _step_deleted(site):
+    """The board's last step deleted (H867); one with no steps of its own is refused."""
+    from feature_stack import board_shape_chain
+    ref = site.sess.model.board(site.sess.model.body(site.bid))
+    chain = board_shape_chain(ref.definition) if ref.shown.steps_back else []
+    return [dict(id="x", type="delete_step", body=site.bid, object=chain[-1].Name if chain else "None")]
+
+
 # (op type, recipe name, ops made from the site). The last op is the action; any before it are what it acts on.
 RECIPES = [
     ("rect", "rect", lambda s: [rect_on("x", s)]),
@@ -320,6 +328,11 @@ RECIPES = [
         dict(id="x", type="revolve", kind="profile", body="x_rv", axis=dict(point=[300, 300, 0], direction=[0, 1, 0]),
              profile=dict(drawing=["x_r"], normal=Z, areas=[[310, 310, 0]]))]),
     ("edit_drawing", "edit the outline", _redrawn),
+    ("delete_step", "delete the last step", _step_deleted),
+    ("delete_step", "delete a cut under a rounding", lambda s: [
+        rect_on("x_r", s), dict(id="x_c", type="push_pull", target=dict(rect="x_r"), distance=-5),
+        dict(id="x_f", type="fillet", targets=[s.edge()], radius=2),
+        dict(id="x", type="delete_step", body=s.bid, object="None", of=["x_c"])]),
     ("revolve", "revolve cut into the top", lambda s: _dimple(s)),
     ("revolve", "revolve cut into the top from outside", lambda s: _dimple(s, outside=True)),
     ("guide", "guide", lambda s: [dict(id="x", type="guide", point=s.at(0, 0), direction=Z)]),

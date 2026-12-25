@@ -38,6 +38,9 @@ PIPES = ("PartDesign::SubtractivePipe", "PartDesign::AdditivePipe")
 SPINS = ("PartDesign::Revolution", "PartDesign::Groove")
 PROFILES = ("profile_cut", "profile_add")
 
+OWN = {"push_pull": "cut or pull", "revolve": "turned cut", "fillet": "rounding", "chamfer": "chamfer", "hole": "hole",
+       "profile_cut": "edge profile", "profile_add": "edge profile"}          # a one-copy edit in words
+
 # Actions that leave a row's or component's make-up alone: FreeCAD carries the edges through them itself.
 IN_PLACE = {"edit_drawing", "push_pull", "resize_stock", "revolve", "fillet", "chamfer", "hole", "profile_cut", "profile_add", "bake", "loft", "sweep",
             "set_material", "turn_grain", "hide", "rename", "rect", "circle", "polygon", "line", "arc", "curve", "guide",
@@ -595,15 +598,21 @@ class OutsideActions:
         if not lifted:
             return
         self.doc.recompute()
-        self._put_back(lifted)
+        self._put_back(lifted, deleting=op["type"] == "delete_step")
 
-    def _put_back(self, records):
+    def _put_back(self, records, deleting=False):
         self._putting_back = True
         try:
             for rec in records:
                 if rec["body"] in self.bodies():
                     back = self._edit_in_world(rec)
-                    getattr(self, "op_" + back["type"])(back)
+                    try:
+                        getattr(self, "op_" + back["type"])(back)
+                    except OpError as e:
+                        if not deleting:
+                            raise
+                        raise OpError(f"That step can't be deleted: {board_label(rec['body'])}'s own {OWN[rec['type']]} needs it",
+                                      about=[rec["body"]]) from e
         finally:
             self._putting_back = False
 

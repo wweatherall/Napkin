@@ -504,6 +504,7 @@ func _test_refused_requests_let_actions_go() -> void:
 		"inspect_properties": [func(d): d.requests.ask("inspect_properties", {}, func(_r, _c): pass), false],
 		"face_grid": [func(d): d.requests.ask("face_grid", {}, func(_r, _c): pass), false],
 		"drawing_at": [func(d): d.requests.ask("drawing_at", {}, func(_r, _c): pass), false],
+		"without_step": [func(d): d.requests.ask("without_step", {}, func(_r, _c): pass), false],
 		"length": [func(d): d.requests.ask("length", {}, func(_r, _c): pass), false],
 		"set_units": [func(d): d.requests.ask("set_units", {}, func(_r, _c): pass), false],
 	}

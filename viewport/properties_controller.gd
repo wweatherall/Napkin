@@ -7,6 +7,7 @@ const Selection := preload("res://selection.gd")
 const PropertyPanel := preload("res://property_panel.gd")
 const Inference := preload("res://inference.gd")
 const ArrayNumberDraft := preload("res://array_number_draft.gd")
+const StepDeletion := preload("res://step_deletion.gd")
 
 signal rotation_drafted
 
@@ -19,6 +20,8 @@ var _panel: PropertyPanel
 var _ties
 var _snapshot_seq := -1
 var _scrub_op := {}     # the latest Board history click's op, whose answer ends the wave on its button (H425)
+var _left_shown := 1    # the step shown once the one being deleted is gone (H867)
+var _deletion: StepDeletion
 var _finish_reference_click := false
 var _shown_unit := ""     # the group whose Properties is on show
 var _applying := false    # true while _panel.message() tears down the focused field before sync() starts
@@ -35,6 +38,9 @@ func _init(document: Document, selection: Selection, panel: PropertyPanel, ties 
 	_panel.select_requested.connect(_select_from_panel)
 	_panel.scrub_requested.connect(_scrub_board)
 	_panel.apply_step_requested.connect(_apply_board_step)
+	_deletion = StepDeletion.new(document)
+	_panel.step_menu_opened.connect(_deletion.ask)
+	_panel.delete_step_requested.connect(_delete_step)
 	_document.sync_started.connect(_on_sync_started)
 	_document.idle.connect(request)
 	_document.op_added.connect(_on_op_added)
@@ -215,18 +221,35 @@ func _apply_board_step(body: String, step: int, at: int, step_ops: Array) -> voi
 	_scrub_op = _document.apply_board_step(body, step, at, step_ops)
 
 
+func _delete_step(step: int) -> void:
+	"""Right-click a step > Delete step (H867). FreeCAD was asked when the menu opened, so the board without it shows at
+	once, or why it can't go; a click faster than the answer goes with its wave alone."""
+	if _selection.selection.is_empty() or _selection.selection[0] != str(_panel.data.get("body", "")): return
+	var st: Dictionary = _panel.data.summary.steps[step - 1]
+	var why := _deletion.refusal(st)
+	if why != "":
+		_panel.keep_step(step, _document.readable_ids(why))
+		return
+	var prediction := _deletion.prediction(st, triangles)
+	_left_shown = _panel.drop_step(step)
+	_scrub_op = _document.add_action("delete_step", StepDeletion.fields(st), prediction)
+	_selection.say.emit("Deleted step %d, %s. ⌘Z brings it back" % [step, st.label])
+
+
 func on_sync_applied(result: Dictionary) -> void:
 	"""FreeCAD's answer for the latest Board history click: its button finishes green, or red with the reason (H425). A click
 	no longer in the list (merged away, back where its run began) left the board on the step shown: green too."""
 	if _scrub_op.is_empty(): return
 	var op := _scrub_op
 	_scrub_op = {}
-	var step := _step_shown(op)
+	var deleted: bool = op.type == "delete_step"
+	var step := _left_shown if deleted else _step_shown(op)
+	var body: String = str(_panel.data.get("body", "")) if deleted else str(op.body)      # a group's step names its own board
 	for o in result.get("ops", []):
 		if o.get("id", "") == op.id and o.get("status", "") != "ok":
-			_panel.step_refused(str(op.body), step, _document.readable_ids(str(o.get("message", ""))))
+			_panel.step_refused(body, step, _document.readable_ids(str(o.get("message", ""))))
 			return
-	_panel.step_confirmed(str(op.body), step)
+	_panel.step_confirmed(body, step)
 
 
 func _select_from_panel(action: String, bid: String) -> void:

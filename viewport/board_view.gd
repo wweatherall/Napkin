@@ -117,10 +117,10 @@ func show_answer(answer: Dictionary) -> void:
 	_remember_state(key, files, data, dir)
 
 
-# Reads meshes/<board>-<key>.bin: change together with worker/export.py:board_mesh_file.
-func _build_board(dir: String, b: Dictionary) -> Dictionary:
-	var bid: String = b["id"]
-	var bytes := FileAccess.get_file_as_bytes(dir.path_join("meshes").path_join(b["mesh"]))
+static func read_mesh(dir: String, file: String) -> Array:
+	"""meshes/<board>-<key>.bin: [tris, normals, edges, corners, face runs, edge runs]. Change together with
+	worker/export.py:board_mesh_file."""
+	var bytes := FileAccess.get_file_as_bytes(dir.path_join("meshes").path_join(file))
 	var parts := []
 	var off := 0
 	for i in 4:                                      # tris, normals, edges, corners: Godot's own array format
@@ -134,6 +134,12 @@ func _build_board(dir: String, b: Dictionary) -> Dictionary:
 		runs.append(bytes_to_var(bytes.slice(off, off + size)))
 		off += size
 	if runs.size() < 2: runs = [PackedInt32Array(), PackedInt32Array()]
+	return parts + runs
+
+
+func _build_board(dir: String, b: Dictionary) -> Dictionary:
+	var bid: String = b["id"]
+	var parts := read_mesh(dir, b["mesh"])
 	var tris: PackedVector3Array = parts[0]
 	var mi := MeshInstance3D.new()
 	mi.name = bid
@@ -155,10 +161,10 @@ func _build_board(dir: String, b: Dictionary) -> Dictionary:
 			mesh.surface_set_material(0, mat)
 		mi.mesh = mesh
 		pres.add_collision(mi, "body_id", bid)
-	var edges: MeshInstance3D = pres.board_lines(parts[2], Palette.BOARD_EDGE, true, arr, runs[0])
+	var edges: MeshInstance3D = pres.board_lines(parts[2], Palette.BOARD_EDGE, true, arr, parts[4])
 	mi.add_child(edges)
 	mi.set_meta("body_mesh", true); mi.set_meta("edges", edges)
-	return {"node": mi, "bid": bid, "mesh": b["mesh"], "tris": tris, "verts": parts[3], "edges": parts[2], "face_runs": runs[0], "edge_runs": runs[1]}
+	return {"node": mi, "bid": bid, "mesh": b["mesh"], "tris": tris, "verts": parts[3], "edges": parts[2], "face_runs": parts[4], "edge_runs": parts[5]}
 
 
 func apply_palette() -> void:

@@ -24,7 +24,7 @@ extends PanelContainer
 ## A thin line joins the step buttons in step order, wrapping as text reads (H451, `_draw_step_line`): green up to the shown
 ## step, grey after; drawn by the flow container behind its buttons, so a wave never covers it.
 ## Entry points: display, message, format_length, evaluate_length, refresh_requested, edit_requested, select_requested,
-## scrub_requested, apply_step_requested, scrub_to, apply_step, bake_step, show_step, release_history, step_confirmed, step_refused.
+## scrub_requested, apply_step_requested, delete_step_requested, drop_step, keep_step, scrub_to, apply_step, bake_step, show_step, release_history, step_confirmed, step_refused.
 signal affected_changed(bodies: Array)
 var affected_boards: Array = []
 
@@ -39,6 +39,8 @@ signal history_steps_changed(board: String, keys: Array)
 signal history_step_hovered(keys: Array)
 signal scrub_requested(body: String, step: int, from_step: int)   # Board history (T312): show the board at a step
 signal apply_step_requested(body: String, step: int, at: int, ops: Array)   # H446: apply just one later step
+signal step_menu_opened(step: Dictionary)                 # H867: a step's right-click menu opens (its entry in the list)
+signal delete_step_requested(step: int)
 var data := {}
 var object_picker: OptionButton
 var fields: VBoxContainer
@@ -658,11 +660,13 @@ func _step_button_input(event: InputEvent, step: int, button: Button) -> void:
 	elif step <= shown_step and st.get("baked", false):
 		step_menu.add_item("Bake in · Already baked in", 3)
 		step_menu.set_item_disabled(step_menu.item_count - 1, true)
+	if not st.get("first", true): step_menu.add_item("Delete step", 5)        # the first is the board itself (H867)
 	step_menu.add_item("Apply to current model · Already on the current path", 1)
 	step_menu.set_item_disabled(step_menu.item_count - 1, true)
 	step_menu.set_meta("step", step)
 	step_menu.reset_size()
 	step_menu.popup(Rect2i(Vector2i(button.get_global_transform() * mb.position), Vector2i.ZERO))     # where the click was (H862)
+	step_menu_opened.emit(st)
 
 
 func _step_menu_pressed(id: int) -> void:
@@ -670,6 +674,7 @@ func _step_menu_pressed(id: int) -> void:
 	if id == 0: apply_step(step)
 	elif id == 2: bake_step(step)
 	elif id == 4: outline_requested.emit(str(data.get("body", "")), str(_steps()[step - 1].feature))
+	elif id == 5: delete_step_requested.emit(step)
 
 
 func bake_step(step: int) -> void:
@@ -705,6 +710,35 @@ func apply_step(step: int) -> void:
 	step_wave.restore = before
 	_fill_history()
 	apply_step_requested.emit(body, step, at, moved.ops)
+
+
+func drop_step(step: int) -> int:
+	"""Delete step (H867): its button goes at once (G01), the ones after it move up, and the wave runs on the step then
+	shown until FreeCAD has done it; refused, everything goes back (`step_refused`). Returns the step then shown."""
+	var steps := _steps()
+	var before: Array = steps.duplicate(true)
+	var left: Array = steps.duplicate(true)
+	var of: String = str(steps[step - 1].get("body", ""))
+	left.remove_at(step - 1)
+	for i in range(step - 1, left.size()):                 # a group's steps say where each shape is then (T347)
+		if left[i].get("at", {}).has(of): left[i].at[of] = int(left[i].at[of]) - 1
+	var was := shown_step
+	data.summary.steps = left
+	shown_step = maxi(1, shown_step - 1) if step <= shown_step else shown_step
+	_held_body = str(data.get("body", ""))
+	refusal = ""
+	_start_wave(_held_body, shown_step, was)
+	step_wave.applied = step
+	step_wave.restore = before
+	_fill_history()
+	return shown_step
+
+
+func keep_step(step: int, why: String) -> void:
+	"""Delete step, known at the click to be refused: the button turns red, and the notice says why (G10)."""
+	var body := str(data.get("body", ""))
+	_start_wave(body, step, shown_step)
+	step_refused(body, step, why)
 
 
 func show_step(body: String, step: int, members := {}) -> void:

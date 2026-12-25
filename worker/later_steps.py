@@ -10,7 +10,7 @@ its face. The steps after it stay where they belong:
 
 `hold` reads every board with later steps before an action (shape handles only, so it costs next to nothing); `settle`
 works out afterwards which steps changed size or place, whatever changed them (a typed value, a tie, a tape), and puts the
-later ones right. A board whose steps were added to or taken from is left to the action that did it. A step the action put
+later ones right. A board whose steps were added to or taken from is left to the action that did it (delete_step.py). A step the action put
 somewhere itself stays there. A later step that can't be made any more refuses the action (`refusal`), unless the board is
 stepped back before it: then it waits, grey, as it always did.
 
@@ -489,12 +489,18 @@ def _still_meet(model, body, chain, before):
     for feat in chain:
         old, base = was[feat.Name], was.get(was[feat.Name].base)
         if under is not None and base is not None and feat.Name not in drawn:
-            if abs(old.shape.Volume - base.shape.Volume) > 1e-3 >= abs(feat.Shape.Volume - under.Shape.Volume):
-                raise refusal(model, body, feat)
-            inside = lambda s: sum(len(solid.Shells) for solid in s.Solids)
-            if inside(feat.Shape) > max(inside(old.shape), inside(under.Shape)):
-                raise refusal(model, body, feat, buried=True)
+            if misses := meets_no_more(old.shape, base.shape, feat.Shape, under.Shape):
+                raise refusal(model, body, feat, buried=misses == "buried")
         under = feat
+
+
+def meets_no_more(was, was_on, now, now_on):
+    """"nothing" when a step that changed the wood under it (`was_on`) changes nothing now, "buried" when it is a hollow shut
+    up inside it now, else ""."""
+    if abs(was.Volume - was_on.Volume) > 1e-3 >= abs(now.Volume - now_on.Volume):
+        return "nothing"
+    inside = lambda s: sum(len(solid.Shells) for solid in s.Solids)
+    return "buried" if inside(now) > max(inside(was), inside(now_on)) else ""
 
 
 def ride_ahead(model, body):

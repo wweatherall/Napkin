@@ -348,6 +348,14 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         stretch = lambda p: [p[0] + 10.0, p[1]] if abs(p[0] - far) < 1e-6 else p
         op.update(body=bid, object=step, plane=drawing["plane"],
                   geometry=[dict(g, a=stretch(g["a"]), b=stretch(g["b"])) for g in drawing["geometry"]])
+    elif op_type == "delete_step":        # H867: the cut made on a board just now
+        bid = _make_board(m, "stepped")
+        cut = _next_tag("ds_c")
+        m.apply({"id": cut + "r", "type": "rect", "plane": {"on": {"body": bid, "normal": [0.0, 0.0, 1.0], "point": [5.0, 5.0, 18.0]}}, "size": [5.0, 5.0]})
+        m.apply({"id": cut, "type": "push_pull", "target": {"rect": cut + "r"}, "distance": -3.0})
+        op.update(body=bid, object=m.board(m.body(bid)).definition.Tip.Name)
+        if include_optional:
+            op["of"] = [cut]
     elif op_type == "revolve":
         op["kind"] = "sphere"
         op["center"] = [0.0, 0.0, 50.0]

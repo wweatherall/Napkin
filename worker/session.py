@@ -29,6 +29,9 @@ from board_kinds import single_board_tip
 from common import OpError, exact_box, unit
 from shared_facts import shared_fact
 from export import (
+    _mesh_bytes,
+    _remove,
+    _write_mesh,
     add_drawing_page,
     add_part_views,
     board_mesh_file,
@@ -728,6 +731,7 @@ class Session:
         self._live_ties = None     # BodyId -> [tie dict, ...]: live ties from the last sync/open (H343)
         self._broken_ties = {}     # BodyId -> [tie dict, ...]: ties broken by the latest sync (H343)
         self._paths_memo = None    # (doc, ops facts, level paths): level_paths() (H464, H478)
+        self._previewed = []       # the mesh files of the last preview (H867)
         self._names_cache = None   # incremental ModelNames index tied to self.doc / self.model (H738)
         self._freecad_changes_cache = None  # (file_sha, (model_changed, drawings_changed)): avoids walking twice
         self._unmodified_sha = None         # file_sha of a freshly opened Napkin file before any edit (H831)
@@ -1500,6 +1504,32 @@ class Session:
             print(f"WORKER op failed: {canon(op)} -> {msg}", flush=True)
         entry["ms"] = round((time.perf_counter() - t0) * 1000, 1)
         self.applied.append(entry)
+
+    def preview(self, op, outdir):
+        """What an action would leave, for the window's draft of it (H867): done, read and taken back whole, as a refused one
+        is, so the model, its journal and its undo steps are as they were. {refused, boards: [{id, mesh, volume_mm3}] for the
+        ones whose shape would change or that would come back, gone: [ids]}."""
+        folder = os.path.join(outdir, "meshes")
+        for name in self._previewed:
+            _remove(folder, name)
+        self._previewed, notes = [], self.model.status_notes
+        before = self.model._shown_shapes()
+        self.doc.openTransaction("preview")
+        try:
+            self.model.apply(dict(op, id="preview"))
+            now, boards = self.model._shown_shapes(), []
+            for bid, shape in now.items():
+                if bid not in before or not self.model._same_shape(before[bid], shape):
+                    self._previewed.append(_write_mesh(folder, f"{bid}-preview", _mesh_bytes(shape)))
+                    boards.append(dict(id=bid, mesh=self._previewed[-1], volume_mm3=round(shape.Volume, 1)))
+            return dict(refused="", boards=boards, gone=[b for b in before if b not in now])
+        except (OpError, UnitMismatch) as e:
+            return dict(refused=lengths_in(self.units, str(e)), boards=[], gone=[])
+        finally:
+            self._close_transaction(abort=True)
+            self.doc.recompute()
+            self.model.status_notes = notes
+            self.model.show_as_hidden()
 
     def _close_transaction(self, abort):
         """Commit or abort this op's transaction, and close FreeCAD's application-wide one with it. The document's

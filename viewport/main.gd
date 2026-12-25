@@ -865,7 +865,7 @@ func _history_affected(op: Dictionary) -> Array:
 			for member in sel.members_of(id):
 				if not made.has(member): made.append(member)
 		if kind in ["push_pull", "resize_stock", "fillet", "chamfer", "profile_cut", "profile_add",
-				"hole", "property_edit", "edit_drawing", "set_material", "turn_grain"] and not op.get("outside", false):
+				"hole", "property_edit", "edit_drawing", "delete_step", "set_material", "turn_grain"] and not op.get("outside", false):
 			for sibling in sel.siblings_of(id):
 				if not made.has(sibling): made.append(sibling)
 	return made

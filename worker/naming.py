@@ -177,6 +177,11 @@ def bake_of(feat, bakeable=None):
     return dict(bake=of) if of else {}
 
 
+def _made_by(feat):
+    """The IDs of the ops that made a step ([]: FreeCAD did)."""
+    return [i for i in (getattr(feat, "SSOps", "") or getattr(feat, "SSOp", "")).split(",") if i]
+
+
 def _row_label(row):
     return f"{row.SSOp} array"
 
@@ -706,6 +711,7 @@ class ModelNames:
             step = step_of(feat, i)
             valid = feat.isValid() and not feat.Shape.isNull()
             step.update(active=i < at, tip=i + 1 == at, valid=valid, ops=[] if native_row else self.step_ops(feat),
+                        body=obj.BodyId, first=i == 0, made_by=_made_by(feat),
                         error="" if valid else (feat.getStatusString() or "FreeCAD couldn't build this step"),
                         **bake_of(feat, bakeable))
             if sketch_of(feat) is not None and getattr(feat, "SSRevolveKind", "") != "sphere":
@@ -763,7 +769,8 @@ class ModelNames:
             counts[s] = i + 1
             step = step_of(feat, i)
             valid = feat.isValid() and not feat.Shape.isNull()
-            step.update(active=i < tips[s], tip=i + 1 == tips[s], valid=valid, ops=[], board=names[s] if names.count(names[s]) == 1
+            step.update(active=i < tips[s], tip=i + 1 == tips[s], valid=valid, ops=[], body=obj.BodyId, first=i == 0,
+                        made_by=_made_by(feat), board=names[s] if names.count(names[s]) == 1
                         else f"{names[s]} ({board_label(obj.BodyId)})",
                         at={o.BodyId: max(c, 1) for (o, _), c in zip(shapes, counts)},
                         error="" if valid else (feat.getStatusString() or "FreeCAD couldn't build this step"))

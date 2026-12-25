@@ -14,8 +14,11 @@ going forward later can't make the same cut twice. The step is now a normal one;
 Refused with the reason, leaving nothing (G10; the transaction is aborted): a face or edge the step used is gone (the
 op's own refusal, named), or it changes nothing on the board as it is now (section 3's volume check: the clash case,
 a cut that lands inside a hole already there)."""
-from board_kinds import linear_row_of
+import re
+
+from board_kinds import is_folder, linear_row_of
 from common import OpError, board_label
+from feature_stack import predecessor
 from naming import shape_chain, step_of
 
 CONTRACTS = [{
@@ -32,6 +35,7 @@ CONTRACTS = [{
     "tool": "viewport/property_panel.gd",
 }]
 
+OWN_DRAWINGS = ("Sketcher::SketchObject", "PartDesign::SubShapeBinder", "PartDesign::Point", "Part::Plane")
 DID_NOTHING = 1e-3      # mm³: a step that changes the board's volume by less than this did nothing (section 3)
 
 
@@ -49,6 +53,14 @@ def fresh_ops(op):
             return {k: renamed(x) for k, x in v.items()}
         return v
     return [dict(renamed(o), id=ids[o["id"]]) for o in op["ops"]]
+
+
+def _links_to(user, obj):
+    """Whether `user` is made from `obj`, not just reads a value of it."""
+    held = [getattr(user, p) for p in user.PropertiesList if user.getTypeIdOfProperty(p).startswith("App::PropertyLink")
+            or user.getTypeIdOfProperty(p).startswith("App::PropertyXLink")]
+    flat = lambda v: [x for i in v for x in flat(i)] if isinstance(v, (list, tuple)) else [v]
+    return obj in flat(held)
 
 
 class BoardStepsActions:
@@ -97,24 +109,59 @@ class BoardStepsActions:
         return changed
 
     def remove_step(self, body, feat):
-        """Take one shape step out of a Body: what was built on it is built on the step before it (a dress-up's edges
-        are found again by geometry afterwards, `refind_rolled_back_dressups`), then its own drawing goes, then it
-        (what others depend on first, worker/AGENTS.md)."""
-        base = getattr(feat, "BaseFeature", None)
-        for o in list(body.Group):
-            if o is feat:
-                continue
-            if getattr(o, "BaseFeature", None) is feat:
-                o.BaseFeature = base
-            link = getattr(o, "Base", None)
-            if o.TypeId in ("PartDesign::Fillet", "PartDesign::Chamfer") and link and link[0] is feat:
-                o.Base = (base, list(link[1]))
-        if body.Tip is feat:
-            self.set_tip(body, base)
-        profile = getattr(feat, "Profile", None)
-        sketch = profile[0] if profile else None
+        """Take one shape step out of a Body: whatever was built on it is built on the step before it (edges and faces keep
+        FreeCAD's names for now; `refind_rolled_back_dressups` and delete_step.py find them by geometry), a value read from it
+        stays as a plain number, then its own drawings go, then it (what others depend on first, worker/AGENTS.md)."""
+        base = predecessor(feat)
         tools = list(feat.Group) if feat.TypeId == "PartDesign::Boolean" else []
-        if sketch is not None and not any(o is not feat and sketch in getattr(o, "OutList", []) for o in body.Group):
-            self.doc.removeObject(sketch.Name)
-        self.doc.removeObject(feat.Name)
+        own = self._step_drawings(body, feat)
+        for user in dict.fromkeys(o for gone in (feat, *own) for o in gone.InList if o not in own and o != feat):
+            self._read_no_more(user, {feat.Name, *(o.Name for o in own)})
+            if user != body:
+                self._build_on(user, feat, base)
+        if body.Tip == feat:
+            self.set_tip(body, base)
+        for o in (*own, feat):                      # one removed with its formulas doesn't follow them again after Undo
+            for path, _ in list(o.ExpressionEngine):
+                o.setExpression(path, None)
+        for name in [o.Name for o in (*own, feat)]:
+            self.doc.removeObject(name)
         self.drop_cutters(tools)
+
+    @staticmethod
+    def _build_on(user, feat, base):
+        """Every link from `user` to the step `feat` goes to `base`."""
+        for prop in user.PropertiesList:
+            kind = user.getTypeIdOfProperty(prop)
+            if not kind.startswith("App::PropertyLink") or prop == "Group":
+                continue
+            value = getattr(user, prop)
+            if kind == "App::PropertyLink" and value == feat:
+                setattr(user, prop, base)
+            elif kind == "App::PropertyLinkList" and feat in value:
+                setattr(user, prop, [base if o == feat else o for o in value])
+            elif kind == "App::PropertyLinkSub" and value and value[0] == feat:
+                setattr(user, prop, (base, list(value[1])))
+            elif kind == "App::PropertyLinkSubList" and prop != "ExternalGeometry" and any(o == feat for o, _ in value):
+                setattr(user, prop, [(base if o == feat else o, subs) for o, subs in value])
+
+    def _read_no_more(self, user, names):
+        """A length or a place worked out from what is going (a cut down to a mortise's floor) keeps its last value."""
+        reads = re.compile(r"(?<![\w.])(" + "|".join(map(re.escape, sorted(names))) + r")\.")
+        for path, text in list(getattr(user, "ExpressionEngine", ())):
+            if not reads.search(text):
+                continue
+            if path == "Length" and hasattr(user, "SSTiedTo"):
+                self.break_length_link(user, user.Length.Value)
+            else:
+                user.setExpression(path, None)
+
+    @staticmethod
+    def _step_drawings(body, feat):
+        """What only this step is made from (a value read from it doesn't count): its drawing, the point a tangent drawing
+        touches at, a shared cut's link to its drawing. In the order they can be removed: what others depend on first."""
+        own = [feat]
+        for o in own:
+            own += [c for c in dict.fromkeys(o.OutList) if c not in own and c.TypeId in OWN_DRAWINGS
+                    and all(d in own or d == body or is_folder(d) or not _links_to(d, c) for d in c.InList)]
+        return own[:0:-1]
