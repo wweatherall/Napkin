@@ -56,6 +56,7 @@ var state: Dictionary:          # what the measurements box compares while a len
 	get: return {"rows": rows.map(func(r): return r.key), "chamfer": chamfer, "profile": profile, "flip": flip, "run": run_mode, "stop_mode": stop_mode, "stops": stops.duplicate(true), "typing_stop": typing_stop}
 var _hover := -1
 var _infos = null                # edge key -> its faces while a typed size is checked and drafted; null otherwise
+var _confirmed = null            # body id -> confirmed FreeCAD mesh (outward winding) while a typed size runs; null otherwise
 var last_size := {}              # the last size typed per variant (and profile) in this window: the suggestion (H622)
 
 
@@ -641,8 +642,10 @@ func _parse(txt: String) -> Dictionary:
 
 func typed(txt: String) -> void:
 	_infos = {}                # each edge's faces are read once while the typed size is checked and drafted
+	_confirmed = {}
 	_typed(txt)
 	_infos = null
+	_confirmed = null
 
 
 func _typed(txt: String) -> void:
@@ -875,6 +878,7 @@ func _candidates(edge: Dictionary) -> Array:
 		for id in ctx.model.body_ids():
 			if id == edge.body or not ctx.selection.in_context(id) or ctx.selection.is_hidden(id): continue
 			var tris := ctx.model.triangles(id)
+			var confirmed := _is_confirmed(id)
 			for i in range(0, tris.size() - 2, 3):
 				var n := (tris[i + 1] - tris[i]).cross(tris[i + 2] - tris[i])
 				if n.length() < 1e-9: continue
@@ -890,7 +894,8 @@ func _candidates(edge: Dictionary) -> Array:
 					if Geometry3D.get_closest_point_to_segment(q, tris[i + k], tris[i + (k + 1) % 3]).distance_to(q) < 0.01: on_tri = true
 				if not on_tri: continue
 				var mid := (tris[i] + tris[i + 1] + tris[i + 2]) / 3.0
-				var outward := -n if _inside(tris, mid + n * 0.05) else n       # the mesh's winding says nothing sure about which way is out
+				# Confirmed meshes are exported clockwise from outside (export.py), so -n points outward; drafts need the ray test.
+				var outward := -n if confirmed or _inside(tris, mid + n * 0.05) else n
 				var face := ctx.model.face_at(id, outward, mid)
 				if face.is_empty(): continue
 				out.append({"t": t, "point": q, "face": face})
@@ -1249,12 +1254,13 @@ func _read_edge_info(e: Dictionary) -> Dictionary:
 		faces.append({"normal": n, "into": across, "width": hi - lo, "tris": tris, "ref": f, "curved": curved,
 			"at": beside.get("at", a)})
 	if faces.size() != 2: return {}
-	var body_tris := ctx.model.triangles(e.body)
-	var mid := (a + b) * 0.5
-	for f in faces:          # outward: just off the face, beside the edge, is outside the board
-		var probe: Vector3 = mid + f.into * minf(f.width * 0.5, 1.0) + f.normal * 0.05
-		if f.curved: probe = f.at + f.normal * 0.01        # a curved face falls away from its tangent: probe on the facet itself
-		if _inside(body_tris, probe): f.normal = -f.normal
+	if not _is_confirmed(e.body):
+		var body_tris := ctx.model.triangles(e.body)
+		var mid := (a + b) * 0.5
+		for f in faces:          # outward: just off the face, beside the edge, is outside the board
+			var probe: Vector3 = mid + f.into * minf(f.width * 0.5, 1.0) + f.normal * 0.05
+			if f.curved: probe = f.at + f.normal * 0.01        # a curved face falls away from its tangent: probe on the facet itself
+			if _inside(body_tris, probe): f.normal = -f.normal
 	var ri := 0 if _reference_is_first(faces[0].normal, faces[1].normal) else 1       # the face a profile rides: Chamfer's upper one,
 	if e.has("face"):                                                                  # or the face it was picked as
 		for i in 2:
@@ -1264,9 +1270,18 @@ func _read_edge_info(e: Dictionary) -> Dictionary:
 	return {"along": along, "length": length, "faces": faces, "ref": ri}
 
 
+func _is_confirmed(body: String) -> bool:
+	"""Whether `body` on screen is FreeCAD's confirmed export (wound clockwise from outside, export.py). A live draft
+	has no face runs and may have mixed winding, so it keeps the inside-the-board ray test."""
+	if _confirmed != null and _confirmed.has(body): return _confirmed[body]
+	var ok := not ctx.model.face_runs(body).is_empty()
+	if _confirmed != null: _confirmed[body] = ok
+	return ok
+
+
 static func _beside(tris: PackedVector3Array, a: Vector3, b: Vector3) -> Dictionary:
-	"""The face's triangles along the edge a-b (two corners on it): {normal (area-weighted, either way round), at (the
-	centre of the largest one)}; {} if none lie along it."""
+	"""The face's triangles along the edge a-b (two corners on it): {normal (area-weighted, outward for a confirmed
+	clockwise-wound mesh), at (the centre of the largest one)}; {} if none lie along it."""
 	var sum := Vector3.ZERO
 	var at := Vector3.ZERO
 	var biggest := 0.0
@@ -1276,7 +1291,7 @@ static func _beside(tris: PackedVector3Array, a: Vector3, b: Vector3) -> Diction
 			var p := tris[i + k]
 			if p.distance_to(Geometry3D.get_closest_point_to_segment(p, a, b)) < 0.01: on += 1
 		if on < 2: continue
-		var n := (tris[i + 1] - tris[i]).cross(tris[i + 2] - tris[i])
+		var n := (tris[i + 2] - tris[i]).cross(tris[i + 1] - tris[i])       # clockwise from outside = outward
 		sum += n
 		if n.length() > biggest:
 			biggest = n.length()
@@ -1880,12 +1895,29 @@ static func _restore_shrunk(it: Dictionary) -> PackedVector3Array:
 static func _clip_out(tris: PackedVector3Array, planes: Array) -> PackedVector3Array:
 	"""The triangles with the convex region n · p <= c for every [n, c] in planes cut away."""
 	var out := PackedVector3Array()
+	var n_planes := planes.size()
 	for i in range(0, tris.size(), 3):
-		var inside: Array = [tris[i], tris[i + 1], tris[i + 2]]
-		for k in planes.size():
-			_fan(_clip(inside, -planes[k][0], -planes[k][1]), out)
+		var p0 := tris[i]; var p1 := tris[i + 1]; var p2 := tris[i + 2]
+		var outside := false
+		for k in n_planes:
+			var n: Vector3 = planes[k][0]
+			var c: float = planes[k][1]
+			if n.dot(p0) >= c and n.dot(p1) >= c and n.dot(p2) >= c:
+				outside = true
+				break
+		if outside:
+			out.append(p0); out.append(p1); out.append(p2)
+			continue
+		var pieces := PackedVector3Array()
+		var inside: Array = [p0, p1, p2]
+		for k in n_planes:
+			_fan(_clip(inside, -planes[k][0], -planes[k][1]), pieces)
 			inside = _clip(inside, planes[k][0], planes[k][1])
 			if inside.size() < 3: break
+		if inside.size() < 3:
+			out.append(p0); out.append(p1); out.append(p2)
+		else:
+			out.append_array(pieces)
 	return out
 
 

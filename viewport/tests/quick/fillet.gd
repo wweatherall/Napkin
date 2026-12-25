@@ -598,3 +598,54 @@ func _run_steps(tool) -> void:
 	tool.reset()
 	tool.set_run("tangent")
 	m.set_tool("select")
+	await _h814_draft_and_clip_steps(tool)
+
+
+static func _mesh_area(tris: PackedVector3Array) -> float:
+	var area := 0.0
+	for i in range(0, tris.size(), 3):
+		area += (tris[i + 1] - tris[i]).cross(tris[i + 2] - tris[i]).length() * 0.5
+	return area
+
+
+func _h814_draft_and_clip_steps(tool) -> void:
+	"""H814: confirmed meshes skip _inside while live drafts keep it; whole-board fillet skips untouched triangles without leaving holes."""
+	var with_pocket := harness._plank(1, Vector3.ZERO, Vector3(200, 120, 24)) + [
+		{"id": "r2", "type": "rect", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [60, 40, 24]}}, "size": [80, 40]},
+		{"id": "p2", "type": "push_pull", "target": {"rect": "r2"}, "distance": -10},
+	]
+	await harness._fresh("h814_fillet_pocket", with_pocket)
+	var b1 := harness.id("b1")
+	var base_vol := HoleChecks._volume(m.pres.body_tris[b1])
+	harness._ok("H814 confirmed pocketed board is recognized as confirmed", tool._is_confirmed(b1) and base_vol < 550000.0, [tool._is_confirmed(b1), base_vol])
+	# Whole-board fillet draft on a pocketed board: untouched triangles stay whole and draft area matches FreeCAD (no holes).
+	m.set_tool("select")
+	m.sel.set_selection([b1])
+	await harness._key(KEY_F)
+	m.doc.test_delay_ms = 3000
+	var before := m.doc.ops.size()
+	await harness._type("2\n")
+	await harness._frames(1)
+	var draft_tris: PackedVector3Array = m.pres.body_tris[b1]
+	var draft_area := _mesh_area(draft_tris)
+	# While FreeCAD hasn't answered yet, the replacing fillet draft on screen is NOT a confirmed mesh.
+	harness._ok("H814 a live replacing draft is not treated as a confirmed mesh", not tool._is_confirmed(b1))
+	await harness._wait_wave()
+	var fc_area := _mesh_area(m.pres.body_tris[b1])
+	harness._ok("H814 pocketed board fillet preview keeps surface area close to FreeCAD (no hole) without exploding triangles",
+		m.doc.ops.size() == before + 1 and draft_tris.size() / 3 < 700 and absf(draft_area - fc_area) / maxf(fc_area, 1.0) < 0.015,
+		[draft_tris.size() / 3, draft_area, fc_area])
+	m.undo(); await harness._wait_wave()
+	# An inverted-winding draft still resolves outward normals through _inside.
+	var orig: PackedVector3Array = m.pres.body_tris[b1]
+	var flipped := PackedVector3Array()
+	for i in range(0, orig.size(), 3): flipped.append_array([orig[i], orig[i + 2], orig[i + 1]])
+	m.pres.body_tris[b1] = flipped
+	var e_ref := {"body": b1, "a": Vector3(0, 0, 24), "b": Vector3(200, 0, 24)}
+	var info: Dictionary = tool._edge_info(e_ref)
+	m.pres.body_tris[b1] = orig
+	harness._ok("H814 inverted-winding draft falls back to _inside for outward normals",
+		not info.is_empty() and tool._convex(info)
+		and info.faces.any(func(f): return Vector3(f.normal).is_equal_approx(Vector3(0, 0, 1)))
+		and info.faces.any(func(f): return Vector3(f.normal).is_equal_approx(Vector3(0, -1, 0))), info)
+	m.set_tool("select")

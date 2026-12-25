@@ -540,7 +540,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T569 | Left-hand keys: tools under the left hand, WASD to fly the camera, and the keys shown o... | Open |
 | T570 | Panels fitted to their frame: a panel resizes with the door it belongs to | Parked |
 | T582 | FreeCAD rebuilds only the dress-up being put back, and ties read the board list once a ... | On the board (H813) |
-| T583 | Quicker crossing shapes, typed fillets and Rotate, and three suspected bugs: Guide's ax... | On the board (H814) |
+| T583 | Quicker crossing shapes, typed fillets and Rotate, and three suspected bugs: Guide's ax... | Open |
 | T584 | Efficiency review, the later steps: finish a save in a separate process, open from a sa... | Open |
 | T585 | Napkin doesn't see that a FreeCAD save changed only a drawing (I106's digest differs af... | Open |
 | T586 | Assembly saves write only the parts that changed, after a pause; no model.glb at a save... | Open |

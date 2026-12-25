@@ -120,7 +120,10 @@ func _branch_prediction(op: Dictionary, remembered: Dictionary) -> Dictionary:
 			boards.append(board)
 			if rigid:
 				tris = transform * tris
-				pieces.append({"body_id": board, "tris": tris, "style": "draft", "replace": true, "line_color": Palette.DRAFT_EDGE})
+				var piece := {"body_id": board, "tris": tris, "style": "draft", "replace": true, "line_color": Palette.DRAFT_EDGE}
+				var be: PackedVector3Array = pres.body_edges.get(board, PackedVector3Array())
+				if not be.is_empty(): piece["edges"] = transform * be
+				pieces.append(piece)
 			all.append_array(tris)
 	if all.is_empty(): return remembered
 	return remembered.merged({"pieces": pieces, "wave": {"origin": all[0], "tris": all,
@@ -218,7 +221,7 @@ func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 		var surface := MeshInstance3D.new()
 		surface.mesh = pres.tri_mesh(tris, materials[piece.style], wave.get("oriented", false))
 		surface.set_meta("draft_style", String(piece.style))
-		var segments := Geo.feature_edges(tris)
+		var segments: PackedVector3Array = piece.edges if piece.has("edges") and not (piece.edges as PackedVector3Array).is_empty() else Geo.feature_edges(tris)
 		var edge_node: MeshInstance3D = pres.lines(segments, piece.line_color)
 		edge_node.set_meta("palette_key", _line_palette_key(piece))
 		surface.add_child(edge_node)

@@ -61,13 +61,37 @@ static func _simple_cycles(walk: Array, verts: Array, cycles: Array) -> void:
 	if _area(polygon) > EPS * EPS: cycles.append(polygon)
 
 static func _cycles(segments: Array, source: PackedVector2Array, boundary_count: int) -> Array:
+	var n := segments.size()
 	var cuts := []
-	for s in segments: cuts.append([s[0], s[1]])
-	for i in segments.size():
+	cuts.resize(n)
+	var min_x := PackedFloat64Array(); min_x.resize(n)
+	var max_x := PackedFloat64Array(); max_x.resize(n)
+	var min_y := PackedFloat64Array(); min_y.resize(n)
+	var max_y := PackedFloat64Array(); max_y.resize(n)
+	var order: Array[int] = []
+	order.resize(n)
+	for i in n:
 		var a: Vector2 = segments[i][0]; var b: Vector2 = segments[i][1]
-		var ab := b - a
-		for j in range(i + 1, segments.size()):
+		cuts[i] = [a, b]
+		min_x[i] = minf(a.x, b.x); max_x[i] = maxf(a.x, b.x)
+		min_y[i] = minf(a.y, b.y); max_y[i] = maxf(a.y, b.y)
+		order[i] = i
+	order.sort_custom(func(i: int, j: int) -> bool: return min_x[i] < min_x[j] or (min_x[i] == min_x[j] and i < j))
+	var pad := EPS + 1e-5
+	for oi in n:
+		var idx_i: int = order[oi]
+		var xi_hi := max_x[idx_i] + pad
+		var yi_lo := min_y[idx_i] - pad
+		var yi_hi := max_y[idx_i] + pad
+		for oj in range(oi + 1, n):
+			var idx_j: int = order[oj]
+			if min_x[idx_j] > xi_hi: break
+			if max_y[idx_j] < yi_lo or min_y[idx_j] > yi_hi: continue
+			var i := idx_i if idx_i < idx_j else idx_j
+			var j := idx_j if idx_i < idx_j else idx_i
+			var a: Vector2 = segments[i][0]; var b: Vector2 = segments[i][1]
 			var c: Vector2 = segments[j][0]; var d: Vector2 = segments[j][1]
+			var ab := b - a
 			var cd := d - c
 			var den := ab.cross(cd)
 			if absf(den) > 1e-10 * ab.length() * cd.length():
@@ -77,10 +101,10 @@ static func _cycles(segments: Array, source: PackedVector2Array, boundary_count:
 					var q := a + ab * t
 					cuts[i].append(q); cuts[j].append(q)
 			# Endpoint-on-segment also handles collinear partial overlaps and tiny endpoint gaps.
-			for p in [a, b]:
-				if _near_segment(p, c, d): cuts[j].append(p)
-			for p in [c, d]:
-				if _near_segment(p, a, b): cuts[i].append(p)
+			if _near_segment(a, c, d): cuts[j].append(a)
+			if _near_segment(b, c, d): cuts[j].append(b)
+			if _near_segment(c, a, b): cuts[i].append(c)
+			if _near_segment(d, a, b): cuts[i].append(d)
 	var verts := []
 	var buckets := {}
 	var edges := {}

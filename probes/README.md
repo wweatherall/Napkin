@@ -67,3 +67,4 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H812-merge-replay | what the test selection would have chosen for past batch merges, and whether it would have missed a failure | H812's Result |
 | H809-motion | the hover, selection and pull light every 20 ms (strips, GIFs); frame time of a pointer swept over the door and William's curved boards, before and after | its README |
 | H810-near-the-pointer | snaps gathered from the near boards against every board, faces made on demand against the whole-board build (both exact), builds counted, and a Push/Pull and a Move drag timed on the door | its README |
+| H814-crossing-fillets-rotate | side-by-side main vs branch in the real window for 10 & 20 circles (`regions.gd`), 165-edge door board + curved board (`fillet_tool.gd`), and door/curved Rotate previews and commits (`rotate_tool.gd` + `drafts.gd`) | its README, H814's Result |

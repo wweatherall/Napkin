@@ -233,6 +233,20 @@ func _hover(screen: Vector2) -> void:
 	_draw_protractor(p["point"], _axis_at(p), Vector3.ZERO, Vector3.ZERO)
 
 
+func _board_edges(id: String, tris: PackedVector3Array) -> PackedVector3Array:
+	"""The board's existing feature edges, falling back to triangle edges only when a board has none."""
+	var segs := ctx.model.edges(id)
+	return segs if not segs.is_empty() or tris.is_empty() else Geo.feature_edges(tris)
+
+
+func _source_edges() -> PackedVector3Array:
+	var edges := PackedVector3Array()
+	for id in state.get("unit", {}).get("shown", []):
+		edges.append_array(_board_edges(id, ctx.model.triangles(id)))
+	state["edges"] = edges
+	return edges
+
+
 func _begin(screen: Vector2) -> void:
 	var p := ctx.pick.snap(ctx.pick.hit(screen), screen)
 	if not p.get("hit", false): return
@@ -243,15 +257,18 @@ func _begin(screen: Vector2) -> void:
 	ctx.ui.clear_rejection()
 	last_oid = ""
 	var tris := PackedVector3Array()
+	var edges := PackedVector3Array()
 	var segments := PackedVector3Array()
 	for id in unit.drawings:
 		var drawing := ctx.model.drawing(id)
 		tris.append_array(drawing.get("tris", PackedVector3Array()))
 		segments.append_array(drawing.get("segments", PackedVector3Array()))
 	for id in unit.shown:
-		tris.append_array(ctx.model.triangles(id))
+		var bt := ctx.model.triangles(id)
+		tris.append_array(bt)
+		edges.append_array(_board_edges(id, bt))
 	if not unit.drawings.is_empty(): copy = false
-	state = {"centre": p["point"], "axis": Geo.clean_normal(_axis_at(p)), "unit": unit, "tris": tris, "segments": segments, "angle": 0.0}
+	state = {"centre": p["point"], "axis": Geo.clean_normal(_axis_at(p)), "unit": unit, "tris": tris, "edges": edges, "segments": segments, "angle": 0.0}
 	stage = Stage.START
 	_aim(screen)
 
@@ -395,9 +412,11 @@ static func _turned(points: PackedVector3Array, centre: Vector3, turn: Basis) ->
 	return out
 
 
-static func _turn_piece(tris: PackedVector3Array, body: String, replace: bool) -> Dictionary:
-	return {"tris": tris, "style": "draft", "line_color": Palette.DRAFT_EDGE,
+static func _turn_piece(tris: PackedVector3Array, body: String, replace: bool, edges := PackedVector3Array()) -> Dictionary:
+	var piece := {"tris": tris, "style": "draft", "line_color": Palette.DRAFT_EDGE,
 		"body_id": body, "replace": replace}
+	if not edges.is_empty(): piece["edges"] = edges
+	return piece
 
 
 static func _turn_wave(centre: Vector3, tris: PackedVector3Array, is_copy: bool, bodies: Array) -> Dictionary:
@@ -418,8 +437,10 @@ func property_prediction(change: Dictionary, placement: Dictionary) -> Dictionar
 	var q: Array = placement.quaternion
 	var before := Quaternion(q[0], q[1], q[2], q[3])
 	var centre := Vector3(placement.centre[0], placement.centre[1], placement.centre[2])
-	var tris := _turned(source, centre, Basis((next * before.inverse()).normalized()))
-	return {"pieces": [_turn_piece(tris, change.body, true)],
+	var turn := Basis((next * before.inverse()).normalized())
+	var tris := _turned(source, centre, turn)
+	var edges := _turned(_board_edges(change.body, source), centre, turn)
+	return {"pieces": [_turn_piece(tris, change.body, true, edges)],
 		"wave": _turn_wave(centre, tris, false, [change.body])}
 
 
@@ -438,19 +459,33 @@ static func _rotate_angles(degrees: float, count: int, divide: bool, is_copy: bo
 
 func _preview(degrees: float) -> void:
 	"""The amber draft turns at once (G01); with Option the original stays put and the turned copy/copies are drawn."""
+	var count: int = state.get("count", 1)
+	var divide: bool = state.get("divide", false)
+	var preview_key := [degrees, copy, each, count, divide]
+	if state.get("preview_key") == preview_key: return
+	state["preview_key"] = preview_key
 	if each and not copy and _in_row():
+		if not state.has("each_src"):
+			var src := []
+			for t in _turning():
+				var bt := ctx.model.triangles(t.id)
+				src.append({"tris": bt, "edges": _board_edges(t.id, bt), "from": t.from})
+			state["each_src"] = src
 		var every := PackedVector3Array()
-		for t in _turning(): every.append_array(_turned_copy(ctx.model.triangles(t.id), t.from, degrees))
-		ctx.view.preview(every, "draft", Geo.feature_edges(every))
+		var every_edges := PackedVector3Array()
+		for s in state["each_src"]:
+			every.append_array(_turned_copy(s.tris, s.from, degrees))
+			every_edges.append_array(_turned_copy(s.edges, s.from, degrees))
+		ctx.view.preview(every, "draft", every_edges)
 		return
-	var angles := _rotate_angles(degrees, state.get("count", 1), state.get("divide", false), copy)
+	var src_edges: PackedVector3Array = state["edges"] if state.has("edges") else _source_edges()
+	var angles := _rotate_angles(degrees, count, divide, copy)
 	var tris := PackedVector3Array()
 	var edges := PackedVector3Array()
 	for ang in angles:
 		var turn := Basis(state["axis"], deg_to_rad(ang))
-		var t := _turned(state["tris"], state["centre"], turn)
-		tris.append_array(t)
-		edges.append_array(Geo.feature_edges(t))
+		tris.append_array(_turned(state["tris"], state["centre"], turn))
+		edges.append_array(_turned(src_edges, state["centre"], turn))
 		edges.append_array(_turned(state["segments"], state["centre"], turn))
 	ctx.view.preview(tris, "draft", edges)
 
@@ -490,16 +525,23 @@ func commit_turn(degrees: float, count := 1, divide := false, reuse_oid := "") -
 	var sources: Array = unit.boards if copy else turning.map(func(t): return t.id)
 	var bodies: Array = made if copy else sources
 	var kept := {}
+	var kept_edges := {}
 	for i in sources.size():
 		var before: PackedVector3Array = memo[reuse_oid].tris.get(sources[i], PackedVector3Array()) if memo.has(reuse_oid) \
 			else ctx.model.triangles(sources[i])
+		var before_edges: PackedVector3Array = memo[reuse_oid].get("edges", {}).get(sources[i], PackedVector3Array()) if memo.has(reuse_oid) \
+			else _board_edges(sources[i], before)
 		kept[sources[i]] = before
+		kept_edges[sources[i]] = before_edges
 		for k in angles.size():
-			var turned := _turned(before, c, Basis(n, deg_to_rad(angles[k]))) if copy \
+			var turn := Basis(n, deg_to_rad(angles[k]))
+			var turned := _turned(before, c, turn) if copy \
 				else _turned_copy(before, turning[i].from, angles[k])
+			var turned_edges := _turned(before_edges, c, turn) if copy \
+				else _turned_copy(before_edges, turning[i].from, angles[k])
 			all.append_array(turned)
 			var bid: String = bodies[i * angles.size() + k]
-			pieces.append(_turn_piece(turned, bid, not copy))
+			pieces.append(_turn_piece(turned, bid, not copy, turned_edges))
 	var made_for := {}
 	if copy:
 		for i in unit.boards.size():
@@ -513,7 +555,7 @@ func commit_turn(degrees: float, count := 1, divide := false, reuse_oid := "") -
 	ctx.ui.clear_rejection()
 	op = ctx.document.append(op, prediction)
 	if op.is_empty(): return
-	memo[op["id"]] = {"tris": kept, "state": state.duplicate(true), "copy": copy, "each": each, "count": count, "divide": divide, "made": made_for}
+	memo[op["id"]] = {"tris": kept, "edges": kept_edges, "state": state.duplicate(true), "copy": copy, "each": each, "count": count, "divide": divide, "made": made_for}
 	last_oid = op["id"]
 	stage = Stage.CENTRE
 	state = {}

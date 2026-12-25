@@ -163,6 +163,83 @@ func _mixed_loop_examples() -> void:
 		[ring_found.get("area", 0.0), hole_found.get("area", 0.0), total_area, nested_all.size()])
 
 
+static func _circle_line(cx: float, cy: float, r: float, sides := 64) -> Dictionary:
+	var pts := PackedVector3Array()
+	for i in sides + 1:
+		var a := TAU * float(i % sides) / float(sides)
+		pts.append(Vector3(cx + cos(a) * r, cy + sin(a) * r, 0.0))
+	return {"a": pts[0], "b": pts[pts.size() - 1], "pts": pts}
+
+
+func _touching_and_many_circle_examples() -> void:
+	var n := Vector3.BACK
+	var face := tris(points([[0, 0], [600, 0], [600, 400], [0, 400]]), n)
+	# 1. Shapes just touching along x- and y-aligned box boundaries (exact and within EPS).
+	var left_sq := [
+		{"a": Vector3(10, 10, 0), "b": Vector3(50, 10, 0)},
+		{"a": Vector3(50, 10, 0), "b": Vector3(50, 50, 0)},
+		{"a": Vector3(50, 50, 0), "b": Vector3(10, 50, 0)},
+		{"a": Vector3(10, 50, 0), "b": Vector3(10, 10, 0)},
+	]
+	for dx in [0.0, 0.0004]:
+		var right_sq := [
+			{"a": Vector3(50 + dx, 10, 0), "b": Vector3(90, 10, 0)},
+			{"a": Vector3(90, 10, 0), "b": Vector3(90, 50, 0)},
+			{"a": Vector3(90, 50, 0), "b": Vector3(50 + dx, 50, 0)},
+			{"a": Vector3(50 + dx, 50, 0), "b": Vector3(50 + dx, 10, 0)},
+		]
+		var all_sq := Regions.all_faces(left_sq + right_sq, n)
+		var f_l := Regions.find(face, left_sq + right_sq, n, Vector3(30, 30, 0))
+		var f_r := Regions.find(face, left_sq + right_sq, n, Vector3(70, 30, 0))
+		check("touching squares (dx=%.4f): both cells kept in all_faces and find" % dx,
+			all_sq.size() == 2 and absf(f_l.get("area", 0.0) - 1600.0) < 0.1 and absf(f_r.get("area", 0.0) - 1600.0) < 0.1,
+			[all_sq.size(), f_l.get("area", 0.0), f_r.get("area", 0.0)])
+	# Two circles tangent at (50, 50), exact and separated by 0.0004 mm (within EPS), plus a third touching vertically.
+	for gap in [0.0, 0.0004]:
+		var touch_circles := [
+			_circle_line(30.0, 50.0, 20.0, 64),
+			_circle_line(70.0 + gap, 50.0, 20.0, 64),
+			_circle_line(30.0, 90.0 + gap, 20.0, 64),
+		]
+		var expected_one := 64.0 * 400.0 * sin(TAU / 64.0) * 0.5
+		var tc_all := Regions.all_faces(touch_circles, n)
+		var tc_a := Regions.find(face, touch_circles, n, Vector3(30.0, 50.0, 0.0))
+		var tc_b := Regions.find(face, touch_circles, n, Vector3(70.0 + gap, 50.0, 0.0))
+		var tc_c := Regions.find(face, touch_circles, n, Vector3(30.0, 90.0 + gap, 0.0))
+		check("tangent circles (gap=%.4f): all three cells kept with exact area" % gap,
+			tc_all.size() == 3
+			and absf(tc_a.get("area", 0.0) - expected_one) < 0.1
+			and absf(tc_b.get("area", 0.0) - expected_one) < 0.1
+			and absf(tc_c.get("area", 0.0) - expected_one) < 0.1,
+			[tc_all.size(), tc_a.get("area", 0.0), tc_b.get("area", 0.0), tc_c.get("area", 0.0)])
+	# 2. 10 and 20 circles on a face (separate and overlapping).
+	var circle_area := 64.0 * 22.0 * 22.0 * sin(TAU / 64.0) * 0.5
+	for count: int in [10, 20]:
+		var rows := 2 if count == 10 else 4
+		var cols: int = count / rows
+		var sep := []
+		var ovl := []
+		for row in rows:
+			for col in cols:
+				sep.append(_circle_line(60.0 + col * 55.0, 60.0 + row * 55.0, 22.0, 64))
+				ovl.append(_circle_line(60.0 + col * 35.0, 60.0 + row * 35.0, 25.0, 64))
+		var sep_all := Regions.all_faces(sep, n)
+		var sep_outer := Regions.find(face, sep, n, Vector3(5.0, 5.0, 0.0))
+		var sep_total := 0.0
+		for f in sep_all: sep_total += float(f.area)
+		check("%d separate circles on a face: all_faces and outer find match exact area" % count,
+			sep_all.size() == count and sep_outer.get("holes", []).size() == count
+			and absf(sep_total - count * circle_area) < 0.5
+			and absf(sep_outer.get("area", 0.0) - (240000.0 - count * circle_area)) < 0.5,
+			[sep_all.size(), sep_outer.get("holes", []).size(), sep_total, sep_outer.get("area", 0.0)])
+		var ovl_all := Regions.all_faces(ovl, n)
+		var ovl_cell := Regions.find(face, ovl, n, Vector3(60.0, 60.0, 0.0))
+		var want_cells := 43 if count == 10 else 110
+		check("%d overlapping circles on a face: all_faces and inner find keep every cell" % count,
+			ovl_all.size() == want_cells and ovl_cell.get("area", 0.0) > 100.0,
+			[ovl_all.size(), ovl_cell.get("area", 0.0)])
+
+
 func _init() -> void:
 	example("unsplit face", [], [20, 20], 10000)
 	example("one crossing line left", [[[50, 0], [50, 100]]], [20, 20], 5000)
@@ -228,6 +305,7 @@ func _init() -> void:
 	check("a dangling drawing does not borrow the surrounding stock fill",
 		Regions.find(sq, [divider], Vector3.BACK, Vector3(50, 30, 0), true).is_empty())
 	_mixed_loop_examples()
+	_touching_and_many_circle_examples()
 	var arc_prediction := _arc_example()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--arc-output="):
