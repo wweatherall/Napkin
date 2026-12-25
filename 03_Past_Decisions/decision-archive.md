@@ -665,6 +665,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T592 | Restore points: one idea for the six kinds of earlier version, and one wall (William, 2... | Done |
 | T594 | The follower, step 0: Untie works on every link it is offered for, every link has a nam... | Done |
 | T595 | Fixes to our own tools from the worker feedback digest (H816) and H812's follow-ups | Done |
+| T597 | One failed check in a merge reruns itself, not the whole run; the idle check copes with... | Done |
 
 ## Details
 
