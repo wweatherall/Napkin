@@ -545,7 +545,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T584 | Efficiency review, the later steps: finish a save in a separate process, open from a sa... | On the board (H830, H831) |
 | T585 | Napkin doesn't see that a FreeCAD save changed only a drawing (I106's digest differs af... | On the board (H830) |
 | T588 | The follower: design one idea for fits, ties, stops, tapes, trims and riding pieces (Wi... | On the board (H827) |
-| T596 | Set up William's cloud reviews (/code-review ultra) once the simplification jobs are me... | Open |
 | T599 | What the cloud review of the shapes code found (24 Dec): a Cut made in FreeCAD stops mo... | On the board (H835) |
 | T600 | Tests where features meet: every action on every awkward model, with rules that always ... | On the board (H836) |
 | T601 | What the cloud review of saving, undo and links found (25 Dec): FreeCAD's changes merge... | On the board (H839) |

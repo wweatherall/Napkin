@@ -666,6 +666,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T593 | Clear out what nothing uses, after proving it (efficiency review, William 2026-12-24) | Done |
 | T594 | The follower, step 0: Untie works on every link it is offered for, every link has a nam... | Done |
 | T595 | Fixes to our own tools from the worker feedback digest (H816) and H812's follow-ups | Done |
+| T596 | Set up William's cloud reviews (/code-review ultra) once the simplification jobs are me... | Done |
 | T597 | One failed check in a merge reruns itself, not the whole run; the idle check copes with... | Done |
 | T598 | What the cloud review of the drawing tools found (24 Dec): a refused pull loses a drawi... | Done |
 
