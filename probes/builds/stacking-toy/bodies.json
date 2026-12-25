@@ -1,0 +1,986 @@
+[
+ {
+  "id": "b1_9d4b02d375eaf84a21639c71f1d68460",
+  "material": "black-walnut",
+  "component": null,
+  "grain": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "across": [
+   0.0,
+   1.0,
+   0.0
+  ],
+  "world_bbox": [
+   0.0,
+   0.0,
+   0.0,
+   120.0,
+   120.0,
+   24.0
+  ],
+  "size": [
+   24.0,
+   120.0,
+   120.0
+  ],
+  "volume_mm3": 337287.0,
+  "cuts": [],
+  "fillets": [
+   {
+    "feature": "Fillet",
+    "kind": "fillet",
+    "radius": 5.0,
+    "a": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "b": [
+     0.0,
+     0.0,
+     24.0
+    ],
+    "faces": [
+     {
+      "normal": [
+       0.0,
+       -1.0,
+       0.0
+      ],
+      "into": [
+       1.0,
+       0.0,
+       0.0
+      ],
+      "width": 120.0
+     },
+     {
+      "normal": [
+       -1.0,
+       -0.0,
+       -0.0
+      ],
+      "into": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "width": 120.0
+     }
+    ]
+   },
+   {
+    "feature": "Fillet",
+    "kind": "fillet",
+    "radius": 5.0,
+    "a": [
+     120.0,
+     0.0,
+     0.0
+    ],
+    "b": [
+     120.0,
+     0.0,
+     24.0
+    ],
+    "faces": [
+     {
+      "normal": [
+       0.0,
+       -1.0,
+       0.0
+      ],
+      "into": [
+       -1.0,
+       0.0,
+       0.0
+      ],
+      "width": 120.0
+     },
+     {
+      "normal": [
+       1.0,
+       0.0,
+       0.0
+      ],
+      "into": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "width": 120.0
+     }
+    ]
+   },
+   {
+    "feature": "Fillet",
+    "kind": "fillet",
+    "radius": 5.0,
+    "a": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "b": [
+     120.0,
+     0.0,
+     0.0
+    ],
+    "faces": [
+     {
+      "normal": [
+       0.0,
+       -1.0,
+       0.0
+      ],
+      "into": [
+       0.0,
+       0.0,
+       1.0
+      ],
+      "width": 24.0
+     },
+     {
+      "normal": [
+       -0.0,
+       -0.0,
+       -1.0
+      ],
+      "into": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "width": 120.0
+     }
+    ]
+   },
+   {
+    "feature": "Fillet",
+    "kind": "fillet",
+    "radius": 5.0,
+    "a": [
+     0.0,
+     0.0,
+     24.0
+    ],
+    "b": [
+     120.0,
+     0.0,
+     24.0
+    ],
+    "faces": [
+     {
+      "normal": [
+       0.0,
+       -1.0,
+       0.0
+      ],
+      "into": [
+       0.0,
+       0.0,
+       -1.0
+      ],
+      "width": 24.0
+     },
+     {
+      "normal": [
+       0.0,
+       0.0,
+       1.0
+      ],
+      "into": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "width": 120.0
+     }
+    ]
+   },
+   {
+    "feature": "Fillet",
+    "kind": "fillet",
+    "radius": 5.0,
+    "a": [
+     120.0,
+     120.0,
+     0.0
+    ],
+    "b": [
+     120.0,
+     120.0,
+     24.0
+    ],
+    "faces": [
+     {
+      "normal": [
+       1.0,
+       0.0,
+       0.0
+      ],
+      "into": [
+       0.0,
+       -1.0,
+       0.0
+      ],
+      "width": 120.0
+     },
+     {
+      "normal": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "into": [
+       -1.0,
+       0.0,
+       0.0
+      ],
+      "width": 120.0
+     }
+    ]
+   },
+   {
+    "feature": "Fillet",
+    "kind": "fillet",
+    "radius": 5.0,
+    "a": [
+     120.0,
+     0.0,
+     0.0
+    ],
+    "b": [
+     120.0,
+     120.0,
+     0.0
+    ],
+    "faces": [
+     {
+      "normal": [
+       1.0,
+       0.0,
+       0.0
+      ],
+      "into": [
+       0.0,
+       0.0,
+       1.0
+      ],
+      "width": 24.0
+     },
+     {
+      "normal": [
+       -0.0,
+       -0.0,
+       -1.0
+      ],
+      "into": [
+       -1.0,
+       -0.0,
+       -0.0
+      ],
+      "width": 120.0
+     }
+    ]
+   },
+   {
+    "feature": "Fillet",
+    "kind": "fillet",
+    "radius": 5.0,
+    "a": [
+     120.0,
+     0.0,
+     24.0
+    ],
+    "b": [
+     120.0,
+     120.0,
+     24.0
+    ],
+    "faces": [
+     {
+      "normal": [
+       1.0,
+       0.0,
+       0.0
+      ],
+      "into": [
+       0.0,
+       0.0,
+       -1.0
+      ],
+      "width": 24.0
+     },
+     {
+      "normal": [
+       0.0,
+       0.0,
+       1.0
+      ],
+      "into": [
+       -1.0,
+       0.0,
+       0.0
+      ],
+      "width": 120.0
+     }
+    ]
+   },
+   {
+    "feature": "Fillet",
+    "kind": "fillet",
+    "radius": 5.0,
+    "a": [
+     0.0,
+     120.0,
+     0.0
+    ],
+    "b": [
+     0.0,
+     120.0,
+     24.0
+    ],
+    "faces": [
+     {
+      "normal": [
+       -1.0,
+       -0.0,
+       -0.0
+      ],
+      "into": [
+       -0.0,
+       -1.0,
+       -0.0
+      ],
+      "width": 120.0
+     },
+     {
+      "normal": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "into": [
+       1.0,
+       0.0,
+       0.0
+      ],
+      "width": 120.0
+     }
+    ]
+   },
+   {
+    "feature": "Fillet",
+    "kind": "fillet",
+    "radius": 5.0,
+    "a": [
+     120.0,
+     120.0,
+     0.0
+    ],
+    "b": [
+     0.0,
+     120.0,
+     0.0
+    ],
+    "faces": [
+     {
+      "normal": [
+       -0.0,
+       -0.0,
+       -1.0
+      ],
+      "into": [
+       0.0,
+       -1.0,
+       0.0
+      ],
+      "width": 120.0
+     },
+     {
+      "normal": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "into": [
+       0.0,
+       0.0,
+       1.0
+      ],
+      "width": 24.0
+     }
+    ]
+   },
+   {
+    "feature": "Fillet",
+    "kind": "fillet",
+    "radius": 5.0,
+    "a": [
+     120.0,
+     120.0,
+     24.0
+    ],
+    "b": [
+     0.0,
+     120.0,
+     24.0
+    ],
+    "faces": [
+     {
+      "normal": [
+       0.0,
+       0.0,
+       1.0
+      ],
+      "into": [
+       0.0,
+       -1.0,
+       0.0
+      ],
+      "width": 120.0
+     },
+     {
+      "normal": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "into": [
+       -0.0,
+       -0.0,
+       -1.0
+      ],
+      "width": 24.0
+     }
+    ]
+   },
+   {
+    "feature": "Fillet",
+    "kind": "fillet",
+    "radius": 5.0,
+    "a": [
+     0.0,
+     120.0,
+     0.0
+    ],
+    "b": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "faces": [
+     {
+      "normal": [
+       -1.0,
+       -0.0,
+       -0.0
+      ],
+      "into": [
+       0.0,
+       0.0,
+       1.0
+      ],
+      "width": 24.0
+     },
+     {
+      "normal": [
+       -0.0,
+       -0.0,
+       -1.0
+      ],
+      "into": [
+       1.0,
+       0.0,
+       0.0
+      ],
+      "width": 120.0
+     }
+    ]
+   },
+   {
+    "feature": "Fillet",
+    "kind": "fillet",
+    "radius": 5.0,
+    "a": [
+     0.0,
+     120.0,
+     24.0
+    ],
+    "b": [
+     0.0,
+     0.0,
+     24.0
+    ],
+    "faces": [
+     {
+      "normal": [
+       -1.0,
+       -0.0,
+       -0.0
+      ],
+      "into": [
+       0.0,
+       0.0,
+       -1.0
+      ],
+      "width": 24.0
+     },
+     {
+      "normal": [
+       0.0,
+       0.0,
+       1.0
+      ],
+      "into": [
+       1.0,
+       0.0,
+       0.0
+      ],
+      "width": 120.0
+     }
+    ]
+   }
+  ],
+  "stock_frame": {
+   "label": "Board 1",
+   "rectangular": false,
+   "planar_faces": [
+    {
+     "point": [
+      0.0,
+      60.0,
+      12.0
+     ],
+     "normal": [
+      -1.0,
+      -0.0,
+      -0.0
+     ]
+    },
+    {
+     "point": [
+      60.0,
+      0.0,
+      12.0
+     ],
+     "normal": [
+      0.0,
+      -1.0,
+      0.0
+     ]
+    },
+    {
+     "point": [
+      60.0,
+      60.0,
+      0.0
+     ],
+     "normal": [
+      -0.0,
+      -0.0,
+      -1.0
+     ]
+    },
+    {
+     "point": [
+      60.0,
+      60.0,
+      10.000000000000004
+     ],
+     "normal": [
+      0.0,
+      0.0,
+      1.0
+     ]
+    },
+    {
+     "point": [
+      60.0,
+      60.0,
+      24.0
+     ],
+     "normal": [
+      0.0,
+      0.0,
+      1.0
+     ]
+    },
+    {
+     "point": [
+      60.0,
+      120.0,
+      12.0
+     ],
+     "normal": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "point": [
+      120.0,
+      60.0,
+      12.0
+     ],
+     "normal": [
+      1.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "fitted": false,
+   "reverse": false,
+   "linked_axis": -1,
+   "result": "",
+   "extrusion": "Pad",
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axes": [
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "sizes": [
+    120.0,
+    120.0,
+    24.0
+   ]
+  },
+  "mesh": "b1_9d4b02d375eaf84a21639c71f1d68460-bfbcf137409ff00b.bin",
+  "ghost": "",
+  "color": [
+   0.408,
+   0.222,
+   0.091
+  ],
+  "family": "",
+  "array": "",
+  "assembly": "",
+  "assembly_kind": "",
+  "row": "",
+  "station": [],
+  "empty_slots": [],
+  "hidden": false,
+  "mirror_plane": [],
+  "ties": [],
+  "broken_ties": []
+ },
+ {
+  "id": "b5_c6a088dc795de7bb56f9533267a355d9",
+  "material": "hard-maple",
+  "component": null,
+  "grain": [
+   0.0,
+   0.0,
+   1.0
+  ],
+  "across": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "world_bbox": [
+   52.0,
+   52.0,
+   10.0,
+   68.0,
+   68.0,
+   124.0
+  ],
+  "size": [
+   16.0,
+   16.0,
+   114.0
+  ],
+  "volume_mm3": 22921.1,
+  "cuts": [],
+  "fillets": [],
+  "stock_frame": {
+   "label": "Board 5",
+   "rectangular": false,
+   "planar_faces": [
+    {
+     "point": [
+      60.0,
+      60.0,
+      10.000000000000004
+     ],
+     "normal": [
+      -0.0,
+      -0.0,
+      -1.0
+     ]
+    },
+    {
+     "point": [
+      60.0,
+      60.0,
+      124.0
+     ],
+     "normal": [
+      0.0,
+      0.0,
+      1.0
+     ]
+    }
+   ],
+   "fitted": false,
+   "reverse": false,
+   "linked_axis": -1,
+   "result": "",
+   "extrusion": "Pad001",
+   "origin": [
+    52.0,
+    52.0,
+    10.000000000000004
+   ],
+   "axes": [
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "sizes": [
+    16.0,
+    16.0,
+    114.0
+   ]
+  },
+  "mesh": "b5_c6a088dc795de7bb56f9533267a355d9-610d7239e745e016.bin",
+  "ghost": "",
+  "color": [
+   0.803,
+   0.613,
+   0.434
+  ],
+  "family": "",
+  "array": "",
+  "assembly": "",
+  "assembly_kind": "",
+  "row": "",
+  "station": [],
+  "empty_slots": [],
+  "hidden": false,
+  "mirror_plane": [],
+  "ties": [
+   {
+    "id": "attach:b5_c6a088dc795de7bb56f9533267a355d9",
+    "kind": "attach",
+    "does": "carry",
+    "held_by": "freecad",
+    "board": "b5_c6a088dc795de7bb56f9533267a355d9",
+    "label": "Board 1",
+    "point": [
+     60.0,
+     60.0,
+     10.0
+    ],
+    "normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "target_board": "b1_9d4b02d375eaf84a21639c71f1d68460",
+    "target_face": {
+     "point": [
+      60.0,
+      60.0,
+      10.0
+     ],
+     "normal": [
+      0.0,
+      0.0,
+      1.0
+     ]
+    },
+    "part": "face",
+    "how": "drawn_on_face"
+   }
+  ],
+  "broken_ties": [],
+  "support": "b1_9d4b02d375eaf84a21639c71f1d68460"
+ },
+ {
+  "id": "b6_8cddcc4c2a5dcd08ecc9d8a00a569bf6",
+  "material": "black-cherry",
+  "component": null,
+  "grain": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "across": [
+   0.0,
+   1.0,
+   0.0
+  ],
+  "world_bbox": [
+   140.0,
+   30.0,
+   0.0,
+   200.0,
+   90.0,
+   60.0
+  ],
+  "size": [
+   60.0,
+   60.0,
+   60.0
+  ],
+  "volume_mm3": 113097.3,
+  "cuts": [],
+  "fillets": [],
+  "stock_frame": null,
+  "mesh": "b6_8cddcc4c2a5dcd08ecc9d8a00a569bf6-0e33c90361ccc939.bin",
+  "ghost": "",
+  "color": [
+   0.671,
+   0.439,
+   0.197
+  ],
+  "family": "",
+  "array": "",
+  "assembly": "",
+  "assembly_kind": "",
+  "row": "",
+  "station": [],
+  "empty_slots": [],
+  "hidden": false,
+  "mirror_plane": [],
+  "ties": [],
+  "broken_ties": []
+ },
+ {
+  "id": "b7_5267e3c4b5251cfe1e07a786257e3496",
+  "material": "yellow-birch",
+  "component": null,
+  "grain": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "across": [
+   0.0,
+   1.0,
+   0.0
+  ],
+  "world_bbox": [
+   144.0,
+   34.0,
+   55.0,
+   196.0,
+   86.0,
+   107.0
+  ],
+  "size": [
+   52.0,
+   52.0,
+   52.0
+  ],
+  "volume_mm3": 73622.2,
+  "cuts": [],
+  "fillets": [],
+  "stock_frame": null,
+  "mesh": "b7_5267e3c4b5251cfe1e07a786257e3496-861c7c15f4904563.bin",
+  "ghost": "",
+  "color": [
+   0.676,
+   0.54,
+   0.424
+  ],
+  "family": "",
+  "array": "",
+  "assembly": "",
+  "assembly_kind": "",
+  "row": "",
+  "station": [],
+  "empty_slots": [],
+  "hidden": false,
+  "mirror_plane": [],
+  "ties": [],
+  "broken_ties": []
+ },
+ {
+  "id": "b8_9be09f9fd0c6c6b96eb4552b95ad4331",
+  "material": "basswood",
+  "component": null,
+  "grain": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "across": [
+   0.0,
+   1.0,
+   0.0
+  ],
+  "world_bbox": [
+   155.0,
+   45.0,
+   103.0,
+   185.0,
+   75.0,
+   133.0
+  ],
+  "size": [
+   30.0,
+   30.0,
+   30.0
+  ],
+  "volume_mm3": 14137.2,
+  "cuts": [],
+  "fillets": [],
+  "stock_frame": null,
+  "mesh": "b8_9be09f9fd0c6c6b96eb4552b95ad4331-959e583dc9c78fc5.bin",
+  "ghost": "",
+  "color": [
+   0.696,
+   0.611,
+   0.482
+  ],
+  "family": "",
+  "array": "",
+  "assembly": "",
+  "assembly_kind": "",
+  "row": "",
+  "station": [],
+  "empty_slots": [],
+  "hidden": false,
+  "mirror_plane": [],
+  "ties": [],
+  "broken_ties": []
+ }
+]

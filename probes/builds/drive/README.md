@@ -32,6 +32,7 @@ are the coordinates.
   (every step sent), `engine.out`, `worker.log`.
 - A closed or hung window: `stop`, then `start`; it reopens `model.FCStd`. For a new model, delete that file or use
   another `DRIVE_DIR`. It opens zoomed far out.
+- A step that never settles is given 20 s, then the reply notes `STILL BUSY` or `A WAVE NEVER FINISHED`: that's a find, so log it (H849).
 - The window quits after 30 minutes without a command.
 - The menu bar is the Mac's, outside the window, so `menu` reads it and calls the item's own callback. A greyed
   item can't be picked. 3D print writes the 3MF and does not open a slicer on the screen.

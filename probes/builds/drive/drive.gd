@@ -5,6 +5,7 @@ extends RefCounted
 
 const Main := preload("res://main.gd")
 const Harness := preload("res://tests/harness.gd")
+const SETTLE_MS := 20000         # past this the step is stuck: say so and carry on
 const IDLE_QUIT_MS := 30 * 60 * 1000
 
 var harness: Harness
@@ -59,9 +60,10 @@ func _settle() -> void:
 	"""Wait as a person would: until FreeCAD has answered and the wave has gone by."""
 	var start := Time.get_ticks_msec()
 	await harness._frames(3)
-	while (m.doc.busy() or not m.pres.waves.op_waves.is_empty()) and Time.get_ticks_msec() - start < 90000:
+	while (m.doc.busy() or not m.pres.waves.op_waves.is_empty()) and Time.get_ticks_msec() - start < SETTLE_MS:
 		await m.get_tree().process_frame
-	if m.doc.busy(): notes.append("STILL BUSY after 90 s")
+	if m.doc.busy(): notes.append("STILL BUSY after %d s" % (SETTLE_MS / 1000))
+	elif not m.pres.waves.op_waves.is_empty(): notes.append("A WAVE NEVER FINISHED (waited %d s)" % (SETTLE_MS / 1000))
 	await harness._frames(6)
 
 
