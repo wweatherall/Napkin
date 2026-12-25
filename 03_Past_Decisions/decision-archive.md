@@ -677,6 +677,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T603 | A model with a Plans page can never merge with a FreeCAD save; a chamfer refused though... | Done |
 | T604 | Three faults the crossing test found (25 Dec): Python's words in the status line, a lef... | Done |
 | T609 | Round things: an outline for balls and dowels, quicker meshes for big ones, two refusal... | Done |
+| T613 | A step brought back from a side branch, and its menu (the stacking toy, 25 Dec) | Done |
 
 ## Details
 
