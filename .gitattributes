@@ -4,3 +4,8 @@
 probes/README.md merge=union
 # A patch must keep the line endings of the files it changes (FreeCAD's are CRLF in places; H418)
 *.patch -text
+# Every bug fix adds a check to these: two jobs that both add keep both (P118)
+docs/bugs-we-met.md merge=union
+probes/H854-bugs-back/put_back.py merge=union
+worker/test_bugs_we_met.py merge=union
+viewport/tests/quick/bugs_we_met.gd merge=union

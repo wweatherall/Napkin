@@ -43,6 +43,30 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H801 | A stray tool key dropped the cut waiting for Return | `stray_key_doesnt_drop_a_waiting_cut` (window) |
 | H741 | A quick click ended a shape where the pointer last moved | `a_click_finishes_where_it_is` (window) |
 | H732 | Undo took back one of five guide copies at a time | `guide_copies_undo_as_one` (window) |
+| H094 | A FreeCAD save of an older version didn't keep its saved actions | `older_freecad_rev_keeps_ops` |
+| H093 | A FreeCAD save that can't be read damaged the open model | `unreadable_freecad_save_leaves_model` |
+| H776 | Napkin and FreeCAD both changed: one side was lost | `both_changed_keeps_both_sides` |
+| H776 | A merge took several Undos | `merge_groups_into_one_undo` |
+| H815 | Quitting didn't wait for the project's files; a failed write was tried for ever | `quit_writes_projects_and_stops_failed_retry` |
+| H815 | Moving a row or a mirror rewrote part files that hadn't changed | `moving_row_skips_unchanged_parts` |
+| H689 | A Properties edit came back stale after rounding | `property_edit_tolerates_rounding` |
+| H817 | A tape that moved a board didn't move the fit that ends on it | `tape_move_refits_following_fit` |
+| H798 | A face groove on a part sheet said how far it was from a face, not the bottom edge | `part_sheet_face_groove_edge_offset` |
+| H788 | Pulling a tenoned shoulder took the tenons with it | `shoulder_pull_keeps_tenons` |
+| H785 | A size change was refused before everything had moved | `length_change_goes_through_later_fillet` |
+| H784 | A cut made a loop when boards cut each other in a ring | `ring_trim_doesnt_loop` |
+| H784 | A trimmed board lost its sizes, ties and links | `trimmed_board_keeps_ties_and_sizes` |
+| H774 | The reload line counted old FreeCAD changes as new | `reload_line_counts_only_new_freecad_changes` (window) |
+| H042 | A late answer replaced a newer state | `late_reply_doesnt_replace_newer_state` (window) |
+| H042 | A drawing asked for during a sync was dropped | `drawing_during_sync_is_not_dropped` (window) |
+| H817 | The confirmation wave left a board when FreeCAD answered | `wave_stays_on_board_after_context_apply` (window) |
+| H817 | A redone mirror didn't draw at once | `redone_mirror_draws_at_once` (window) |
+| H801 | A finished turn or guide kept the tool; a held T stayed held | `finished_turn_or_guide_releases_holding` (window) |
+| H793 | The highlight stayed behind after a move | `highlight_follows_move_draft` (window) |
+| H788 | A pick named the hidden face behind the one clicked | `pick_exact_corners_no_rounding` (window) |
+| H788 | The same on a corner or an edge | `pick_ignores_hidden_back_face` (window) |
+| H787 | 1-3/4" was read wrong | `hyphenated_inch_reads_per_style` (window) |
+| H777 | The red wave of a refusal ended before those that depend on it | `refused_action_dependents_flash_red` (window) |
 | H862 | A ball brought back from a side branch was refused with "ID collision" | `a_side_branch_ball_comes_back` (window) |
 | H862 | A side branch's later steps acted on the old board's IDs | `a_side_branchs_later_steps_follow_the_new_board` (window) |
 | H862 | A size typed on a side branch couldn't find its board made anew | `typed_size_brought_back_finds_its_board` |
@@ -59,34 +83,6 @@ break the line that fixes it by hand.
 
 | Job | What went wrong |
 |---|---|
-| H173* | The journal and the model were separate files and could disagree |
-| H108* | Closing or switching with unsaved work |
-| H094* | A FreeCAD save of a version Napkin doesn't know |
-| H093* | A FreeCAD save that can't be read |
-| H066* | After a crash, the older of two versions was recovered |
-| H776* | Napkin and FreeCAD both changed: one side was lost |
-| H776 | A merge took several Undos, and wrote the file again |
-| H302 | Construction guides weren't saved |
-| H815 | Quitting didn't wait for the project's files; a failed write was tried for ever |
-| H815 | Moving a row or a mirror rewrote part files that hadn't changed |
-| H774 | The reload line counted old FreeCAD changes as new |
-| H042* | A late answer replaced a newer state |
-| H042* | A drawing asked for during a sync was dropped |
-| H689* | A Properties edit came back with the old value |
-| H817 | A tape that moved a board didn't move the fit that ends on it |
-| H817 | The confirmation wave left a board when FreeCAD answered |
-| H817 | A redone mirror didn't draw at once |
-| H801 | A finished turn or guide kept the tool; a held T stayed held |
-| H798 | The part sheets' end and top views were the wrong way round |
-| H793 | The highlight stayed behind after a move |
-| H788 | A pick named the hidden face behind the one clicked |
-| H788* | The same on a corner or an edge |
-| H788* | A joined pull didn't join; a shoulder pull took the tenons |
-| H787* | 1-3/4" was read wrong |
-| H785* | A size change was refused before everything had moved |
-| H784* | A cut made a loop when boards cut each other in a ring |
-| H784* | A trimmed board lost its sizes, ties and links |
-| H777 | The red wave of a refusal ended before those that depend on it |
 | H770 | Move's preview left out the pieces of a row's board |
 | H762 | A copy of a member inside a row |
 | H754 | Curves on a face weren't projected |
@@ -120,7 +116,9 @@ break the line that fixes it by hand.
 
 | Job | Why |
 |---|---|
-| H841, H767 (older trees), H438, H059 | Old files, which Napkin now refuses to open (A77), or the ids they had |
+| H841, H767 (older trees), H438, H059, H066, H173 | Old files or separate-file generation recovery, which Napkin replaced with one file per model (A42, A77) |
+| H108 | Refactor moving close and outside-save prompts out of `main.gd`, not a bug fix |
+| H302 | New feature (journal-only construction guides), not a bug fix |
 | H839 (settings, frames, worker identity), H813, H814, H810, H806 (hover), H802 | Speed: a check that times things is flaky on a busy Mac |
 | H839 (PDF without PySide6) | Words about a missing library |
 | H812, H795, H769, H734, H671, H184, H183 | Tests, logs and tools, not the app |

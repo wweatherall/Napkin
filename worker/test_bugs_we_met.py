@@ -464,6 +464,186 @@ def chamfer_tried_the_right_way_round(folder):
         ("back", False): [], ("back", True): ["c"]}, said)
 
 
+# ---------------- more bugs we've met (H859) ----------------
+@bug("H094", "a FreeCAD save of an older version didn't keep its saved actions")
+def older_freecad_rev_keeps_ops(folder):
+    s = saved(folder, board("a"))
+    old_path = os.path.join(folder, "old.FCStd")
+    shutil.copyfile(s.path, old_path)
+    old_rev = s.rev
+    s.sync(board("a") + [move("m", "a", 20, 0, 0)])
+    s.save()
+    s.rev_ops.clear()
+    kept = s._file_ops(old_path, old_rev)
+    see("the older save's actions are read back from its file", [e["id"] for e in kept] == ["r_a", "n_a"], kept)
+
+
+@bug("H093", "a FreeCAD save that can't be read damaged the open model")
+def unreadable_freecad_save_leaves_model(folder):
+    import zipfile
+    s = saved(folder, board("a"))
+    with zipfile.ZipFile(s.path, "w") as z:
+        z.writestr("Document.xml", "<broken")
+    try:
+        s.reload_outside()
+        raised = False
+    except Exception:
+        raised = True
+    see("reload refuses the unreadable file and keeps board a", raised and boards(s) == ["a"] and box(s, "a")[0] == 0,
+        (raised, boards(s), box(s, "a")))
+
+
+@bug("H776", "Napkin and FreeCAD both changed: one side was lost")
+def both_changed_keeps_both_sides(folder):
+    s = saved(folder, board("a") + board("b", 300))
+    both_change(s, [move("mv" + LONG, "a", 50, 0, 0)], pad("b", 35))
+    kept = s.record_freecad_save(None, analyze=True)
+    see("both changes are in", kept.get("merge_kind") == "auto_merged" and box(s, "a")[0] == 50 and box(s, "b")[5] == 35,
+        (kept.get("merge_kind"), box(s, "a"), box(s, "b")))
+
+
+@bug("H776", "a merge took several Undos, and wrote the file again")
+def merge_groups_into_one_undo(folder):
+    s = saved(folder, board("a") + board("b", 300))
+    both_change(s, [move("mv" + LONG, "a", 50, 0, 0)], pad("b", 35))
+    kept = s.record_freecad_save(None, analyze=True)
+    groups = serve.open_reply(s, 1)["tree"].get("groups", {})
+    fc_groups = {v for v in groups.values() if str(v).startswith("fcmerge-")}
+    see("the merge's actions share one undo group", kept.get("merge_kind") == "auto_merged" and len(fc_groups) == 1,
+        (kept.get("merge_kind"), groups))
+
+
+@bug("H815", "quitting didn't wait for the project's files; a failed write was tried for ever")
+def quit_writes_projects_and_stops_failed_retry(folder):
+    w, window = serve.Worker(), Heard()
+    w.connect(window)
+    path = os.path.join(folder, "Desk", ".napkin", "Desk.FCStd")
+    os.makedirs(os.path.dirname(path))
+    s = w.session_for(path, fresh=True)
+    s.sync(board("a"))
+    s.save()
+    w.project_pending[path] = 0.0
+    serve.on_quit(w, window, dict(cmd="quit", seq=1), 0)
+    parts = os.path.join(folder, "Desk", "parts")
+    wrote_on_quit = os.path.isdir(parts) and len(os.listdir(parts)) == 1
+    w.project_pending[path] = 0.0
+    orig_write = project_files.write_project
+    project_files.write_project = lambda *_a, **_k: (_ for _ in ()).throw(OSError("disk full"))
+    try:
+        w.write_projects(force=True)
+        stopped = path in w.project_failed
+    finally:
+        project_files.write_project = orig_write
+    see("quit writes the project and a failed write is marked failed instead of spinning",
+        wrote_on_quit and stopped, (wrote_on_quit, stopped))
+
+
+@bug("H815", "moving a row or a mirror rewrote part files that hadn't changed")
+def moving_row_skips_unchanged_parts(folder):
+    path = os.path.join(folder, "Desk", ".napkin", "Desk.FCStd")
+    os.makedirs(os.path.dirname(path))
+    s = Session(path, fresh=True)
+    ops = board("a") + [row("a", ["b", "c"], 0, 150, 0)]
+    s.sync(ops)
+    s.save()
+    project_files.write_project(s)
+    s.sync(ops + [move("m", "a", 50, 0, 0)])
+    s.save()
+    note = project_files.write_project(s)
+    see("only the Assembly file is rewritten", note["written"] == ["Desk.FCStd"], note)
+
+
+@bug("H689", "a Properties edit came back stale after rounding")
+def property_edit_tolerates_rounding(folder):
+    from object_properties import _same_shown
+    shown = {"value": "127.0 mm", "expression": ""}
+    see("same number within tolerance is accepted",
+        _same_shown(shown, {"value": "127.000003540039 mm", "expression": ""})
+        and not _same_shown(shown, {"value": "120.65 mm", "expression": ""}))
+
+
+@bug("H817", "a tape that moved a board didn't move the fit that ends on it")
+def tape_move_refits_following_fit(folder):
+    from object_properties import inspect
+    ops = (board("T", 300, 0, 40, 40, 60) + board("S", 500, 0, 200, 40, 18) + board("D", 0, 600, 80, 50, 18)
+           + [dict(id="f1", type="fit", body="S", axis=0, target_body="T",
+                   face=dict(normal=[1, 0, 0], point=[340, 20, 30]), fit_mode=0, reverse=True)])
+    s = Session(None)
+    s.sync(ops)
+    obj = next(o for o in inspect(s.model, "T", applied=s.applied)["objects"]
+               if any(f["path"] == "Constraints.Length" for f in o["fields"]))
+    fld = next(f for f in obj["fields"] if f["path"] == "Constraints.Length")
+    ops.append(dict(id="tt", type="property_edit", body="T", object=obj["name"], property="Constraints.Length",
+                    value="", mode="value", expected=dict(value=fld["value"], expression=fld["expression"]),
+                    tape=dict(a=dict(point=[0, 600, 18], body="D"), b=dict(point=[80, 600, 18], body="D"),
+                              along=[1, 0, 0])))
+    s.sync(ops)
+    s.sync(ops + [dict(id="gD", type="resize_stock", distance=20,
+                       target=dict(face=dict(body="D", normal=[1, 0, 0], point=[80, 625, 9])))])
+    see("the fitted board followed the tape-moved target", not refused(s) and abs(box(s, "S")[0] - 400) < 0.1,
+        (refused(s), box(s, "T"), box(s, "S")))
+
+
+@bug("H798", "a face groove on a part sheet said how far it was from a face, not the bottom edge")
+def part_sheet_face_groove_edge_offset(folder):
+    from drawing_sheets import _format_joint_summary
+    groove = dict(kind="groove", face="front face", x0=0, x1=600, y0=20, y1=28, z0=30, z1=40, width=8, depth=10)
+    said = _format_joint_summary(groove, str, 600, 100, 40)
+    see("it measures from the bottom edge", "20 from bottom edge" in said and "from back face" not in said, said)
+
+
+@bug("H788", "pulling a tenoned shoulder took the tenons with it")
+def shoulder_pull_keeps_tenons(folder):
+    ops = (board("r", 0, 0, 400, 100, 20)
+           + [dict(id="tr", type="rect", plane=dict(on=dict(body="r", normal=[1, 0, 0], point=[400, 50, 10])),
+                   size=[60, 10]),
+              dict(id="tp", type="push_pull", target=dict(rect="tr"), distance=40),
+              dict(id="sp", type="resize_stock", target=dict(face=dict(body="r", normal=[1, 0, 0], point=[400, 10, 10])),
+                   distance=-20)])
+    s = Session(None)
+    s.sync(ops)
+    see("the tenon stays out at 440 while the shoulder moves back", not refused(s) and abs(box(s, "r")[3] - 440) < 0.1,
+        (refused(s), box(s, "r")))
+
+
+@bug("H785", "a size change was refused before everything had moved")
+def length_change_goes_through_later_fillet(folder):
+    ops = (board("a", 0, 0, 200, 50, 20)
+           + [dict(id="f", type="fillet", radius=3, targets=[dict(body="a", a=[200, 0, 20], b=[200, 50, 20])]),
+              dict(id="rs", type="resize_stock", distance=50,
+                   target=dict(face=dict(body="a", normal=[1, 0, 0], point=[200, 25, 10])))])
+    s = Session(None)
+    s.sync(ops)
+    want = 250 * 50 * 20 - 50 * (9 - 3.141592653589793 * 9 / 4)
+    see("the length changed to 250 with its end fillet",
+        not refused(s) and abs(box(s, "a")[3] - 250) < 0.1 and abs(volume(s, "a") - want) < 1.0,
+        (refused(s), box(s, "a"), volume(s, "a"), round(want, 2)))
+
+
+@bug("H784", "a cut made a loop when boards cut each other in a ring")
+def ring_trim_doesnt_loop(folder):
+    ops = (board("a", 0, 0, 100, 40, 20) + board("b", 80, 0, 40, 120, 20) + board("c", 0, 20, 120, 40, 20)
+           + [dict(id="t1", type="solid", kind="trim", targets=["a", "b"], cutters=1, follow=True),
+              dict(id="t2", type="solid", kind="trim", targets=["b", "c"], cutters=1, follow=True),
+              dict(id="t3", type="solid", kind="trim", targets=["c", "a"], cutters=1, follow=True)])
+    s = Session(None)
+    s.sync(ops)
+    before_b = volume(s, "b")
+    s.sync(ops + [move("m", "a", 10, 0, 0)])
+    see("moving a ring-trimmed board updates its neighbor without looping",
+        not refused(s) and box(s, "a")[0] == 10 and volume(s, "b") != before_b,
+        (refused(s), box(s, "a"), before_b, volume(s, "b")))
+
+
+@bug("H784", "a trimmed board lost its sizes, ties and links")
+def trimmed_board_keeps_ties_and_sizes(folder):
+    ops = (board("s", 0, 0, 40, 200, 20) + board("r", 20, 80, 160, 40, 20)
+           + [dict(id="t", type="solid", kind="trim", targets=["s", "r"], cutters=1, follow=True)])
+    s = Session(None)
+    s.sync(ops)
+    see("the trimmed board stays a Body", s.model.body("r").TypeId == "PartDesign::Body" and not refused(s),
+        (refused(s), s.model.body("r").TypeId))
+
 
 def pad_of(s, bid):
     return next(o.Name for o in s.model.body(bid).Group if o.TypeId == "PartDesign::Pad")

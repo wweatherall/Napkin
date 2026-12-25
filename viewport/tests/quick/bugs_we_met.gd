@@ -8,6 +8,8 @@ extends RefCounted
 const Main := preload("res://main.gd")
 const Harness := preload("res://tests/harness.gd")
 const LeftHand := preload("res://left_hand.gd")
+const Units := preload("res://units.gd")
+const Inference := preload("res://inference.gd")
 var harness: Harness
 var m: Main:
 	get: return harness.m
@@ -15,9 +17,14 @@ var m: Main:
 const CHECKS := ["failed_merge_lets_work_go_on", "hide_says_so_while_freecad_works", "hide_says_so_after_freecad_answers",
 	"refused_pull_leaves_a_moved_drawing_in_place", "undone_pull_leaves_one_fill", "pull_of_a_refused_drawing_ends",
 	"stray_key_doesnt_drop_a_waiting_cut", "a_click_finishes_where_it_is", "guide_copies_undo_as_one",
+	"reload_line_counts_only_new_freecad_changes", "late_reply_doesnt_replace_newer_state", "drawing_during_sync_is_not_dropped",
+	"wave_stays_on_board_after_context_apply", "redone_mirror_draws_at_once", "finished_turn_or_guide_releases_holding",
+	"highlight_follows_move_draft", "pick_ignores_hidden_back_face", "pick_exact_corners_no_rounding",
+	"hyphenated_inch_reads_per_style", "refused_action_dependents_flash_red",
 	"a_side_branch_ball_comes_back", "a_side_branchs_later_steps_follow_the_new_board", "a_refused_step_leaves_nothing", "a_steps_menu_opens_at_the_pointer",
 	"a_board_lists_only_its_own_steps", "a_balls_step_is_a_sphere",
-	"a_holes_floor_pulls_as_the_chip_says"]
+	"a_holes_floor_pulls_as_the_chip_says",
+]
 
 
 func run() -> void:
@@ -173,6 +180,167 @@ func guide_copies_undo_as_one() -> void:
 	m.undo()
 	harness._ok("H732: one Undo takes back all five", made == 5 and guides.call() == 0, [made, guides.call()])
 	await harness._wait_confirm()
+
+
+# ---------------- more bugs we've met (H859) ----------------
+func reload_line_counts_only_new_freecad_changes() -> void:
+	"""H774: the reload line counted old FreeCAD changes as new."""
+	await _start(_plank())
+	m.doc.in_freecad = {"old1": true, "old2": true, "old3": true}
+	m.doc.last_reload_in_freecad = 1
+	m.doc.undo_floor = 0
+	m.prompts.on_reloaded({"ok": true, "changed": [harness.id("b1")], "dropped": [], "branched": false})
+	harness._ok("H774: the reload line counts only the 1 new change",
+		"as 1 action" in m.status.label.text, m.status.label.text)
+
+
+func late_reply_doesnt_replace_newer_state() -> void:
+	"""H042: a late worker reply replaced a newer state."""
+	await _start(_plank())
+	var before: int = m.doc.ops.size()
+	m.doc.requests.awaiting["sync"] = 999
+	m.doc.on_sync_reply({"ok": true, "seq": 1, "ops": [], "boards": []})
+	var ignored: bool = m.doc.requests.in_flight and m.doc.ops.size() == before
+	m.doc.requests.awaiting.erase("sync")
+	harness._ok("H042: the late reply is ignored", ignored, [m.doc.ops.size(), before])
+
+
+func drawing_during_sync_is_not_dropped() -> void:
+	"""H042: a drawing asked for during a sync was dropped."""
+	await _start(_plank())
+	m.doc.requests.awaiting["sync"] = 999
+	m.doc.request_drawing()
+	var queued: bool = m.doc.requests.drawing
+	m.doc.requests.drawing = false
+	m.doc.requests.awaiting.erase("sync")
+	harness._ok("H042: the drawing request waits for the next sync", queued, queued)
+
+
+func wave_stays_on_board_after_context_apply() -> void:
+	"""H817: apply_context cleared a running confirmation wave's material override."""
+	await _start(_plank())
+	var bid := harness.id("b1")
+	var mi := m.pres.bodies_root.get_node_or_null(bid) as MeshInstance3D
+	var wave_mat := StandardMaterial3D.new()
+	m.pres.waves.op_waves["__wave_test"] = {"links": [[mi, null, wave_mat, null]], "bodies": [bid]}
+	m.pres.apply_context()
+	var kept: bool = mi != null and mi.material_override == wave_mat
+	m.pres.waves.op_waves.erase("__wave_test")
+	m.pres.apply_context()
+	harness._ok("H817: the running wave stays on the board's faces", kept, kept)
+
+
+func redone_mirror_draws_at_once() -> void:
+	"""H817: a redone mirror didn't draw its draft before FreeCAD answered."""
+	await _start(_plank())
+	var bid := harness.id("b1")
+	await harness._view(Vector3(100, 50, 18), 0, -75, 0.9)
+	await harness._tool("move")
+	var mv = m.tools["move"]
+	mv.state = {"active": true, "mirror_targets": [bid], "starts_mirror_group": true,
+		"mir_hold": Vector3(100, 50, 18), "ref": Vector3(100, 50, 18), "vec": Vector3.ZERO}
+	mv.copy = true
+	m.doc.test_delay_ms = 400
+	mv.commit_mirror(Vector3(0, 0, 0), Vector3(1, 0, 0))
+	var mir_id: String = m.doc.ops.back().id
+	m.undo()
+	m.redo()
+	var has_draft: bool = m.pres.draft_layer.drafts.has(mir_id)
+	m.doc.test_delay_ms = 0
+	await harness._wait_confirm()
+	harness._ok("H817: redoing the mirror shows its draft at once", has_draft, has_draft)
+
+
+func finished_turn_or_guide_releases_holding() -> void:
+	"""H801: a finished guide kept holding() true so left-hand flying stayed locked."""
+	await _start(_plank())
+	await harness._tool("guide")
+	var g = m.tools["guide"]
+	g.state = {}
+	g.last_action = {"ids": [], "count": 2}
+	harness._ok("H801: a finished guide is not holding", not g.holding(), g.holding())
+	g.last_action = {}
+
+
+func highlight_follows_move_draft() -> void:
+	"""H793: the selection highlight stayed behind when a move draft appeared."""
+	await _start(_plank())
+	var bid := harness.id("b1")
+	m.sel.set_selection([bid])
+	var ov: MeshInstance3D = m.pres.selection_view._sel_overlay
+	var before: AABB = ov.mesh.get_aabb() if ov != null and ov.mesh != null else AABB()
+	var tris: PackedVector3Array = m.pres.body_tris.get(bid, PackedVector3Array())
+	var moved := PackedVector3Array()
+	moved.resize(tris.size())
+	for i in tris.size(): moved[i] = tris[i] + Vector3(200, 0, 0)
+	var op: Dictionary = m.doc.add_op("move", {"targets": [bid], "vector": [200, 0, 0]})
+	var piece := {"body_id": bid, "tris": moved, "style": "draft", "line_color": Color.BLACK, "replace": true}
+	m.pres.draft_layer.present_draft(op, [piece], {"origin": Vector3(200, 0, 0), "tris": moved, "is_new": false, "bodies": [bid], "attach": "drafts"})
+	ov = m.pres.selection_view._sel_overlay
+	var after: AABB = ov.mesh.get_aabb() if ov != null and ov.mesh != null else AABB()
+	harness._ok("H793: the highlight moved with the draft", after.position.x > before.position.x + 0.1, [before.position.x, after.position.x])
+	await harness._wait_confirm()
+
+
+func pick_ignores_hidden_back_face() -> void:
+	"""H788: _is_back detects a ray hitting a face from inside the board."""
+	var body := StaticBody3D.new()
+	# Triangle winding seen from outside: counter-clockwise; from inside: clockwise
+	var faces := PackedVector3Array([Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(0, 1, 0)])
+	body.set_meta("faces", faces)
+	var hit := {"collider": body, "face_index": 0}
+	var from_inside := Inference._is_back(hit, Vector3(0, 0, -1))
+	var from_outside := Inference._is_back(hit, Vector3(0, 0, 1))
+	body.free()
+	harness._ok("H788: _is_back separates inside from outside hits", from_inside and not from_outside, [from_inside, from_outside])
+
+
+func pick_exact_corners_no_rounding() -> void:
+	"""H788: add_collision keeps exact triangle corners instead of rounding them to 0.1 mm."""
+	var mi := MeshInstance3D.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var exact := Vector3(0.000123, 0.0, 0.0)
+	st.add_vertex(exact)
+	st.add_vertex(Vector3(0.05, 0.0, 0.0))
+	st.add_vertex(Vector3(0.0, 0.05, 0.0))
+	mi.mesh = st.commit()
+	m.pres.add_collision(mi, "board_id", "test")
+	var found := PackedVector3Array()
+	for c in mi.get_children():
+		if c is StaticBody3D:
+			found = c.get_meta("faces", PackedVector3Array())
+	mi.free()
+	harness._ok("H788: collision corners are exact", not found.is_empty() and absf(found[0].x - exact.x) < 1e-6, found)
+
+
+func hyphenated_inch_reads_per_style() -> void:
+	"""H787: 1-3/4\" reads as 1.75 in when joining and 0.25 in when subtracting."""
+	var old_rule := Units.hyphen_rule
+	var old_model := Units.model_hyphens
+	Units.hyphen_rule = "join"
+	var joined: Dictionary = Units.evaluate_length("1-3/4\"", "in")
+	Units.hyphen_rule = "subtract"
+	var subbed: Dictionary = Units.evaluate_length("1-3/4\"", "in")
+	Units.hyphen_rule = old_rule
+	Units.model_hyphens = old_model
+	harness._ok("H787: 1-3/4\" follows the hyphen style",
+		is_equal_approx(float(joined.get("mm", 0.0)), 44.45) and is_equal_approx(float(subbed.get("mm", 0.0)), 6.35),
+		[joined, subbed])
+
+
+func refused_action_dependents_flash_red() -> void:
+	"""H777: flush_rejections keeps waiting while a dependent of a refused action is still deferred."""
+	await _start(_plank())
+	m.doc._rejected["r_root"] = {"deps": ["r_dep"]}
+	m.doc._rejection_results["r_root"] = {"id": "r_root", "message": "nope"}
+	m.doc.defer_rejection("r_dep")
+	m.doc.flush_rejections()
+	var kept: bool = m.doc._rejected.has("r_root")
+	m.doc._rejected.erase("r_root")
+	m.doc._rejection_results.erase("r_root")
+	m.doc._deferred_rejections.erase("r_dep")
+	harness._ok("H777: the root refusal waits for its deferred dependent", kept, kept)
 
 
 func _ball(x: float) -> Dictionary:
