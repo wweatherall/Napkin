@@ -112,6 +112,7 @@ func _apply_preferences(values: Dictionary) -> void:
 	if typeof(values.get("view")) == TYPE_DICTIONARY:
 		Tool.closed_curves_smooth = values["view"].get("closed_curves", "smooth") == "smooth"
 		Tool.sphere_on_surface = bool(values["view"].get("sphere_on_surface", true))
+		Tool.scale_features = bool(values["view"].get("scale_features", false))
 		Inference.cylinder_even = values["view"].get("cylinder_grid", "even") == "even"
 		RenderingServer.global_shader_parameter_set("carved", 1.0 if values["view"].get("shading", "carved") == "carved" else 0.0)
 		Palette.axes_quiet = values["view"].get("axes", "quiet") == "quiet"      # drawn by apply_palette, with the colours below
@@ -168,6 +169,8 @@ func _preferences_status(res: Dictionary, at_start: bool) -> String:
 			parts.append("closed curves: %s" % ("smooth" if Tool.closed_curves_smooth else "corner at the start"))
 		elif k == "view.cylinder_grid":
 			parts.append("grid round a cylinder: %s" % ("even steps" if Inference.cylinder_even else "normal units"))
+		elif k == "view.scale_features":
+			parts.append("Scale %s holes and roundings" % ("scales" if Tool.scale_features else "keeps"))
 		elif k == "view.sphere_on_surface":
 			parts.append("sphere sits %s" % ("on the surface" if Tool.sphere_on_surface else "centred on the click"))
 		elif k.begins_with("colours."):

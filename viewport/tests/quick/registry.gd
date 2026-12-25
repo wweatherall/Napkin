@@ -11,12 +11,12 @@ var m: Main:
 func run() -> void:
 	await harness._fresh("registry")
 	var picked := {}
-	for key in ["Space", "R", "C", "L", "A", "P", "F", "T", "M", "Q"]:
+	for key in ["Space", "R", "C", "L", "A", "P", "F", "T", "M", "Q", "S"]:
 		m.set_tool("paint")
 		await harness._key(OS.find_keycode_from_string(key))
 		picked[key] = m.tool
 	harness._ok("each tool key picks its tool", picked == {"Space": "select", "R": "rect", "C": "circle", "L": "line",
-		"A": "arc", "P": "push", "F": "fillet", "T": "guide", "M": "move", "Q": "rotate"}, picked)
+		"A": "arc", "P": "push", "F": "fillet", "T": "guide", "M": "move", "Q": "rotate", "S": "scale"}, picked)
 	m.ui.tool_buttons["move"].pressed.emit()
 	var by_button := m.tool
 	var menus = m.menus

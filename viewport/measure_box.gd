@@ -414,8 +414,11 @@ func _keep_last(shown: String) -> void:
 	_last_seq = _doc_seq()
 
 
+static var _factor := RegEx.create_from_string("^(([0-9]*\\.?[0-9]+)(x|%)|[x*]([0-9]*\\.?[0-9]+))$")   # Scale's factor form: 2x, x2, *2, 50%
+
+
 ## What the text is, read by the forms the tool takes now (tool.gd `takes`), the first that fits: {"as": "degrees",
-## "sides" or "count" (handed to the tool as typed), "lengths" (with "texts" to work out, "pair", "vector", and the
+## "sides", "count" or "factor" (handed to the tool as typed), "lengths" (with "texts" to work out, "pair", "vector", and the
 ## "suffix" handed on after them) or "" (nothing here takes it).
 static func read(txt: String, forms: Array) -> Dictionary:
 	var by_kind := {}
@@ -424,6 +427,8 @@ static func read(txt: String, forms: Array) -> Dictionary:
 	if by_kind.has("sides") and ((txt.to_lower().ends_with("s") and txt.left(-1).strip_edges().is_valid_int())
 			or (by_kind.sides.get("bare", false) and txt.is_valid_int())):
 		return {"as": "sides"}
+	if by_kind.has("factor") and _factor.search(txt.strip_edges().to_lower().replace(" ", "")) != null:
+		return {"as": "factor"}                                          # Scale's 2x, x2, 50%
 	if (by_kind.has("count") and not Units.parse_array_count(txt).is_empty()) \
 			or (by_kind.has("share") and not Units.parse_share(txt).is_empty()):
 		return {"as": "count"}
@@ -464,7 +469,7 @@ func apply() -> void:
 				"state": active.state.duplicate(true), "text": vcb}
 			return
 		vcb = ""
-		if how in ["degrees", "sides", "count"]:
+		if how in ["degrees", "sides", "count", "factor"]:
 			length_pending = {}
 			var seq_before := _doc_seq()
 			_submit_typed(active, txt)

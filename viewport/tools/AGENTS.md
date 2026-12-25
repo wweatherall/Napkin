@@ -222,3 +222,12 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   right after a turn changes its angle (`_amend_last_turn`). One `rotate` op (worker/rotate.py). Its prediction carries
   the turned board pieces and, for selected drawings, a `drawing_transform` for `../profiles.gd`.
   The ring is drawn with `ctx.view.see_through`.
+- `scale_tool.gd` (S, T606, H846), SketchUp's Scale: handles on the box of the selection (else what a click on a board stands
+  for; a click off the handles picks it): one board's own box (its stock frame), several boards' shared one if they turn alike,
+  else red, green and blue. A corner scales evenly, thickness too; a side stretches along that one axis; the opposite one stays
+  put. Press and drag, or click and click; the tip shows the factor and the new sizes, and says when linked copies scale too.
+  Typed (`takes`: factor, then length): `2x`, `x2`, `50%`, or the finished size (along the side, or the longest side from a
+  corner); a value typed right after redoes it (`retype_op`). The draft (`scaled_points`) keeps each vertex's distance from the
+  nearer end of its board, as worker/scale.py does (P21, `tests/quick/scale_tool.gd`); the preference `view.scale_features`
+  ("Scale holes and roundings as well", off) scales everything and goes in the op as `features`. One `scale` op. The box and
+  handles are drawn with `ctx.view.see_through`.

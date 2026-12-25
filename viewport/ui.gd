@@ -1106,6 +1106,7 @@ func update_tool_tips() -> void:
 func bind_level_trail(trail: Control) -> void:
 	_level_trail = trail
 	_level_trail.item_rect_changed.connect(_place_toolbar_hint)
+	_bar.item_rect_changed.connect(_place_level_trail)
 	_place_level_trail()
 
 
@@ -1113,6 +1114,8 @@ func _place_level_trail() -> void:
 	if _level_trail == null: return
 	var open_left := model_history_panel.visible and not model_history_panel.dock_right
 	_level_trail.position.x = 12 + (model_history_panel.width() if open_left else 0.0)
+	# under the bar, also when a narrow window wraps it onto two rows (H846: it lay over the second row's Solid button)
+	_level_trail.position.y = maxf(_level_trail.TOP, _bar.get_global_rect().end.y + 8.0)
 
 
 func trim_area() -> Rect2:

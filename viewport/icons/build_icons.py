@@ -78,6 +78,11 @@ def icons(p):
     out["rotate"] = (f'<path d="M18.5 8.25A7.5 7.5 0 0 0 4.95 9.43M7.2 8.13L4.95 9.43L4.06 6.99" fill="none" {st}/>'
                      f'<path d="M5.5 15.75A7.5 7.5 0 0 0 19.05 14.57M16.8 15.87L19.05 14.57L19.94 17.01" fill="none" {st}/>'
                      f'<circle cx="12" cy="12" r="1.8" fill="{WOOD2}" stroke="{i}" stroke-width="1.2"/>')
+    # Scale (H846, T606): a small board in the corner of the bigger one it becomes, the arrow from corner to corner.
+    out["scale"] = (f'<rect x="3.5" y="3.5" width="17" height="17" rx="1" fill="none" stroke="{i2}" stroke-width="1.3" stroke-dasharray="2.4 2"/>'
+                    f'<rect x="3.5" y="11.5" width="9" height="9" rx="1" fill="{WOOD1}" {st}/>'
+                    f'<path d="M10 14L18.5 5.5M13.5 5.5H18.5V10.5" fill="none" {st}/>'
+                    + dot(20.5, 3.5, 2.2, WOOD1))
     out["arrow_down"] = f'<path d="M6 9.5L12 15.5L18 9.5" fill="none" {st}/>'
     # T290: variant icons. Each shows how it is made: Rotated Rectangle's tilted edge, Centre Arc's radius, Copy's
     # dashed second piece, Mirror's plane, Separate piece's lifted-off block.

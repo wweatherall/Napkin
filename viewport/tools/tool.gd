@@ -201,7 +201,7 @@ func typed(_txt: String) -> void:
 
 ## What typed text means now (I14, I65, G06), the forms the measurements box reads it by (measure_box.gd `read`), the
 ## first that fits winning: {"kind": "degrees"} (an angle, handed over as typed), {"kind": "sides", "bare"} (8s; with
-## bare, 8 too), {"kind": "count"} (3x, /3), {"kind": "share"} (/2), {"kind": "length", "pair", "r", "angle",
+## bare, 8 too), {"kind": "count"} (3x, /3), {"kind": "factor"} (2x, x2, 50%: handed over as typed), {"kind": "share"} (/2), {"kind": "length", "pair", "r", "angle",
 ## "vector"} (a length in mm; pair "must" or "may" be two, "r" a radius after it, "angle" 6,30° after a distance,
 ## "vector" three). Asked afresh each time: what a plain number means changes with the moment. [] = none.
 func takes() -> Array:
@@ -233,6 +233,7 @@ static var hold_ms := HOLD_MS
 static var arc_tangent_pt := ARC_TANGENT_PT
 static var closed_curves_smooth := true   # view.closed_curves (H807): a Curve closed on its start is one periodic spline
 static var sphere_on_surface := true      # view.sphere_on_surface (H845): Sphere sits on the surface instead of centred on it
+static var scale_features := false        # view.scale_features (H846): Scale scales holes and roundings with the board
 static var drag_px: float:
 	get: return Inference.px(drag_pt)
 static var arc_tangent_px: float:

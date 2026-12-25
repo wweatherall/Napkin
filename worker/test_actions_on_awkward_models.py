@@ -207,6 +207,10 @@ class Site:
         return self.sess.model.body(self.bid).Name
 
 
+def _r9(v):
+    return [round(v.x, 9), round(v.y, 9), round(v.z, 9)]
+
+
 def rect_on(rid, site, size=(10, 10), s=0.5, t=None):
     return dict(id=rid, type="rect", plane=site.plane_on(s, t), size=list(size))
 
@@ -307,6 +311,9 @@ RECIPES = [
                                                              copy=True, count=2, detach=True, new_ids=["x_c1", "x_c2"],
                                                              groups={"nogroup": ["x_g1"]})]),
     ("rotate", "rotate", lambda s: [dict(id="x", type="rotate", targets=[s.bid], centre=s.at(0, 0), axis=Z, angle=15)]),
+    ("scale", "stretch along its length", lambda s: [dict(id="x", type="scale", targets=[s.bid], anchor=s.at(0, 0),
+                                                           factors=[1.5, 1, 1], axes=[_r9(s.u), _r9(s.v), _r9(s.n)])]),
+    ("scale", "scale evenly", lambda s: [dict(id="x", type="scale", targets=[s.bid], anchor=s.at(0, 0), factors=[1.2] * 3)]),
     ("mirror", "mirror", lambda s: [dict(id="x", type="mirror", targets=[s.bid], new_ids=["x_m"], group="x_g",
                                          plane=dict(point=s.beside(10), normal=[round(c, 9) for c in s.u]))]),
     ("delete", "delete", lambda s: [dict(id="x", type="delete", targets=[s.bid])]),

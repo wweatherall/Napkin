@@ -178,6 +178,10 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
             aid = _next_tag("turned_asm")
             m.apply({"id": _next_tag("as"), "type": "make_assembly", "targets": [bid], "new_id": aid})
             op.update(groups={aid: [_next_tag("turned_copy_asm")]}, new_ids=[_next_tag("turned_copy")])
+    elif op_type == "scale":              # H846: a board twice as long from its corner (optional: its own axes, evenly)
+        op.update(targets=[_make_board(m, "scaled")], anchor=[0.0, 0.0, 0.0], factors=[2.0, 1.0, 1.0])
+        if include_optional:
+            op.update(axes=[[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], factors=[1.5, 1.5, 1.5], features=True)
     elif op_type == "mirror":
         op["targets"] = [_make_board(m, "mirrored")]
         if include_optional:

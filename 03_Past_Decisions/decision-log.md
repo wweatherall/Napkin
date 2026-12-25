@@ -45,7 +45,7 @@ One subject per decision; the Decisions column is generated.
 | Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100, I101, I102, I103, I107, I115, I116, I121, I124, I133, I135, I136, I138, I139, I140, I141, I142 |
 | Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19, I104, I109, I112, I152 |
 | Measurements | Typed values, units and the measurements box. | I35, I48, I57, I59, I62, I67, I70, I108, I143 |
-| View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, I113, I114, I148, I149, I151, I154, U05, W10, W11, W12, W14, W16, W17 |
+| View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, I113, I114, I148, I149, I151, I154, I156, U05, W10, W11, W12, W14, W16, W17 |
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09, W15 |
 | Materials | Wood cards, grain and painting. | A05, I91, M01, M02, M03, M04 |
 | Output | Drawings, cut lists and renders. | A07, D01, D02, D03, D04, D05, D06, I106, P06 |
@@ -323,6 +323,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I149 | Tie chains show only for the board you are on: selected or under the pointer, on either... | Active |
 | I151 | Left-hand keys mode: keys are physical places, not letters, with two labelled exceptions | Active |
 | I154 | Light on highlights: under the pointer a board is faint blue (16%), selected it is the ... | Active |
+| I156 | The toolbar keeps every tool's button; a window too narrow for one row wraps the traili... | Active |
 | U05 | The toolbar shows icons, not words, for density; each tooltip gives the tool's name and... | Active |
 | W10 | Lighting toned down (filmic tone mapping, lower sun and ambient). | Active |
 | W11 | Highlights and drafts that lie on a face are drawn with a small depth bias in their sha... | Active |
@@ -547,7 +548,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T601 | What the cloud review of saving, undo and links found (25 Dec): FreeCAD's changes merge... | Open |
 | T602 | The merge test worth its minutes: the smallest set of tests that catches 80 to 90% of t... | Parked |
 | T605 | Sphere: its own button beside Circle, built as a spun half circle so Revolve can follow... | On the board (H849) |
-| T606 | Scale: make things bigger or smaller, evenly or along one axis; holes and roundings kee... | On the board (H846, H852, H853) |
+| T606 | Scale: make things bigger or smaller, evenly or along one axis; holes and roundings kee... | On the board (H852, H853) |
 | T607 | Revolve: pick a drawing, put a dotted centre line across it and spin one side, joining ... | On the board (H847, H850, H851) |
 | T608 | The merge test in 30 seconds: one small check for every bug we've met (William, 25 Dec) | On the board (H854) |
 | T609 | Round things: an outline for balls and dowels, quicker meshes for big ones, two refusal... | On the board (H855) |
@@ -641,6 +642,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | view.cylinder_grid | `"even"` | The grid round a whole cylinder: even steps, as many half way round as its diameter has on the ground grid, or the normal step measured on the wood. | viewport/preferences.gd | H805 | Preferences |
 | view.frame_rate | `false` | Frames a second and the slowest frame of the last second, in the status bar; "idle" when nothing is being drawn. | viewport/preferences.gd | H803 | Preferences |
 | view.highlights | `"animated"` | Animated: the light of a hover spreads from the pointer, a selection deepens from the click, and a pull's amber rises with it. Instant: the same colours at once, as also when the Mac's Reduce motion is on. | viewport/preferences.gd | T578 | Preferences |
+| view.scale_features | `false` | Scale holes and roundings as well: off, a hole, a cut, a fillet and what sticks out (a tenon) keep their size and their distance from the nearer end; on, everything scales with the board. | viewport/preferences.gd | H846 | Preferences |
 | view.shading | `"carved"` | Carved: bevels, chamfers and mouldings are toned by which way they slope, so they read without their lines. Plain: every face nearly the same white. | viewport/preferences.gd | T577 | Preferences |
 | view.sphere_on_surface | `true` | Sphere sits on the surface (the click is the bottom, lifted by its radius); off, the click is its centre so it sits half below. | viewport/preferences.gd | H845 | Preferences |
 | WATCH_S | `0.25` | How often the worker looks at each open model's file for a FreeCAD save (one stat per model); a change must hold still for one look. | worker/serve.py | A36 | `SERVE_WATCH_S` environment variable |
