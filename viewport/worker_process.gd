@@ -323,16 +323,15 @@ func shutdown_worker() -> void:
 			m.client.send({"cmd": "bye"})
 			var t0 := Time.get_ticks_msec()
 			while m.client.connected and Time.get_ticks_msec() - t0 < 4000:
-				m.client.peer.poll()
-				if m.client.read_replies(false, "bye"): break
-				if m.client.peer.get_status() != StreamPeerTCP.STATUS_CONNECTED: break
+				var up: bool = m.client.poll_link()
+				if m.client.read_replies(false, "bye") or not up: break
 				OS.delay_msec(20)
 		return
 	if worker_pid <= 0 or not OS.is_process_running(worker_pid): return
 	m.client.send({"cmd": "quit"})            # it saves anything pending, then stops
 	var t0 := Time.get_ticks_msec()
 	while OS.is_process_running(worker_pid) and Time.get_ticks_msec() - t0 < 4000:
-		m.client.peer.poll()
+		m.client.poll_link()
 		m.client.read_replies(false)
 		OS.delay_msec(50)
 	m.client.read_replies(false)

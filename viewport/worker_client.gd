@@ -1,21 +1,21 @@
 extends Node
-## Newline-delimited JSON client for the FreeCAD worker (worker/replay.py).
+## Newline-delimited JSON client for the FreeCAD worker (worker/replay.py). `link` carries the lines (links/link.gd).
 ## Reconnects on its own; queues lines until connected. Tells the app when the link goes down and comes back,
 ## so a request lost with a stopped worker can be sent again.
 ##
-## Entry points: send, _process, read_replies, dispatch_reply (to the handler for its cmd; requests.gd says which counts).
+## Entry points: send, poll_link, _process, read_replies, dispatch_reply (to the handler for its cmd; requests.gd says which counts).
 
 const MessageCheck := preload("res://message_check.gd")
 const Units := preload("res://units.gd")
+const Link := preload("res://links/link.gd")
+const TcpLink := preload("res://links/tcp_link.gd")
 
 signal unhandled_error(reason: String)
 signal link_up(first: bool)       # connected; first = the first time since start
 signal link_down
 
-var host := "127.0.0.1"
 var port := 7878
-var peer := StreamPeerTCP.new()
-var buf := PackedByteArray()
+var link: Link = load("res://links/js_link.gd").new() if OS.has_feature("web") else TcpLink.new()
 var pending: Array[String] = []
 var message_check: MessageCheck
 var reply_handlers: Dictionary = {}
@@ -26,59 +26,55 @@ var _ever := false
 
 func start(p_port: int) -> void:
 	port = p_port
-	peer.connect_to_host(host, port)
+	link.open(port)
+
+
+func poll_link() -> bool:
+	"""Let the link work; whether it is up."""
+	return link.poll() == Link.UP
 
 
 func send(obj: Dictionary) -> void:
 	if message_check != null and not message_check.request(obj): return
 	var line := JSON.stringify(obj, "", false, true) + "\n"
-	if connected and peer.put_data(line.to_utf8_buffer()) == OK:
+	if connected and link.put(line):
 		return
 	pending.append(line)
 
 
 func _process(delta: float) -> void:
-	peer.poll()
-	var st := peer.get_status()
-	if st == StreamPeerTCP.STATUS_CONNECTED:
+	var state := link.poll()
+	if state == Link.UP:
 		if not connected:
 			connected = true
 			for l in pending:
-				peer.put_data(l.to_utf8_buffer())
+				link.put(l)
 			pending.clear()
 			link_up.emit(not _ever)
 			_ever = true
 		read_replies()
-	elif st == StreamPeerTCP.STATUS_ERROR or st == StreamPeerTCP.STATUS_NONE:
+	elif state == Link.DOWN:
 		if connected:
 			connected = false
-			buf.clear()
+			link.clear()
 			link_down.emit()
 		_retry -= delta
 		if _retry <= 0.0:
 			_retry = 0.5
-			peer = StreamPeerTCP.new()
-			peer.connect_to_host(host, port)
+			link.open(port)
 
 
 func read_replies(dispatch := true, wait_for := "") -> bool:
 	"""Read what arrived and route each whole line (dispatch_reply); true if a `wait_for` reply was among them."""
-	var count := peer.get_available_bytes()
-	if count > 0:
-		var data := peer.get_partial_data(count)
-		if data[0] == OK:
-			buf.append_array(data[1])
+	link.receive()
 	var found := false
-	var i := buf.find(10)  # '\n'
-	while i >= 0:
-		var parsed = JSON.parse_string(buf.slice(0, i).get_string_from_utf8())
-		buf = buf.slice(i + 1)
+	while link.has_line():
+		var parsed = JSON.parse_string(link.next_line())
 		if message_check != null and not message_check.reply(parsed):
 			return found
 		if parsed is Dictionary:
 			if dispatch: dispatch_reply(parsed)
 			if wait_for != "" and parsed.get("cmd") == wait_for: found = true
-		i = buf.find(10)
 	return found
 
 
