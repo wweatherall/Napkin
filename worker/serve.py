@@ -566,9 +566,12 @@ def on_reload(w, conn, req, t0):            # take FreeCAD's save as the model (
             raise ValueError("The worker restarted before it could record the two open versions")
         s = w.session_for(path, outside_reload=True)
         recorded = w.freecad_saves.get(path, {}).get("recorded")
-        if recorded and s.outside_sig() is None and (recorded.get("plans_merged") or "merge_kind" in recorded):
-            info = dict(recorded)
-            info["boards"], _ = s.export(outdir, write_boards=write_boards)
+        if recorded and s.outside_sig() is None:      # save_pending recorded it already: the file is Napkin's own now
+            if recorded["plans_merged"]:
+                info = dict(recorded)
+                info["boards"], _ = s.export(outdir, write_boards=write_boards)
+            else:
+                info = s.compare_freecad_branch(recorded["branch_id"], outdir, write_boards)
         else:
             info = s.record_freecad_save(outdir, write_boards, analyze=True)
     else:

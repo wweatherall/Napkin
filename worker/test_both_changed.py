@@ -475,6 +475,29 @@ def main():
               and "doesn't know which version" in r8.get("clash_reason", "") and _has_fc_branch(r8),
               (r8.get("merge_kind"), r8.get("clash_reason")))
         w.close()
+
+        # H838: with a Plans page, a save asked for before the reload records FreeCAD's file; the reload then still
+        # compares the two sides, instead of failing on finding Napkin's own file there.
+        w = Window(worker.port)
+        m9 = fresh_model(tmp, "plans_flushed")
+        o9 = m9 + "-out"
+        w.ask({"cmd": "open", "model": m9, "fresh": True}, "open")
+        sync(w, m9, base, outdir=o9)
+        w.ask({"cmd": "export_plans", "model": m9, "outdir": o9}, "export_plans")
+        fc9 = m9 + ".fc9.FCStd"
+        shutil.copy2(m9, fc9)
+        _fc_run(fc9, pad_py("b2", 35.0))
+        os.replace(fc9, m9)
+        _wait_outside(w, m9)
+        sync(w, m9, base + [mv("b1", [50, 0, 0])], outdir=o9)
+        f9 = w.ask({"cmd": "flush", "model": m9}, "flush")
+        r9 = w.ask({"cmd": "reload", "model": m9, "outdir": o9, "branch": True}, "reload")
+        kept9 = [b for b in r9.get("tree", {}).get("branches", []) if b["op"].get("type") == "freecad_save"]
+        check("plans_flushed: FreeCAD's save recorded by a flush is compared by the reload, and both versions are kept",
+              f9["ok"] and r9["ok"] and r9.get("merge_kind") and r9.get("branch_id") == kept9[0]["id"] and len(kept9) == 1
+              and (_board_box(r9, "b1") or [0])[0] == 50.0 and "mv1" in [o["id"] for o in r9["ops"]],
+              (f9, r9.get("error"), r9.get("merge_kind"), r9.get("clash_reason"), kept9))
+        w.close()
     finally:
         worker.stop()
         shutil.rmtree(tmp, ignore_errors=True)

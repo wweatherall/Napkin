@@ -1295,23 +1295,28 @@ class Session:
         self.dirty = True
         self.save(outdir, expected_sig=(stat.st_mtime_ns, stat.st_size))
         if analyze and not drawings_only:
-            analysis = self._analyze_freecad_save(data)
-            if analysis["kind"] == "clean_merge":
-                info = self._apply_merged_ops(digest, analysis, outdir, write_boards=write_boards)
-                info.update(branch_id=key, merge_kind="auto_merged", clashes=[])
-                return info
-            boards = self.export(outdir, write_boards=write_boards)[0] if outdir else []
-            if analysis["kind"] == "clash":
-                return {"changed": [], "removed": [], "dropped": self.dropped, "boards": boards,
-                        "branched": True, "branch_id": key, "merge_kind": "clash",
-                        "clashes": analysis["clashes"], "tie_notes": analysis.get("tie_notes", [])}
-            if analysis["kind"] == "cannot_merge":
-                return {"changed": [], "removed": [], "dropped": self.dropped, "boards": boards,
-                        "branched": True, "branch_id": key, "merge_kind": "cannot_merge", "clashes": [],
-                        "clash_reason": analysis.get("reason", "FreeCAD saved a change Napkin can't merge.")}
+            return self.compare_freecad_branch(key, outdir, write_boards)
         boards = self.export(outdir, write_boards=write_boards)[0] if outdir else []
         return {"changed": [], "removed": [], "dropped": self.dropped, "boards": boards,
                 "branched": True, "plans_merged": drawings_only, "branch_id": key}
+
+    def compare_freecad_branch(self, branch_id, outdir, write_boards=False):
+        """Compare a recorded FreeCAD save with the live model from the version FreeCAD opened (A74): merge edits that
+        don't clash as one undo step, or report the clashes, or why it can't be merged."""
+        digest = branch_id.removeprefix("freecad-")
+        analysis = self._analyze_freecad_save(self._freecad_save_bytes(digest))
+        if analysis["kind"] == "clean_merge":
+            info = self._apply_merged_ops(digest, analysis, outdir, write_boards=write_boards)
+            info.update(branch_id=branch_id, merge_kind="auto_merged", clashes=[])
+            return info
+        boards = self.export(outdir, write_boards=write_boards)[0] if outdir else []
+        if analysis["kind"] == "clash":
+            return {"changed": [], "removed": [], "dropped": self.dropped, "boards": boards,
+                    "branched": True, "branch_id": branch_id, "merge_kind": "clash",
+                    "clashes": analysis["clashes"], "tie_notes": analysis.get("tie_notes", [])}
+        return {"changed": [], "removed": [], "dropped": self.dropped, "boards": boards,
+                "branched": True, "branch_id": branch_id, "merge_kind": "cannot_merge", "clashes": [],
+                "clash_reason": analysis.get("reason", "FreeCAD saved a change Napkin can't merge.")}
 
     @staticmethod
     def _drawing_line(ops):

@@ -548,7 +548,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T596 | Set up William's cloud reviews (/code-review ultra) once the simplification jobs are me... | Open |
 | T599 | What the cloud review of the shapes code found (24 Dec): a Cut made in FreeCAD stops mo... | On the board (H834, H835) |
 | T600 | Tests where features meet: every action on every awkward model, with rules that always ... | On the board (H836) |
-| T601 | What the cloud review of saving, undo and links found (25 Dec): FreeCAD's changes merge... | On the board (H838, H839) |
+| T601 | What the cloud review of saving, undo and links found (25 Dec): FreeCAD's changes merge... | On the board (H839) |
 | T602 | The merge test worth its minutes: the smallest set of tests that catches 80 to 90% of t... | On the board (H840) |
 
 ## Tunables

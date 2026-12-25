@@ -1466,6 +1466,47 @@ func _init() -> void:
 	check("H776: once the in-flight sync lands, merge_outside sends reload with merge_branch",
 		rl_merge.get("merge_branch", "") == "freecad-abc" and d._pending_merge_branch == "")
 
+	# H838: a Merge that fails, with no FreeCAD save waiting, says so on the bar and actions go on being sent
+	d.ops.append(op("r3")); d.sync()
+	d.on_reload_reply(error_reply(rl_merge, "OpError: boom"))
+	check("H838: a failed Merge says so on the bar, naming FreeCAD's version still in the history",
+		conflicts.size() == 2 and conflicts[-1]["merge_kind"] == "cannot_merge" and "boom" in conflicts[-1]["clash_reason"]
+		and conflicts[-1]["branch_id"] == "freecad-abc")
+	check("H838: a failed Merge leaves nothing held: every action is sent, undo works",
+		d.outside.is_empty() and not d.history_blocked() and c.last()["cmd"] == "sync"
+		and c.last()["oplog"]["ops"].map(func(o): return o["id"]) == ["r1", "r2", "r3"])
+	d.on_sync_reply(reply(d, ["r1", "r2", "r3"], d.seq))
+	d.merge_outside("freecad-abc")
+	c.drain()
+	d.on_link_up()
+	check("H838: a worker lost during a Merge is a failed Merge",
+		conflicts.size() == 3 and not d.history_blocked() and c.last().get("cmd", "") == "sync")
+	d.on_sync_reply(reply(d, ["r1", "r2", "r3"], d.seq))
+	# A FreeCAD save that arrives during the Merge is really waiting: it is taken next, before any sync
+	d.merge_outside("freecad-abc")
+	d.on_outside_save(outside_save(d))
+	d.on_reload_reply(error_reply(c.last_of("reload"), "OpError: boom"))
+	d.on_sync_reply(reply(d, ["r1", "r2", "r3"], d.seq))
+	check("H838: a FreeCAD save that arrived during a failed Merge is read next, once the worker has the window's actions back",
+		c.last()["cmd"] == "reload" and not c.last().has("merge_branch") and not d.outside.is_empty())
+	# ... if the worker is lost instead, the save that came is held: a sync would build on FreeCAD's file (A36)
+	d.on_reload_reply(reload_reply(c.last_of("reload"), [op("r1"), op("r2"), op("r3")]))
+	d.merge_outside("freecad-abc")
+	d.on_outside_save(outside_save(d))
+	c.drain()
+	d.on_link_up()
+	check("H838: a FreeCAD save that arrived during a Merge the worker was lost in is held",
+		d.outside.get("hold_sync", false) and c.drain().all(func(x): return x["cmd"] != "sync"))
+	d.send_reload()
+	# ... and one already held (its reload failed, the question is up) stays held when a Merge fails too
+	d.on_reload_reply(error_reply(c.last_of("reload"), "Invalid project file"))
+	d.merge_outside("freecad-abc")
+	d.on_reload_reply(error_reply(c.last_of("reload"), "OpError: boom"))
+	c.drain()
+	d.ops.append(op("r4")); d.sync()
+	check("H838: a FreeCAD save still in question stays held when a Merge fails",
+		d.outside.get("hold_sync", false) and c.drain().all(func(x): return x["cmd"] != "sync"))
+
 	var SavePrompts := preload("res://save_prompts.gd")
 	var UnitsMod := preload("res://units.gd")
 	var WorkerData := preload("res://tests/worker_data.gd")

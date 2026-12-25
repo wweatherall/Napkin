@@ -467,7 +467,7 @@ def _known_spreads(root: Path, fn_map: dict[str, ast.AST], mod_fns: dict[str, tu
     if sess_py.is_file():
         stree = ast.parse(sess_py.read_text(encoding="utf-8"), filename=str(sess_py))
         sfns, _ = _collect_py_symbols(stree)
-        for name in ("Session.reload_outside", "Session.record_freecad_save"):
+        for name in ("Session.reload_outside", "Session.record_freecad_save", "Session.compare_freecad_branch"):
             if name in sfns:
                 keys, _ = _extract_fn_return_keys(sfns[name], sfns, {}, set())
                 spreads.setdefault("info", set()).update(k.rstrip("?") for k in keys)

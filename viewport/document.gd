@@ -105,6 +105,7 @@ var test_delay_ms := 0              # test hook (P02): ask the worker to sit on 
 var outside := {}                   # {"rev", "unsaved", optional "hold_sync"}: a save awaiting resolution
 var _next_outside := {}            # newer notice received while a choice is in flight
 var _ops_at_reload := -1             # ops past this were drawn after the reload left
+var _merging_branch := ""            # the branch a Merge that is out is taking in: no FreeCAD save waits on it (H838)
 var _pending_merge_branch := ""      # deferred Merge click waiting for an in-flight sync to finish (H776)
 var in_freecad := {}               # op id -> true: the ops read back from a FreeCAD save; the history says "in FreeCAD" (H639)
 var last_reload_in_freecad := 0    # how many new in_freecad ops the latest reload brought in (status line, H774)
@@ -340,6 +341,9 @@ func on_link_up() -> void:
 	"""A new worker (or the same one back): whatever was in flight is gone, so send the model again."""
 	requests.awaiting.erase("sync")
 	var reloading := requests.awaiting.erase("reload")
+	if reloading and _merging_branch != "":
+		_merge_failed("the FreeCAD worker stopped")
+		reloading = false
 	if not opened:
 		send_open()
 	elif not outside.is_empty():
@@ -401,6 +405,7 @@ func send_reload(merge_branch := "") -> void:
 	if _ops_at_reload < 0:
 		_ops_at_reload = ops.size()  # retry from the original boundary, including after an error
 	var fields := {"outdir": out_dir}
+	_merging_branch = merge_branch
 	if merge_branch != "":
 		fields["merge_branch"] = merge_branch
 	else:
@@ -453,6 +458,12 @@ func _finish_outside_request(cmd: String) -> bool:
 func on_reload_reply(resp: Dictionary) -> void:
 	"""FreeCAD's save is the model: its ops become ours (undo stops at them), actions drawn since go on top."""
 	if not requests.current("reload", resp): return
+	if _merging_branch != "" and not resp.get("ok", false):
+		var came_meanwhile := _merge_failed(str(resp.get("error", "?")))
+		sync()          # the worker may have stopped partway: this puts it back on the window's actions
+		if came_meanwhile: outside_waiting.emit()       # read once that sync lands
+		return
+	_merging_branch = ""
 	var newer_save := _finish_outside_request("reload")
 	if not resp.get("ok", false):
 		outside["hold_sync"] = true
@@ -510,6 +521,18 @@ func on_reload_reply(resp: Dictionary) -> void:
 		sync()
 	else:
 		_after_answer()
+
+
+func _merge_failed(error: String) -> bool:
+	"""A Merge took nothing in (H838): the bar says why, and FreeCAD's version stays in the history. No FreeCAD save
+	waits on it, so nothing new is held; one that was already in question stays so. True when one came meanwhile."""
+	var branch_id := _merging_branch
+	_merging_branch = ""
+	_ops_at_reload = -1
+	var newer_save := _finish_outside_request("reload")
+	outside_conflict.emit({"merge_kind": "cannot_merge", "branch_id": branch_id, "clashes": [],
+		"clash_reason": "The merge failed: %s. Your version is unchanged." % error})
+	return newer_save
 
 
 func on_keep_mine_reply(resp: Dictionary) -> void:
@@ -594,6 +617,8 @@ func reset() -> void:
 	session_id = ""
 	outside = {}
 	_next_outside = {}
+	_merging_branch = ""
+	_pending_merge_branch = ""
 	_ops_at_reload = -1
 	dropped = []
 	last_answer = {}
