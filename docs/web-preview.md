@@ -7,25 +7,35 @@ A proposal on the branch `web-preview` (25 Dec 2026). Nothing here is on main, a
 `viewport/export_presets.cfg` has a second preset, Web: Compatibility renderer, no threads (so the page needs no special
 server headers), tests left out.
 
-| Part | Raw | Gzipped | How known |
-|---|---|---|---|
-| Napkin's own package (`index.pck`) | 1,494,928 bytes | 1,424,442 bytes | built and measured |
-| Godot's web player (`index.wasm`) | not measured | under about 9.5 MB | Godot's `web_nothreads_release.zip` is 9,569,914 bytes, and holds the wasm and its scripts |
+It exports with Godot 4.6.1's own `web_nothreads_release.zip`, and it loads in Chrome (25 Dec 2026, hidden, own empty profile):
+no worker there, and the toolbar, grid and tools all work; a rectangle draws and waits as a draft.
 
-Not done: exporting the page, loading it in a browser, measuring the wasm. They need Godot's web template.
-FreeCAD's own wasm comes on top.
+| Part | Raw | Gzipped (-9) |
+|---|---|---|
+| `index.wasm` (Godot) | 37,685,705 bytes | 9,377,169 bytes |
+| `index.pck` (Napkin) | 1,494,928 bytes | 1,424,442 bytes |
+| `index.js` | 315,759 bytes | 78,373 bytes |
 
-### Desktop-only calls, read from the code (not yet seen in a browser)
+The wood textures (2.5 MB) are not in it yet, and FreeCAD's own wasm comes on top. To export: put the template in Godot's
+export templates folder, or name it as the preset's custom release template.
+
+### Desktop-only calls
 
 Must change before a preview works:
 
 - `worker_process.gd` `pick_worker`: looks for a free port, asks port 7878, then starts `freecadcmd` through `/bin/sh`.
-  In a page it can only fail, and says "couldn't find FreeCAD's command-line program". Skip it, `watch_worker` and
-  `shutdown_worker` on the web. This is the one that matters most: `hello` can also hold the window for up to 3 s.
+  In a page that only fails: about 100 console errors and, in red, "couldn't find FreeCAD's command-line program". Skip it
+  on the web. Starting the page with `--port=1` already skips it (`bridge.mjs` does).
 - `model_files.gd` `_beside_project`, `main.gd` `_ready`: find files beside the program. A page has none: the wood textures
   and `preferences.gd`'s descriptions must go in the package or be fetched.
 - `model_files.gd` `_last_model` uses the Documents folder. The page should pass a fixed `--model=` and `--out=`. Put them
   under `/tmp`: what is under `user://` is kept in the browser's storage between visits.
+
+Seen in the browser, small:
+
+- Signs such as ✓, ✗, ●, ⌥ show as a box with a code: the Mac lends them from its own fonts. The package needs a font that has them.
+- `left_hand.gd` `keyboard_get_label_from_physical` isn't supported on the web: console errors, and it can't learn the
+  keyboard's layout. It needs a guard.
 
 Missing, but harmless:
 
@@ -57,7 +67,10 @@ Worker first posts each new file as `{path, bytes}`, then the reply; `js_link.gd
 readers (`board_view.gd`, `ghosts.gd`, `appearance.gd`, `step_deletion.gd`) and the replies stay as they are.
 
 Checked: `test_worker_link.gd` (11 checks: both kinds of link through the same client, and lines cut mid-letter on the
-socket), and the fast test with the real FreeCAD. `js_link.gd` and `napkin_worker.js` have not run in a browser.
+socket), the fast test with the real FreeCAD on the desktop link, and the web link in Chrome: `probes/web-preview/bridge.mjs`
+serves the page with a Web Worker that passes its lines to the real desktop FreeCAD worker. hello, open, a rectangle and a
+Push/Pull went through; `materials.json` and the board's mesh crossed as bytes, and the box was confirmed and drawn from FreeCAD's
+mesh. Not tried: FreeCAD itself in the browser, painted wood, other browsers, a phone or tablet.
 
 Still to do on the worker's side (not in this branch):
 
