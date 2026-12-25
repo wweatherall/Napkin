@@ -27,7 +27,6 @@ func _go() -> void:
 	var got: Array = found.map(func(t): return [t["id"], t["label"], Commands.tip(t), t["key"], Commands.named(t), t.get("show_links", false)])
 	var want := [
 		["select", "Select", "Select (Space)", KEY_SPACE, "Select (Space)", false],
-		["paint", "Paint", "Paint (pick the wood in the Wood menu)", KEY_NONE, "Paint", true],
 		["rect", "Rectangle", "Rectangle (R)", KEY_R, "Rectangle (R)", true],
 		["circle", "Circle", "Circle (C)", KEY_C, "Circle (C)", true],
 		["sphere", "Sphere", "Sphere", KEY_NONE, "Sphere", true],
@@ -43,8 +42,9 @@ func _go() -> void:
 		["rotate", "Rotate", "Rotate (Q)", KEY_Q, "Rotate (Q)", true],
 		["scale", "Scale", "Scale (S)", KEY_S, "Scale (S)", true],
 		["edit_drawing", "Edit outline", "Edit outline", KEY_NONE, "Edit outline", true],
+		["paint", "Paint", "Paint (pick the wood in the Wood menu)", KEY_NONE, "Paint", true],
 	]
-	check("tools/ declares Select, Paint, Rectangle, Circle, Sphere, Polygon, Line, Arc, Push/Pull, Revolve, Fillet, Hole, Guide, Move, Rotate, Scale, Edit outline in that order", got.map(func(g): return g[0]) == want.map(func(w): return w[0]), got)
+	check("tools/ declares Select, Rectangle, Circle, Sphere, Polygon, Line, Arc, Push/Pull, Revolve, Fillet, Hole, Guide, Move, Rotate, Scale, Edit outline in that order", got.map(func(g): return g[0]) == want.map(func(w): return w[0]), got)
 	check("only Edit outline has no button: a double-click opens it (H864)", found.filter(func(t): return t.get("hidden", false)).map(func(t): return t["id"]) == ["edit_drawing"])
 	check("no problems (fields, repeated ids or keys)", Registry.problems(found).is_empty(), Registry.problems(found))
 	var dup := [{"id": "a", "label": "A", "tip": "", "key": KEY_R, "order": 1, "script": found[0]["script"]},

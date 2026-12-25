@@ -13,6 +13,7 @@ extends RefCounted
 ##   tip     optional: what the segment's tooltip says before the key (the label when left out)
 ##   order   left-to-right place in the toolbar and the Tools menu (lowest first)
 ##   show_links  optional, true: over a linked board, its copies get the soft tint (I28)
+##   apart       optional, true: its button stands at the toolbar's right end, away from the other tools
 ##   hidden      optional, true: no button and no menu item; something else opens it
 ## A tool's VARIANTS (T290, optional): [{"id": "rotated", "label": "Rotated Rectangle", "keys": "{key}, {key}", "icon": "rect_rotated"}];
 ##   {key} in "keys" stands for the tool's own key as it is now; the first variant is the default. found() adds them as

@@ -217,6 +217,8 @@ The toolbar's Solid button (H355; after the tool segments, before Group) runs `m
 
 The toolbar's Group button (H378; after Solid, before Undo) groups the selection (`⌘G`); its down arrow lists Group (`⌘G`), Ungroup (`⇧⌘G`) and Make unique (`U`), each greyed with its G10 reason in the tooltip when it can't apply (`menus.group_menu_items`). A selected group shows a dashed blue outline round its members (`selection_view.gd`), and the breadcrumb (`level_trail.gd`) shows each group's name with a small group icon.
 
+A tool with `"apart": true` in its `TOOL` (Paint) stands at the toolbar's right end.
+
 Tools > Solid Tools (I95) enables Union, Subtract, Intersect and Trim with at least two boards selected.
 Pick order sets the cutter or the surviving ID. Union outlines the result for two axis-aligned boxes and outlines the inputs for other shapes. Subtract and Trim
 preview the remaining stock when both meshes are axis-aligned boxes. FreeCAD confirms the geometry.

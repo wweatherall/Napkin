@@ -878,7 +878,8 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	_toolbar_overflow.visible = false
 	_toolbar_stack.add_child(_toolbar_overflow)
 	var row := _toolbar_row
-	_tools_track = _segments(m.tool_list, false)
+	var apart := func(t): return t.get("apart", false)
+	_tools_track = _segments(m.tool_list.filter(func(t): return not apart.call(t)), false)
 	row.add_child(_tools_track)
 	_toolbar_trailing.clear()
 	_toolbar_trailing.append(_make_solid_group(row))
@@ -916,6 +917,9 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 		if run_menu.is_valid(): run_menu.call("feedback"))
 	row.add_child(feedback_button)
 	_toolbar_trailing.append(feedback_button)
+	var apart_track := _segments(m.tool_list.filter(apart), false)
+	row.add_child(apart_track)
+	_toolbar_trailing.append(apart_track)
 	root.resized.connect(_layout_toolbar)
 	_layout_toolbar()
 	_variant_menu = PopupMenu.new()
