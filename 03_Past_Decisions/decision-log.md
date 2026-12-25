@@ -544,7 +544,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T568 | Say so when a board lies almost wholly inside another one | Open |
 | T569 | Left-hand keys: tools under the left hand, WASD to fly the camera, and the keys shown o... | Open |
 | T570 | Panels fitted to their frame: a panel resizes with the door it belongs to | Parked |
-| T599 | What the cloud review of the shapes code found (24 Dec): a Cut made in FreeCAD stops mo... | Open |
 | T601 | What the cloud review of saving, undo and links found (25 Dec): FreeCAD's changes merge... | Open |
 | T602 | The merge test worth its minutes: the smallest set of tests that catches 80 to 90% of t... | Parked |
 | T605 | Sphere: its own button beside Circle, built as a spun half circle so Revolve can follow... | On the board (H849) |
