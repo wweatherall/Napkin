@@ -423,6 +423,29 @@ func _make_feedback_button(row: Control) -> Button:
 	return feedback_button
 
 
+func _drops(button: Button, rows: Callable, picked: Callable) -> void:
+	"""Pressing `button` lists a menu bar menu's rows (menus.gd units_rows, wood_rows) under it."""
+	button.focus_mode = Control.FOCUS_NONE
+	var menu := PopupMenu.new()
+	menu.add_theme_icon_override("radio_unchecked", ImageTexture.create_from_image(Image.create_empty(16, 16, false, Image.FORMAT_RGBA8)))   # only the pick is marked
+	root.add_child(menu)
+	menu.id_pressed.connect(func(i: int): picked.call(menu.get_item_metadata(i)))
+	button.pressed.connect(func():
+		menu.clear()
+		for row in rows.call():
+			var i := menu.item_count
+			if row.is_empty(): menu.add_separator("", i)
+			elif row.has("ticked"): menu.add_radio_check_item(row["text"], i)
+			else: menu.add_item(row["text"], i)
+			menu.set_item_checked(i, row.get("ticked", false))
+			menu.set_item_disabled(i, row.get("off", false))
+			menu.set_item_metadata(i, row.get("tag"))
+		if menu.item_count == 0: return
+		menu.reset_size()
+		var under := button.get_global_rect()
+		menu.popup(Rect2i(Vector2i(int(minf(under.position.x, root.size.x - menu.size.x - 8)), int(under.end.y) + 2), Vector2i.ZERO)))
+
+
 func sync_export_face() -> void:
 	var item := Commands.find(m.menus.export_last)
 	wear(export_button, item, "Export: " + item["label"])
@@ -890,7 +913,8 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	_toolbar_overflow.visible = false
 	_toolbar_stack.add_child(_toolbar_overflow)
 	var row := _toolbar_row
-	_tools_track = _segments(m.tool_list, false)
+	var apart := func(t): return t.get("apart", false)
+	_tools_track = _segments(m.tool_list.filter(func(t): return not apart.call(t)), false)
 	row.add_child(_tools_track)
 	_toolbar_trailing.clear()
 	_toolbar_trailing.append(_make_solid_group(row))
@@ -910,6 +934,15 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	var toggles_track := _segments([Commands.find("grid"), Commands.find("newboard")], true)
 	row.add_child(toggles_track)
 	_toolbar_trailing.append(toggles_track)
+	var menu_bar := NativeMenu.has_feature(NativeMenu.FEATURE_GLOBAL_MENU)
+	if not menu_bar:                      # in a page: what the menu bar's Units and Wood hold
+		var units_button := Button.new()
+		units_button.theme_type_variation = "ToolbarButton"
+		units_button.text = "Units"
+		units_button.tooltip_text = "Units menu: how lengths are shown and rounded"
+		_drops(units_button, m.menus.units_rows, m.menus.on_units_menu)
+		row.add_child(units_button)
+		_toolbar_trailing.append(units_button)
 	var properties_button := Button.new()
 	properties_button.theme_type_variation = "ToolbarButton"
 	set_button_face(properties_button, "properties", "Properties", "Properties")
@@ -920,6 +953,16 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	row.add_child(properties_button)
 	_toolbar_trailing.append(properties_button)
 	if not Commands.play_only: _toolbar_trailing.append(_make_feedback_button(row))
+	var apart_track := _segments(m.tool_list.filter(apart), false)
+	if not menu_bar:
+		var wood := Button.new()
+		wood.theme_type_variation = "SegmentArrow"
+		wood.set_meta("icon_scale", 0.45)
+		set_button_face(wood, "arrow_down", "Wood", "Wood menu: pick what Paint puts on")
+		_drops(wood, m.menus.wood_rows, m.menus.on_wood_menu)
+		tool_buttons["paint"].add_sibling(wood)
+	row.add_child(apart_track)
+	_toolbar_trailing.append(apart_track)
 	root.resized.connect(_layout_toolbar)
 	_layout_toolbar()
 	_variant_menu = PopupMenu.new()

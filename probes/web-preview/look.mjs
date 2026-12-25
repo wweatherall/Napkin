@@ -6,6 +6,7 @@ const ch=spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',['
 const port=await new Promise((r,j)=>{let b='';ch.stderr.on('data',d=>{b+=d;const m=b.match(/ws:\/\/127\.0\.0\.1:(\d+)/);if(m)r(m[1])});setTimeout(()=>j('no chrome '+b),20000)});
 const t=(await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x=>x.type=='page');
 const ws=new WebSocket(t.webSocketDebuggerUrl); await new Promise(r=>ws.onopen=r);
+setTimeout(()=>{console.log('gave up: the browser stopped answering');ch.kill();process.exit(1)},90000);
 let id=0;const wait={};const t0=Date.now();const log=[];
 const say=s=>log.push(((Date.now()-t0)/1000).toFixed(2)+' '+s);
 ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){wait[m.id]?.(m.result??m.error);return}

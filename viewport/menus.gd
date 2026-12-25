@@ -878,33 +878,43 @@ func _build_units_menu() -> void:
 
 
 func update_units_menu() -> void:
-	if not units_menu_rid.is_valid(): return
-	NativeMenu.clear(units_menu_rid)
-	if not Units.has_facts(): return
+	if units_menu_rid.is_valid(): _fill_native(units_menu_rid, units_rows(), on_units_menu)
+
+
+static func _fill_native(rid: RID, rows: Array, picked: Callable) -> void:
+	"""Put `rows` (units_rows, wood_rows) in a menu of the menu bar. ui.gd puts the same rows in a list where there's no bar."""
+	NativeMenu.clear(rid)
+	for row in rows:
+		if row.is_empty():
+			NativeMenu.add_separator(rid)
+			continue
+		var i := NativeMenu.add_radio_check_item(rid, row["text"], picked, Callable(), row["tag"]) if row.has("ticked") \
+			else NativeMenu.add_item(rid, row["text"], picked, Callable(), row.get("tag"))
+		if row.has("ticked"): NativeMenu.set_item_checked(rid, i, row["ticked"])
+		if row.get("off", false): NativeMenu.set_item_disabled(rid, i, true)
+
+
+func units_rows() -> Array:
+	"""The Units menu: {text, tag, ticked, off} for each row, {} for a line; nothing before FreeCAD has said its formats."""
+	if not Units.has_facts(): return []
 	var cur := Units.parse_spec(m.measure.units)
 	var fmt: String = cur["format"] if cur.ok else "in-frac"
 	var prec: String = cur["precision"] if cur.ok else "1/16"
+	var rows := []
 	for f in Units.FORMAT_ORDER:
-		if f == "m": NativeMenu.add_separator(units_menu_rid)
-		var i := NativeMenu.add_radio_check_item(units_menu_rid, Units.FORMATS[f]["label"], on_units_menu, Callable(), "format:" + f)
-		NativeMenu.set_item_checked(units_menu_rid, i, f == fmt)
-	NativeMenu.add_separator(units_menu_rid)
-	var hdr := NativeMenu.add_item(units_menu_rid, "Rounding")
-	NativeMenu.set_item_disabled(units_menu_rid, hdr, true)
+		if f == "m": rows.append({})
+		rows.append({"text": Units.FORMATS[f]["label"], "tag": "format:" + f, "ticked": f == fmt})
+	rows.append_array([{}, {"text": "Rounding", "off": true}])
 	for p in Units.FORMATS[fmt]["precisions"]:
-		var i := NativeMenu.add_radio_check_item(units_menu_rid, Units.precision_label(fmt, p), on_units_menu, Callable(), "prec:" + p)
-		NativeMenu.set_item_checked(units_menu_rid, i, p == prec)
+		rows.append({"text": Units.precision_label(fmt, p), "tag": "prec:" + p, "ticked": p == prec})
 	# I143: what a hyphen before a fraction means in this model; Preferences > Units can make it always the one way.
-	NativeMenu.add_separator(units_menu_rid)
 	var ruled := Units.hyphen_rule != "first"
 	var style := Units.hyphen_rule if ruled else Units.model_hyphens
 	var why := " (Preferences)" if ruled else ("" if Units.hyphens_decided else " (until a measure sets it)")
-	var head := NativeMenu.add_item(units_menu_rid, "1-3/4 in this model" + why)
-	NativeMenu.set_item_disabled(units_menu_rid, head, true)
+	rows.append_array([{}, {"text": "1-3/4 in this model" + why, "off": true}])
 	for item in [["join", "Hyphen joins: 1 3/4"], ["subtract", "Hyphen subtracts: 1/4"]]:
-		var i := NativeMenu.add_radio_check_item(units_menu_rid, item[1], on_units_menu, Callable(), "hyphens:" + item[0])
-		NativeMenu.set_item_checked(units_menu_rid, i, style == item[0])
-		NativeMenu.set_item_disabled(units_menu_rid, i, ruled)
+		rows.append({"text": item[1], "tag": "hyphens:" + item[0], "ticked": style == item[0], "off": ruled})
+	return rows
 
 
 func on_units_menu(tag) -> void:
@@ -1136,11 +1146,7 @@ func build_materials_menu() -> void:
 	if not NativeMenu.has_feature(NativeMenu.FEATURE_GLOBAL_MENU) or _wood_menu_rid.is_valid(): return
 	var bar := NativeMenu.get_system_menu(NativeMenu.MAIN_MENU_ID)
 	_wood_menu_rid = NativeMenu.create_menu()
-	for k in m.appearance.wood_keys:
-		var i := NativeMenu.add_radio_check_item(_wood_menu_rid, m.appearance.wood_library[k]["name"], _on_wood_menu, Callable(), k)
-		NativeMenu.set_item_checked(_wood_menu_rid, i, k == m.appearance.paint_material)
-	NativeMenu.add_separator(_wood_menu_rid)
-	NativeMenu.add_item(_wood_menu_rid, _turn_grain_text(), run, Callable(), "turn_grain")
+	_fill_native(_wood_menu_rid, wood_rows(), on_wood_menu)
 	var help_idx := NativeMenu.get_item_count(bar) - 1 if menus.has("Help") else -1
 	NativeMenu.add_submenu_item(bar, "Wood", _wood_menu_rid, null, help_idx)
 
@@ -1152,8 +1158,16 @@ func _turn_grain_text() -> String:
 	return Commands.named(Commands.find("turn_grain"), "⇧")
 
 
-func _on_wood_menu(tag) -> void:
-	m.appearance.set_paint_material(String(tag))
+func wood_rows() -> Array:
+	"""The Wood menu's rows, as units_rows gives them."""
+	var rows: Array = m.appearance.wood_keys.map(func(k): return {"text": m.appearance.wood_library[k]["name"], "tag": k,
+		"ticked": k == m.appearance.paint_material})
+	return rows + [{}, {"text": _turn_grain_text(), "tag": "turn_grain"}]
+
+
+func on_wood_menu(tag) -> void:
+	if str(tag) == "turn_grain": run(tag)
+	else: m.appearance.set_paint_material(String(tag))
 
 
 func update_wood_checks(k: String) -> void:

@@ -27,7 +27,7 @@ With the wood textures the page is 42.1 MB, 13.5 gzipped. FreeCAD's own wasm com
 | Signs (✓ ⌥ ●) from the system's fonts | `viewport/fonts/symbols.ttf`, a 10 KB cut of DejaVu Sans (`tools/make_symbols_font.py`) |
 | The keyboard's own labels (`left_hand.gd`), the mismatch log's `lockf` child | skipped |
 | Files, other programs, Finder | play-only takes out every command that uses them |
-| The Mac's menu bar | none. **Units, the Wood menu, Preferences, Delete Guides, Detach from array, Unhide selected / last have no way in** (Paint uses its first wood). Preferences has ⌘, but a browser may take it |
+| The Mac's menu bar | none. Units has a button and Wood an arrow beside Paint. **Preferences, Delete Guides, Detach from array, Unhide selected / last have no way in.** Preferences has ⌘, but a browser may take it |
 
 ## 2. The link to the worker
 
