@@ -1206,6 +1206,7 @@ class Model(*action_mixins()):
         held = self.hold_rolled_back_dressups() if native else []
         outside_held = self.hold_outside_edges(op) if native else []
         self._dressup_face_shifts.clear()
+        shapes = self._shown_shapes() if op["type"] == "property_edit" else {}
         # A tool acting on a tape-linked value sets its own number and breaks the link; a Properties edit and Untie
         # handle tape links themselves (object_properties, links.untie)
         lifted = self.lift_tape_links(op) if native and op["type"] not in ("property_edit", "untie") else []
@@ -1300,7 +1301,28 @@ class Model(*action_mixins()):
                 raise later_steps.refusal(self, body, o, edited=typed)
         if bad:
             raise OpError(f"FreeCAD couldn't recompute: {', '.join(o.Label for o in bad[:3])}")
+        if op["type"] == "property_edit":     # the edit can't tell what followed it, so it names every board (H862)
+            now = self._shown_shapes()
+            changed = [b for b in changed if b == op["body"] or b not in shapes or b not in now
+                       or not self._same_shape(shapes[b], now[b])]
         return changed
+
+    def _shown_shapes(self):
+        """{BodyId: its shape in the world}."""
+        return {bid: self.world_shape(obj) for bid, obj in self.bodies().items()}
+
+    @staticmethod
+    def _same_shape(a, b):
+        """Whether two readings of a board show the same thing: FreeCAD's own shape in the same place, which costs
+        nothing to see, else (it was built again) the same box, volume and area."""
+        if a.isPartner(b) and a.Placement.isSame(b.Placement, 1e-7):
+            return True
+        if a.isNull() or b.isNull():
+            return a.isNull() == b.isNull()
+        def size(shape):
+            box = shape.BoundBox
+            return (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax, shape.Volume, shape.Area)
+        return all(abs(x - y) <= 1e-4 for x, y in zip(size(a), size(b)))
 
 
 # The op types: one per op_<type> method, in Model or a mixin (an op's handler is its op_ method; helpers aren't

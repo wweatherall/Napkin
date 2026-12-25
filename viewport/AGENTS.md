@@ -163,7 +163,8 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 - Model history (U01, U07, H438; a selection's own steps in Properties are its board history): `document.gd` keeps each action in `model_history_tree.gd`; the worker still receives the
   selected path as a linear op list. `model_history_panel.gd` formats the action labels for the panel and rail.
   Right-click or Control-click a branch tick or row to replay the range from its split (U09). Board history shows
-  the selected board’s abandoned steps and offers the same branch range as the rail. Copies are ordinary ops with fresh IDs.
+  the selected board’s abandoned steps and offers the same branch range as the rail. Copies are ordinary ops with fresh IDs,
+  for what they make too, and the steps after them follow the new ones (`_with_ids`, H862).
   Their `history_apply` metadata gives the source node and batch. Both trees keep the source (`from`) and draw one
   return stream per batch on the current path. Reapplying further down skips sources already on that path.
   Properties displays its own Board history labels from the worker's inspection. Undo goes to the parent, redo follows the preferred child and new edits can

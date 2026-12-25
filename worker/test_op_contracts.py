@@ -507,7 +507,7 @@ try:
             req_ok = False
             req_err = repr(e)
         check(f"{op_type}: required-only op succeeds", req_ok, req_err)
-        req_read = set(req_op.read_keys()) - {"id", "type"}
+        req_read = set(req_op.read_keys()) - {"id", "type", "history_apply"}
         check(f"{op_type}: required-only op reads all worker fields", (required & handler_fields) <= req_read, f"read={sorted(req_read)}")
         check(f"{op_type}: required-only op reads no undocumented fields", req_read <= handler_fields, f"extra={sorted(req_read - handler_fields)}")
 
@@ -521,7 +521,7 @@ try:
             full_ok = False
             full_err = repr(e)
         check(f"{op_type}: full op succeeds", full_ok, full_err)
-        full_read = set(full_op.read_keys()) - {"id", "type"}
+        full_read = set(full_op.read_keys()) - {"id", "type", "history_apply"}
         check(f"{op_type}: full op reads exact contract fields", full_read == handler_fields,
               f"read={sorted(full_read)} expected={sorted(handler_fields)}")
         if op_type == "new_board":        # a shape pulled off a board's face into a new component (A49, H286)

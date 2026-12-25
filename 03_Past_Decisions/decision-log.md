@@ -559,7 +559,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T610 | Scale a whole door: rows, mirrored pairs and tied boards scale together (H846's follow-up) | On the board (H856) |
 | T611 | Scale anything: real numbers where there are any, FreeCAD's own Scale where there aren'... | On the board (H858) |
 | T612 | Put a ball on a ball: snap to it, sink it, and have it follow (the stacking toy, 25 Dec) | On the board (H861) |
-| T613 | A step brought back from a side branch, and its menu (the stacking toy, 25 Dec) | On the board (H862) |
+| T613 | A step brought back from a side branch, and its menu (the stacking toy, 25 Dec) | Open |
 | T614 | Pulling a hole's floor up joins it while the chip says Separate piece (the stacking toy... | Open |
 | T615 | Edit the outline again: a spun piece's centre line stays as the way back into its drawi... | On the board (H864) |
 

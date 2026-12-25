@@ -295,6 +295,9 @@ func _ready() -> void:
 	doc.predictions_restored.connect(pres.draft_layer.restore_predictions)
 	measure.mismatch_log = mismatch_log
 	doc.sync_failed.connect(status.sync_failed)
+	doc.steps_refused.connect(func(ids):
+		for id in ids: rejections.on_rejected({"id": id}, [])
+		status.rejection(rejections.reject_note))
 	doc.save_changed.connect(ui.update_saved)
 	prompts.name = "SavePrompts"
 	add_child(prompts)

@@ -25,6 +25,7 @@ signal redone
 signal sync_started                 # a new desired state is on its way to FreeCAD (sync())
 signal answered(resp: Dictionary)   # accepted sync or reload; last_answer is ready to display
 signal sync_failed(error: String)   # the worker couldn't run the sync
+signal steps_refused(ids: Array)    # it couldn't, because of steps brought back from another path: they go (H862)
 signal save_changed                 # pending_rev, saved_rev or save_error moved
 signal close_ready                  # closing (begin_close): the latest revision is on disk, the window may go
 signal close_blocked(reason: String)   # closing: the latest revision couldn't be saved (I55: ask what to do)
@@ -184,10 +185,11 @@ func on_sync_reply(resp: Dictionary) -> void:
 	if defer_sync_reply.is_valid() and defer_sync_reply.call(resp): return
 	requests.awaiting.erase("sync")
 	if not ok:
+		if _refuse_branch_steps(str(resp.get("error", "?"))): return
 		if not requests.dirty and Requests.seq_of(resp) == seq:
 			history_pending = false
 			history_changed.emit()
-			sync_failed.emit(str(resp.get("error", "?")))
+			if _deferred_rejections.is_empty(): sync_failed.emit(str(resp.get("error", "?")))   # else it's on its way out, red
 		if not outside.is_empty():
 			requests.dirty = true
 			outside["hold_sync"] = true
@@ -781,14 +783,26 @@ func apply_branch(id: String, label: Callable, body := "", just_step := false) -
 	var live := _live_boards()
 	var report := {"names": {}, "skipped": [], "applied": 0}
 	var batch := ""
+	# What a step makes is made anew, with an ID of its own; the steps after it follow the new one (H862).
+	var renamed := {}
+	var applied := model_history_tree.applied_sources()
+	for source in applied:
+		_match_ids(model_history_tree.nodes[source].op, model_history_tree.nodes[applied[source]].op, renamed)
 	for source in steps:
 		var node: Dictionary = model_history_tree.nodes[source]
-		var fields: Dictionary = node.op.duplicate(true)
+		var made := {}
+		for old in _op_makes(node.op):
+			if old != node.op.id: made[old] = next_id(_id_prefix(old))
+		var ids := renamed.merged(made, true)
+		var fields: Dictionary = _with_ids(node.op, ids)
 		var title: String = label.call(source)
 		var missing := _board_references(fields).filter(func(board): return not live.has(board))
 		if not missing.is_empty():
 			var names := missing.map(func(board): return board_labels.get(board, board_name(board)))
 			report.skipped.append("%s (%s missing)" % [title, ", ".join(names)])
+			continue
+		if _op_refs(fields).any(func(ref): return model_history_tree.nodes.has(ref) and op_of(str(ref)).is_empty()):
+			report.skipped.append("%s (its drawing isn't in this model)" % title)
 			continue
 		if not OP_PREFIXES.has(fields.type):
 			report.skipped.append("%s (cannot replay this action)" % title)
@@ -796,8 +810,9 @@ func apply_branch(id: String, label: Callable, body := "", just_step := false) -
 		fields.id = next_id(OP_PREFIXES[fields.type])
 		if batch.is_empty(): batch = fields.id
 		fields["history_apply"] = {"from": source, "batch": batch}
-		var copy := add_op(fields.type, fields, false, node.get("prediction", {"branch_replay": true}))
+		var copy := add_op(fields.type, fields, false, _with_ids(node.get("prediction", {"branch_replay": true}), ids))
 		if copy.is_empty(): continue
+		_match_ids(node.op, copy, renamed)
 		_update_live_boards(live, copy, true)
 		report.names[copy.id] = title
 	if report.names.is_empty():
@@ -806,6 +821,47 @@ func apply_branch(id: String, label: Callable, body := "", just_step := false) -
 	_branch_reports.append(report)
 	history_selected.emit(false)
 	sync()
+
+
+func _match_ids(op: Dictionary, copy: Dictionary, into: Dictionary) -> void:
+	"""Add what `op` made -> what its copy made. Contracts list an op's IDs in one order, so the two line up."""
+	var made := _op_makes(op)
+	var again := _op_makes(copy)
+	for i in mini(made.size(), again.size()): into[made[i]] = again[i]
+
+
+static func _id_prefix(id: String) -> String:
+	return id.left(id.length() - id.lstrip("abcdefghijklmnopqrstuvwxyz").length())
+
+
+static func _with_ids(value: Variant, ids: Dictionary) -> Variant:
+	"""A copy of an op or a prediction with each of `ids` (old -> new) replaced, wherever it stands."""
+	if value is String: return ids.get(value, value)
+	if value is Array: return value.map(func(item): return _with_ids(item, ids))
+	if value is Dictionary:
+		var out := {}
+		for key in value: out[ids.get(key, key)] = _with_ids(value[key], ids)
+		return out
+	return value
+
+
+func _refuse_branch_steps(error: String) -> bool:
+	"""The worker couldn't run a sync that brought steps back from another path: they go red and are taken out, as an
+	action FreeCAD refuses does (G10), and stay where they were on the other path. The worker's own words go to the log."""
+	var ids := []
+	for report in _branch_reports: ids.append_array(report.names.keys())
+	ids = ids.filter(func(id): return not op_of(id).is_empty())
+	_branch_reports.clear()
+	if ids.is_empty(): return false
+	print("STEPS NOT BROUGHT BACK: ", error)
+	_rejection_results.clear()
+	for id in ids:
+		_rejection_results[id] = reject(id, "couldn't be brought back, so the model is as it was", Time.get_ticks_msec())
+	history_pending = false
+	steps_refused.emit(ids)
+	flush_rejections()
+	history_changed.emit()
+	return true
 
 
 func _show_branch_report(report: Dictionary) -> void:
@@ -1369,7 +1425,7 @@ func reject(oid: String, msg: String, now_ms: int, still_playing: Callable = Cal
 	if not joined:
 		root = oid
 		# The action's name, never its raw op id (H702): "Trim: Board 41 doesn't overlap Board 2".
-		var action := str(op.get("type", "action")).capitalize()
+		var action := "Sphere" if op.type == "revolve" and op.get("kind", "") == "sphere" else str(op.get("type", "action")).capitalize()
 		_rejected[root] = {"ids": {}, "bodies": {}, "deps": [], "at": now_ms, "note": "%s: %s" % [action, msg]}
 	var e: Dictionary = _rejected[root]
 	if joined and not e["deps"].has(oid): e["deps"].append(oid)

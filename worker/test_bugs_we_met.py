@@ -464,6 +464,34 @@ def chamfer_tried_the_right_way_round(folder):
         ("back", False): [], ("back", True): ["c"]}, said)
 
 
+
+def pad_of(s, bid):
+    return next(o.Name for o in s.model.body(bid).Group if o.TypeId == "PartDesign::Pad")
+
+
+@bug("H862", "a size typed on one board said it had changed every board")
+def typed_size_names_only_what_changed(folder):
+    s = Session(os.path.join(folder, "Model.FCStd"), fresh=True)
+    ops = board("a") + board("c", x=400) + [move("copy", "a", 0, 200, 0, copy=True, count=1, new_ids=["a2"])]
+    s.sync(ops)
+    s.sync(ops + [dict(id="e", type="property_edit", body="a", object=pad_of(s, "a"), property="Length", value="30", mode="value")])
+    see("the board and its linked copy, not the other board", sorted(s.status()[-1].get("changed", [])) == ["a", "a2"], s.status()[-1])
+
+
+@bug("H862", "a size typed on a side branch couldn't find its board made anew")
+def typed_size_brought_back_finds_its_board(folder):
+    s = Session(os.path.join(folder, "Model.FCStd"), fresh=True)
+    s.sync(board("a"))
+    old = pad_of(s, "a")
+    ops = board("c", x=400) + board("a2")          # made anew after another board: FreeCAD numbers its Pad afresh
+    s.sync(ops)
+    edit = dict(type="property_edit", body="a2", object=old, property="Length", value="30", mode="value")
+    s.sync(ops + [dict(edit, id="e", history_apply={"from": "e0", "batch": "e"})])
+    see("the new board has the size, the other keeps its own", box(s, "a2")[5] == 30 and box(s, "c")[5] == 20, refused(s))
+    s.sync(ops + [dict(edit, id="e2")])
+    see("an ordinary edit of a feature that isn't the board's is still refused", len(refused(s)) == 1, s.status()[-1])
+
+
 # ---------------- running them ----------------
 def run_in_freecad():
     """Run the checks named in BUGS_TO_RUN, one after another. Each says when it starts, so the other side knows which

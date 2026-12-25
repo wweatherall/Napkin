@@ -13,7 +13,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-WORK = ROOT / "scratch" / "bug-back"
+WORK = ROOT / "scratch" / f"bug-back-{os.getpid()}"      # its own, so several can run side by side
 
 BACK = {
     # FreeCAD
@@ -66,6 +66,8 @@ BACK = {
     "move_checks_its_group_ids": ("worker/move.py", "groups, made_groups = self.copy_group_ids(op, count), {}", 'groups, made_groups = op.get("groups", {}), {}'),
     "rotate_checks_its_group_ids": "6837dd57",
     "chamfer_tried_the_right_way_round": "6a53cbb8",
+    "typed_size_names_only_what_changed": ("worker/model.py", """if op["type"] == "property_edit":     # the edit""", "if False:     # the edit"),
+    "typed_size_brought_back_finds_its_board": ("worker/object_properties.py", "obj = _same_part(model, op) or obj", "pass"),
     # the window
     "failed_merge_lets_work_go_on": "18bcaab5",
     "hide_says_so_while_freecad_works": "c46e6a24",
@@ -76,6 +78,12 @@ BACK = {
     "stray_key_doesnt_drop_a_waiting_cut": "fb53319a",
     "a_click_finishes_where_it_is": "8b66c836",
     "guide_copies_undo_as_one": ("viewport/model_history_tree.gd", """(group != "" and group_of(parent) == group)""", "false"),
+    "a_side_branch_ball_comes_back": ("viewport/document.gd", "made[old] = next_id(_id_prefix(old))", "made[old] = old"),
+    "a_side_branchs_later_steps_follow_the_new_board": ("viewport/document.gd", "\t\t_match_ids(node.op, copy, renamed)\n", ""),
+    "a_refused_step_leaves_nothing": ("viewport/document.gd", """\t\tif _refuse_branch_steps(str(resp.get("error", "?"))): return\n""", ""),
+    "a_steps_menu_opens_at_the_pointer": ("viewport/property_panel.gd", "button.get_global_transform() * mb.position", "get_global_mouse_position()"),
+    "a_board_lists_only_its_own_steps": ("worker/model.py", """if op["type"] == "property_edit":     # the edit""", "if False:     # the edit"),
+    "a_balls_step_is_a_sphere": ("viewport/model_history_panel.gd", 'verb = "Made sphere"', 'verb = "Revolved"'),
     "a_holes_floor_pulls_as_the_chip_says": ("viewport/tools/push_tool.gd", """state["hole"] = _hole_depth()""", """state["hole"] = 0.0"""),
 }
 

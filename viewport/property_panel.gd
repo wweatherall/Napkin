@@ -511,7 +511,7 @@ func _fill_history() -> void:
 		b.set_meta("wave", step_wave.state if wave_here else "")
 		var step := i + 1
 		b.pressed.connect(func(): scrub_to(step))
-		b.gui_input.connect(_step_button_input.bind(step))
+		b.gui_input.connect(_step_button_input.bind(step, b))
 		history_steps.add_child(b)
 		if wave_here: _attach_wave(b)
 
@@ -635,7 +635,7 @@ func scrub_to(step: int) -> void:
 	scrub_requested.emit(_held_body, step, 0 if mixed else from)
 
 
-func _step_button_input(event: InputEvent, step: int) -> void:
+func _step_button_input(event: InputEvent, step: int, button: Button) -> void:
 	"""A step's right-click (or Control-click, as on a Mac) opens its menu: a grey step's Apply just this step (H446);
 	a shown fillet, chamfer, edge profile or screw hole's Bake in (T415), greyed with the reason once it's baked."""
 	var mb := event as InputEventMouseButton
@@ -660,7 +660,7 @@ func _step_button_input(event: InputEvent, step: int) -> void:
 	step_menu.set_item_disabled(step_menu.item_count - 1, true)
 	step_menu.set_meta("step", step)
 	step_menu.reset_size()
-	step_menu.popup(Rect2i(Vector2i(get_global_mouse_position()), Vector2i.ZERO))
+	step_menu.popup(Rect2i(Vector2i(button.get_global_transform() * mb.position), Vector2i.ZERO))     # where the click was (H862)
 
 
 func _step_menu_pressed(id: int) -> void:

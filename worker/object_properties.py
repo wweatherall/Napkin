@@ -1201,6 +1201,19 @@ def _same_shown(expected, row):
         return False
 
 
+def _same_part(model, op):
+    """The object an edit brought back from another path means (H862): its board was made anew there, so FreeCAD has
+    numbered the board's objects afresh. The board's own object of that name, else its only one of that kind of name."""
+    root = model.body(op['body'])
+    definition = model.definition(root)
+    own = {o.Name: o for o in (root, definition, *getattr(definition, 'Group', ())) if o is not None}
+    if op['object'] in own:
+        return own[op['object']]
+    digits = '0123456789'
+    alike = [o for name, o in own.items() if name.rstrip(digits) == op['object'].rstrip(digits)]
+    return alike[0] if len(alike) == 1 else None
+
+
 def apply(model, op):
     if op['property'].startswith(unique_parts.PREFIX):
         return unique_parts.resize(model, op)
@@ -1210,6 +1223,8 @@ def apply(model, op):
     else:
         candidates = {o.Name: o for o in related(model, op['body'])}
     obj = candidates.get(op['object'])
+    if 'history_apply' in op and op['body'] in model.bodies():
+        obj = _same_part(model, op) or obj
     one_board = unique_parts.one_board_feature(model, op['object']) if op['body'] in model.bodies() else None
     if one_board is not None:
         obj = model.doc.getObject(op['object'])

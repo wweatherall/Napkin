@@ -43,6 +43,13 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H801 | A stray tool key dropped the cut waiting for Return | `stray_key_doesnt_drop_a_waiting_cut` (window) |
 | H741 | A quick click ended a shape where the pointer last moved | `a_click_finishes_where_it_is` (window) |
 | H732 | Undo took back one of five guide copies at a time | `guide_copies_undo_as_one` (window) |
+| H862 | A ball brought back from a side branch was refused with "ID collision" | `a_side_branch_ball_comes_back` (window) |
+| H862 | A side branch's later steps acted on the old board's IDs | `a_side_branchs_later_steps_follow_the_new_board` (window) |
+| H862 | A size typed on a side branch couldn't find its board made anew | `typed_size_brought_back_finds_its_board` |
+| H862 | A refused step left its amber ball on screen and its dot on the rail | `a_refused_step_leaves_nothing` (window) |
+| H862 | A step's menu opened where the Mac's pointer was, not where the click was | `a_steps_menu_opens_at_the_pointer` (window) |
+| H862 | Properties listed other boards' typed sizes as this board's steps | `a_board_lists_only_its_own_steps` (window), `typed_size_names_only_what_changed` |
+| H862 | A ball's step was called "Revolve" | `a_balls_step_is_a_sphere` (window) |
 | H863 | A peg pulled up from a hole's floor joined the board while the chip said Separate piece | `a_holes_floor_pulls_as_the_chip_says` |
 
 ## In, not checked yet
