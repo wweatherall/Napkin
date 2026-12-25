@@ -1,15 +1,17 @@
 """H785: sizes typed on a tabletop with every edge rounded, a rail with a tenon and a lap at its far end, a post moved on its
-face, and an arm tied to a wall that moves (99_later_steps.py has the rest)."""
+face, an arm tied to a wall that moves, and a thickness that builds each step once (99_later_steps.py has the rest)."""
+from collections import Counter
 from contextlib import closing
 
+import FreeCAD as App
 from scenario.context import face
-from scenario.later_steps import board, pull, fillet, Look, round_all, rail_ops
+from scenario.later_steps import board, pull, fillet, hole, Look, round_all, rail_ops
 
 requires = ()
 
 
 def run(ctx):
-    for part in (tabletop, far_end, hole_run, moved_on_its_face, tied_pull):
+    for part in (tabletop, far_end, hole_run, moved_on_its_face, tied_pull, built_once):
         part(ctx)
 
 
@@ -70,3 +72,45 @@ def tied_pull(ctx):
             with ctx.affects("a"):
                 m.s.sync(m.ops + [dict(id="mv", type="move", targets=["wall"], vector=[by, 0, 0])])
             m.same_as(f"the wall moved {by:g}", made(300.0 + by, 200.0 + by), "a")
+
+
+class Built:
+    """How often FreeCAD builds each step of one document (the deep checks rebuild and reopen the model in others)."""
+
+    def __init__(self, doc):
+        self.times, self.doc = Counter(), doc.Name
+
+    def slotRecomputedObject(self, obj):
+        if obj.Document.Name == self.doc and obj.isDerivedFrom("PartDesign::Feature"):
+            self.times[obj.Name] += 1
+
+
+def built_once(ctx):
+    """H829: what stands on a face goes with it before the board is built, so a new thickness, typed or pushed, builds each
+    step once. Building a long board twice took seconds."""
+    top, under = (0, 0, 1), (0, 0, -1)
+
+    def made(t):
+        return board("a", (0, 0, 0), (300, 100), t) + pull("p", "a", top, (30, 40, t), (40, 30), -5.0) \
+            + pull("g", "a", top, (0, 80, t), (300, 8), -6.0) + pull("u", "a", under, (100, 20, 0), (40, 30), -4.0) \
+            + pull("d", "a", top, (35, 45, t - 5), (10, 10), -3.0) \
+            + [fillet("f", "a", 3.0, ((0, 0, t), (300, 0, t))), fillet("b", "a", 3.0, ((0, 100, 0), (300, 100, 0))),
+               hole("h", "a", top, (200, 40, t))]
+    with closing(Look(ctx, "a board cut and rounded on both faces", made(20.0))) as m:
+        for t in (26.0, 17.0):
+            push = dict(id="push", type="resize_stock", target=dict(face=face("a", top, (150, 50, 20))), distance=t - 20)
+            for how in ("typed", "pushed"):
+                built = Built(m.s.doc)
+                App.addDocumentObserver(built)
+                try:
+                    if how == "typed":
+                        m.type("a", 1, "Length", t, "a")
+                    else:
+                        with ctx.affects("a"):
+                            m.s.sync(m.ops + [push])
+                finally:
+                    App.removeDocumentObserver(built)
+                m.same_as(f"{how} {t:g} thick", made(t), "a")
+                m.check(f"{how} {t:g} thick: each step built once", len(built.times) == 8 and set(built.times.values()) == {1}, built.times)
+                m.s.sync(m.ops)
+                m.same_as(f"{how} {t:g} thick, undone", made(20.0), "a")

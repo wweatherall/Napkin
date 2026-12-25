@@ -23,7 +23,8 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
 - `later_steps.py` (H785): the steps after one that changes size or place. `Model.apply` reads them before every native
   action (`hold`) and puts them right after each recompute (`settle`), whatever changed the size: a drawing on a face that
   moves goes with it, with what was made from it; later fillets, chamfers and edge profiles find their edges again by
-  geometry. A groove drawn from one end of a board to the other (H797) follows the end that moved: its own sketch Length
+  geometry. `ride_ahead` moves those drawings before the first recompute, so a new size builds each step once (H829); an
+  action that recomputes for itself calls it first. A groove drawn from one end of a board to the other (H797) follows the end that moved: its own sketch Length
   or Width constraint changes by the move (`_stretch_drawing`), unless an expression ties it. No action needs code for this. Only the last `settle` refuses (`refusal`: the step by its number, what to do),
   because a tie may still move the board again or let go (H714). A new kind of dress-up needs its edge property in
   `model._edge_link`.

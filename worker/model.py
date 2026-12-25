@@ -168,6 +168,7 @@ class Model(*action_mixins()):
         self.status_notes = []
         self.overlaps = {}               # BodyId -> a row copy's last overlap answer (H811, BoardRef._kept_overlap)
         self._touched = None             # H806: where the plane just asked for touches a curved face
+        self._held_steps = {}           # per op: each Body's later steps as they were before it (later_steps.hold)
         self._dressup_face_shifts = {}   # per-op pushed face shifts in each edited Body's frame
 
     def add_status_note(self, note):
@@ -1189,7 +1190,7 @@ class Model(*action_mixins()):
         import plane_fit
         from guide import JOURNAL_ONLY_OPS
         native = op["type"] not in JOURNAL_ONLY_OPS
-        steps = later_steps.hold(self) if native else {}
+        steps = self._held_steps = later_steps.hold(self) if native else {}
         face_before = later_steps.hold_faces(self) if native else None
         fit_inputs = plane_fit.refit_inputs(self, faces=face_before) if native else None
         # A step inserted or removed before a stepped-back board's later dress-ups renumbers their edges: hold them
@@ -1221,6 +1222,8 @@ class Model(*action_mixins()):
         self.sync_draft_visibility()
         if op["type"] == "move" and plane_fit.snap_ties_after_move(self, own, before=face_before):
             pass        # H699: Move left it face to face with another board (`move_snap_ties`)
+        for body in filter(None, map(self.doc.getObject, steps)):
+            later_steps.ride_ahead(self, body)
         self.doc.recompute()  # Resolve native features and expressions before reading fit frames.
         # What stood on a face that moved goes with it, and later fillets find their edges again (H785).
         changed = list(dict.fromkeys(list(changed or []) + later_steps.settle(self, steps) + self.refresh_row_mirrors()))
@@ -1245,7 +1248,7 @@ class Model(*action_mixins()):
             stops = self.refresh_face_ties(before=round_before) + self.refresh_stopped_edges(before=round_before)
             if stops:
                 self.doc.recompute()
-            tapes_faces = later_steps.hold_faces(self) if has_tapes else None
+            tapes_faces = later_steps.hold_faces(self) if has_tapes and stops else before_round
             before_tapes = plane_fit.refit_inputs(self, faces=tapes_faces) if (has_tapes and fit_inputs) else None
             tapes = self.refresh_tape_links() if has_tapes else []
             if tapes and before_tapes:

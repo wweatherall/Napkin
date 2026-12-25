@@ -9,6 +9,7 @@ import math
 import re
 import FreeCAD as App
 import Part
+import later_steps
 from board_kinds import (is_array_assembly, is_board, is_component, is_folder, is_row, linear_host_body, linear_row_of,
                          outside_dependents, outside_pieces, outside_tip, row_answers, row_host)
 from common import NORMAL_TOL, Frame, OpError, TOL, V, add_props, board_label, rotation_from, unit, vec
@@ -986,7 +987,8 @@ class PushActions:
                                   about=[board.BodyId])
                 raise
             if plane_fit.resize_face(self, board, normal, d, picked):
-                self.doc.recompute()
+                later_steps.ride_ahead(self, c)
+                self.doc.recompute([pre_tip])       # not the dress-ups: they go back one at a time
                 local_pt = fr.pt(vec(tgt["face"]["point"]))
                 local_n = unit(fr.dir(normal))
                 self.replay_dressup_stack(c, board.BodyId, captured, face_shift=(local_pt, local_n, local_n * d))

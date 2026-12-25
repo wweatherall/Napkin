@@ -333,8 +333,9 @@ def _ride(outline, place, moved, solid, hole=False):
     under = [(m, _overlap(m.face, profile)) for m in moved if not m.inside and _flat_on(m.face, n, at)]
     if under:
         best, area = max(under, key=lambda x: x[1])
-        rest = sum(_overlap(f, profile) for f in solid.Faces if _flat_on(f, n, at))
-        if area > TOL * TOL and area >= 0.5 * rest:     # across two faces: with the one it is mostly on
+        # Across two faces: with the one it is mostly on. Half the drawing is enough; only less needs the solid's faces.
+        if area > TOL * TOL and (area >= 0.5 * profile.Area or area >= 0.5 * sum(
+                _overlap(f, profile) for f in solid.Faces if _flat_on(f, n, at))):
             return best.motion()
     for m in moved:                         # on a side, drawn from the end that moved
         if m.turn is not None or m.inside or abs(m.normal.dot(n)) > 1e-6:
@@ -439,17 +440,38 @@ def settle(model, held, last=False):
     return changed
 
 
-def _settle_body(model, body, chain, before):
-    doc, moved, touched, edited = model.doc, [], False, set()
+def ride_ahead(model, body):
+    """Move what stands on the faces `body`'s steps are about to move, before FreeCAD builds any of them again: the board is
+    then built once, not once under its old drawings and once under the new (H829). Call it between a change to a step and
+    the first recompute. It stops at a step an expression sizes, whose new size only a recompute knows: `settle`, which
+    reads every step afterwards, does the rest."""
+    before = model._held_steps.get(body.Name)
+    if before is None or not any("Touched" in o.State for o in body.Group):
+        return
+    chain = board_shape_chain(body)
+    if [f.Name for f in chain] == [s.name for s in before]:
+        _ride_along(model, chain, before, ahead=True)
+
+
+def _ride_along(model, chain, before, ahead=False):
+    """Move each step's drawing with the face it stands on. Returns (the faces that moved, the step whose change moved them,
+    whether a drawing changed), or None when a step has another drawing now. One already moved isn't moved again: its place,
+    or its end, isn't where `before` had it."""
+    doc, moved, touched, edited = model.doc, [], False, ""
     was = {s.name: s for s in before}
     seen = set()
     for feat, old in zip(chain, before):
         if not old.sketch:
             continue
+        sketch = doc.getObject(old.sketch)
+        if ahead:
+            if sketch is None or feat.ExpressionEngine or sketch.ExpressionEngine:
+                break
+            if "Touched" in sketch.State:
+                doc.recompute([sketch])     # its outline at the size just typed
         now = Step(model, feat)
         if now.sketch != old.sketch:
-            return False
-        sketch = doc.getObject(old.sketch)
+            return None
         if old.sketch not in seen and old.base and _same_place(old.place, now.place) and _free(sketch):
             solid = was[old.base].shape if old.base in was else old.shape
             if old.kind in PULLS and not _across_an_edge(feat):
@@ -467,14 +489,20 @@ def _settle_body(model, body, chain, before):
                 now.place = App.Placement(sketch.Placement)
                 now.outline = old.outline.copy()
                 now.outline.Placement = way.multiply(old.outline.Placement)
-                now.rode = True
             elif old.kind in PULLS and old.base and not _across_an_edge(feat) and _stretch_drawing(sketch, moved):
                 touched = True              # a groove across the whole board: its own length follows its end
         seen.add(old.sketch)
         if old.kind in PULLS and (went := _moved_faces(old, now)):
+            edited = edited if moved else old.name
             moved += went
-            if not getattr(now, "rode", False):
-                edited.add(old.name)
+    return moved, edited, touched
+
+
+def _settle_body(model, body, chain, before):
+    rode = _ride_along(model, chain, before)
+    if rode is None:
+        return False
+    moved, edited, touched = rode
     if moved:
         ends = [m for m in moved if m.turn is None and not m.inside]
         m = ends[0] if ends else None       # what was put on one copy, from outside its row, is told (outside.py)
@@ -483,7 +511,7 @@ def _settle_body(model, body, chain, before):
             model._dressup_face_shifts[body.Name] = (m.face.Vertexes[0].Point, m.normal, m.normal * m.by)
         touched = _carry_drawings(model, body, moved) or touched
     if touched:
-        doc.recompute()
+        model.doc.recompute()
     return _refind_edges(model, body, chain, before, moved, edited) or touched
 
 
@@ -576,7 +604,7 @@ def _refind_edges(model, body, chain, before, moved, edited):
             if not _made(base):
                 if feat.Name in waiting or base.isValid():
                     return touched
-                raise refusal(model, body, base, edited=base.Name in edited)
+                raise refusal(model, body, base, edited=base.Name == edited)
             solid, found, lost = was[old.base].shape, [], []
             now = [n if not raw.startswith("?") else "" for raw, n in zip(getattr(feat, prop)[1], names)]
             for i, name in enumerate(old.edges):
@@ -597,7 +625,7 @@ def _refind_edges(model, body, chain, before, moved, edited):
         if not feat.isValid() or old.edges and not (_made(feat) and feat.Shape.isValid()):
             if feat.Name in waiting:
                 return touched
-            raise refusal(model, body, feat, edited=feat.Name in edited)
+            raise refusal(model, body, feat, edited=feat.Name == edited)
     return touched
 
 
