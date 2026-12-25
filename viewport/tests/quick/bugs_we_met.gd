@@ -28,7 +28,7 @@ const CHECKS := ["failed_merge_lets_work_go_on", "hide_says_so_while_freecad_wor
 	"move_copy_preview_includes_row_pieces", "move_draft_shows_snap_ties", "properties_edit_not_sent_twice",
 	"refusal_clears_on_next_confirmed_action", "rect_typed_minus_flips_side", "grid_ignores_point_behind_camera",
 	"typed_pull_follows_direction", "assembly_new_dialog_has_filter", "return_in_size_box_sets_size",
-	"a_balls_centre_can_be_caught",
+	"a_balls_centre_can_be_caught", "a_corner_behind_a_ball_isnt_caught",
 ]
 
 
@@ -655,4 +655,24 @@ func a_balls_centre_can_be_caught() -> void:
 	await harness.get_tree().physics_frame              # the ball is picked by a physics ray (H344)
 	await harness._mouse_to(Vector3(0, 0, 50))
 	harness._ok("H861: the tape catches a ball's centre", m.pres.marker_snap == "centre", m.pres.marker_snap)
+	await harness._tool("select")
+
+
+func a_corner_behind_a_ball_isnt_caught() -> void:
+	"""H865: rays went through a ball's small facets: Move caught a corner hidden under a ball, and a 6 mm ball couldn't be clicked."""
+	await _start([{"id": "s1", "type": "revolve", "kind": "sphere", "center": [0, 0, 50], "diameter": 100, "body": "b1"},
+		{"id": "s2", "type": "revolve", "kind": "sphere", "center": [-120, 60, 50], "diameter": 6, "body": "b2"}]
+		+ harness._plank(3, Vector3(25, 15, -38), Vector3(200, 100, 18)) + harness._plank(4, Vector3(-140, -80, 0), Vector3(40, 30, 18)))
+	await harness._view(Vector3(0, 0, 50), 0, -85, 0.5)
+	await harness.get_tree().physics_frame              # picked by a physics ray (H344)
+	var small: Dictionary = m.infer.pick(harness._screen_of(Vector3(-120, 60, 50), Vector2.ZERO))
+	harness._ok("H865: a 6 mm ball can be clicked", small.get("body", "") == harness.id("b2"), small)
+	var hidden := Vector3(25, 15, -20)
+	var over: Dictionary = m.infer.pick(harness._screen_of(hidden, Vector2.ZERO))
+	await harness._grab(Vector3(-100, -50, 18))
+	await harness._drag_to(hidden, 6)
+	var state: Dictionary = m.tools["move"].state
+	harness._ok("H865: Move doesn't catch a corner hidden under a ball", over.get("body", "") == harness.id("b1")
+		and state.get("active", false) and state.get("kind", "") != "endpoint", [over.get("body", ""), state.get("active"), state.get("kind")])
+	await harness._key(KEY_ESCAPE)
 	await harness._tool("select")

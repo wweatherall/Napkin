@@ -676,7 +676,7 @@ func _caught_ball_point(screen: Vector2, seen_only: bool) -> Dictionary:
 	if snap_held.call(): return {}
 	var cands := _ball_points(pres.body_tris.keys().filter(func(bid): return sel.in_context(bid)), "", func(_v): return true)
 	if seen_only:
-		# Which side of the ball the camera is on says it: a ray that ends just inside a ball can miss its front (H861).
+		# Which side of the ball the camera is on says it: `_visible` lets a point a little behind a surface through.
 		var eye := Geo.g2m(cam.global_position)
 		cands = cands.filter(func(c): return c["kind"] != "centre" and (eye - c["point"]).dot(c["normal"]) > 0.0)
 	var won := _score_candidates(cands, screen, true)

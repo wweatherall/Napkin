@@ -369,9 +369,14 @@ func tri_mesh(tris_m: PackedVector3Array, mat: Material, oriented := false, lit 
 	return mesh
 
 
+const SHAPE_SCALE := 1024.0   # a power of two rounds nothing: at 1000 a pick right on an edge named the other face (H865)
+
+
 func add_collision(mi: MeshInstance3D, meta_key: String, meta_val: String) -> void:
 	"""What the pointer picks `mi` by. Its corners are the mesh's own: create_trimesh_collision() rounds them to 0.1 mm,
-	so a pick landed off the face of any board not on a tenth, and FreeCAD found no face there (H788)."""
+	so a pick landed off the face of any board not on a tenth, and FreeCAD found no face there (H788). The shape is made
+	SHAPE_SCALE times bigger and scaled back: Godot takes a small enough triangle for one edge-on to the ray, a fixed limit
+	that let rays through small balls and, from close by, through bigger ones and round legs (H865)."""
 	var faces := PackedVector3Array()
 	for i in mi.mesh.get_surface_count():
 		if mi.mesh.surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES: continue
@@ -383,10 +388,11 @@ func add_collision(mi: MeshInstance3D, meta_key: String, meta_val: String) -> vo
 			for k in arrays[Mesh.ARRAY_INDEX]: faces.append(verts[k])
 	if faces.is_empty(): return
 	var shape := ConcavePolygonShape3D.new()
-	shape.set_faces(faces)
+	shape.set_faces(Transform3D.IDENTITY.scaled(Vector3.ONE * SHAPE_SCALE) * faces)
 	shape.backface_collision = true
 	var holder := CollisionShape3D.new()
 	holder.shape = shape
+	holder.scale = Vector3.ONE / SHAPE_SCALE
 	var body := StaticBody3D.new()
 	body.set_meta(meta_key, meta_val)
 	body.set_meta("faces", faces)

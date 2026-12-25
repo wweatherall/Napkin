@@ -226,6 +226,8 @@ BACK = {
                                      '\t\t\t\t\tif entry.path not in props: continue\n',
                                      '\t\t\t\t\tif entry.path != ["Length", "Width", "LengthFwd"][i]: continue\n'),
     "a_balls_centre_can_be_caught": ("viewport/inference.gd", "return p if on_ball.is_empty() else on_ball", "return p"),
+    "a_corner_behind_a_ball_isnt_caught": [("viewport/presenter.gd", "shape.set_faces(Transform3D.IDENTITY.scaled(Vector3.ONE * SHAPE_SCALE) * faces)", "shape.set_faces(faces)"),
+                                          ("viewport/presenter.gd", "	holder.scale = Vector3.ONE / SHAPE_SCALE\n", "")],
 }
 
 
@@ -295,7 +297,7 @@ for check in sys.argv[1:] or BACK:
         print(f"crashed: not proved {check}: {crashed[0][:330]}", flush=True)
         missed += 1
     elif said:
-        print(f"caught {check}: {said[0][:330]}", flush=True)
+        print("\n".join(f"caught {check}: {line[:330]}" for line in said), flush=True)
     else:
         print(f"MISSED {check}", flush=True)
         missed += 1
