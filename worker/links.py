@@ -1104,11 +1104,11 @@ class LinkActions:
             raise OpError("These tape links keep changing each other: one of them measures what another sets")
         return list(dict.fromkeys(changed))
 
-    def tape_ties(self):
+    def tape_ties(self, bodies=None):
         """Live tape links as ties (H343): the window draws the chain where the tape was and crumbles it on a break."""
         out = []
         r3 = lambda v: [round(float(v.x), 6) + 0.0, round(float(v.y), 6) + 0.0, round(float(v.z), 6) + 0.0]
-        bodies = self.bodies()
+        bodies = self.bodies() if bodies is None else bodies
         for link in self.tape_links():
             if link.SSOwner not in bodies:
                 continue

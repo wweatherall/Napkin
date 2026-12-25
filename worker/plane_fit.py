@@ -1353,9 +1353,9 @@ def fit_id(bid, tip):
     return f"fit:{bid}:{int(getattr(tip, 'SSAxis', -1))}:{1 if getattr(tip, 'SSReverse', False) else 0}"
 
 
-def live_ties(model):
+def live_ties(model, bodies=None):
     """All live plane-fit and face-following Pad ties in world coordinates (H343, T63)."""
-    bodies = model.bodies()
+    bodies = model.bodies() if bodies is None else bodies
     out = []
     for tip, _, src, _ in _active_tips(model, bodies, promote=False):
         bid = getattr(src, 'BodyId', '')
@@ -1407,7 +1407,7 @@ def live_ties(model):
             'target_board': target_id,
             'target_face': {'point': _r3(joint_on_target), 'normal': _r3(t_n)},
         })
-    return out + board_ties(model)
+    return out + board_ties(model, bodies=bodies)
 
 
 def push_fitted_end(model, board, normal, point, distance):
@@ -1633,7 +1633,7 @@ def _touching(face, other):
     return not common.isNull() and common.Area > TOL * TOL
 
 
-def find_board_ties(model, board, switches, skip=(), moved=False):
+def find_board_ties(model, board, switches, skip=(), moved=False, bodies=None):
     """The ties a board just drawn (or just snapped by Move, `move_snap_ties`) makes with the boards it meets, as
     [{axis, side, kind, how, target, point, normal}] (world plane of the target's face). Between two facing faces
     (`between_faces`): both ends of that axis stretch. A corner on another board's corner (`corner`): each end at the
@@ -1644,18 +1644,19 @@ def find_board_ties(model, board, switches, skip=(), moved=False):
     faces_tie = moved or switches.get('between_faces')
     if frame is None or not (faces_tie or switches.get('corner')):
         return []
+    bodies = model.bodies() if bodies is None else bodies
     _, _, _, origin, axes, sizes = frame
     box = model.world_shape(board).BoundBox
     box.enlarge(TIE_TOUCH)
     corners = [origin + axes[0] * (sizes[0] * i) + axes[1] * (sizes[1] * j) + axes[2] * (sizes[2] * k)
                for i in (0, 1) for j in (0, 1) for k in (0, 1)]
     found = {}            # (axis, side) -> tie
-    for bid, target in model.bodies().items():
+    for bid, target in bodies.items():
         if target is board or bid in skip or getattr(target, 'SSHidden', False):
             continue
-        if bid == board.BodyId or dependency_reaches(target, board, model.bodies()) or _tie_reaches(model, target, board):
+        if bid == board.BodyId or dependency_reaches(target, board, bodies) or _tie_reaches(model, target, board, bodies=bodies):
             continue
-        if moved and dependency_reaches(board, _def(target)[0], model.bodies()):
+        if moved and dependency_reaches(board, _def(target)[0], bodies):
             continue             # a fit or a tied pull already holds it to that board: one link is enough (H743)
         shape = model.world_shape(target)
         if shape.isNull() or not shape.BoundBox.intersect(box):
@@ -1700,16 +1701,17 @@ def find_board_ties(model, board, switches, skip=(), moved=False):
     return ties
 
 
-def add_board_ties(model, board, ties, switches):
+def add_board_ties(model, board, ties, switches, bodies=None):
     """Record `ties` on the board (its `SSTies` property, made with the board) under the switches they were made with."""
     if not ties or 'SSTies' not in board.PropertiesList:
         return False
+    bodies = model.bodies() if bodies is None else bodies
     data = _tie_data(board)
     have = {(t['axis'], t['side']) for t in data['ties']}
     for t in ties:
         if (t['axis'], t['side']) in have:
             continue
-        target = model.bodies()[t['target']]
+        target = bodies[t['target']]
         pt_l, n_l = _target_local_plane(target, t['point'], t['normal'])
         data['ties'].append({'axis': t['axis'], 'side': t['side'], 'kind': t['kind'], 'how': t['how'],
                              'target': t['target'], 'point': list(pt_l), 'normal': list(n_l), 'owner': board.BodyId,
@@ -1723,9 +1725,9 @@ def add_board_ties(model, board, ties, switches):
     return True
 
 
-def _tie_reaches(model, target, board):
+def _tie_reaches(model, target, board, bodies=None):
     """Whether `target` already follows `board` through board ties or attachments (a tie the other way makes a loop)."""
-    bodies = model.bodies()
+    bodies = model.bodies() if bodies is None else bodies
     pending, seen = [target], set()
     while pending:
         cur = pending.pop()
@@ -1741,11 +1743,12 @@ def _tie_reaches(model, target, board):
     return False
 
 
-def _resolve_tie(model, board, tie, frame):
+def _resolve_tie(model, board, tie, frame, bodies=None):
     """The target face's world plane (point, normal) now, or None when it is gone (I77): the target's planar face
     with the tie's normal, nearest the remembered plane, that still meets the board's end (or the end's corners, for
     a face flush beside it)."""
-    target = model.bodies().get(tie['target'])
+    bodies = model.bodies() if bodies is None else bodies
+    target = bodies.get(tie['target'])
     if target is None or getattr(target, 'SSRole', '') == 'deleted':
         return None
     if tie.get('obj', target.Name) == target.Name:
@@ -1785,8 +1788,9 @@ def _write_axis(board, pad, sk, axes, axis, start, end, new_start, new_end):
         sk.setDatum('Length' if axis == 0 else 'Width', App.Units.Quantity(f'{size} mm'))
 
 
-def _refresh_one(model, board):
+def _refresh_one(model, board, bodies=None):
     """Bring one tied board to its faces. Returns (changed, dropped tie ids)."""
+    bodies = model.bodies() if bodies is None else bodies
     data = _tie_data(board)
     frame = tie_frame(board)
     ties = data['ties']
@@ -1813,7 +1817,7 @@ def _refresh_one(model, board):
             if t.get('owner', board.BodyId) != board.BodyId and not t.get('copies_tie', True):
                 dropped.append(tie_id(board, t))
                 continue
-            plane = _resolve_tie(model, board, t, frame)
+            plane = _resolve_tie(model, board, t, frame, bodies=bodies)
             if plane is None:
                 retry.append(t)
                 continue
@@ -1824,7 +1828,7 @@ def _refresh_one(model, board):
                 was = seen.get(str(axis))
                 if abs(along) > TOL:                           # the board itself moved away from the face
                     if not t.get('move_unties', True):
-                        target = model.bodies()[t['target']]
+                        target = bodies[t['target']]
                         raise FitRefusal(f"{board.Label} is tied to {target.Label} that way: untie it to move it there")
                     dropped.append(tie_id(board, t))
                     continue
@@ -1861,7 +1865,7 @@ def _refresh_one(model, board):
                 new_end = hi[1]
                 new_start = new_end - size if hi[0]['kind'] == 'follow' else start
             if new_end - new_start <= TOL:
-                names = ', '.join(model.bodies()[s[0]['target']].Label for s in (lo, hi) if s)
+                names = ', '.join(bodies[s[0]['target']].Label for s in (lo, hi) if s)
                 raise FitRefusal(f"{board.Label} can't stay tied to {names}: it would have no length")
             if abs(new_start - start) > 1e-7 or abs((new_end - new_start) - size) > 1e-7:
                 _write_axis(board, pad, sk, axes, axis, start, end, new_start, new_end)
@@ -1879,9 +1883,9 @@ def _refresh_one(model, board):
         frame = tie_frame(board) or frame
         _, _, _, origin, axes, sizes = frame
         for t in keep:
-            plane = _resolve_tie(model, board, t, frame)
+            plane = _resolve_tie(model, board, t, frame, bodies=bodies)
             if plane is not None:
-                target = model.bodies()[t['target']]
+                target = bodies[t['target']]
                 pt_l, n_l = _target_local_plane(target, *plane)
                 t['point'], t['normal'] = list(pt_l), list(n_l)
                 t['obj'], t['world'] = target.Name, [list(plane[0]), list(plane[1])]
@@ -1894,20 +1898,21 @@ def _refresh_one(model, board):
     return changed, dropped
 
 
-def _tie_key(model, board):
+def _tie_key(model, board, bodies=None):
     """What a board's ties read: its own place, drawing and sizes, and each target's place and box."""
     frame = tie_frame(board)
     if frame is None:
         return None
     _, pad, sk, origin, axes, sizes = frame
-    bodies = model.bodies()
+    bodies = model.bodies() if bodies is None else bodies
     parts = [board.SSTies, tuple(origin), tuple(tuple(a) for a in axes), tuple(sizes)]
     for t in _tie_data(board)['ties']:
         target = bodies.get(t['target'])
         if target is None:
             return None
-        bb = model.world_shape(target).BoundBox
-        parts.append((t['target'], str(getattr(target, 'Placement', '')), len(model.world_shape(target).Faces),
+        sh = model.world_shape(target)
+        bb = sh.BoundBox
+        parts.append((t['target'], str(getattr(target, 'Placement', '')), len(sh.Faces),
                       round(bb.XMin, 7), round(bb.YMin, 7), round(bb.ZMin, 7),
                       round(bb.XMax, 7), round(bb.YMax, 7), round(bb.ZMax, 7)))
     return tuple(parts)
@@ -1928,18 +1933,19 @@ def refresh_board_ties(model):
     if not pending:
         return changed
     cache = model.__dict__.setdefault('_tie_keys', {})    # transient: only ever skips work, never decides it
+    bodies = model.bodies()                             # read after refresh_trim_cutters (which can change boards)
     for _ in range(len(pending) + 1):
         ids = {b.BodyId for b in pending}
         ready = [b for b in pending if not any(t['target'] in ids and t['target'] != b.BodyId
                                                for t in _tie_data(b)['ties'])] or pending[:1]
         for board in ready:
-            key = _tie_key(model, board)
+            key = _tie_key(model, board, bodies=bodies)
             if key is not None and cache.get(board.Name) == key:
                 continue                 # neither it nor what it's tied to changed since it was last brought to them
-            moved, _ = _refresh_one(model, board)
+            moved, _ = _refresh_one(model, board, bodies=bodies)
             if moved:
                 changed.extend(family_bodies(model, board))
-            cache[board.Name] = _tie_key(model, board)
+            cache[board.Name] = _tie_key(model, board, bodies=bodies)
         pending = [b for b in pending if b not in ready]
         if not pending:
             break
@@ -1953,10 +1959,10 @@ def tie_id(board, tie):
     return f"tie:{board.BodyId}:{tie['axis']}:{tie['side']}"
 
 
-def board_ties(model):
+def board_ties(model, bodies=None):
     """Live board ties, attachments (a piece drawn on a face, I125) and Trim cuts that follow their cutter, in the
     window's tie shape (`live_ties`)."""
-    bodies = model.bodies()
+    bodies = model.bodies() if bodies is None else bodies
     out = []
     for board in tied_boards(model):
         frame = tie_frame(board)
@@ -2005,7 +2011,7 @@ def board_ties(model):
         out.append({'id': f"trim:{board.BodyId}:{cut.Name}", 'kind': 'trim', 'how': 'trim_follows_cutter',
                     'board': board.BodyId, 'label': cutter.Label, 'point': _r3(mid), 'normal': [0.0, 0.0, 1.0],
                     'target_board': cutter.BodyId, 'target_face': {'point': _r3(mid), 'normal': [0.0, 0.0, 1.0]}})
-    return out + model.trim_ties()
+    return out + model.trim_ties(bodies=bodies)
 
 
 def _trim_cutter(tool, bodies):
@@ -2137,10 +2143,10 @@ def snap_ties_after_move(model, op):
         if board is None or 'SSTies' not in getattr(board, 'PropertiesList', ()):
             continue
         if board.SSTies:       # what it was moved away from lets go first: adding a tie forgets how far it moved
-            _refresh_one(model, board)
+            _refresh_one(model, board, bodies=bodies)
             model.doc.recompute()
-        ties = find_board_ties(model, board, switches, skip=moving, moved=True)
-        if add_board_ties(model, board, ties, switches):
+        ties = find_board_ties(model, board, switches, skip=moving, moved=True, bodies=bodies)
+        if add_board_ties(model, board, ties, switches, bodies=bodies):
             tied.append(bid)
     return tied
 

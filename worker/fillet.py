@@ -414,15 +414,17 @@ class FilletActions:
             feat = rec["feat"]
             if rec["kind"] == "hole":
                 sk = rec["sk"]
+                recomp = [feat]
                 if face_shift is not None and sk is not None and rec["sk_base"] is not None:
                     face_pt, face_n, delta = face_shift
                     if abs((rec["sk_base"] - face_pt).dot(face_n)) <= EDGE_TOL and rec["sk_n"].dot(face_n) > 0.999:
                         pl = sk.Placement
                         pl.Base = rec["sk_base"] + delta
                         sk.Placement = pl
+                        recomp = [sk, feat]
                 feat.BaseFeature = prev_tip
                 self.set_tip(c, feat)
-                self.doc.recompute()
+                self.doc.recompute(recomp)
                 if not feat.isValid() or feat.Shape.isNull() or not feat.Shape.Solids:
                     fc_status = getattr(feat, "getStatusString", lambda: "")()
                     detail = f" ({fc_status})" if fc_status and fc_status != "Valid" else ""
@@ -461,7 +463,7 @@ class FilletActions:
             if rec["kind"] == "dressup":
                 feat.Base = (prev_tip, kept_names)
                 self.set_tip(c, feat)
-                self.doc.recompute()
+                self.doc.recompute([feat])
                 if not feat.isValid() or feat.Shape.isNull() or not feat.Shape.Solids:
                     fc_status = getattr(feat, "getStatusString", lambda: "")()
                     reason = shape_of_feature(feat).refusal(self, bshape, kept_names, label)
@@ -471,17 +473,19 @@ class FilletActions:
                 prev_tip = feat
             else:
                 sk = rec.get("sk")
+                recomp = [feat]
                 if any_shifted and face_shift is not None and sk is not None and rec.get("sk_base") is not None:
                     face_pt, face_n, delta = face_shift
                     if abs((rec["sk_base"] - face_pt).dot(face_n)) <= EDGE_TOL:
                         pl = sk.Placement
                         pl.Base = rec["sk_base"] + delta
                         sk.Placement = pl
+                        recomp = [sk, feat]
                 if hasattr(feat, "BaseFeature"):
                     feat.BaseFeature = prev_tip
                 feat.Spine = (prev_tip, kept_names)
                 self.set_tip(c, feat)
-                self.doc.recompute()
+                self.doc.recompute(recomp)
                 sh = feat.Shape
                 if not feat.isValid() or sh.isNull() or not sh.isValid() or len(sh.Solids) != 1:
                     fc_status = getattr(feat, "getStatusString", lambda: "")()
@@ -1338,13 +1342,13 @@ class FilletActions:
         return {m.SSMitre: m for m in self.doc.findObjects(Type="PartDesign::Boolean")
                 if getattr(m, "SSMitre", "") not in ("", self.MITRE_KEPT)}
 
-    def stop_ties(self):
+    def stop_ties(self, bodies=None):
         """Each end of a stopped cut that stops at a board's face, in the window's tie shape (`plane_fit.live_ties`)."""
         pockets = self._tied_stops()
         if not pockets:
             return []
         import plane_fit
-        boards, out = self.bodies(), []
+        boards, out = self.bodies() if bodies is None else bodies, []
         r3 = plane_fit._r3
         for pocket in pockets:
             source = boards.get(pocket.SSStopSource)

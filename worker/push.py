@@ -182,11 +182,11 @@ class PushActions:
                 self.break_length_link(feat, feat.Length.Value)
         return True
 
-    def pocket_ties(self):
+    def pocket_ties(self, bodies=None):
         """All live pocket-floor and face-following blind-pocket ties in world coordinates (H343, T63). `part` is the
         pull or cut that follows, by its name in FreeCAD."""
         import plane_fit
-        bodies = self.bodies()
+        bodies = self.bodies() if bodies is None else bodies
         out = []
         r3 = lambda v: [round(float(v.x), 6) + 0.0, round(float(v.y), 6) + 0.0, round(float(v.z), 6) + 0.0]
         for bid, obj in bodies.items():

@@ -513,9 +513,9 @@ class TrimActions:
                 self.keep_trim(link)
 
     # ---------- the ties the window shows ----------
-    def trim_ties(self):
+    def trim_ties(self, bodies=None):
         """Each cut that follows its cutter, in the window's tie shape (`live_ties`, I125)."""
-        bodies, out, boxes = self.bodies(), [], {}
+        bodies, out, boxes = self.bodies() if bodies is None else bodies, [], {}
 
         def box_of(board):
             if board.BodyId not in boxes:

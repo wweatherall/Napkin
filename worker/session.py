@@ -1554,9 +1554,10 @@ class Session:
     def _collect_ties(self):
         """All live ties keyed by tied board BodyId (H343, T63)."""
         import plane_fit
+        bodies = self.model.bodies()
         by_board = {}
-        for tie in (*plane_fit.live_ties(self.model), *self.model.pocket_ties(), *self.model.stop_ties(),
-                    *self.model.tape_ties()):
+        for tie in (*plane_fit.live_ties(self.model, bodies=bodies), *self.model.pocket_ties(bodies=bodies),
+                    *self.model.stop_ties(bodies=bodies), *self.model.tape_ties(bodies=bodies)):
             by_board.setdefault(tie["board"], []).append(tie)
         return by_board
 
