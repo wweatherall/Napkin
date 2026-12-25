@@ -30,7 +30,8 @@ Napkin already does this seven ways: ends fitted or tied to a face, pulls and cu
 |---|---|
 | move the stile, or push its edge in or out | follows |
 | cut a mortise or a groove in it, or a rebate along it | stays where it is: the edge is still there |
-| rip the stile narrower | follows the new edge (**choice 1**) |
+| push its edge in, or type a smaller width | follows: it is still the same edge |
+| cut a strip off that edge, or trim that side away | keeps its length and lets go (I155) |
 | cut away the part it stood on, so no whole edge is left | keeps its length and lets go; the chain crumbles in red |
 | turn the stile so the edge no longer faces the rail | lets go, the same way |
 | delete the stile | lets go, the same way |
@@ -49,17 +50,17 @@ It never jumps to some other face.
 
 Your files open as they are, and FreeCAD still shows ordinary features and formulas.
 
-## Your choices
+## What William chose (24 December 2026)
 
-**1. You rip the stile 1½" narrower with a cut. Do the rails follow?**
+**1. A strip cut off the stile's edge: the rails let go** and keep their length, however even the cut is, because "that
+face no longer exists" (I155). The same goes for a trim that takes that side off. Pushing the edge in, typing a width
+or moving the stile still carries them. This turned down the recommendation, and needs one rule fewer.
 
-![Left: the rails reach the narrower stile. Right: the rails stay and a gap opens](follower-ripped-stile.png)
+![The right-hand picture is the one he chose](follower-ripped-stile.png)
 
-I77 says a follower lets go when its exact face is cut away. Here that opens every joint on that side. **I recommend they follow,** when the whole edge went back evenly: it is the same as pushing the edge in. If only part of it went, I77 stands. This would be a new ruling that narrows I77.
+**2. One colour for every link,** teal to begin with, and he can set it in Preferences (W17).
 
-**2. One colour for every link?** Today a formula's chip is blue and a tie is teal. **I recommend teal for all:** one meaning, one colour (G20).
-
-**3. Show "Followed by" as well as "Follows"?** **I recommend yes.** It answers "what will this move?" before you do it (G13). It costs four or five lines in the panel on a busy stile, so it would start folded when there are more than three.
+**3. "Followed by" is shown** under "Follows", folded when there are more than three lines (W17).
 
 ---
 
@@ -117,12 +118,11 @@ It is **read** from what each kind stores; it isn't a new thing in the file. A s
 
 1. The step that made the face moved it by this much: look there. (`later_steps.hold` has read that before every action already.)
 2. A face is there: that's it.
-3. None there, but one face stands evenly behind or in front of *all* of the old one: the whole face was ripped back or built out. It went there. (William's choice 1. If he says no, delete this rule and nothing else changes.)
-4. Otherwise it is gone.
+3. Otherwise it is gone.
 
 A face that turned is reported as turned; the follower's rule decides (a slice pauses or follows, a square end lets go).
 
-Seventeen edits to a stile, each asked of today's four finders and this one (`finders.py`). "Right" assumes choice 1 is yes.
+Seventeen edits to a stile, each asked of today's four finders and this one (`finders.py`). "Right" was written for the other answer to choice 1. With I155, "ripped 30 narrower" and "a trim takes 20 off" are right when they say **gone**: read those two rows the other way round. "Notched board, face pushed in" still follows, because the face itself was pushed.
 
 | Edit | Right | Fit | Board tie | Face tie | Stop | Proposed |
 |---|---|---|---|---|---|---|
@@ -224,11 +224,11 @@ which fails when the answer changes.
 - The four rounds say so when they run out (H817 did it).
 - Turn `awkward.py` and `finders.py` into worker tests of today's answers, with the wrong ones marked as known wrong.
 
-**1. One finder.** Needs William's choice 1. Move one kind at a time: board ties, then face ties, stops, riders, fits last (they have the most tests to satisfy).
+**1. One finder.** (H823; choice 1 is I155.) Move one kind at a time: board ties, then face ties, stops, riders, fits last (they have the most tests to satisfy).
 - *First:* the finder table as a test; the door's time per action, before and after.
 - *Stop if* a kind needs its own exception to pass. The rule is then wrong, not the kind.
 
-**2. One list, one loop check, one letting go.** Needs choices 2 and 3. Properties' Follows list ships here.
+**2. One list, one loop check, one letting go.** (H827; choices 2 and 3 are W17.) Properties' Follows list ships here.
 - *First:* for the scenario models, the new list has every tie the old lists had. Pinwheel, two-board loop, and a loop made of two kinds.
 - *Stop if* the reader needs more than about 15 lines a kind. Then the record has the wrong fields.
 
@@ -261,7 +261,7 @@ I recommend 0, 1 and 2 now, and deciding on 3 when 2 has shipped.
 | 13 | Stile turned a quarter on its own | tied rail lets go. A fitted one: the turn is refused (H370, on purpose). A pull tied to it keeps its tie to a face that no longer meets it (H825) | the same; the finder says "turned", the square end lets go |
 | 14 | Stile and rail turned together | right | the same: both carried by one motion |
 | 15 | Stile and its neighbour moved in one pick | right | the same: the rail gets one motion from each end |
-| 16 | A trim takes the edge the rail stands on | rail follows | follows, if it went back evenly (choice 1); else lets go |
+| 16 | A trim takes the edge the rail stands on | rail follows | lets go (I155) |
 | 17 | A groove right across the stile, through the face the rail ends on | right: stays | the same: rule 2 asks for *a* face on that plane, and I40 ties to the whole plane |
 | 18 | The stile is made unique, or rebuilt as another object | made unique: right, the rail still follows (H825). Rebuilt: not run, only Trims from before H784 do it | no step to compare, so the old plane in the world is what's expected; the prototype does this |
 | 19 | The followed edge is rounded over completely | a round that takes the whole face is refused; a chamfer that does (kind `point`) leaves the rail tied to a face that is gone (H825, below). A small round: right, stays | the flat is gone, so let go. A small round leaves the flat, so stay |
@@ -278,13 +278,13 @@ should key on the faces themselves, or drop the skip if the one finder is quick 
 | Ruling | |
 |---|---|
 | I26, I26b, I40 | Kept: the tie is to the whole plane; it lasts until that end is pushed or typed; it never re-attaches elsewhere. "Rejected when it would pass the start" is already "lets go" for fits and face ties (H714); this extends it to board ties |
-| I77 | Kept, and now obeyed by every kind; **choice 1 narrows it** |
+| I77 | Kept, and now obeyed by every kind; I155 extends it to every kind |
 | I86, I149 | Kept: chains click shut, crumble in red, show only for the board picked or hovered |
 | I117 | Kept: which face and depth the mouse picks is about making a tie, and isn't touched |
 | I125 | Kept: each tie keeps the switches it was made under |
 | I133 | Kept: a value changed in FreeCAD breaks its tie |
 | G02 | Kept: FreeCAD's expressions stay wherever they work today |
-| G20 | **Choice 2** |
+| G20 | Kept: one colour for every link (W17) |
 
 ## The reviewers' claims, checked
 
