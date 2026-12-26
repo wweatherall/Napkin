@@ -561,6 +561,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T607 | Revolve: pick a drawing, put a dotted centre line across it and spin one side, joining ... | On the board (H851) |
 | T610 | Scale a whole door: rows, mirrored pairs and tied boards scale together (H846's follow-up) | On the board (H856) |
 | T614 | Pulling a hole's floor up joins it while the chip says Separate piece (the stacking toy... | Open |
+| T622 | Copying a row or a jointed piece copies what you see, and leaves the original alone (fr... | Open |
 
 ## Tunables
 
