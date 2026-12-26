@@ -569,6 +569,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T627 | A drawing plane stays until you change it, and every drawing tool locks one the same wa... | Open |
 | T628 | Select everything, group everything, make all of it unique (from the builds, William 20... | Open |
 | T629 | A hole says how far it is from two edges, and a guide starts on the edge you pressed (f... | Open |
+| T630 | Nine small leftovers from the bookshelf and the stool (from the builds, William 2026-12... | Open |
 
 ## Tunables
 
