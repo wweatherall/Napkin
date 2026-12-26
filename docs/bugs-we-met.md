@@ -34,6 +34,12 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H834 | A copy inside a row was made with wrong group ids | `move_checks_its_group_ids` |
 | H842 | A turned copy inside a row was made with wrong group ids | `rotate_checks_its_group_ids` |
 | H842 | A chamfer that fits was refused, and one that doesn't was let through | `chamfer_tried_the_right_way_round` |
+| H852 | A turned board in a group blocked an edge stretch that kept it square | `turned_board_in_scaled_group` |
+| H852 | Shortening a board could silently lose a hole | `scale_keeps_hole` |
+| H852 | Turning a sweep left the path behind and Scale enlarged the bent result | `turn_sweep_path` |
+| H852 | A centred pocket grew in the draft and snapped back on confirmation | `scale_cut_stays_together` (window) |
+| H852 | The tip ran off the right edge, hiding the new thickness | `scale_tip_fits` (window) |
+| H852 | Typing 0 right after scaling said nothing | `scale_again_at_zero` (window) |
 | H858 | An edge profile on one copy was lost when its row changed (from H847) | `one_copys_profile_stays_with_its_row` |
 | H858 | A board joined to another scaled to the wrong size without a word | `joined_board_scales_whole` |
 | H858 | A board whose outline was edited (H864) couldn't be scaled: "FreeCAD's drawing wouldn't follow" | `edited_outline_scales` |

@@ -19,6 +19,7 @@ its family, as Push/Pull does.
 All geometry is in the board's own frame (its definition's), where the scale is per axis.
 Entry point: ScaleActions.op_scale."""
 from itertools import product
+from math import isfinite
 
 import FreeCAD as App
 import Part
@@ -375,7 +376,7 @@ class ScaleActions:
 
     def op_scale(self, op):
         factors = [float(f) for f in op["factors"]]
-        if any(f <= 1e-6 for f in factors):
+        if any(not isfinite(f) or f <= 1e-6 for f in factors):
             raise OpError("Scale needs a size above zero: type 2x, 50% or the finished size", about=op["targets"])
         axes = [unit(vec(a)) for a in op.get("axes") or ((1, 0, 0), (0, 1, 0), (0, 0, 1))]
         if len(axes) != 3 or any(abs(axes[i].dot(axes[j])) > AXIS_TOL for i in range(3) for j in range(i)):
@@ -390,16 +391,16 @@ class ScaleActions:
             dfn, frame = BoardRef(self, obj).definition_frame()
             if dfn is None or getattr(dfn, "TypeId", "") != "PartDesign::Body":
                 raise OpError(f"{board_label(bid)} can't be scaled yet: only boards made in Napkin can", about=[bid])
-            s = [1.0, 1.0, 1.0]
-            if max(factors) - min(factors) <= 1e-12:
-                s = [factors[0]] * 3
-            else:
-                for k in range(3):
-                    i = aligned(frame.dir(axes[k]))
-                    if i is None:
-                        raise OpError(f"{board_label(bid)} sits at an angle to the stretch: it would be skewed. Scale it on "
-                                      "its own, along its own length, or evenly", about=[bid])
-                    s[i] = factors[k]
+            # A board axis can lie anywhere in a plane stretched equally both ways.
+            # Only mixing different factors along one axis would skew the board.
+            local = [frame.dir(a) for a in axes]
+            s = []
+            for i in range(3):
+                along = [f for f, a in zip(factors, local) if abs(a[i]) > AXIS_TOL]
+                if max(along) - min(along) > 1e-12:
+                    raise OpError(f"{board_label(bid)} sits at an angle to the stretch: it would be skewed. Scale it on "
+                                  "its own, along its own length, or evenly", about=[bid])
+                s.append(along[0])
             # a ball that sits on something keeps its origin, and its tie puts its foot back on its seat
             a = V() if tie_text(obj) else frame.pt(anchor)
             chain = scaled_chain(dfn)
@@ -553,6 +554,7 @@ class ScaleActions:
         chain = scaled_chain(body)
         base = chain[0]
         size = base.Shape.Volume
+        before = [f.Shape for f in chain]
         held = self._held_steps
         if held is not None:
             held.pop(body.Name, None)       # later_steps' own settle leaves it alone: this puts back every step
@@ -601,6 +603,11 @@ class ScaleActions:
         self.doc.recompute()
         self._refind_scaled_edges(body, chain, edges, faces, maps, bid)
         self._scale_check(base, st, size, label, bid)
+        # A pocket can miss the resized stock entirely and still be valid in FreeCAD.
+        import later_steps
+        for i, feat in enumerate(chain[1:], 1):
+            if misses := later_steps.meets_no_more(before[i], before[i - 1], feat.Shape, chain[i - 1].Shape):
+                raise later_steps.refusal(self, body, feat, buried=misses == "buried")
         return self._scale_family(body)
 
     def _formula(self, obj, prop):

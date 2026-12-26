@@ -184,7 +184,7 @@ def step_axes(base):
 
 def window_facts(model, obj):
     """What the window needs to draw a board while it is scaled, and to say beforehand that FreeCAD's Scale will do it;
-    None for a plain rectangular board, whose corners say it all. World mm along the board's own `axes` (world
+    None for plain axis-aligned stock, whose corners say it all. World mm along the board's own `axes` (world
     directions): `box` the shape it is made from, `steps` the stretches that take the Scale (`step_axes`), `keeps` the
     drawings of its later steps, which keep their size: the part of the board each reaches (`lo`, `hi`), the axis it
     faces (`n`, -1 for none), where its plane is on that axis (`at`), and `touch` for one lying on a curved face. `foot`: where a ball or an egg touches what it stands on (world)."""
@@ -198,10 +198,11 @@ def window_facts(model, obj):
     if not chain or chain[0].Shape.isNull():
         return None
     base, sk = chain[0], sketch_of(chain[0])
-    if base.TypeId in PULLS and getattr(sk, "SSRole", "") == "rect-profile" and _is_rectangle(sk) \
-            and aligned(sk.Placement.Rotation.multVec(V(1, 0, 0))) is not None and aligned(sk.Placement.Rotation.multVec(V(0, 0, 1))) is not None:
-        return None
+    rectangular = base.TypeId in PULLS and getattr(sk, "SSRole", "") == "rect-profile" and _is_rectangle(sk) \
+            and aligned(sk.Placement.Rotation.multVec(V(1, 0, 0))) is not None and aligned(sk.Placement.Rotation.multVec(V(0, 0, 1))) is not None
     turned = [frame.dir(V(*(float(i == j) for j in range(3)))) for i in range(3)]
+    if rectangular and len(chain) == 1 and all(aligned(a) is not None for a in turned):
+        return None
     zero = frame.pt(V())
     to = lambda p: [round(p[i] - zero[i], 6) + 0.0 for i in range(3)]
     keeps = []
@@ -224,7 +225,8 @@ def window_facts(model, obj):
             keeps.append(keep)
     lo, hi = _bounds(base.Shape)
     return dict(axes=[[round(turned[j][i], 9) + 0.0 for j in range(3)] for i in range(3)], box=[to(lo), to(hi)],
-                steps=[] if scale_step(base) else step_axes(base), keeps=keeps,
+                steps=[] if rectangular or scale_step(base) else step_axes(base), keeps=keeps,
+                **({"rectangular": True} if rectangular else {}),
                 **({"foot": [round(v, 6) + 0.0 for v in frame.back().pt(V(0, 0, -foot_below(obj)))]} if ball_size(obj) else {}))
 
 
@@ -462,7 +464,9 @@ class ScaleBaseActions:
             for sk in parts:
                 change(sk)
             return
-        here, copies = body.getGlobalPlacement().inverse(), []
+        # Older sweeps used a relative binder. New ones remember the frame at creation.
+        here = body.getGlobalPlacement().inverse() if binder.Relative else binder.Placement
+        copies = []
         for i, obj in enumerate(parts, 1):
             if obj.TypeId != "Sketcher::SketchObject":
                 raise OpError("its path isn't a drawing Scale can change", about=[])

@@ -938,6 +938,40 @@ def a_size_keeps_the_cove(folder):
         s.sync(ops)
         see("the size is refused and the cove stays", s.applied[-1]["status"] != "ok" and
             abs(s.model.world_shape(s.model.body("leg")).Volume - before) < .01, (one, s.applied[-1]))
+@bug("H852", "an edge stretch of a group refused a turned board even though the stretch kept it square")
+def turned_board_in_scaled_group(folder):
+    s = Session(None)
+    s.sync(board("a") + board("b", x=150) + [
+        dict(id="t", type="rotate", targets=["a"], centre=[0, 0, 0], axis=Z, angle=30),
+        dict(id="g", type="make_assembly", targets=["a", "b"], new_id="A1"),
+        dict(id="sc", type="scale", targets=["A1"], anchor=[0, 0, 0], factors=[2, 2, 1])])
+    a, b = [s.model.world_shape(s.model.body(bid)) for bid in ("a", "b")]
+    see("both footprints and the gap grew, both thicknesses stayed", not refused(s) and abs(a.Volume - 400000) < 0.01
+        and abs(a.BoundBox.XMin + 50) < 1e-6 and abs(b.BoundBox.XMin - 300) < 1e-6
+        and abs(b.BoundBox.ZLength - 20) < 1e-6, (refused(s), a.BoundBox, b.BoundBox))
+
+
+@bug("H852", "shrinking a board let a hole miss it entirely and still reported success")
+def scale_keeps_hole(folder):
+    from scenario.later_steps import hole
+    s = Session(None)
+    ops = board("a", w=200, d=60, h=18) + [hole("h", "a", Z, (70, 30, 18))]
+    s.sync(ops)
+    before = volume(s, "a")
+    s.sync(ops + [dict(id="sc", type="scale", targets=["a"], anchor=[0, 0, 0], factors=[0.25, 1, 1])])
+    see("Scale names the lost step and restores the drilled board", len(refused(s)) == 1 and refused(s)[0][0] == "sc"
+        and "step" in refused(s)[0][1].lower() and volume(s, "a") == before < 216000, (refused(s), volume(s, "a")))
+
+
+@bug("H852", "turning a sweep left its path behind and Scale enlarged the bent result")
+def turn_sweep_path(folder):
+    from importlib import import_module
+    s = Session(None)
+    ops = import_module("scenario.99_scale_anything").shapes()["a sweep"][0]
+    s.sync(ops + [dict(id="t", type="rotate", targets=["a"], centre=[0, 0, 0], axis=Z, angle=90),
+                  dict(id="sc", type="scale", targets=["a"], anchor=[0, 0, 0], factors=[2, 2, 2])])
+    b = box(s, "a")
+    see("the bend turns from red to green", not refused(s) and b[0] == -10 and b[3] == 10 and b[4] == 120, (refused(s), b))
 
 
 # ---------------- running them ----------------

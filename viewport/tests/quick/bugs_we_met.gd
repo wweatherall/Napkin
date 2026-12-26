@@ -16,7 +16,8 @@ var harness: Harness
 var m: Main:
 	get: return harness.m
 
-const CHECKS := ["failed_merge_lets_work_go_on", "hide_says_so_while_freecad_works", "hide_says_so_after_freecad_answers",
+const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_zero",
+	"failed_merge_lets_work_go_on", "hide_says_so_while_freecad_works", "hide_says_so_after_freecad_answers",
 	"refused_pull_leaves_a_moved_drawing_in_place", "undone_pull_leaves_one_fill", "pull_of_a_refused_drawing_ends",
 	"stray_key_doesnt_drop_a_waiting_cut", "a_click_finishes_where_it_is", "guide_copies_undo_as_one",
 	"reload_line_counts_only_new_freecad_changes", "late_reply_doesnt_replace_newer_state", "drawing_during_sync_is_not_dropped",
@@ -752,3 +753,59 @@ func shorter_cut_stays_a_cut() -> void:
 func revolve_inside_group() -> void:
 	await _revolve().in_group()
 	await harness._tool("select")
+func _scale_board(ops := []) -> void:
+	await _start(_plank() + ops)
+	await harness._wait_confirm()
+	await harness._view(Vector3(100, 50, 0), -30, -35, 0.8)
+	m.set_tool("scale")
+	m.sel.set_selection([harness.id("b1")])
+
+
+func _floor_x(tris: PackedVector3Array) -> Vector2:
+	var ends := Vector2(INF, -INF)
+	for p in tris:
+		if absf(p.z - 12.0) < 0.01:
+			ends.x = minf(ends.x, p.x)
+			ends.y = maxf(ends.y, p.x)
+	return ends
+
+
+func scale_cut_stays_together() -> void:
+	"""H852: the draft split a centred mortise and sent its two ends to opposite ends of the board."""
+	await _scale_board([
+		{"id": "r2", "type": "rect", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [90, 40, 18]}}, "size": [20, 20]},
+		{"id": "p2", "type": "push_pull", "target": {"rect": "r2"}, "distance": -6}])
+	var tool = m.tools["scale"]
+	var box: Dictionary = tool.box_of(tool._unit_at(harness.id("b1")))
+	var draft := _floor_x(tool._prediction(box, Vector3.ZERO, [2.0, 1.0, 1.0], tool._sources(box)).pieces[0].tris)
+	await harness._click(Vector3(200, 50, 9))
+	await harness._type("2x\n")
+	await harness._wait_confirm()
+	var made := _floor_x(m.pres.body_tris[harness.id("b1")])
+	harness._ok("H852: centred mortise stays 20 wide in draft and FreeCAD", made == Vector2(190, 210) and draft == made, [draft, made])
+
+
+func scale_tip_fits() -> void:
+	"""H852: towards the right edge the last two sizes ran off the screen."""
+	await _scale_board()
+	await harness._click(Vector3(200, 100, 18))
+	var end := m.get_viewport().get_visible_rect().end
+	m._update_tip(end - Vector2(40, 60))
+	var tip := m.ui_tip.get_rect()
+	harness._ok("H852: all three sizes fit", m.ui_tip.visible and tip.end.x <= end.x and tip.end.y <= end.y, [tip, end, m.ui_tip.text])
+	m.set_tool("select")
+
+
+func scale_again_at_zero() -> void:
+	"""H852: zero right after a scale was silently ignored."""
+	await _scale_board()
+	await harness._click(Vector3(200, 50, 9))
+	await harness._type("2x\n")
+	await harness._wait_confirm()
+	m.rejections.reset()
+	await harness._type("0\n")
+	harness._ok("H852: a zero after Scale says why", m.ui_sync.text.contains("more than 0") and harness._bbox("b1")[3] == 400, m.ui_sync.text)
+	await harness._type("300mm\n")
+	await harness._wait_confirm()
+	harness._ok("H852: the next size still amends the step", harness._bbox("b1")[3] == 300 and m.doc.ops.size() == 3, m.doc.ops)
+	m.set_tool("select")

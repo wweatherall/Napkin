@@ -427,7 +427,11 @@ class LoftActions:
 
         self._join_path(path_objs, path_start)
         sb = c.newObject("PartDesign::SubShapeBinder", "SweepSpine")
+        # Read the live drawings in the board's original frame. A relative binder would keep
+        # the spine in the world when the board turns, bending the sweep (H852).
+        sb.Relative = False
         sb.Support = [(obj, ("Edge1",)) for obj in path_objs]
+        sb.Placement = c.getGlobalPlacement().inverse()
         self.doc.recompute()
 
         edge_names = [f"Edge{i + 1}" for i in range(len(path_objs))]

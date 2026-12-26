@@ -716,7 +716,13 @@ func _update_tip(screen: Vector2) -> void:
 		txt += ("\n" if txt != "" else "") + action + "%d linked boards" % (n + 1)
 	ui_tip.visible = txt != ""
 	ui_tip.text = doc.readable_ids(txt)
-	ui_tip.position = screen + Vector2(22, 20)
+	if not ui_tip.visible: return
+	ui_tip.reset_size()
+	var room := get_viewport().get_visible_rect().end - ui_tip.size - Vector2(8, 40)
+	var at := screen + Vector2(22, 20)
+	if at.x > room.x: at.x = screen.x - ui_tip.size.x - 22
+	if at.y > room.y: at.y = screen.y - ui_tip.size.y - 20
+	ui_tip.position = at.max(Vector2(8, 8))
 
 
 # ---------------- selection and context (selection.gd, A33b, T41) ----------------

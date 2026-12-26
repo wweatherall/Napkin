@@ -248,11 +248,13 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   The ring is drawn with `ctx.view.see_through`.
 - `scale_tool.gd` (S, T606, H846), SketchUp's Scale: handles on the box of the selection (else what a click on a board stands
   for; a click off the handles picks it): one board's own box (its stock frame), several boards' shared one if they turn alike,
-  else red, green and blue. A corner scales evenly, thickness too; a side stretches along that one axis; the opposite one stays
-  put. Press and drag, or click and click; the tip shows the factor and the new sizes, and says when linked copies scale too.
-  Typed (`takes`: factor, then length): `2x`, `x2`, `50%`, or the finished size (along the side, or the longest side from a
-  corner); a value typed right after redoes it (`retype_op`). The draft (`scaled_points`) keeps each vertex's distance from the
-  nearer end of its board, as worker/scale.py does (P21, `tests/quick/scale_tool.gd`); a board that isn't a plain rectangle goes whole, only its later cuts and pulls keeping their size
+  else red, green and blue. A square corner scales evenly, thickness too. A diamond on an edge scales across its two axes.
+  A round side handle stretches along one axis. The opposite handle stays put. Press and drag, or click and click.
+  The tip shows the factor, new sizes, which size typing sets, and when thickness or linked copies change.
+  Typed (`takes`: factor, then length): `2x`, `x2`, `50%`, or the finished size (along the side, or the longest affected side from an edge
+  or corner). A value typed right after redoes it (`retype_op`). The draft (`scaled_points`) keeps later cuts and pulls
+  together at their distance from the nearer end
+  (P21, `tests/quick/scale_tool.gd`). Rectangular stock keeps its edge details. Other shapes scale whole
   (`ctx.model.scale_facts`, `_scaled_shape`, H858, `tests/quick/scale_anything.gd`), and the tip says beforehand when the stretch will be FreeCAD's own Scale; a ball tied to what it sits on (H861) grows from its seat; the preference `view.scale_features`
   ("Scale holes and roundings as well", off) scales everything and goes in the op as `features`. One `scale` op. The box and
   handles are drawn with `ctx.view.see_through`.
