@@ -686,6 +686,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T617 | Tool fixes from the workers' notes: keep a failed gate's logs, limits that follow the l... | Done |
 | T618 | Delete a step from Board history, keeping the steps after it | Done |
 | T619 | Four small leftovers: a typed 0, Fillet with no edges, older balls tie when moved, a st... | Done |
+| T620 | Napkin as a web page at ghostsofdone.com/napkin/, updated after each merge (William, 20... | Done |
 
 ## Details
 
