@@ -100,5 +100,8 @@ The save check never runs in the page: it belongs to serve.py's socket loop, whi
 
 William's five-panel door (51 actions) from nothing, 25 Dec 2026, same Mac with other work running: 5.4-6.7 s on desktop FreeCAD,
 6.0 s in Chrome. FreeCAD is ready in the page about 2 s after it starts, when the files are already on the computer.
+Safari's engine takes about 19 s for the door. Its compiler breaks Python on a type note inside a module-level `if`, so the build
+turns the one in Python's library into a comment, and `worker/*.py` must not have one. FreeCAD starts in Chrome, Firefox and Safari's
+engine (all on the Mac); phones and tablets aren't tried.
 
 GitHub Pages: no file over 100 MB, about 1 GB for the site, and no threads (it can't send the headers they need).

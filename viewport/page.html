@@ -59,20 +59,22 @@ function freecad(news) {
   else says.textContent = "Starting FreeCAD…";
 }
 
+function loading(now, all) {
+  if (!all) return;
+  $("bar").max = all; $("bar").value = now;
+  $("says").textContent = now < all ? `Loading: ${mb(now)} of ${mb(all)} MB` : "Starting…";
+}
+
+// Napkin's own program downloads first and FreeCAD after it, so they don't share a slow connection.
 const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
 if (missing.length) stop("This browser can't run Napkin. It's missing: " + missing.join(", "));
 else {
-  napkinWorker.start("freecad/start.js", freecad);
-  freecad({});
   const engine = new Engine({ ...CONFIG, fileSizes: { ...CONFIG.fileSizes, ...SIZES },
-    args: ["--", "--play", "--model=/tmp/napkin/Untitled.FCStd", "--out=/tmp/napkin/out"] });
+    args: ["--", "--play", "--model=/tmp/napkin/Untitled.FCStd", "--out=/tmp/napkin/out"], onProgress: loading });
   // Napkin runs in "/", so the "../Resources" it looks in beside its program is /Resources here (ModelFiles._beside_project)
   Promise.all(Object.keys(FILES).map((name) => engine.preloadFile("resources/" + name, "/Resources/" + name)))
-    .then(() => engine.startGame({ onProgress(now, all) {
-      if (!all) return;
-      $("bar").max = all; $("bar").value = now;
-      $("says").textContent = now < all ? `Loading: ${mb(now)} of ${mb(all)} MB` : "Starting…";
-    } }))
+    .then(() => engine.init("index"))
+    .then(() => { napkinWorker.start("freecad/start.js", freecad); freecad({}); return engine.startGame(); })
     .then(() => { $("loading").hidden = true; $("canvas").focus(); }, (err) => { console.error(err); stop("Napkin couldn't start: " + (err.message || err)); });
 }
 </script>
