@@ -566,6 +566,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T624 | Revolve spins every outline it shows filled, and picks it by its middle (from the build... | Open |
 | T625 | Double-click opens the outline of the face you clicked, on the copy you clicked, and de... | Open |
 | T626 | Rotate turns the way you're pulling, shows its axis, and offers every copy (from the bu... | Open |
+| T627 | A drawing plane stays until you change it, and every drawing tool locks one the same wa... | Open |
 
 ## Tunables
 
