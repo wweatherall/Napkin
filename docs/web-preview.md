@@ -1,6 +1,6 @@
 # Napkin in a browser
 
-On the branch `web-preview` (25 Dec 2026). Nothing here is on main, and the desktop app behaves as before.
+Begun 25 Dec 2026. The desktop app behaves as before; the page is `--play` in a web build.
 
 ## 1. The export
 
@@ -72,14 +72,31 @@ still save into its own memory; nothing shows it.
 
 ## 4. The page
 
-`tools/BUILD_THE_WEB_PAGE.sh [FreeCAD folder] [link to its source]` makes `dist/web`, a folder to copy to a website.
+`tools/BUILD_THE_WEB_PAGE.sh [FreeCAD folder]` makes `dist/web`, a folder to copy to a website.
 `viewport/page.html` is the page: a loading bar, then Napkin, with a small box saying how FreeCAD's own loading goes, so one can
 draw before FreeCAD is there. `web/about.html` has the licences.
 
-The FreeCAD folder must hold `worker.js`, started as `freecad/worker.js`. What it posts and receives is written at the top of
-`web/napkin_worker.js`. The page's model is `/tmp/napkin/Untitled.FCStd` and its outdir is under `/tmp/napkin/out`.
+The FreeCAD folder must hold `worker.js`, started as `freecad/worker.js`, and `SOURCE.txt`, a link to the FreeCAD source it was
+built from. What it posts and receives is written at the top of `web/napkin_worker.js`. Napkin's own `worker/*.py` are not in
+it: they are beside it in `worker/`, listed in `worker/files.json`, and `worker.js` loads them, so Napkin changes without a
+FreeCAD build. The page's model is `/tmp/napkin/Untitled.FCStd` and its outdir is under `/tmp/napkin/out`.
 
-For GitHub Pages: no file over 100 MB, and no threads (it can't send the headers they need).
+To try a page: `node tools/TRY_THE_WEB_PAGE.mjs dist/web picture.png`. With the desktop FreeCAD in the page's place: start
+`worker/replay.py` in `freecadcmd` with `SERVE_PORT` set, then `node probes/web-preview/bridge.mjs dist/web <port>`, and give
+the tool `http://127.0.0.1:8974/`.
 
-To try it with the desktop FreeCAD in the page's place: start `worker/replay.py` in `freecadcmd` with `SERVE_PORT` set, then
-`node probes/web-preview/bridge.mjs dist/web <port>`; `probes/web-preview/look.mjs` drives it in a hidden Chrome and takes pictures.
+## 5. Keeping the website's page up to date
+
+After each push of main the merge tool runs `tools/PUBLISH_THE_WEB_PAGE.py --after-push`. In the background it builds the page
+from the pushed main with the FreeCAD in `web/freecad/` (not in git), tries it (above), uploads it as a file of the release
+`web-page`, starts the site's own build, and waits until the site shows it. If any step before the upload fails, the page that's
+up stays. The next merge says how the last one went; the log is `.git/napkin-web-page.log`.
+
+`web/publish.toml` has it **off**. To turn it on:
+
+1. Put FreeCAD's folder in `web/freecad/` and run `tools/PUBLISH_THE_WEB_PAGE.py --try`.
+2. In wweatherall/ghostsofdone, merge the branch `napkin-page` and set Pages to build with GitHub Actions. Tried 25 Dec 2026: it builds the
+   same site as before.
+3. Set `publish = true`.
+
+GitHub Pages: no file over 100 MB, about 1 GB for the site, and no threads (it can't send the headers they need).

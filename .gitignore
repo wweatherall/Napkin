@@ -15,3 +15,6 @@ scratch/
 # The launchers (tools/BUILD_THE_LAUNCHER.sh): hold this Mac's folder path
 Napkin.app/
 Napkin Assembly.app/
+
+# FreeCAD built for a page (docs/web-preview.md): big, and not ours to keep here
+web/freecad/
