@@ -44,6 +44,7 @@ from export import (
     material_color,
     material_of,
     drawing_content,
+    drawing_pages,
     refresh_plan_sources,
     restore_drawings,
     export_key,
@@ -787,7 +788,7 @@ class Session:
         doc = App.openDocument(path)
         try:
             doc.UndoMode = 1
-            drawing = doc.findObjects("TechDraw::DrawPage")
+            drawing = drawing_pages(doc)
             for page in drawing:
                 page.KeepUpdated = False
             doc.recompute()
@@ -1577,7 +1578,7 @@ class Session:
         self.session_base = len(entries)
         for op in ops[self.session_base:]:
             self._apply(op)
-        if drawings is not None and (drawings or self.doc.findObjects("TechDraw::DrawPage")):
+        if drawings is not None and (drawings or drawing_pages(self.doc)):
             restore_drawings(self.doc, drawings)
 
     def _take_back(self, entries):
@@ -2091,7 +2092,7 @@ class Session:
         branch_files.update({f"drawings-{line}": raw for line, raw in self._saved_drawings.items()})
         finalize_fcstd(tmp, previous=self.path, floor_bytes=floor_bytes, box=box, checkpoints=checkpoints,
                        branch_files=branch_files,
-                       pages_on=[page.Name for page in self.doc.findObjects("TechDraw::DrawPage")])
+                       pages_on=[page.Name for page in drawing_pages(self.doc)])
         # Read after the rename, through the descriptor for the exact file we wrote. FreeCAD can also save here.
         with open(tmp, "rb") as saved:
             if self.disk_sig() != expected_sig:
@@ -2103,7 +2104,7 @@ class Session:
         return data
 
     def plans_page(self):
-        return next((page for page in self.doc.findObjects("TechDraw::DrawPage")
+        return next((page for page in drawing_pages(self.doc)
                      if "NapkinViews" in page.PropertiesList), None)
 
     def prepare_plans(self):

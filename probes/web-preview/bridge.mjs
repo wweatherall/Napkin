@@ -13,7 +13,7 @@ const ww=`postMessage({ready:true});onmessage=e=>fetch('/send',{method:'POST',bo
 http.createServer((q1,r)=>{const u=q1.url.split('?')[0];
  if(u=='/send'){let b='';q1.setEncoding('utf8');q1.on('data',d=>b+=d);q1.on('end',()=>{console.log('send',b.slice(0,160).trim());sock.write(b);r.end()});return}
  if(u=='/next'){waiter=r;flush();return}
- if(u=='/freecad/worker.js'){r.setHeader('content-type','text/javascript');return r.end(ww)}
+ if(u=='/freecad/start.js'){r.setHeader('content-type','text/javascript');return r.end(ww)}
  const f=path.join(site,u=='/'?'index.html':path.normalize(u));if(!fs.existsSync(f)){r.statusCode=404;return r.end()}
  r.setHeader('content-type',{'.html':'text/html','.js':'text/javascript','.wasm':'application/wasm'}[path.extname(f)]??'application/octet-stream');fs.createReadStream(f).pipe(r);
 }).listen(8974,'127.0.0.1');

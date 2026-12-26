@@ -1597,6 +1597,12 @@ def add_part_views(doc, page, progress=None):
     }
 
 
+def drawing_pages(doc):
+    """The document's drawing pages, found by looking: findObjects("TechDraw::DrawPage") fails in a FreeCAD built without
+    TechDraw (Napkin's web page)."""
+    return [o for o in doc.Objects if o.TypeId.startswith("TechDraw::DrawPage")]
+
+
 def drawing_content(doc):
     """Native property streams include template resources, annotations and links by internal name."""
     return [(o.TypeId, o.Name, o.dumpContent()) for o in doc.Objects if o.TypeId.startswith("TechDraw::")]
@@ -1611,13 +1617,13 @@ def restore_drawings(doc, content):
         doc.addObject(kind, name)
     for kind, name, data in sorted(content, key=lambda item: item[0] == "TechDraw::DrawPage"):
         doc.getObject(name).restoreContent(data)
-    for page in doc.findObjects("TechDraw::DrawPage"):
+    for page in drawing_pages(doc):
         page.KeepUpdated = False
     refresh_plan_sources(doc)
 
 
 def refresh_plan_sources(doc):
-    for page in doc.findObjects("TechDraw::DrawPage"):
+    for page in drawing_pages(doc):
         if "NapkinViews" in page.PropertiesList:
             sources = drawing_sources(doc)
             for view in page.NapkinViews:

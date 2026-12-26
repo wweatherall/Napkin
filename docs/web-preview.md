@@ -92,11 +92,13 @@ from the pushed main with the FreeCAD in `web/freecad/` (not in git), tries it (
 `web-page`, starts the site's own build, and waits until the site shows it. If any step before the upload fails, the page that's
 up stays. The next merge says how the last one went; the log is `.git/napkin-web-page.log`.
 
-`web/publish.toml` has it **off**. To turn it on:
+On since 25 Dec 2026; `publish = false` in `web/publish.toml` turns it off. A new FreeCAD: replace the folder in `web/freecad/`
+(built files from the branch `claude/napkin-web-build` of wweatherall/FreeCAD, plus `SOURCE.txt`, whose first line is the link to its
+source) and run `tools/PUBLISH_THE_WEB_PAGE.py --try`. That FreeCAD has no TechDraw, STEP or IGES and can't start another process,
+so the worker must not need them to draw or save; `web/freecad_start.js` hides a browser feature its loader trips over.
+The save check never runs in the page: it belongs to serve.py's socket loop, which the page doesn't use.
 
-1. Put FreeCAD's folder in `web/freecad/` and run `tools/PUBLISH_THE_WEB_PAGE.py --try`.
-2. In wweatherall/ghostsofdone, merge the branch `napkin-page` and set Pages to build with GitHub Actions. Tried 25 Dec 2026: it builds the
-   same site as before.
-3. Set `publish = true`.
+William's five-panel door (51 actions) from nothing, 25 Dec 2026, same Mac with other work running: 5.4-6.7 s on desktop FreeCAD,
+6.0 s in Chrome. FreeCAD is ready in the page about 2 s after it starts, when the files are already on the computer.
 
 GitHub Pages: no file over 100 MB, about 1 GB for the site, and no threads (it can't send the headers they need).

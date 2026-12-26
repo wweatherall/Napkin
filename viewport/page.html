@@ -53,8 +53,8 @@ function stop(why) {
 function freecad(news) {
   const box = $("freecad"), bar = box.querySelector("progress"), says = box.querySelector("span");
   box.hidden = !!news.ready;
-  bar.hidden = !!news.failed;
-  if (news.failed) says.textContent = "FreeCAD couldn't start: " + news.failed + ". You can draw, but boards stay drafts.";
+  bar.hidden = !!news.error;
+  if (news.error) says.textContent = "FreeCAD couldn't start: " + news.error + ". You can draw, but boards stay drafts.";
   else if (news.total) { bar.max = news.total; bar.value = news.loaded; says.textContent = `Loading FreeCAD: ${mb(news.loaded)} of ${mb(news.total)} MB`; }
   else says.textContent = "Starting FreeCAD…";
 }
@@ -62,7 +62,7 @@ function freecad(news) {
 const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
 if (missing.length) stop("This browser can't run Napkin. It's missing: " + missing.join(", "));
 else {
-  napkinWorker.start("freecad/worker.js", freecad);
+  napkinWorker.start("freecad/start.js", freecad);
   freecad({});
   const engine = new Engine({ ...CONFIG, fileSizes: { ...CONFIG.fileSizes, ...SIZES },
     args: ["--", "--play", "--model=/tmp/napkin/Untitled.FCStd", "--out=/tmp/napkin/out"] });
