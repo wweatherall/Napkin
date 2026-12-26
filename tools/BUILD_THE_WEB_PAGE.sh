@@ -20,7 +20,7 @@ cp viewport/preferences.gd "$OUT/resources/"
 mkdir "$OUT/worker"        # Napkin's own side of FreeCAD: the page's worker.js loads it, so it changes without a FreeCAD build
 for f in worker/*.py; do case "$f" in worker/test_*) ;; *) cp "$f" "$OUT/worker/" ;; esac; done
 echo "${VERSION:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}" > "$OUT/version.txt"
-if [ -n "$FREECAD" ]; then cp -R "$FREECAD" "$OUT/freecad"; fi
+if [ -n "$FREECAD" ]; then cp -R "$FREECAD" "$OUT/freecad"; cp web/freecad_start.js "$OUT/freecad/start.js"; fi
 python3 - "$OUT" "$SOURCE" <<'PY'
 import gzip, html, json, os, sys
 out, source = sys.argv[1:]
