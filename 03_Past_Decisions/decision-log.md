@@ -561,14 +561,14 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T607 | Revolve: pick a drawing, put a dotted centre line across it and spin one side, joining ... | On the board (H851) |
 | T610 | Scale a whole door: rows, mirrored pairs and tied boards scale together (H846's follow-up) | On the board (H856) |
 | T614 | Pulling a hole's floor up joins it while the chip says Separate piece (the stacking toy... | Open |
-| T622 | Copying a row or a jointed piece copies what you see, and leaves the original alone (fr... | Open |
-| T623 | A refused Trim leaves nothing behind, and a board that only touches doesn't stop it (fr... | Open |
-| T624 | Revolve spins every outline it shows filled, and picks it by its middle (from the build... | Open |
-| T625 | Double-click opens the outline of the face you clicked, on the copy you clicked, and de... | Open |
+| T622 | Copying a row or a jointed piece copies what you see, and leaves the original alone (fr... | On the board (H872) |
+| T623 | A refused Trim leaves nothing behind, and a board that only touches doesn't stop it (fr... | On the board (H873) |
+| T624 | Revolve spins every outline it shows filled, and picks it by its middle (from the build... | On the board (H874) |
+| T625 | Double-click opens the outline of the face you clicked, on the copy you clicked, and de... | On the board (H875) |
 | T626 | Rotate turns the way you're pulling, shows its axis, and offers every copy (from the bu... | Open |
 | T627 | A drawing plane stays until you change it, and every drawing tool locks one the same wa... | Open |
 | T628 | Select everything, group everything, make all of it unique (from the builds, William 20... | Open |
-| T629 | A hole says how far it is from two edges, and a guide starts on the edge you pressed (f... | Open |
+| T629 | A hole says how far it is from two edges, and a guide starts on the edge you pressed (f... | On the board (H879) |
 | T630 | Nine small leftovers from the bookshelf and the stool (from the builds, William 2026-12... | Open |
 | T632 | What the workers asked for: a new action's missing places, and tests that run the right... | Open |
 
