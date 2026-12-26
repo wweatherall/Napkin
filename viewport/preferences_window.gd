@@ -10,6 +10,7 @@ extends Window
 const Preferences := preload("res://preferences.gd")
 const Units := preload("res://units.gd")
 const Palette := preload("res://palette.gd")
+const Commands := preload("res://commands.gd")
 
 var live                                  # live_preferences.gd: write_preference, open_file
 var _entries: Array = []
@@ -81,6 +82,7 @@ func _init(live_prefs = null) -> void:
 	var open_btn := Button.new()
 	open_btn.name = "OpenFile"
 	open_btn.text = "Open the file"
+	open_btn.visible = not Commands.play_only
 	open_btn.pressed.connect(func(): live.open_file())
 	foot.add_child(open_btn)
 	_status = Label.new()

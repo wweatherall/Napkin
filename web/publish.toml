@@ -1,0 +1,5 @@
+# Putting Napkin's page on the website after each push of main (tools/PUBLISH_THE_WEB_PAGE.py, docs/web-preview.md).
+publish = false                          # off until FreeCAD works in the page
+site = "wweatherall/ghostsofdone"        # its workflow pages.yml adds the page to the site
+page = "https://www.ghostsofdone.com/napkin/"
+release = "wweatherall/Napkin"           # the built page waits here, as a file of the release web-page: never in a repo's history

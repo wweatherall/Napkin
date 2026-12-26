@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<!-- The page Napkin runs in (docs/web-preview.md). Godot fills in the $GODOT names; tools/BUILD_THE_WEB_PAGE.sh the FILES. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="robots" content="noindex">
+<title>Napkin</title>
+$GODOT_HEAD_INCLUDE
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #dce4eb; color: #2f343a; font: 15px/1.5 system-ui, sans-serif; }
+  canvas { display: block; touch-action: none; }
+  canvas:focus { outline: none; }
+  #loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; background: #dce4eb; }
+  h1 { margin: 0; font-size: 34px; font-weight: 600; }
+  p { margin: 0; max-width: 26em; }
+  progress { width: min(320px, 80vw); height: 8px; accent-color: #3a6ea5; }
+  a { color: #2b5a8c; }
+  #freecad { position: fixed; right: 14px; bottom: 44px; padding: 8px 12px; border-radius: 8px; background: #fff; box-shadow: 0 1px 4px #0004; font-size: 13px; }
+  #freecad progress { display: block; width: 190px; margin-top: 4px; }
+  [hidden] { display: none !important; }
+  @media (prefers-color-scheme: dark) {
+    body, #loading { background: #23282d; color: #e4e7ea; }
+    a { color: #8fbce8; }
+    #freecad { background: #353b42; }
+  }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="loading">
+  <h1>Napkin</h1>
+  <p id="says" role="status">Loading…</p>
+  <progress id="bar"></progress>
+  <p>Draw boards and pull them into shape. This is a preview: nothing is saved, and closing the page clears it.</p>
+  <p><a href="about.html">What it's made of</a></p>
+</div>
+<div id="freecad" role="status" hidden><span></span><progress></progress></div>
+<script src="$GODOT_URL"></script>
+<script src="napkin_worker.js"></script>
+<script>
+const CONFIG = $GODOT_CONFIG;
+const FILES = {/*FILES*/};          // what the desktop app finds in its Resources folder: {name: bytes}
+const SIZES = Object.fromEntries(Object.entries(FILES).map(([name, size]) => ["resources/" + name, size]));
+const $ = (id) => document.getElementById(id);
+const mb = (n) => (n / 1e6).toFixed(n < 1e7 ? 1 : 0);
+
+function stop(why) {
+  $("bar").hidden = true;
+  $("says").textContent = why;
+}
+
+function freecad(news) {
+  const box = $("freecad"), bar = box.querySelector("progress"), says = box.querySelector("span");
+  box.hidden = !!news.ready;
+  bar.hidden = !!news.failed;
+  if (news.failed) says.textContent = "FreeCAD couldn't start: " + news.failed + ". You can draw, but boards stay drafts.";
+  else if (news.total) { bar.max = news.total; bar.value = news.loaded; says.textContent = `Loading FreeCAD: ${mb(news.loaded)} of ${mb(news.total)} MB`; }
+  else says.textContent = "Starting FreeCAD…";
+}
+
+const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
+if (missing.length) stop("This browser can't run Napkin. It's missing: " + missing.join(", "));
+else {
+  napkinWorker.start("freecad/worker.js", freecad);
+  freecad({});
+  const engine = new Engine({ ...CONFIG, fileSizes: { ...CONFIG.fileSizes, ...SIZES },
+    args: ["--", "--play", "--model=/tmp/napkin/Untitled.FCStd", "--out=/tmp/napkin/out"] });
+  // Napkin runs in "/", so the "../Resources" it looks in beside its program is /Resources here (ModelFiles._beside_project)
+  Promise.all(Object.keys(FILES).map((name) => engine.preloadFile("resources/" + name, "/Resources/" + name)))
+    .then(() => engine.startGame({ onProgress(now, all) {
+      if (!all) return;
+      $("bar").max = all; $("bar").value = now;
+      $("says").textContent = now < all ? `Loading: ${mb(now)} of ${mb(all)} MB` : "Starting…";
+    } }))
+    .then(() => { $("loading").hidden = true; $("canvas").focus(); }, (err) => { console.error(err); stop("Napkin couldn't start: " + (err.message || err)); });
+}
+</script>
+</body>
+</html>

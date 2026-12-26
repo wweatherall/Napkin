@@ -10,6 +10,7 @@ extends Node3D
 ## restore_history.
 
 const Palette := preload("res://palette.gd")
+const Commands := preload("res://commands.gd")
 const Status := preload("res://status.gd")
 const WorkerClient := preload("res://worker_client.gd")
 const RenderExport := preload("res://render_export.gd")
@@ -170,6 +171,7 @@ func _read_args(args: PackedStringArray) -> int:
 		elif a.begins_with("--worker-log="): worker.worker_log = _from_launch_dir(a.substr(13))
 		elif a.begins_with("--shared-port="): worker.SHARED_PORT = int(a.substr(14))
 		elif a.begins_with("--preload="): preload_path = a.substr(10)
+		elif a == "--play": Commands.start_play_only()
 		elif a == "--test": test_mode = true
 		elif a == "--assembly": files.assembly = true        # Napkin Assembly (A62); the app finds it by its own name
 		elif a == "--true-latency": true_latency = true
@@ -192,6 +194,7 @@ func _ready() -> void:
 	_make_presenter()
 	files.assembly = OS.get_executable_path().get_file().begins_with(ModelFiles.APP_NAMES[true])
 	var port := _read_args(OS.get_cmdline_user_args())
+	if OS.has_feature("web"): ThemeDB.fallback_font.fallbacks = [load("res://fonts/symbols.ttf")]      # a page can't borrow the system's
 	# The app redraws only when something on screen changes (project.godot, William 2026-12-06: idle Napkin used half a
 	# core). Tests keep drawing every frame, as their timing and shots were tuned for.
 	if test_mode: OS.low_processor_usage_mode = false
@@ -208,7 +211,7 @@ func _ready() -> void:
 	if drawing_script == "" and not test_mode:
 		drawing_script = _beside_project("worker/drawing.py")
 	if port < 0:
-		port = worker.pick_worker()
+		port = 0 if OS.has_feature("web") else worker.pick_worker()      # a page starts its own worker (links/js_link.gd)
 
 	line_scale = maxf(1.0, DisplayServer.screen_get_scale())
 	Inference.line_scale = line_scale

@@ -1,0 +1,102 @@
+# Napkin in a browser
+
+Begun 25 Dec 2026. The desktop app behaves as before; the page is `--play` in a web build.
+
+## 1. The export
+
+`viewport/export_presets.cfg` has a second preset, Web: Compatibility renderer, no threads (so the page needs no special
+server headers), tests left out.
+
+It exports with Godot 4.6.1's own `web_nothreads_release.zip`, and it loads in Chrome (25 Dec 2026, hidden, own empty profile):
+no worker there, and the toolbar, grid and tools all work; a rectangle draws and waits as a draft.
+
+| Part | Raw | Gzipped (-9) |
+|---|---|---|
+| `index.wasm` (Godot) | 37,685,705 bytes | 9,377,169 bytes |
+| `index.pck` (Napkin) | 1,494,928 bytes | 1,424,442 bytes |
+| `index.js` | 315,759 bytes | 78,373 bytes |
+
+With the wood textures the page is 42.1 MB, 13.5 gzipped. FreeCAD's own wasm comes on top.
+
+### Desktop-only calls, and what became of them
+
+| On the desktop | In a page |
+|---|---|
+| Finds or starts a FreeCAD worker (`worker_process.gd` `pick_worker`) | skipped; the page starts a Web Worker |
+| Wood textures and `preferences.gd` beside the program (`_beside_project`) | the page loads them into `/Resources` before Napkin starts |
+| Signs (✓ ⌥ ●) from the system's fonts | `viewport/fonts/symbols.ttf`, a 10 KB cut of DejaVu Sans (`tools/make_symbols_font.py`) |
+| The keyboard's own labels (`left_hand.gd`), the mismatch log's `lockf` child | skipped |
+| Files, other programs, Finder | play-only takes out every command that uses them |
+| The Mac's menu bar | none. Units has a button and Wood an arrow beside Paint. **Preferences, Delete Guides, Detach from array, Unhide selected / last have no way in.** Preferences has ⌘, but a browser may take it |
+
+## 2. The link to the worker
+
+`worker_client.gd` keeps everything about messages: JSON, checks, what waits while the link is down, reconnecting, and which
+handler gets a reply. How lines travel moves behind `links/link.gd`:
+
+    open(port)   poll() -> DOWN / OPENING / UP   put(line)   receive()   has_line()   next_line()   clear()
+
+- `links/tcp_link.gd`: the socket code that was in `worker_client.gd`, moved. The desktop uses this.
+- `links/js_link.gd` with `web/napkin_worker.js`: the page passes the same newline-ended JSON to and from a Web Worker with
+  `postMessage`. It is chosen only in a web build.
+
+`worker_process.gd` asked the socket directly while closing; it now asks the client (`poll_link`).
+
+**Messages alone aren't enough.** A sync's reply only names its meshes (`meshes/<board>-<key>.bin`), and `materials.json` is a
+file too: the window reads both from the disk it shares with the worker. A page shares none with its Web Worker. So the Web
+Worker first posts each new file as `{path, bytes}`, then the reply; `js_link.gd` writes the file at the same path. The
+readers (`board_view.gd`, `ghosts.gd`, `appearance.gd`, `step_deletion.gd`) and the replies stay as they are.
+
+Checked: `test_worker_link.gd` (11 checks: both kinds of link through the same client, and lines cut mid-letter on the
+socket), the fast test with the real FreeCAD on the desktop link, and the web link in Chrome: `probes/web-preview/bridge.mjs`
+serves the page with a Web Worker that passes its lines to the real desktop FreeCAD worker. hello, open, a rectangle and a
+Push/Pull went through; `materials.json` and the board's mesh crossed as bytes, and the box was confirmed and drawn from FreeCAD's
+mesh. A painted board shows its wood. Not tried: FreeCAD itself in the browser, other browsers, a phone or tablet.
+
+Still to do on the worker's side (not in this branch):
+
+- `serve.py`'s loop waits on sockets. `Worker` itself takes any connection with `sendall`, so a page needs a small entry point
+  that hands each posted line to `Worker.handle` and posts what `sendall` gets.
+- Something to post the new files before each reply. `export.py` already knows which meshes it has written.
+- `signal`, `subprocess` (the check of a save) and `select` must not be needed there.
+- Check that the FreeCAD build has every module the worker imports. The planned list (Part, PartDesign, Sketcher,
+  Materials, Draft) has no TechDraw or Mesh; that should only matter to exports, which are hidden.
+
+## 3. Play-only: `--play`
+
+There is no Save command: the worker saves by itself after each change. `commands.gd` marks the ten commands that touch files
+`"files": true`, and `Commands.start_play_only()` takes them out of the one list the menus, toolbar and keys read:
+New Window, New, Open, Show in Finder, the five exports, Send feedback. With them go the Export and Feedback buttons, the
+"Saved" label and "Open the file" in Preferences. It works on the desktop too (`-- --play`). The worker in the page may
+still save into its own memory; nothing shows it.
+
+## 4. The page
+
+`tools/BUILD_THE_WEB_PAGE.sh [FreeCAD folder]` makes `dist/web`, a folder to copy to a website.
+`viewport/page.html` is the page: a loading bar, then Napkin, with a small box saying how FreeCAD's own loading goes, so one can
+draw before FreeCAD is there. `web/about.html` has the licences.
+
+The FreeCAD folder must hold `worker.js`, started as `freecad/worker.js`, and `SOURCE.txt`, a link to the FreeCAD source it was
+built from. What it posts and receives is written at the top of `web/napkin_worker.js`. Napkin's own `worker/*.py` are not in
+it: they are beside it in `worker/`, listed in `worker/files.json`, and `worker.js` loads them, so Napkin changes without a
+FreeCAD build. The page's model is `/tmp/napkin/Untitled.FCStd` and its outdir is under `/tmp/napkin/out`.
+
+To try a page: `node tools/TRY_THE_WEB_PAGE.mjs dist/web picture.png`. With the desktop FreeCAD in the page's place: start
+`worker/replay.py` in `freecadcmd` with `SERVE_PORT` set, then `node probes/web-preview/bridge.mjs dist/web <port>`, and give
+the tool `http://127.0.0.1:8974/`.
+
+## 5. Keeping the website's page up to date
+
+After each push of main the merge tool runs `tools/PUBLISH_THE_WEB_PAGE.py --after-push`. In the background it builds the page
+from the pushed main with the FreeCAD in `web/freecad/` (not in git), tries it (above), uploads it as a file of the release
+`web-page`, starts the site's own build, and waits until the site shows it. If any step before the upload fails, the page that's
+up stays. The next merge says how the last one went; the log is `.git/napkin-web-page.log`.
+
+`web/publish.toml` has it **off**. To turn it on:
+
+1. Put FreeCAD's folder in `web/freecad/` and run `tools/PUBLISH_THE_WEB_PAGE.py --try`.
+2. In wweatherall/ghostsofdone, merge the branch `napkin-page` and set Pages to build with GitHub Actions. Tried 25 Dec 2026: it builds the
+   same site as before.
+3. Set `publish = true`.
+
+GitHub Pages: no file over 100 MB, about 1 GB for the site, and no threads (it can't send the headers they need).
