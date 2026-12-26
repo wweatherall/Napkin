@@ -70,11 +70,15 @@ def run(ctx):
 
     ctx.step("arc splits a loose rectangle profile", ctx.FIX + [profile, loose_arc, extrude], exact_profile)
 
-    for label, mid in [("collinear", [850, 50, 20]), ("off-plane", [870, 50, 21]), ("coincident", [850, 0, 20]),
-                       ("non-finite", ["inf", 50, 20])]:
-        ctx.step("arc rejects " + label, ctx.FIX + base + [dict(arc, mid=mid)], lambda st, a, b: [
+    # The words too: without Napkin's own refusal FreeCAD fails as well, but says nothing useful (G10; planted faults, 2026-12-26).
+    for label, mid, words in [("collinear", [850, 50, 20], "must not be collinear"),
+                              ("off-plane", [870, 50, 21], "must lie on the drawing plane"),
+                              ("coincident", [850, 0, 20], "three distinct points"),
+                              ("non-finite", ["inf", 50, 20], "three numbers")]:
+        ctx.step("arc rejects " + label, ctx.FIX + base + [dict(arc, mid=mid)], lambda st, a, b, words=words: [
             ("failed without creating a drawing", st[-1]["status"] == "failed"
-             and all(getattr(o, "SSLineId", "") != arc["id"] for o in ctx.S.doc.Objects), st[-1])])
+             and all(getattr(o, "SSLineId", "") != arc["id"] for o in ctx.S.doc.Objects), st[-1]),
+            ("says why", words in (st[-1].get("message") or ""), st[-1])])
 
     # H676: a 2-point arc on a 15-degree tilted face with each point nudged 0.01 mm off the face.
     ang = math.radians(15)

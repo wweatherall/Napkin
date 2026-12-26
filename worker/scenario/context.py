@@ -24,6 +24,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 import FreeCAD as App
+from common import exact_box
 from export import PALETTE
 from materials import SPECIES
 from op_contracts import result_checks
@@ -56,7 +57,9 @@ def snap(sess, *, facts=None, result_op=None):
               "rows": {}, "mirrors": {}}
     for bid, obj in m.bodies().items():
         sh = m.world_shape(obj)
-        bb = sh.BoundBox
+        # FreeCAD's own box is loose round a curved face, and by how much depends on how the shape was made: a reopened
+        # model's could differ with the same solid (night run, 2026-12-26).
+        bb = exact_box(sh) if any(type(f.Surface).__name__ == "BSplineSurface" for f in sh.Faces) else sh.BoundBox
         dfn = m.definition(obj)
         g = m.grain_local(dfn)
         volume = 0.0 if sh.isNull() else sh.Volume

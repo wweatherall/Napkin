@@ -306,7 +306,8 @@ def run(ctx):
     sk = s.model.doc.getObject(d["object"]).Profile[0]
     sk.setExpression("Constraints.Shank", "25 mm * 2")
     s.model.doc.recompute()
-    entry = tried(s, leg_ops(), edit(d3, "leg", longer_top))
+    with ctx.not_checking():        # the formula is in the FreeCAD file alone: a fresh build from the ops can't have it
+        entry = tried(s, leg_ops(), edit(d3, "leg", longer_top))
     check("a length that is a formula is refused, naming it", entry["status"] != "ok" and "formula" in entry["error"], entry)
 
     # ---------- curves keep their ends together ----------
