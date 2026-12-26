@@ -55,8 +55,9 @@ while [ $# -gt 0 ]; do
     --lane) shift; LANE="${1:-0}"; DAY=0 ;;
     --lane-of=?*) SECTION="@lane/${1#--lane-of=}" ;;
     --lane-of*) echo "quicktest: use --lane-of=<section>"; exit 1 ;;
-    --section=*) SECTION="${1#--section=}" ;;
-    --section) shift; SECTION="${1:-}" ;;
+    --section|--section=*)     # a second one would silently replace the first (H870)
+      [ -z "$SECTION" ] || { echo "quicktest: one --section at a time"; trap - EXIT; exit 2; }
+      case "$1" in --section) shift; SECTION="${1:-}" ;; *) SECTION="${1#--section=}" ;; esac ;;
     --appearance=*) APPEARANCE="${1#--appearance=}" ;;
     --appearance) shift; APPEARANCE="${1:-}" ;;
     --shots=*) SHOTS_DIR="${1#--shots=}" ;;
@@ -253,6 +254,7 @@ viewport_tests() {
   for line in "${STOPPED_LINES[@]}"; do printf '%s\n' "$line"; done
   grep -hE "QUICK FAIL|^run only this again: " "$OUT"/vp*.log | awk '!/^run only/ || !seen[$0]++' | grep . && VP=1
   script_errors "$OUT"/vp*.log | grep . && VP=1
+  grep -hm1 "handle_crash" "$OUT"/vp*.log     # a window that crashed as it quit printed only "0 failed" above (H870)
   # one summary: checks added up over the lanes, the slowest lane's time
   Q=$(cat "$OUT"/vp*.log | awk '/SCRIPT ERROR/ {se++}
     /^QUICK [0-9]+ passed/ {p+=$2; f+=$4; n++; if ($7+0 > t) t=$7+0}

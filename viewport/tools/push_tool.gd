@@ -725,6 +725,38 @@ func _curved_hit(tris: PackedVector3Array, p: Vector3, dir: Vector3, far: bool) 
 	return best
 
 
+func _curved_depths(tris: PackedVector3Array, push: Vector3) -> Dictionary:
+	"""The nearest and farthest a curved face lies ahead of what's pulled. The pointer doesn't change them, so they're
+	worked out once a pull: every motion again took 0.4 s on a turned board and froze the app (William, H870)."""
+	var key := [tris, state.anchor, state.tris, push]
+	if state.get("depth_memo", {}).get("key") != key:
+		var samples := {state.anchor: true}
+		for v in state.tris: samples[v] = true
+		var near := INF; var far := -INF
+		var ahead := _in_line(tris, PackedVector3Array(samples.keys()), push)
+		for v in samples:
+			near = minf(near, _curved_hit(ahead, v, push, false))
+			far = maxf(far, _curved_hit(ahead, v, push, true))
+		state["depth_memo"] = {"key": key, "near": near, "far": far}
+	return state.depth_memo
+
+
+static func _in_line(tris: PackedVector3Array, points: PackedVector3Array, dir: Vector3) -> PackedVector3Array:
+	"""The triangles a line along `dir` from any of `points` could meet: those overlapping their box seen end on."""
+	var u := dir.cross(Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.9 else Vector3.RIGHT).normalized()
+	var v := dir.cross(u).normalized()
+	var box := Rect2(Vector2(points[0].dot(u), points[0].dot(v)), Vector2.ZERO)
+	for p in points: box = box.expand(Vector2(p.dot(u), p.dot(v)))
+	box = box.grow(0.01)
+	var out := PackedVector3Array()
+	for i in range(0, tris.size(), 3):
+		var a := Vector2(tris[i].dot(u), tris[i].dot(v))
+		var seen := Rect2(a, Vector2.ZERO).expand(Vector2(tris[i + 1].dot(u), tris[i + 1].dot(v))) \
+				.expand(Vector2(tris[i + 2].dot(u), tris[i + 2].dot(v)))
+		if box.intersects(seen, true): out.append_array([tris[i], tris[i + 1], tris[i + 2]])
+	return out
+
+
 func _edge_inference(pt: Dictionary, screen: Vector2) -> void:
 	"""The other board's face a push meets (I117, I40). The mouse picks target, face and depth; Tab toggles Touch /
 	Conform (or Keep shape / Conform to far face). A whole stock face becomes a `fit`; a drawn shape on a board
@@ -793,12 +825,8 @@ func _edge_inference(pt: Dictionary, screen: Vector2) -> void:
 	if best.is_empty():
 		var target_tris := ctx.model.triangles(body)
 		if (pt.has("normal") or not target.get("rectangular", true)) and not target_tris.is_empty():
-			var d_near := INF; var d_far := -INF
-			var samples := PackedVector3Array([state.anchor])
-			samples.append_array(state.tris)
-			for v in samples:
-				d_near = minf(d_near, _curved_hit(target_tris, v, push, false))
-				d_far = maxf(d_far, _curved_hit(target_tris, v, push, true))
+			var depths := _curved_depths(target_tris, push)
+			var d_near: float = depths.near; var d_far: float = depths.far
 			if d_near < INF and d_near + source_size > 0.001:
 				var pd := push.dot(state.n)
 				best = {"face": -1, "distance": d_near * pd, "far": (d_far if d_far > -INF else d_near) * pd, "normal": pt.get("normal", -push), "plane_point": pt.point, "curved": true}

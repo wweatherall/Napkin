@@ -6,6 +6,7 @@ extends RefCounted
 ## Never references Main. Rounds op coordinates (`arr3`) to 0.001 mm.
 ## Entry points: m2g, g2m, arr3, plane_basis, prism, feature_edges, reflect_tris.
 ## Model space is Z-up millimetres; Godot is Y-up metres.
+## The window's triangles wind clockwise seen from outside, the other way from FreeCAD's: outward is (c - a) x (b - a).
 
 const PLANE_MM := 0.01          # a face whose corners leave its plane by more than this is curved (`flat`, T282)
 

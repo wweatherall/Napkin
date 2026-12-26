@@ -82,6 +82,7 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H862 | A size typed on a side branch couldn't find its board made anew | `typed_size_brought_back_finds_its_board` |
 | H862 | A refused step left its amber ball on screen and its dot on the rail | `a_refused_step_leaves_nothing` (window) |
 | H862 | A step's menu opened where the Mac's pointer was, not where the click was | `a_steps_menu_opens_at_the_pointer` (window) |
+| H870 | Pulling over a turned board froze the app: its mesh was measured again at every motion | `a_pull_over_a_curved_face_measures_it_once` (window) |
 | H862 | Properties listed other boards' typed sizes as this board's steps | `a_board_lists_only_its_own_steps` (window), `typed_size_names_only_what_changed` |
 | H862 | A ball's step was called "Revolve" | `a_balls_step_is_a_sphere` (window) |
 | H863 | A peg pulled up from a hole's floor joined the board while the chip said Separate piece | `a_holes_floor_pulls_as_the_chip_says` |

@@ -32,6 +32,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"typed_pull_follows_direction", "assembly_new_dialog_has_filter", "return_in_size_box_sets_size",
 	"a_zero_typed_after_drawing_says_why", "a_balls_centre_can_be_caught", "a_corner_behind_a_ball_isnt_caught",
 	"revolve_centre_line", "revolve_nearest_drawing", "shorter_cut_stays_a_cut", "revolve_inside_group",
+	"a_pull_over_a_curved_face_measures_it_once",
 ]
 
 
@@ -809,3 +810,23 @@ func scale_again_at_zero() -> void:
 	await harness._wait_confirm()
 	harness._ok("H852: the next size still amends the step", harness._bbox("b1")[3] == 300 and m.doc.ops.size() == 3, m.doc.ops)
 	m.set_tool("select")
+func a_pull_over_a_curved_face_measures_it_once() -> void:
+	"""H870: a pull over a turned board measured its whole mesh again at every motion, 0.4 s each, and froze the app."""
+	var ball := SphereMesh.new()
+	ball.radius = 100.0; ball.height = 200.0; ball.radial_segments = 24; ball.rings = 12
+	var arrays := ball.get_mesh_arrays()
+	var tris := PackedVector3Array()
+	for i in arrays[Mesh.ARRAY_INDEX]: tris.append(arrays[Mesh.ARRAY_VERTEX][i])
+	var tool = m.tools["push"]
+	var pulled := PackedVector3Array([Vector3(-300, -30, -20), Vector3(-300, 40, -20), Vector3(-300, 5, 50)])
+	tool.state = {"anchor": Vector3(-300, 0, 0), "tris": pulled}
+	var near := INF; var far := -INF
+	for v in PackedVector3Array([tool.state.anchor]) + pulled:
+		near = minf(near, tool._curved_hit(tris, v, Vector3.RIGHT, false))
+		far = maxf(far, tool._curved_hit(tris, v, Vector3.RIGHT, true))
+	var first: Dictionary = tool._curved_depths(tris, Vector3.RIGHT)
+	var again: Dictionary = tool._curved_depths(tris, Vector3.RIGHT)
+	harness._ok("H870: the depths ahead of a pull are those of the whole mesh", first.near == near and first.far == far
+		and near < far, [first.near, near, first.far, far])
+	harness._ok("H870: and the next motion doesn't measure them again", is_same(first, again))
+	tool.state = {}

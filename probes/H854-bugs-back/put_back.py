@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "scratch" / f"bug-back-{os.getpid()}"      # its own, so several can run side by side
 
 BACK = {
+    "a_pull_over_a_curved_face_measures_it_once": ("viewport/tools/push_tool.gd", """if state.get("depth_memo", {}).get("key") != key:""",
+                                                  "if true:"),
     # FreeCAD
     "failed_save_is_tried_again": ("worker/serve.py", "                self.failed.add(path)\n",
                                    "                self.failed.add(path); self.to_save.pop(path, None)\n"),

@@ -180,7 +180,7 @@ func configure(document: Document, restore: Callable, format_length: Callable, i
 	_document.save_changed.connect(_draw_rows)
 	visibility_changed.connect(_layout)
 	var owner_node := _document.get_parent()
-	if owner_node != null and not bool(owner_node.get("test_mode")):
+	if owner_node != null and owner_node.get("test_mode") != true:
 		settings_path = SETTINGS_PATH
 	hide()
 
