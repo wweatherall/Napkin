@@ -5,6 +5,7 @@ extends RefCounted
 ## Add one: a function here and its name in CHECKS. Wait for the thing itself (harness.until, _wait_confirm), never a
 ## time. Put the bug back and see it fail: probes/H854-bugs-back/put_back.py <function>.
 
+const RevolveChecks := preload("res://tests/quick/revolve_tool.gd")
 const Main := preload("res://main.gd")
 const Harness := preload("res://tests/harness.gd")
 const LeftHand := preload("res://left_hand.gd")
@@ -29,6 +30,7 @@ const CHECKS := ["failed_merge_lets_work_go_on", "hide_says_so_while_freecad_wor
 	"refusal_clears_on_next_confirmed_action", "rect_typed_minus_flips_side", "grid_ignores_point_behind_camera",
 	"typed_pull_follows_direction", "assembly_new_dialog_has_filter", "return_in_size_box_sets_size",
 	"a_zero_typed_after_drawing_says_why", "a_balls_centre_can_be_caught", "a_corner_behind_a_ball_isnt_caught",
+	"revolve_centre_line", "revolve_nearest_drawing", "shorter_cut_stays_a_cut", "revolve_inside_group",
 ]
 
 
@@ -698,4 +700,55 @@ func a_corner_behind_a_ball_isnt_caught() -> void:
 	harness._ok("H865: Move doesn't catch a corner hidden under a ball", over.get("body", "") == harness.id("b1")
 		and state.get("active", false) and state.get("kind", "") != "endpoint", [over.get("body", ""), state.get("active"), state.get("kind")])
 	await harness._key(KEY_ESCAPE)
+	await harness._tool("select")
+
+
+func _revolve() -> RevolveChecks:
+	var test := RevolveChecks.new()
+	test.harness = harness
+	return test
+
+
+func revolve_centre_line() -> void:
+	var test := _revolve()
+	await test._start("picking", [test._rect("r1", Vector3(-40, 20, 0), Vector2(80, 60))])
+	await harness._click(Vector3(10, 50, 0))
+	await harness._click(Vector3(-40, 20, 0))
+	harness._ok("H850: a corner starts a centre line without taking the entire edge", test.tool.mode_now().step == "drawing", test.tool.state)
+	await harness._key(KEY_ESCAPE)
+	await harness._click(Vector3(10, 50, 0))
+	await harness._click(Vector3(-80, 50, 0))
+	await harness._mouse_to(Vector3(-10, -20, 0))
+	await harness._click(Vector3(80, 50, 0))
+	harness._ok("H850: after skirting the drawing, a line through it still asks which side", test.tool.mode_now().step == "side", test.tool.state)
+	await harness._key(KEY_ESCAPE)
+	await harness._tool("select")
+
+
+func revolve_nearest_drawing() -> void:
+	var test := _revolve()
+	await test._start("nearest", [test._circle("r1", Vector3(-90, 30, 0), 15), test._circle("r2", Vector3(90, 30, 0), 15)])
+	await harness._click(Vector3(90, 0, 0))
+	harness._ok("H850: a click on an axis uses the nearby drawing", test.tool.state.get("ids", []) == ["r2"], test.tool.state)
+	await harness._key(KEY_ESCAPE)
+	await harness._tool("select")
+
+
+func shorter_cut_stays_a_cut() -> void:
+	var test := _revolve()
+	await test._start("short_cut", harness._plank(1, Vector3(-20, -50, -10), Vector3(40, 20, 20)) + [test._circle("r2", Vector3(0, 40, 0), 6)])
+	m.set_tool("select"); m.sel.set_selection(["r2"]); m.set_tool("revolve")
+	await harness._click(Vector3(60, 0, 0))
+	await harness._key(KEY_ALT); await harness._key(KEY_ALT)
+	harness._ok("H850: the full turn would cut the plank", test.tool.mode == "cut", test.tool.state)
+	test.tool.typed("15")
+	var made := test._made()
+	harness._ok("H850: shortening a cut never silently makes a new board", not made.is_empty()
+		and made[-1].get("into") == "b1" and made[-1].get("cut", false), made)
+	await harness._wait_confirm()
+	await harness._tool("select")
+
+
+func revolve_inside_group() -> void:
+	await _revolve().in_group()
 	await harness._tool("select")

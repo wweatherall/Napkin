@@ -484,3 +484,8 @@ func perp_lock_guides(ref: Vector3, state: Dictionary, inferred_axis: int = -1) 
 		return
 	ctx.view.clear_dashed()
 	axis_lock_guides(ref, state, inferred_axis)
+
+
+func in_entered_group(op: Dictionary) -> void:
+	var group := ctx.selection.context_assembly()
+	if group != "": op["assembly"] = group

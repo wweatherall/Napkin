@@ -370,6 +370,32 @@ class PushActions:
             raise OpError(f"{board.Label} isn't tied to anything", about=[op["body"]])
         return plane_fit.family_bodies(self, board) or [op["body"]]
 
+    def join_assembly(self, c, assembly, support=None):
+        """Place a new piece in the entered group. A row station supplies its own support."""
+        if not assembly:
+            return support
+        asm = self.assemblies().get(assembly)
+        if asm is None:
+            raise OpError(f"unknown assembly '{assembly}'", about=[assembly])
+        if is_array_assembly(asm):
+            support = None  # the station frame places this piece (T20)
+            arr = asm.arr
+            entries = self.draft_entries(arr)
+            for e in entries:
+                if e.get("assembly_id") == assembly:
+                    e.setdefault("extra_bodies", []).append(c.BodyId)
+                    local_pl = self.draft_slot_local_placement(arr, asm.slot_idx, e)
+                    station_pl = arr.Placement.multiply(local_pl)
+                    self.follow_row_slot(c, arr, asm.slot_idx, e.get("station", ""),
+                                         extra_offset=c.Placement.Base - station_pl.Base)
+                    break
+            self._set_draft_entries(arr, entries)
+        else:
+            asm.addObject(c)
+            if not support:
+                self.bind_assembly_member(c, asm)
+        return support
+
     def _new_board_op(self, op):
         """Create a new board from a profile or region, optionally fitted to another board (I74)."""
         d = float(op["distance"])
@@ -485,26 +511,7 @@ class PushActions:
                 add_props(self.assemblies()[group], SSPulledPiece=bid)   # ungroup re-bases it (A48, H293)
             changed.append(on)
         elif assembly:                           # drawn inside an entered assembly: it joins it (T20)
-            asm = self.assemblies().get(assembly)
-            if asm is None:
-                raise OpError(f"unknown assembly '{assembly}'", about=[assembly])
-            if is_array_assembly(asm):
-                support = None  # the station frame places this piece (T20)
-                arr = asm.arr
-                entries = self.draft_entries(arr)
-                for e in entries:
-                    if e.get("assembly_id") == assembly:
-                        e.setdefault("extra_bodies", []).append(c.BodyId)
-                        local_pl = self.draft_slot_local_placement(arr, asm.slot_idx, e)
-                        station_pl = arr.Placement.multiply(local_pl)
-                        self.follow_row_slot(c, arr, asm.slot_idx, e.get("station", ""),
-                                                         extra_offset=c.Placement.Base - station_pl.Base)
-                        break
-                self._set_draft_entries(arr, entries)
-            else:
-                asm.addObject(c)
-                if not support:
-                    self.bind_assembly_member(c, asm)
+            support = self.join_assembly(c, assembly, support)
         if support and switches.get("drawn_on_face", True):   # I125: a piece drawn on a face follows it
             self.attach_pulled_piece(c, self.body(on), world_face, n, pose)
             if switches:     # the switches its attach tie was made under (move_unties), as add_board_ties keeps

@@ -448,3 +448,23 @@ func pictures() -> void:
 		await harness._wait_confirm(); await harness._wait_wave()
 		await harness._shot("5_ring" if turn == "360" else "6_half_turn")
 	harness._ok("pictures taken", true)
+
+
+func in_group() -> void:
+	var pair := harness._plank(1, Vector3(-40, 20, -20), Vector3(80, 40, 20)) + harness._plank(2, Vector3(-40, 80, -20), Vector3(80, 40, 20))
+	pair.append({"id": "g", "type": "make_assembly", "targets": ["b1", "b2"], "new_id": "group"})
+	var on_face := {"id": "r3", "type": "rect", "plane": {"on": {"body": "b1", "normal": UP, "point": [0, 40, 0]}}, "corner": [-20, -8], "size": [40, 16]}
+	await _start("entered", pair + [on_face])
+	m.sel.enter_context_of(harness.id("b1"))
+	var group := m.sel.context_assembly()
+	PushTool.separate = true
+	await harness._click(Vector3(70, 0, 0))
+	harness._ok("picking the axis beyond the group box keeps the group open", group != "" and m.sel.context_assembly() == group and tool.mode_now().step == "ready", [tool.state, m.sel.context])
+	await harness._type("1 rad")
+	await harness._key(KEY_ENTER)
+	await harness._wait_confirm()
+	await harness._wait_wave()
+	var made := _made()
+	harness._ok("a turn in radians like Rotate, inside the entered group", made.size() == 1
+		and is_equal_approx(made[0].angle, rad_to_deg(1.0)) and m.sel.members_of(group).has(made[0].get("body", "")), [made, group, m.sel.body_assembly])
+	m.sel.leave_context()

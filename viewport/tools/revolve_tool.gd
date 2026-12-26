@@ -73,7 +73,7 @@ func _step() -> String:
 
 
 func busy() -> bool: return state.has("a") or state.has("axis") or state.get("picked", false)
-func in_gesture() -> bool: return busy()
+func in_gesture() -> bool: return busy() or state.has("pending")    # The click is used on release (T433).
 func holding() -> bool: return busy()
 func edits_from_outside() -> bool: return state.has("axis") and mode != "new"
 func takes() -> Array: return [{"kind": "degrees"}]
@@ -103,8 +103,11 @@ func tip() -> String:
 		"start":
 			if _drawings().is_empty(): return "" if retypable() else "Draw an outline first, then revolve it"
 			return {"drawing": "Click to spin this drawing", "whole": "Click to use this as the centre line"}.get(_over, "Click two points for the centre line")
-		"line": return "Click to use this as the centre line" if _over == "whole" else "Click two points for the centre line"
-		"close": return ENCLOSE + ("\nReturn closes it as dashed" if not _split.offer.is_empty() else "")
+		"line": return "Click to use this as the centre line" if _over == "whole" else "Click the start of the centre line"
+		"drawing": return "Click the other end of the centre line"
+		"close":
+			if state.has("own"): return "Click the other end of the closing line"
+			return ENCLOSE + ("\nReturn accepts the dashes · Click two points to close it yourself" if not _split.offer.is_empty() else "\nClick two points to add a closing line")
 		"side": return "Click to spin this side" if _hover_side != 0 else "Click the side to spin"
 		"ready":
 			if _over == "drawing": return "Click to spin this drawing instead"
@@ -113,7 +116,9 @@ func tip() -> String:
 			if mode != "new": what = "%s %s" % ["Join to" if mode == "join" else "Cut", ctx.model.board_name(_target)]
 			if _over == "in": what += "\nClick to leave this area out"
 			elif _over == "out": what += "\nClick to add this area"
-			return what + ("" if _targets.is_empty() else " · ⌥ " + MODE_WORDS[_next_mode()].to_lower())
+			if not _targets.is_empty(): return what + " · ⌥ " + MODE_WORDS[_next_mode()].to_lower()
+			if _over == "": what += "\nReturn to finish · Type degrees, minus to reverse"
+			return what
 	return ""
 
 
@@ -284,6 +289,8 @@ func _whole_line(screen: Vector2) -> Dictionary:
 				var a: Dictionary = ctx.pick.project(s.pts[i - 1])
 				var b: Dictionary = ctx.pick.project(s.pts[i])
 				if a.behind or b.behind: continue
+				# At a corner either edge could win. Let the point start a line instead.
+				if minf(screen.distance_to(a.screen), screen.distance_to(b.screen)) < PICK_PX: return {}
 				var away: float = Geometry2D.get_closest_point_to_segment(screen, a.screen, b.screen).distance_to(screen)
 				if away < gap: gap = away; at = PackedVector3Array([s.pts[i - 1], s.pts[i]])
 	if at.is_empty():
@@ -298,9 +305,18 @@ func _whole_line(screen: Vector2) -> Dictionary:
 			at = PackedVector3Array([hit.point, hit.point + hit.edge_direction * 100.0])      # a guide, or a model axis
 	if at.is_empty(): return {}
 	var planes := [_drawing()] if state.has("ids") else _drawings().filter(func(d): return not _is_line(d))
+	var best := {}
+	var nearest := INF
+	var ray := ctx.pick.ray(screen)
 	for d in planes:
-		if not d.is_empty() and Shape.coplanar(at, d.n, d.p): return {"a": at[0], "b": at[1], "drawing": d}
-	return {}
+		if d.is_empty() or not Shape.coplanar(at, d.n, d.p): continue
+		var q = Plane(d.n, d.p).intersects_ray(ray.origin, ray.direction)
+		if q == null: continue
+		var distance := Shape.distance_to(d, q)
+		if distance < nearest:
+			best = {"a": at[0], "b": at[1], "drawing": d}
+			nearest = distance
+	return best
 
 
 func _straight(segments: PackedVector3Array) -> PackedVector3Array:
@@ -460,6 +476,7 @@ func _follow_line(screen: Vector2) -> void:
 	if not state.get("picked", false):
 		var d := _guess(state.a, state.b)
 		if not d.is_empty(): _choose(d, false)
+	state.erase("side")     # a side inferred for the previous preview is not a choice
 	_set_axis(_axis(state.a, state.b))
 
 
@@ -494,7 +511,7 @@ func _work_out() -> void:
 		_split.offer = Shape.closing_lines(drawing, state.axis)
 	elif sides[1].is_empty() or sides[-1].is_empty(): state["side"] = 1 if sides[-1].is_empty() else -1
 	if state.get("side", 0) != 0 and not state.has("a"): _find_boards()
-	if not state.has("mode_set") and not state.has("a"):       # on a board's face it starts as Push/Pull would
+	if not state.has("mode_set") and _step() == "ready":       # on a board's face it starts as Push/Pull would
 		state["mode_set"] = true
 		mode = "join" if drawing.on != "" and not PushTool.separate and _targets.has(drawing.on) else "new"
 		if mode != "new": _target = drawing.on
@@ -749,11 +766,11 @@ func typed(txt: String) -> void:
 		return
 	var degrees := _degrees(txt)
 	if degrees == 0.0:
-		ctx.ui.show_rejection("Type an angle up to 360 degrees, minus to turn the other way")
+		ctx.ui.show_rejection("Type 0.01 to 360 degrees, minus to turn the other way")
 		return
 	angle = degrees
 	if _step() == "ready":
-		_find_boards()
+		# Keep the chosen cut or join. FreeCAD will refuse a shorter turn that misses.
 		commit()
 		return
 	if state.has("axis"): _show()
@@ -762,10 +779,9 @@ func typed(txt: String) -> void:
 
 static func _degrees(txt: String) -> float:
 	"""A typed angle, or 0 when it isn't one that can be spun."""
-	var number := txt.strip_edges().to_lower().trim_suffix("°").trim_suffix("deg").trim_suffix("d").strip_edges()
-	if not number.is_valid_float(): return 0.0
-	var out := number.to_float()
-	return out if is_finite(out) and absf(out) >= 0.01 and absf(out) <= 360.0 else 0.0
+	var degrees = Units.parse_angle(txt)
+	if degrees == null or absf(degrees) < 0.01 or absf(degrees) > 360.0: return 0.0
+	return degrees
 
 
 func commit() -> void:
@@ -776,14 +792,14 @@ func commit() -> void:
 	var into := _target if mode != "new" else ""
 	if into != "" and ctx.selection.edit_blocked(into): return
 	var before := {"areas": areas, "groups": groups, "n": state.n, "axis": state.axis, "mode": mode, "into": into}
-	var arr := func(v: Vector3) -> Array: return [v.x, v.y, v.z]
-	var profile := {"drawing": state.ids.duplicate(), "normal": arr.call(state.n), "areas": areas.map(func(a): return arr.call(a.inside))}
+	var profile := {"drawing": state.ids.duplicate(), "normal": Geo.arr3(state.n), "areas": areas.map(func(a): return Geo.arr3(a.inside))}
 	var close: Array = state.get("close", [])
-	if not close.is_empty(): profile["close"] = close.map(func(c): return [arr.call(c[0]), arr.call(c[1])])
+	if not close.is_empty(): profile["close"] = close.map(func(c): return [Geo.arr3(c[0]), Geo.arr3(c[1])])
 	var op := {"type": "revolve", "kind": "profile", "profile": profile}
 	if into == "":
 		var made := groups.map(func(_group): return ctx.document.next_id("b"))
 		op["body"] = made[0]
+		in_entered_group(op)
 		if made.size() > 1: op["new_ids"] = made.slice(1)
 	else:
 		op["into"] = into

@@ -913,6 +913,33 @@ def stretched_loft_keeps_its_sizes(folder):
         and not any(o.TypeId == "Part::Scale" for o in s.doc.Objects), (refused(s), long))
 
 
+@bug("H850", "a typed size could make a cove disappear")
+def a_size_keeps_the_cove(folder):
+    axis = dict(point=[0, 0, 0], direction=[1, 0, 0])
+    leg = [rect("rim", 0, 0, 140, 30), dict(id="turn", type="revolve", kind="profile", axis=axis, body="leg",
+           profile=dict(drawing=["rim"], normal=Z, areas=[[60, 15, 0]]))]
+    group = board("rail", y=-100) + [
+        dict(id="g", type="make_assembly", targets=["leg", "rail"], new_id="gl"),
+        dict(id="cp", type="move", targets=["leg", "rail"], vector=[0, 300, 0], copy=True, count=2,
+             new_ids=["leg2", "rail2", "leg3", "rail3"], groups={"gl": ["gl2", "gl3"]})]
+    for one in (False, True):
+        s = Session(None)
+        ops = leg + (group if one else []) + [
+            dict(id="cc", type="circle", plane=dict(origin=[70, 32, 0], normal=Z), radius=5),
+            dict(id="cv", type="revolve", kind="profile", axis=axis, into="leg", cut=True, outside=one,
+                 profile=dict(drawing=["cc"], normal=Z, areas=[[70, 32, 0]]))]
+        s.sync(ops)
+        see("the cove was made", not refused(s), refused(s))
+        kind = "PartDesign::Revolution" if one else "PartDesign::Groove"
+        sketch = next(f.Profile[0] for f in s.doc.Objects if f.TypeId == kind)
+        before = s.model.world_shape(s.model.body("leg")).Volume
+        ops.append(dict(id="shrink", type="property_edit", body="leg", object=sketch.Name, mode="value",
+                        property="Constraints.Width" if one else "Constraints.Radius", value="25" if one else "1"))
+        s.sync(ops)
+        see("the size is refused and the cove stays", s.applied[-1]["status"] != "ok" and
+            abs(s.model.world_shape(s.model.body("leg")).Volume - before) < .01, (one, s.applied[-1]))
+
+
 # ---------------- running them ----------------
 def run_in_freecad():
     """Run the checks named in BUGS_TO_RUN, one after another. Each says when it starts, so the other side knows which

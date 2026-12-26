@@ -221,6 +221,7 @@ func commit_sphere(diameter: float) -> void:
 		if ctx.model.has_body(state["on"]):          # tied to the board it sits on (worker/sitting.py)
 			fields["support"] = state["on"]
 			fields["ties"] = Ties.op_switches()
+	in_entered_group(fields)
 	var op := ctx.document.append(fields, pred)
 	ctx.view.present_draft(op, pred["pieces"], pred["wave"])
 	_end_gesture()

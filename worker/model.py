@@ -1298,7 +1298,7 @@ class Model(*action_mixins()):
         trims = self.refresh_trims()          # a fit or a tape link has moved a board that cuts others (H784)
         if trims:
             self.doc.recompute()
-        self.mend_spins(spins)
+        self.mend_spins(spins, op)
         trims += later_steps.settle(self, steps, last=True)      # everything has moved: refuse now if a step can't follow
         trims += self.reseat_riders(before=face_before)
         if trims:

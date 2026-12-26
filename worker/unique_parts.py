@@ -169,6 +169,9 @@ def _edited(values, feats, board, name, number):
         fields.append(values.field(f"unique{number}.{size}", label, value, unit=unit_, calculated=bool(fixed),
                                    source=fixed, edit=edit))
     if "spun" in rec:
+        feat = feats[0]
+        sk = feat.Profile[0] if feat.TypeId.startswith("PartDesign::") else model.plain_tool(feat.Tool).Source
+        fields = values.spin_sizes(sk, f"unique{number}") + fields
         note = "round its centre line"
     elif "edges" in rec:
         count = sum(len(r["edges"]) for r in recs)
@@ -281,6 +284,9 @@ def one_board_feature(model, name):
     obj = model.doc.getObject(name)
     if obj is None:
         return None
+    if obj.TypeId == "Sketcher::SketchObject" and any(f.TypeId == "Part::Revolution" for f in obj.InList):
+        return next((f for f in model.doc.Objects if getattr(f, "SSOutsideTarget", "") and
+                     f.TypeId in ("Part::Cut", "Part::Fuse") and model.plain_tool(f.Tool) in obj.InList), None)
     return next((f for f in (obj, *obj.InList) if getattr(f, "SSOutsideTarget", "") or push_tool(f) == obj), None)
 
 

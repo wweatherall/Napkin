@@ -401,3 +401,4 @@ One line per version, written by tools/number_protocol.py at merge (H643).
 - 123 (H858): bodies.json `scale` (H858): how a board that isn't a plain rectangle scales, for the Scale tool's draft and tip.
 - 124 (H868): `bodies.json` `scale.foot` is sent for every ball and egg, not only one made on a surface (H868).
 - 125 (H867): `delete_step` takes one step out of a board, keeping the later ones; `without_step` asks what that would leave; Properties' steps carry `body`, `first` and `made_by` (H867).
+- 126 (H850): H850: revolve, loft and sweep accept an optional assembly ID for new boards in the entered group.

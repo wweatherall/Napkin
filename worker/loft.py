@@ -32,12 +32,13 @@ CONTRACTS = [
                 "description": "Cut into the board the drawing is on (SubtractiveLoft) instead of adding.",
             },
             "ruled": {"required": False, "kind": "bool", "default": False},
+            "assembly": {"required": False, "kind": "string"},
             "body": {
                 "required": False, "kind": "string",
                 "description": "New BodyId when the first section is not on a board.",
             },
         },
-        "refers_to": [],
+        "refers_to": ["assembly"],
         "creates": ["id", "body"],
         "tool": "viewport/tools/push_tool.gd",
     },
@@ -52,12 +53,13 @@ CONTRACTS = [
                 "required": True, "kind": "[string]",
                 "description": "Line, arc, and curve drawing IDs joining end to end.",
             },
+            "assembly": {"required": False, "kind": "string"},
             "body": {
                 "required": False, "kind": "string",
                 "description": "New BodyId when the profile is not on a board's face.",
             },
         },
-        "refers_to": ["profile.rect", "path"],
+        "refers_to": ["assembly", "profile.rect", "path"],
         "creates": ["id", "body"],
         "tool": "viewport/tools/push_tool.gd",
     },
@@ -163,8 +165,9 @@ class LoftActions:
         import plane_fit
         return c, fr, plane_fit.family_bodies(self, board)
 
-    def _on_new_board(self, verb, bid, resolved, section):
+    def _on_new_board(self, verb, op, resolved, section):
         """A new board `bid` posed on `section` (resolved by _resolve_push_target): (container, frame, changed ids)."""
+        bid = op.get("body", "")
         if not bid:
             raise OpError(f"{verb} needs a body id")
         if bid in self.bodies():
@@ -172,6 +175,7 @@ class LoftActions:
         wf, n, _on, pl, _loose, geom = resolved
         pose = self._board_pose(wf, n, pl, geom, section, None)
         c = self.new_board(bid, pose)
+        self.join_assembly(c, op.get("assembly"))
         fr = Frame()
         fr.into(pose)
         return c, fr, [bid]
@@ -253,7 +257,7 @@ class LoftActions:
                         raise OpError("cut goes through the board", about=[bid])
                     base_vol = c.Tip.Shape.Volume
             else:
-                c, fr, changed = self._on_new_board("loft", bid_opt, resolved, first)
+                c, fr, changed = self._on_new_board("loft", op, resolved, first)
             section_refs = [self._loft_first_section(c, fr, first, kind, resolved)]
 
             apex_sk = c.newObject("Sketcher::SketchObject", "Apex")
@@ -309,7 +313,7 @@ class LoftActions:
         if kinds[0] == "face":
             c, fr, changed = self._on_board("loft", first["face"]["body"])
         else:
-            c, fr, changed = self._on_new_board("loft", bid_opt, resolved[0], first)
+            c, fr, changed = self._on_new_board("loft", op, resolved[0], first)
         section_refs = [self._loft_first_section(c, fr, first, kinds[0], resolved[0])]
         for i in range(1, len(sections)):
             section_refs.append(self._loft_section_sketch(c, fr, sections[i], resolved[i], f"Section {i + 1}"))
@@ -417,7 +421,7 @@ class LoftActions:
         if on0:
             c, fr, changed = self._on_board("sweep", on0)
         else:
-            c, fr, changed = self._on_new_board("sweep", op.get("body", ""), resolved_prof, profile)
+            c, fr, changed = self._on_new_board("sweep", op, resolved_prof, profile)
 
         prof_sk = self._loft_section_sketch(c, fr, profile, resolved_prof, "Profile")
 

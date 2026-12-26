@@ -104,6 +104,11 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H868 | A 0 typed right after drawing, to change the shape, did nothing and said nothing | `a_zero_typed_after_drawing_says_why` (window) |
 | H868 | A ball drawn centred on its click, or before balls had ties, wasn't tied where Move left it | `any_ball_ties_where_move_leaves_it` |
 | H868 | A loft between rectangles, stretched, lost its sizes to a Scale step | `stretched_loft_keeps_its_sizes` |
+| H850 | Revolve took an edge at a corner or kept the side from an earlier preview | `revolve_centre_line` (window) |
+| H850 | Clicking an axis spun the first drawing even beside another | `revolve_nearest_drawing` (window) |
+| H850 | Shortening a cut made a separate board | `shorter_cut_stays_a_cut` (window) |
+| H850 | Picking a centre line beyond the group left the group and made the board outside | `revolve_inside_group` (window) |
+| H850 | A smaller cove or a narrower leg lost the cut | `a_size_keeps_the_cove` |
 
 ## In, not checked yet
 

@@ -1171,8 +1171,7 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 			if outside and as_separate and not ctx.selection.in_mirrored_pair(on):
 				op["outside"] = true
 			elif not free_board or on == "":
-				if ctx.selection.context_assembly() != "":
-					op["assembly"] = ctx.selection.context_assembly()
+				in_entered_group(op)
 				if as_separate:
 					op["support"] = on
 					# A73: inside its row the piece is made on every copy; each copy's piece gets its own board id
@@ -1350,7 +1349,9 @@ func commit_connect() -> void:
 	var new_id := "" if first_is_face else ctx.document.next_id("b")
 	var op := {"type": "loft", "sections": sections_op}
 	if connect_ruled: op["ruled"] = true
-	if new_id != "": op["body"] = new_id
+	if new_id != "":
+		op["body"] = new_id
+		in_entered_group(op)
 	var mesh := _loft_mesh(sections)
 	var piece := {"tris": mesh, "style": "draft", "line_color": Palette.DRAFT_EDGE,
 		"body_id": new_id, "replace": false}
@@ -1619,7 +1620,9 @@ func commit_sweep() -> void:
 	var on_bid: String = state.get("on", "")
 	var new_id := "" if on_bid != "" else ctx.document.next_id("b")
 	var op := {"type": "sweep", "profile": state.profile.op, "path": path.duplicate()}
-	if new_id != "": op["body"] = new_id
+	if new_id != "":
+		op["body"] = new_id
+		in_entered_group(op)
 	var spine := _joined_sweep_polyline(state.path_pts)
 	var mesh := _sweep_mesh(state.profile.pts, state.profile.n, state.profile.tris, spine)
 	var piece := {"tris": mesh, "style": "draft", "line_color": Palette.DRAFT_EDGE,
@@ -1828,7 +1831,9 @@ func commit_to_point() -> void:
 	var new_id := "" if on_bid != "" else ctx.document.next_id("b")
 	var op := {"type": "loft", "sections": [{"rect": state.rect}], "apex": Geo.arr3(apex)}
 	if is_cut: op["cut"] = true
-	if new_id != "": op["body"] = new_id
+	if new_id != "":
+		op["body"] = new_id
+		in_entered_group(op)
 	var mesh := _to_point_mesh(state.pts, state.tris, state.center, apex)
 	var piece := {"tris": mesh, "style": "cut" if is_cut else "draft", "line_color": Palette.DRAFT_EDGE,
 		"body_id": new_id, "replace": false}
