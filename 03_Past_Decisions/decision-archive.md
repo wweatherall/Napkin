@@ -688,6 +688,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T619 | Four small leftovers: a typed 0, Fillet with no edges, older balls tie when moved, a st... | Done |
 | T620 | Napkin as a web page at ghostsofdone.com/napkin/, updated after each merge (William, 20... | Done |
 | T621 | A faint grid on the plane you're drawing on, when it isn't the ground (William, 2026-12... | Done |
+| T631 | Cut boards off level with the ground, for splayed legs (from the builds, William 2026-1... | Done |
 
 ## Details
 
