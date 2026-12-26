@@ -117,6 +117,7 @@ func _apply_preferences(values: Dictionary) -> void:
 		Tool.scale_features = bool(values["view"].get("scale_features", false))
 		Inference.cylinder_even = values["view"].get("cylinder_grid", "even") == "even"
 		RenderingServer.global_shader_parameter_set("carved", 1.0 if values["view"].get("shading", "carved") == "carved" else 0.0)
+		Grid.on_drawing_planes = bool(values["view"].get("drawing_grid", true))
 		Palette.axes_quiet = values["view"].get("axes", "quiet") == "quiet"      # drawn by apply_palette, with the colours below
 		Light.animated = values["view"].get("highlights", "animated") == "animated"
 		if frames != null: frames.show_figure(bool(values["view"].get("frame_rate", false)))
@@ -161,6 +162,8 @@ func _preferences_status(res: Dictionary, at_start: bool) -> String:
 			parts.append("key overlay %s" % LeftHand.overlay_mode)
 		elif k == "view.frame_rate":
 			parts.append("frame rate %s" % ("shown" if prefs.values().view.frame_rate else "hidden"))
+		elif k == "view.drawing_grid":
+			parts.append("grid on the drawing's plane %s" % ("on" if Grid.on_drawing_planes else "off"))
 		elif k == "view.shading":
 			parts.append("shading %s" % prefs.values().view.shading)
 		elif k == "view.highlights":

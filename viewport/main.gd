@@ -85,6 +85,9 @@ func _make_presenter() -> void:
 	pres.document = doc
 	pres.grid.current_units = current_units
 	pres.grid.snaps_to_grid = func() -> bool: return grid_snap
+	pres.grid.drawing = func() -> Dictionary: return tools[tool].drawing_plane() if tools.has(tool) else {}
+	pres.grid.pointer = _cursor_pos
+	pres.grid.step_at = func(point: Vector3, on: String) -> float: return infer.step_at(point, on)
 	menus.bind_solids(sel, pres, ui)
 	pres.mismatch_log = mismatch_log
 	pres.drawing_touch = func() -> Dictionary:

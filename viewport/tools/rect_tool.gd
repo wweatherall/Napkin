@@ -36,6 +36,7 @@ var _support := ""    # what a first click would start on, for the tip: "on righ
 var _hovering := false  # the support face is tinted
 var _off_face := false  # the drawn rectangle lies wholly off the face it started on (H695)
 var _lands := {}     # locked to an axis plane: the board face the rectangle so far lies on, {body, normal, point} (H788)
+var _locked_at := {}  # before the first click with an axis locked: {point} under the pointer, for the plane's grid (T621)
 var _last_face := {}  # the board face the pointer was last over before the first click: {body, normal, point}
 
 const LOCK_PLANES := ["red", "green", "blue"]
@@ -189,6 +190,14 @@ func enter_pressed() -> void:
 	tilt.enter_pressed()
 
 
+func drawing_plane() -> Dictionary:
+	if stage == Stage.IDLE:      # a locked plane shows before the first click too
+		if not lock.has("axis") or _locked_at.is_empty(): return {}
+		return {"points": [_locked_at.point], "normal": Geo.axis_vector(int(lock["axis"])), "on": ""}
+	var points: Array = [state["origin"], state["end"]] if state.get("rotated", false) else [state["origin"]]
+	return {"points": points, "normal": state["n"], "on": state["on"]}
+
+
 func mouse_moved(screen: Vector2) -> void:
 	press_moved(screen)
 	if stage == Stage.EDGE:
@@ -198,6 +207,7 @@ func mouse_moved(screen: Vector2) -> void:
 	elif not tilt.mouse_moved(screen):
 		var p := _pick_start(screen)
 		_show_support(p)
+		_locked_at = {"point": p["point"]} if p.get("hit", false) else {}
 		if p.get("hit", false):
 			ctx.view.marker(p)
 			if lock.has("axis"): ctx.view.guides(p["point"], -1, int(lock["axis"]))

@@ -81,8 +81,8 @@ void fragment() {
 """
 
 const SURFACE_GRID_SHADER_CODE := """
-// H526: the faint grid on the face under the cursor. Lines lie where the snapped coordinates are multiples of the
-// step (the two axes the face's normal doesn't point along, as Inference.on_grid snaps them), fading out from the cursor.
+// H526, T621: the faint grid on a face or a drawing's plane. Lines lie where the snapped coordinates are multiples of the
+// step (Geo.grid_axes, as the snap). It is whole over a box in the plane (round the cursor: a point) and fades out past it.
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;
 
@@ -91,8 +91,13 @@ uniform float bias = 0.001;
 uniform float width_px = 1.0;
 uniform float step_mm = 10.0;
 uniform vec3 axes = vec3(1.0, 1.0, 0.0);      // 1 on the model axes that snap
+uniform vec3 origin_mm = vec3(0.0);           // where the lines count from: 0, or a Move's grab point
 uniform vec3 centre_mm = vec3(0.0);
-uniform float radius_mm = 100.0;
+uniform vec3 box_u = vec3(1.0, 0.0, 0.0);
+uniform vec3 box_v = vec3(0.0, 1.0, 0.0);
+uniform vec2 box_half_mm = vec2(0.0);
+uniform float fade_in_mm = 25.0;
+uniform float fade_out_mm = 100.0;
 
 varying vec3 world_pos;
 
@@ -110,18 +115,24 @@ void fragment() {
 	for (int i = 0; i < 3; i++) {
 		if (axes[i] > 0.5) {
 			float fw = max(fwidth(mm[i]), 1e-5);
-			float d = abs(fract(mm[i] / step_mm - 0.5) - 0.5) * step_mm / fw;
+			float d = abs(fract((mm[i] - origin_mm[i]) / step_mm - 0.5) - 0.5) * step_mm / fw;
 			float cov = clamp(width_px * 0.5 + 0.5 - d, 0.0, 1.0);
 			float nyquist = 1.0 - smoothstep(step_mm * 0.18, step_mm * 0.48, fw);
 			a = max(a, cov * nyquist);
 		}
 	}
-	a *= 1.0 - smoothstep(radius_mm * 0.25, radius_mm, length(mm - centre_mm));
+	vec3 rel = mm - centre_mm;
+	vec2 out_mm = max(abs(vec2(dot(rel, box_u), dot(rel, box_v))) - box_half_mm, vec2(0.0));
+	a *= 1.0 - smoothstep(fade_in_mm, fade_out_mm, length(out_mm));
 	ALBEDO = color.rgb;
 	ALPHA = a * color.a;
 }
 """
 const SURFACE_GRID_PX := 130.0   # tunable: how far from the cursor the surface grid reaches, in screen pixels (H526)
+const DRAWING_GRID_PX := 100.0   # tunable: how far past the shape and the pointer the grid on the drawing's plane reaches, in screen pixels (T621)
+const DRAWING_GRID_ALPHA := 0.95  # tunable: how strong that grid's grey is, 0 to 1. (T621)
+const DRAWING_GRID_DARKER := 0.15  # tunable: how much darker than the ground grid it is, so it shows in mid-air over it, 0 to 1. (T621)
+const LOCK_TINT := 0.55          # tunable: how much of the axis's colour a locked plane's grid takes on, 0 to 1. (T621)
 
 signal snap_step_shown(step: float)
 
@@ -129,6 +140,13 @@ var pres   # the presenter: m (line_scale, overlay_bias), lines, set_dash_zoom
 var line_scale := 1.0            # physical pixels per point (main hands it over before the axes are built)
 var current_units: Callable
 var snaps_to_grid: Callable = func() -> bool: return true   # the window's grid toggle (H526)
+# T621: the grid on the plane being drawn on, from a shape's first click until it is done, and on a plane locked with an arrow.
+static var on_drawing_planes := true   # view.drawing_grid (live preference)
+var drawing: Callable            # () -> the tool's `drawing_plane()`
+var pointer: Callable            # () -> the cursor on screen
+var step_at: Callable            # (point, board or "") -> the step a point there snaps by
+var locked := {}                 # {ref, axis}: the plane an arrow lock shows (guides.gd), {} = none
+var _drawing_up := false         # the surface grid is showing a drawing's plane
 var _surface: MeshInstance3D
 var _surface_mat: ShaderMaterial
 var grid_min_px := GRID_MIN_PX
@@ -150,6 +168,7 @@ func _axis_px() -> float:
 
 
 func _process(_delta: float) -> void:
+	_follow_drawing()      # every frame, so Esc, Undo and a change of tool need no word to the grid
 	if _grid_mat != null and current_units.is_valid():
 		var vp: Viewport = get_viewport()
 		var vp_h := maxf(240.0, float(vp.get_visible_rect().size.y)) if vp != null else _last_grid_vp_h
@@ -297,11 +316,102 @@ func _set_grid_levels(ladder: Array, fades: PackedFloat32Array) -> void:
 
 ## H526: a faint grid of `step` mm on the face at `point` (model mm) with unit `normal`, lines where the snap puts the
 ## point, fading out from the cursor over SURFACE_GRID_PX of screen. Hidden when grid snap is off or `step` is not > 0.
+## While a drawing's plane has its grid (T621) that one stays instead: never two.
 func show_surface(point: Vector3, normal: Vector3, step: float) -> void:
-	var cam: Camera3D = get_viewport().get_camera_3d() if get_viewport() != null else null
+	if not drawing_plane().is_empty():
+		_follow_drawing()
+		return
+	_drawing_up = false
+	var cam := _camera()
 	if not snaps_to_grid.call() or step <= 0.0 or cam == null or normal.length() < 0.5:
 		hide_surface()
 		return
+	var radius_mm := SURFACE_GRID_PX * _mm_per_px(cam, point)
+	_lay(point, normal, step, Vector2.ZERO, radius_mm * 0.25, radius_mm, Palette.SURFACE_GRID, Vector3.ZERO)
+
+
+## Whether the grid can show a drawing's plane at all: else a locked plane is drawn as strong lines (guides.gd).
+func shows_planes() -> bool:
+	return on_drawing_planes and snaps_to_grid.call()
+
+
+## The plane to put the grid on now, {points, normal, on, round, origin, tint} or {}: the tool's drawing plane, else the
+## plane an arrow lock shows. None on the ground, which has its own grid, unless a lock is to be seen there.
+func drawing_plane() -> Dictionary:
+	if not shows_planes(): return {}
+	var d: Dictionary = drawing.call() if drawing.is_valid() else {}
+	var axis: int = locked.get("axis", -1)
+	if d.is_empty():
+		if axis < 0: return {}
+		# Move and the like snap the distance travelled, so the lines count from where it started.
+		return {"points": [locked.ref], "normal": Geo.axis_vector(axis), "on": "", "origin": locked.ref, "tint": axis}
+	var normal: Vector3 = d.normal
+	d["tint"] = axis if axis >= 0 and absf(normal.dot(Geo.axis_vector(axis))) > 0.999 else -1
+	if d.tint < 0 and d.on == "" and absf(normal.z) > 0.999 and absf(Vector3(d.points[0]).z) < 0.01: return {}
+	return d
+
+
+## The drawing grid's grey, with a hint of the axis's colour (0 to 2) when the plane is locked.
+static func drawing_colour(tint: int) -> Color:
+	var colour: Color = Palette.GRID.darkened(DRAWING_GRID_DARKER)
+	if tint >= 0: colour = colour.lerp([Palette.AXIS_X, Palette.AXIS_Y, Palette.AXIS_Z][tint], LOCK_TINT)
+	return Color(colour, DRAWING_GRID_ALPHA)
+
+
+func _follow_drawing() -> void:
+	var d := drawing_plane()
+	var cam := _camera()
+	if d.is_empty() or cam == null:
+		if _drawing_up:
+			_drawing_up = false
+			hide_surface()
+		return
+	var normal: Vector3 = Vector3(d.normal).normalized()
+	var start: Vector3 = d.points[0]
+	# Where the pointer's ray meets the plane; nearly edge-on it runs off, so it is held to a few times the view's depth.
+	var screen: Vector2 = pointer.call()
+	var from := Geo.g2m(cam.project_ray_origin(screen))
+	var ray := Geo.n_g2m(cam.project_ray_normal(screen))
+	var to := start
+	var den := ray.dot(normal)
+	if absf(den) > 1e-4:
+		var t := (start - from).dot(normal) / den
+		if t > 0.0: to = from + ray * t
+	to = start + (to - start).limit_length(from.distance_to(start) * 3.0)
+	# The box in the plane over the shape so far and the pointer; a round shape reaches as far every way.
+	var basis := Geo.plane_basis(normal)
+	var u: Vector3 = basis[0]
+	var v: Vector3 = basis[1]
+	var lo := Vector2.ZERO
+	var hi := Vector2.ZERO
+	for p in (d.points as Array) + [to]:
+		var at := Vector2(u.dot(p - start), v.dot(p - start))
+		lo = lo.min(at)
+		hi = hi.max(at)
+	if d.get("round", false):
+		var r := Vector2.ONE * start.distance_to(to)
+		lo = lo.min(-r)
+		hi = hi.max(r)
+	var mid := (lo + hi) * 0.5
+	var reach := DRAWING_GRID_PX * _mm_per_px(cam, to)
+	var colour := drawing_colour(d.tint)
+	var step: float = step_at.call(to, d.on)
+	if step <= 0.0: return
+	_lay(start + u * mid.x + v * mid.y, normal, step, (hi - lo) * 0.5, reach * 0.3, reach, colour, d.get("origin", Vector3.ZERO))
+	_drawing_up = true
+
+
+func _camera() -> Camera3D:
+	return get_viewport().get_camera_3d() if is_inside_tree() and get_viewport() != null else null
+
+
+func _mm_per_px(cam: Camera3D, point: Vector3) -> float:
+	var vp_h := maxf(240.0, float(get_viewport().get_visible_rect().size.y))
+	return 2.0 * cam.global_position.distance_to(Geo.m2g(point)) * tan(deg_to_rad(cam.fov * 0.5)) / vp_h * 1000.0
+
+
+## The surface grid's quad over the box `half` mm each way round `centre` in the plane, and on out to `fade_out`.
+func _lay(centre: Vector3, normal: Vector3, step: float, half: Vector2, fade_in: float, fade_out: float, colour: Color, origin: Vector3) -> void:
 	if _surface == null:
 		_surface = MeshInstance3D.new()
 		_surface.name = "SurfaceGrid"
@@ -311,29 +421,34 @@ func show_surface(point: Vector3, normal: Vector3, step: float) -> void:
 		_surface_mat = ShaderMaterial.new()
 		_surface_mat.shader = Shader.new()
 		_surface_mat.shader.code = SURFACE_GRID_SHADER_CODE
-		_surface_mat.set_shader_parameter("color", Palette.SURFACE_GRID)
 		_surface_mat.set_shader_parameter("bias", pres.m.overlay_bias)
 		_surface_mat.set_shader_parameter("width_px", GRID_LINE_PX * pres.m.line_scale)
+		_surface_mat.render_priority = -5     # under the draft and its outline
 		quad.material = _surface_mat
 		_surface.mesh = quad
 		add_child(_surface)
-	var centre := Geo.m2g(point)
-	var vp_h := maxf(240.0, float(get_viewport().get_visible_rect().size.y))
-	var mm_per_px := 2.0 * cam.global_position.distance_to(centre) * tan(deg_to_rad(cam.fov * 0.5)) / vp_h * 1000.0
-	var radius_mm := SURFACE_GRID_PX * mm_per_px
-	var n := Geo.m2g(normal.normalized()).normalized()
-	var u := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized()
-	var r := radius_mm * 0.001
-	_surface.global_transform = Transform3D(Basis(u * r, n.cross(u) * r, n), centre)
-	var axes := Vector3(float(absf(normal.x) < 0.5), float(absf(normal.y) < 0.5), float(absf(normal.z) < 0.5))
+	var basis := Geo.plane_basis(normal.normalized())
+	var u: Vector3 = basis[0]
+	var v: Vector3 = basis[1]
+	_surface.global_transform = Transform3D(Basis(Geo.m2g(u).normalized() * (half.x + fade_out) * 0.001,
+		Geo.m2g(v).normalized() * (half.y + fade_out) * 0.001, Geo.m2g(normal).normalized()), Geo.m2g(centre))
+	var axes := Vector3.ZERO
+	for i in Geo.grid_axes(normal): axes[i] = 1.0
+	_surface_mat.set_shader_parameter("color", colour)
 	_surface_mat.set_shader_parameter("axes", axes)
 	_surface_mat.set_shader_parameter("step_mm", step)
-	_surface_mat.set_shader_parameter("centre_mm", point)
-	_surface_mat.set_shader_parameter("radius_mm", radius_mm)
+	_surface_mat.set_shader_parameter("origin_mm", origin)
+	_surface_mat.set_shader_parameter("centre_mm", centre)
+	_surface_mat.set_shader_parameter("box_u", u)
+	_surface_mat.set_shader_parameter("box_v", v)
+	_surface_mat.set_shader_parameter("box_half_mm", half)
+	_surface_mat.set_shader_parameter("fade_in_mm", fade_in)
+	_surface_mat.set_shader_parameter("fade_out_mm", fade_out)
 	_surface.visible = true
 
 
 func hide_surface() -> void:
+	if not drawing_plane().is_empty(): return     # the drawing's grid stays
 	if _surface != null and _surface.visible: _surface.visible = false
 
 

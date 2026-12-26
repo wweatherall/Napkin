@@ -88,6 +88,18 @@ static func plane_basis(n: Vector3) -> Array:
 	return [x, n.cross(x)]
 
 
+## The two model axes a plane's grid runs along: the ones other than the axis the plane faces most (z when two tie, so a
+## 45° slope keeps its red and green lines). The snap and the grid drawn both take them from here, so a crossing you see
+## is a point you can hit, on a tilted plane too.
+static func grid_axes(n: Vector3) -> Array[int]:
+	var a := n.abs()
+	var most := 2 if a.z >= maxf(a.x, a.y) - 1e-4 else (1 if a.y >= a.x - 1e-4 else 0)
+	var out: Array[int] = []
+	for i in 3:
+		if i != most: out.append(i)
+	return out
+
+
 static func rect_points(origin: Vector3, x: Vector3, y: Vector3, du: float, dv: float) -> PackedVector3Array:
 	return PackedVector3Array([origin, origin + x * du, origin + x * du + y * dv, origin + y * dv])
 

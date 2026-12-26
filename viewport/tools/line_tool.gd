@@ -32,6 +32,10 @@ func set_variant(id: String) -> void:
 	ctx.ui.refresh_measurements()
 	ctx.ui.refresh_tip(ctx.pick.cursor())
 
+func drawing_plane() -> Dictionary:
+	if state.is_empty(): return {}
+	return {"points": state.poles if state.get("curve", false) else state.chain, "normal": state.n, "on": state.on}
+
 func toolbar_hint() -> String: return tilt.toolbar_hint("%s = %s" % [LeftHand.key_of(TOOL), "Line" if curve else "Curve"])
 
 func tip() -> String:

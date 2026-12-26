@@ -71,6 +71,11 @@ func enter_pressed() -> void:
 	tilt.enter_pressed()
 
 
+func drawing_plane() -> Dictionary:
+	if not state.get("active", false): return {}
+	return {"points": [state["origin"]], "normal": state["n"], "on": state["on"], "round": true}
+
+
 func mouse_moved(screen: Vector2) -> void:
 	press_moved(screen)
 	if state.get("active", false):

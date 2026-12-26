@@ -43,7 +43,7 @@ One subject per decision; the Decisions column is generated.
 | Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A58, A61, A73, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95, I98, I105, I118, I119, I122, I128, I129, I131, I132, I137, I144, I145, I146, I159, I160, I161, I162, I163 |
 | Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77, I110, I111, I117, I123, I125, I126, I147, I150, I153, I155, I157 |
 | Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100, I101, I102, I103, I107, I115, I116, I121, I124, I133, I135, I136, I138, I139, I140, I141, I142 |
-| Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19, I104, I109, I112, I152 |
+| Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19, I104, I109, I112, I152, I164 |
 | Measurements | Typed values, units and the measurements box. | I35, I48, I57, I59, I62, I67, I70, I108, I143 |
 | View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, I113, I114, I148, I149, I151, I154, I156, I158, U05, W10, W11, W12, W14, W16, W17 |
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09, W15 |
@@ -294,6 +294,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I109 | Grid snap catches a coordinate only within a third of the grid step of a grid line (per... | Active |
 | I112 | However coarse the grid step, a grid line catches a point only within EDGE_PX screen pix... | Active |
 | I152 | On a curved face the grid along the curve is measured on the wood: an open curve counts... | Active |
+| I164 | While a shape is drawn off the ground, a faint grid lies on its plane from the start to... | Active |
 
 ### Measurements
 
@@ -560,7 +561,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T607 | Revolve: pick a drawing, put a dotted centre line across it and spin one side, joining ... | On the board (H851) |
 | T610 | Scale a whole door: rows, mirrored pairs and tied boards scale together (H846's follow-up) | On the board (H856) |
 | T614 | Pulling a hole's floor up joins it while the chip says Separate piece (the stacking toy... | Open |
-| T621 | A faint grid on the plane you're drawing on, when it isn't the ground (William, 2026-12... | On the board (H869) |
+| T621 | A faint grid on the plane you're drawing on, when it isn't the ground (William, 2026-12... | Open |
 
 ## Tunables
 
@@ -583,6 +584,9 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | CURVED_GRID_FROM | `"middle"` | where s is counted from on an open curved face: "middle" (the middle of the curve, T401) or "edge" | viewport/inference.gd | the worker's frame start | Code |
 | draft_alpha | `0.55` | Opacity of draft (unconfirmed) boards. | viewport/main.gd | W05 | Code |
 | DRAG_PT | `6.0` | Rectangle, Push/Pull, Move: the cursor moving this far (points) with the button down makes it a drag (ends on release). | viewport/preferences.gd | I43 | Preferences |
+| DRAWING_GRID_ALPHA | `0.95` | how strong that grid's grey is, 0 to 1. | viewport/grid.gd | T621 | Code |
+| DRAWING_GRID_DARKER | `0.15` | how much darker than the ground grid it is, so it shows in mid-air over it, 0 to 1. | viewport/grid.gd | T621 | Code |
+| DRAWING_GRID_PX | `100.0` | how far past the shape and the pointer the grid on the drawing's plane reaches, in screen pixels | viewport/grid.gd | T621 | Code |
 | EDGE_PT | `8.0` | Line/grid snap radius on screen, points. | viewport/preferences.gd | I18 | Preferences |
 | EDGE_TAPER | `Vector3(0.5, 1.0, 6.0)` | Board edges' width at far distance, as a fraction of full width; near and far in metres from the camera | viewport/presenter.gd | T395 | Code |
 | FADE_S | `0.08` | Seconds a hover takes to fade once the pointer has left. | viewport/light.gd | T578 | Code |
@@ -603,6 +607,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | left_hand.keys | `false` | Left-hand keys: tools under the left hand, WASD to fly the camera. | viewport/preferences.gd | T569 | Preferences |
 | left_hand.overlay | `"full"` | The keys over the view: Full, Faint (a quiet outline in the same places; a key you press, a locked axis and the copy count show at full strength) or Off. | viewport/preferences.gd | T569, H800 | Preferences |
 | LINE_PX | `1.5` | Width of board edges, outlines and previews, in points (doubled on a Retina screen). | viewport/presenter.gd | W12 | Code |
+| LOCK_TINT | `0.55` | how much of the axis's colour a locked plane's grid takes on, 0 to 1. | viewport/grid.gd | T621 | Code |
 | MISMATCH_TOLERANCE_MM | `0.01` | Maximum difference in each board bounding box coordinate or typed length before the viewport records a mismatch. | viewport/mismatch_log.gd | T227 | Code |
 | OUTSIDE_SAVE_WAIT | `10.0` | Seconds pending actions have to land after a save in FreeCAD before Napkin takes FreeCAD's version and moves its own actions to a branch of the history. | viewport/save_prompts.gd | A36, H640 | Code |
 | OVERLAY_BIAS | `0.001` | How far highlights, drafts and lines are pulled toward the camera, as a fraction of their distance (invisible; beats flicker). | viewport/main.gd | W11, W12 | Code |
@@ -653,6 +658,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | view.closed_curves | `"smooth"` | A Curve closed on its start: one smooth loop all the way round (it is pulled by its control points, so it doesn't pass through them), or the curve through them with a corner where it began. Curves already drawn don't change. | viewport/preferences.gd | H807 | Preferences |
 | view.cylinder_grid | `"even"` | The grid round a whole cylinder: even steps, as many half way round as its diameter has on the ground grid, or the normal step measured on the wood. | viewport/preferences.gd | H805 | Preferences |
 | view.double_click_face | `"drawing"` | A double-click on a face inside a board: opens the drawing that face was made from (a hole or a rounding shows its size, ready to type), or picks the faces round it and then the whole board. | viewport/preferences.gd | H864 | Preferences |
+| view.drawing_grid | `true` | A faint grid on the plane you're drawing on, when it isn't the ground, from the first click until the shape is done; a plane locked with an arrow is that grid with a hint of its axis's colour. Off, a locked plane is strong lines. | viewport/preferences.gd | T621 | Preferences |
 | view.face_the_drawing | `false` | Opening a step's drawing turns the view to look straight at it; off, the view stays where it is. | viewport/preferences.gd | H864 | Preferences |
 | view.frame_rate | `false` | Frames a second and the slowest frame of the last second, in the status bar; "idle" when nothing is being drawn. | viewport/preferences.gd | H803 | Preferences |
 | view.highlights | `"animated"` | Animated: the light of a hover spreads from the pointer, a selection deepens from the click, and a pull's amber rises with it. Instant: the same colours at once, as also when the Mac's Reduce motion is on. | viewport/preferences.gd | T578 | Preferences |

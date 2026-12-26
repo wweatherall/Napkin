@@ -202,6 +202,11 @@ func _surface_step(p: Dictionary) -> float:
 	return p.grid_step
 
 
+## The step a point on `on`'s face (or, "", off every board) snaps by.
+func step_at(point: Vector3, on: String) -> float:
+	return _surface_step({"body": on, "point": point})
+
+
 func snap(p: Dictionary, screen: Vector2) -> Dictionary:
 	if frames != null: frames.start("snap")
 	var out := _snap(p, screen)
@@ -549,11 +554,10 @@ func _collect_grid_candidates(p: Dictionary, step: float) -> Array:
 	if step <= 0.0: return []
 	var n: Vector3 = p["normal"]; var orig: Vector3 = p["point"]
 	var axes := 0; var snapped_axes := {}
-	for i in 3:
-		if absf(n[i]) < 0.5:
-			axes += 1
-			var g := snappedf(orig[i], step)
-			if absf(orig[i] - g) <= step * GRID_CATCH: snapped_axes[i] = g
+	for i in Geo.grid_axes(n):
+		axes += 1
+		var g := snappedf(orig[i], step)
+		if absf(orig[i] - g) <= step * GRID_CATCH: snapped_axes[i] = g
 	if snapped_axes.is_empty(): return []
 	var cands := []
 	if snapped_axes.size() == axes: cands.append({"point": _project_grid_point(orig, n, snapped_axes), "kind": "grid", "sub": 0})
@@ -1025,8 +1029,7 @@ func plane_dest(screen: Vector2, ref: Vector3, n: Vector3) -> Variant:
 	if _grid_on():                                             # snap the distance travelled, not the position
 		var cap := _catch_mm(ref + vec)
 		var snapped_axes := {}
-		for i in 3:
-			if absf(n[i]) < 0.5: snapped_axes[i] = _caught(vec[i], cap)
+		for i in Geo.grid_axes(n): snapped_axes[i] = _caught(vec[i], cap)
 		vec = _project_grid_point(vec, n, snapped_axes)
 	return ref + vec
 

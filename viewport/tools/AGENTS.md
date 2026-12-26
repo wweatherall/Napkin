@@ -57,6 +57,9 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
   pair / `r` / angle / vector; tool.gd lists them). `measure_box.gd` `read` takes the first form that fits; no list of
   tool names anywhere says which tool takes what. Asked afresh each time: Polygon's plain number is sides before a
   gesture and a radius during one.
+- `drawing_plane()` (T621): from a shape's first click until it is done, its plane, {points: the shape so far, start first;
+  normal; on; round}; grid.gd puts the faint grid there, with no other word from the tool. A new drawing tool answers it.
+  `ctx.view.guides` with a plane axis (an arrow's plane lock) is that same grid, tinted.
 - For the left-hand keys (T569): `holding()`, an action is under way from its first click (not a lock or tilt chosen
   before it, nor a finished action you can still retype), so WASD locks axes instead of flying; `keys_now()`, what the
   arrows, Tab, Option and the tool's own key do at this moment, which the key overlay draws; `can_count()`, typing x

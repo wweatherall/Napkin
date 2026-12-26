@@ -123,6 +123,13 @@ func left() -> void:
 	pass
 
 
+## The plane a shape is being drawn on, from its first click until it is done, for the grid there (T621, grid.gd):
+## {points: the shape so far, its start first; normal; on: the board drawn on or ""; round: it reaches as far every way
+## from its start}. {} when nothing is being drawn.
+func drawing_plane() -> Dictionary:
+	return {}
+
+
 ## the hint shown in the status bar
 func hint() -> String:
 	return ""

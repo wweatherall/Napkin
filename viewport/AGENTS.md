@@ -86,6 +86,9 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   their runs (T282, `pres.mesh_runs`: a hole's wall or a circle picks whole), else coplanar triangles grouped (drafts).
   `pres.face_regions(bid)` is the one place they are kept (H810): a confirmed board's by its mesh file's name (freed with the
   mesh by `board_view`), a draft's by its arrays. A hit's `tri` names its face at once, but not after a snap, which moves the point.
+- `grid.gd`, `pres.grid`: the ground grid and axes, and the surface grid: a patch on the face under the cursor, or, while a
+  shape is drawn off the ground or a plane is locked, over that plane (T621). Its lines and the grid snap both run along
+  `Geo.grid_axes(normal)`, so a crossing is a point you can hit, on a tilted plane too.
 - `inference.gd`: the one snapping engine (pick; endpoint > midpoint > on edge; axis inference). Every tool uses it.
   A ball has a top, a bottom and a centre (`_ball_points`, H861), the last two caught through its own front. The snaps that are one
   exact point are listed once, `Geo.POINT_SNAPS`.

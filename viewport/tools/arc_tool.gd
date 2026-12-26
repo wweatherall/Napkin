@@ -42,6 +42,12 @@ func busy() -> bool:
 	return stage != Stage.FIRST_POINT
 
 
+func drawing_plane() -> Dictionary:
+	if state.is_empty(): return {}
+	var points: Array = [state.first] if centre or stage == Stage.SECOND_POINT else [state.first, state.second]
+	return {"points": points, "normal": state.n, "on": state.on, "round": centre}
+
+
 func keys_now() -> Dictionary:
 	return {"axes": stage == Stage.SECOND_POINT and not centre}
 

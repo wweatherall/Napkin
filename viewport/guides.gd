@@ -54,6 +54,9 @@ func draw_guides(ref: Vector3, axis: int, plane_axis: int) -> void:
 	if guides == null:
 		guides = MeshInstance3D.new(); add_child(guides)
 	guides.mesh = null
+	# T621: a locked plane is the drawing's grid with a hint of its axis's colour; without that grid, strong lines.
+	var on_grid: bool = plane_axis >= 0 and pres.grid.shows_planes()
+	pres.grid.locked = {"ref": ref, "axis": plane_axis} if on_grid else {}
 	var segs := PackedVector3Array()
 	var col := Palette.GUIDE
 	if axis >= 0:
@@ -63,7 +66,7 @@ func draw_guides(ref: Vector3, axis: int, plane_axis: int) -> void:
 			segs.append_array([ref + v * k, ref + v * (k + 14.0)])
 			k += 30.0
 		col = [Palette.AXIS_X, Palette.AXIS_Y, Palette.AXIS_Z][axis]
-	if plane_axis >= 0:
+	if plane_axis >= 0 and not on_grid:
 		var u := Geo.axis_vector((plane_axis + 1) % 3) * 600.0
 		var w := Geo.axis_vector((plane_axis + 2) % 3) * 600.0
 		for k in range(-6, 7):
@@ -74,6 +77,7 @@ func draw_guides(ref: Vector3, axis: int, plane_axis: int) -> void:
 
 
 func clear_guides() -> void:
+	pres.grid.locked = {}
 	if guides: guides.mesh = null
 
 
