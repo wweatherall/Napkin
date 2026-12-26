@@ -571,6 +571,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T629 | A hole says how far it is from two edges, and a guide starts on the edge you pressed (f... | Open |
 | T630 | Nine small leftovers from the bookshelf and the stool (from the builds, William 2026-12... | Open |
 | T631 | Cut boards off level with the ground, for splayed legs (from the builds, William 2026-1... | Open |
+| T632 | What the workers asked for: a new action's missing places, and tests that run the right... | Open |
 
 ## Tunables
 
