@@ -36,7 +36,6 @@ func toolbar_hint() -> String: return tilt.toolbar_hint("%s = %s" % [LeftHand.ke
 
 func tip() -> String:
 	if curve and state.get("closing", false): return "Click to close"
-	if curve and state.get("poles", []).size() >= 2: return "Esc to finish"
 	return tilt.tip("Curve" if curve else "")
 
 func key(event: InputEventKey) -> bool:

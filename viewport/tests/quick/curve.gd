@@ -75,7 +75,6 @@ func run() -> void:
 	m.set_tool("select")
 	m.menus.pick_variant("line", "curve")
 	for p in [Vector3.ZERO, Vector3(40, 70, 0), Vector3(100, 0, 0)]: await harness._click_at(p)
-	harness._ok("with three points the tip says how to finish", m.tools.line.tip() == "Esc to finish", m.tools.line.tip())
 	await harness._key(KEY_ESCAPE)
 	var kept: Dictionary = m.doc.ops.back() if not m.doc.ops.is_empty() else {}
 	harness._ok("Esc keeps the three-point curve and leaves the tool", m.doc.ops.size() == 1 and kept.type == "curve"
