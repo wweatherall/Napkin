@@ -36,6 +36,7 @@ func toolbar_hint() -> String: return tilt.toolbar_hint("%s = %s" % [LeftHand.ke
 
 func tip() -> String:
 	if curve and state.get("closing", false): return "Click to close"
+	if curve and state.get("poles", []).size() >= 2: return "Esc to finish"
 	return tilt.tip("Curve" if curve else "")
 
 func key(event: InputEventKey) -> bool:
@@ -75,7 +76,7 @@ func takes() -> Array: return tilt.takes([{"kind": "length"}])
 func accepts(ch: String) -> bool:
 	return (super.accepts(ch) or ch == "°") if tilt.is_tilting() else super.accepts(ch)
 func hint() -> String:
-	var base := "Curve: click control points; Return or double-click finishes, click the start to close, Esc cancels; %s for Line" % LeftHand.key_of(TOOL) if curve \
+	var base := "Curve: click control points; Esc, Return or double-click finishes, click the start to close; %s for Line" % LeftHand.key_of(TOOL) if curve \
 		else "Line: click points to chain lines, click the start to close; Esc ends; drag for one line; %s" % AXIS_LOCK_HINT
 	return tilt.hint(base)
 func vcb_label() -> String: return tilt.vcb_label("Length")
@@ -321,7 +322,7 @@ func _curve_path(poles: PackedVector3Array) -> PackedVector3Array:
 	if state.get("closing", false):
 		var form := _closed_form(Array(poles))
 		return Profiles.curve_points(PackedVector3Array(form.poles), form.closed)
-	return Profiles.bspline_points(poles) if poles.size() >= 4 else PackedVector3Array()
+	return poles if poles.size() == 2 else Profiles.bspline_points(poles)      # two points: a straight line
 
 ## A ring round the start, there to aim at for the whole gesture (a bigger one while it holds the pointer): drawn with the
 ## control polygon, the size of the snap radius on screen.
@@ -370,6 +371,7 @@ func _curve_click(screen: Vector2) -> void:
 		return
 	if not pointer_distance_ok(p.distance_to(poles[poles.size() - 1]), state.end_snap): return
 	poles.append(p)
+	state.last_snap = state.end_snap
 	_curve_preview()
 
 func double_click(_screen: Vector2) -> void:
@@ -380,26 +382,36 @@ func enter_pressed() -> void:
 	if tilt.enter_pressed(): return
 	if curve and not state.is_empty(): _curve_commit()
 
+## Esc keeps the curve as far as it was clicked (William, 2026-12-25). One point is nothing yet.
+func esc_finishes() -> bool:
+	if not curve or state.get("poles", []).size() < 2: return false
+	_curve_commit()
+	return true
+
+## Two points make a straight line, saved as Line saves one; three a curve of one bend; more a cubic.
 func _curve_commit(close := false) -> void:
 	var poles: Array = state.poles.duplicate()
-	if poles.size() >= 4 and poles[-1].distance_to(poles[0]) < GEOMETRY_TOLERANCE_MM:
+	if poles.size() >= 3 and poles[-1].distance_to(poles[0]) < GEOMETRY_TOLERANCE_MM:
 		poles.pop_back()      # the last point already lies on the start: finishing closes it
 		close = true
-	if poles.size() < (3 if close else 4):
-		ctx.ui.show_status("A curve needs at least four control points")
+	if poles.size() < 2:
+		ctx.ui.show_status("A curve needs at least two points")
 		return
 	var closed := false
-	if close:
+	if close and poles.size() > 2:
 		var form := _closed_form(poles)
 		poles = form.poles
 		closed = form.closed
 	var a: Vector3 = state.poles[0]
 	var xdir: Vector3 = state["xdir"] if state.get("tilted", false) else Vector3.ZERO
 	var plane := Geo.on_touch(Geo.plane_ref(a, state.n, state.on, xdir, false), state.get("touch", {}))
-	var op := {"type": "curve", "plane": plane, "poles": poles.map(func(v): return [v.x, v.y, v.z]),
-		"snap_start": state.get("start_snap", false), "snap_end": state.get("end_snap", false)}
+	var points := poles.map(func(v): return [v.x, v.y, v.z])
+	var op := {"type": "curve", "plane": plane, "poles": points}
+	if poles.size() == 2: op = {"type": "line", "plane": plane, "end": points[1]}
+	op["snap_start"] = state.get("start_snap", false)
+	op["snap_end"] = close or state.get("last_snap", false)
 	if closed: op["closed"] = true
 	ctx.ui.clear_rejection()
-	ctx.document.append(op, Profiles.curve_prediction(op))
+	ctx.document.append(op, Profiles.line_prediction(op) if op.type == "line" else Profiles.curve_prediction(op))
 	reset()
 	ctx.ui.refresh_tip(ctx.pick.cursor())

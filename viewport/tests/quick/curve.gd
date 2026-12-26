@@ -58,17 +58,40 @@ func run() -> void:
 		not drawing.is_empty() and presenter.profiles.drawing(id) == drawing and presenter.draft_layer.drafts.has("line:" + id))
 	await harness._wait_confirm()
 
-	# Double-click finishes; Esc cancels; fewer than four points is refused with a note.
+	# Double-click and Esc finish; one point is refused with a note, and Esc drops it.
 	await harness._click_at(Vector3(200, 0, 0))
-	await harness._click_at(Vector3(220, 40, 0))
 	await harness._type("\n")
-	harness._ok("two points are refused and the curve stays open", m.tools.line.busy() and m.doc.ops.size() == 1 and m.ui_sync.text == "A curve needs at least four control points", m.ui_sync.text)
+	harness._ok("one point is refused and the curve stays open", m.tools.line.busy() and m.doc.ops.size() == 1 and m.ui_sync.text == "A curve needs at least two points", m.ui_sync.text)
 	await harness._key(KEY_ESCAPE)
-	harness._ok("Esc cancels the curve in progress", not m.tools.line.busy() and m.doc.ops.size() == 1)
+	harness._ok("Esc with one point leaves nothing", not m.tools.line.busy() and m.doc.ops.size() == 1)
 	for p in [Vector3(200, 0, 0), Vector3(210, 40, 0), Vector3(240, 40, 0), Vector3(260, 0, 0)]:
 		await harness._click_at(p)
 	await harness._double_click_at(Vector3(260, 0, 0))
 	harness._ok("a double-click finishes with the points clicked", m.doc.ops.size() == 2 and m.doc.ops.back().type == "curve" and m.doc.ops.back().poles.size() >= 4 and not m.tools.line.busy(), m.doc.ops.back())
+
+	# Three points are a curve, and Esc keeps it, open, and leaves the tool (William, 2026-12-25).
+	await harness._fresh("curve_esc")
+	await harness._view(Vector3(50, 30, 0), -30, -50, 1.0)
+	m.set_tool("select")
+	m.menus.pick_variant("line", "curve")
+	for p in [Vector3.ZERO, Vector3(40, 70, 0), Vector3(100, 0, 0)]: await harness._click_at(p)
+	harness._ok("with three points the tip says how to finish", m.tools.line.tip() == "Esc to finish", m.tools.line.tip())
+	await harness._key(KEY_ESCAPE)
+	var kept: Dictionary = m.doc.ops.back() if not m.doc.ops.is_empty() else {}
+	harness._ok("Esc keeps the three-point curve and leaves the tool", m.doc.ops.size() == 1 and kept.type == "curve"
+		and kept.poles.size() == 3 and not kept.get("closed", false) and m.tool == "select", [kept, m.tool])
+	await harness._wait_confirm()
+	harness._ok("FreeCAD takes it", m.doc.ops.size() == 1 and m.doc.confirmed_ids.has(kept.get("id", "")), m.ui_sync.text)
+
+	# Two points are a straight line, saved as Line saves one.
+	m.menus.pick_variant("line", "curve")
+	for p in [Vector3(0, 100, 0), Vector3(80, 100, 0)]: await harness._click_at(p)
+	await harness._key(KEY_ESCAPE)
+	kept = m.doc.ops.back()
+	harness._ok("Esc after two points keeps a straight line", m.doc.ops.size() == 2 and kept.type == "line"
+		and _xyz(kept.end).distance_to(Vector3(80, 100, 0)) < 0.01 and m.tool == "select", kept)
+	await harness._wait_confirm()
+	harness._ok("FreeCAD takes the line", m.doc.confirmed_ids.has(kept.id), m.ui_sync.text)
 
 	# A loop of one line and one curve is a face: Push/Pull it.
 	await harness._fresh("curve_loop")

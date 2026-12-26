@@ -56,28 +56,30 @@ static func polyline_segments(points: PackedVector3Array) -> PackedVector3Array:
 
 
 static func bspline_points(poles: PackedVector3Array, per_span := 16) -> PackedVector3Array:
-	"""The clamped cubic B-spline through the first and last of `poles` (uniform knots), tessellated: the same
-	curve as worker/curve.py (H363, P21 test)."""
+	"""The clamped B-spline through the first and last of `poles` (uniform knots), tessellated: cubic, or quadratic from
+	three. The same curve as worker/curve.py (H363, P21 test)."""
 	var n := poles.size()
-	if n < 4: return PackedVector3Array()
+	if n < 3: return PackedVector3Array()
+	var degree := mini(3, n - 1)
+	var spans := n - degree
 	var knots := PackedFloat64Array()
-	for _i in 4: knots.append(0.0)
-	for i in range(1, n - 3): knots.append(float(i) / (n - 3))
-	for _i in 4: knots.append(1.0)
+	for _i in degree + 1: knots.append(0.0)
+	for i in range(1, spans): knots.append(float(i) / spans)
+	for _i in degree + 1: knots.append(1.0)
 	var points := PackedVector3Array()
-	var count := (n - 3) * per_span
+	var count := spans * per_span
 	for step in count + 1:
 		var u := float(step) / count
-		var k := 3
+		var k := degree
 		while k < n - 1 and u >= knots[k + 1]: k += 1
 		var d: Array[Vector3] = []
-		for j in 4: d.append(poles[j + k - 3])
-		for r in range(1, 4):
-			for j in range(3, r - 1, -1):
-				var lo := knots[j + k - 3]
+		for j in degree + 1: d.append(poles[j + k - degree])
+		for r in range(1, degree + 1):
+			for j in range(degree, r - 1, -1):
+				var lo := knots[j + k - degree]
 				var alpha := (u - lo) / (knots[j + 1 + k - r] - lo)
 				d[j] = d[j - 1].lerp(d[j], alpha)
-		points.append(d[3])
+		points.append(d[degree])
 	return points
 
 

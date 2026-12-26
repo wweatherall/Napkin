@@ -93,6 +93,11 @@ func level() -> Dictionary:
 	return {}
 
 
+## Esc in a gesture that ends by keeping what is drawn so far (I160's exception): finish it and return true.
+func esc_finishes() -> bool:
+	return false
+
+
 ## Esc with a level open: stop what is unfinished, else leave it.
 func escape() -> void:
 	pass
