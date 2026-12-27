@@ -561,8 +561,10 @@ func count_total() -> void:
 		boards += 1
 	_ok("count_total: six boards are there", boards == 6, str(boards))
 	var gt = m.tools["guide"]
-	gt.remember_last("g1", {"ids": ["g1"], "start": Vector3.ZERO, "vector": Vector3(10, 0, 0), "direction": Vector3.ZERO, "count": 5, "divide": false})
+	gt._place(Vector3.ZERO, Vector3(10, 0, 0), Vector3.ZERO, 5, false)
 	_ok("count_total: guide says 5 guides", "5 guides" in gt.tip(), gt.tip())
+	m.doc.flush_sync()
+	await harness._wait_confirm()
 	gt.forget_last()
 	m.set_tool("select")
 

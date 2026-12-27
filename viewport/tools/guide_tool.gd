@@ -38,14 +38,14 @@ func hint() -> String:
 			return "Tape: click a face for a face reference, or an edge or point to measure, for %s · Esc cancels" % tape_for.label
 		"box":
 			return "Tape: measure for %s in Properties, from an edge for a parallel distance or from a point · Esc cancels" % tape_for.label
-	if not last_action.is_empty():
+	if retypable():
 		return "Guide: type a distance to move it, 5x to copy it 5 times, or /5 to divide it into 5"
 	return "Guide: drag from an edge for a parallel guide, or from a point for a guide point, %s; type a distance" % AXIS_LOCK_HINT
 
 
 func tip() -> String:
 	var body := _tip_body()
-	if LeftHand.keys_enabled and not last_action.is_empty() and int(last_action.before.count) > 1:
+	if LeftHand.keys_enabled and retypable() and int(last_action.before.count) > 1:
 		return (body + "\n" if body != "" else "") + "%d guides" % int(last_action.before.count)
 	return body
 
@@ -61,7 +61,7 @@ func _tip_body() -> String:
 
 
 func busy() -> bool:
-	return not state.is_empty() or not last_action.is_empty()
+	return _drawing() or retypable()
 
 
 func holding() -> bool:
@@ -74,7 +74,7 @@ func keys_now() -> Dictionary:
 
 func can_count() -> bool:
 	"""Typing x now starts a count: mid-guide, or just after one, until something else is done."""
-	return _drawing() or not last_action.is_empty() and not last_action.before.ids.is_empty() and ctx.document.is_last(last_action.before.ids[-1])
+	return busy()
 
 
 func takes() -> Array:
@@ -392,7 +392,7 @@ func _place(start: Vector3, vector: Vector3, direction: Vector3, count: int, div
 		if not added.is_empty():
 			ids.append(added["id"])
 			if group_id == "": group_id = added["id"]
-	# the guide just placed, still adjustable by typing (I105)
+	# the guide just placed (of several copies, the last), adjustable by typing while it's the last thing done (I105)
 	remember_last(ids[-1] if not ids.is_empty() else "", {"ids": ids, "start": start, "vector": vector, "direction": direction,
 		"count": count, "divide": divide})
 	ctx.ui.clear_typed()
@@ -401,12 +401,9 @@ func _place(start: Vector3, vector: Vector3, direction: Vector3, count: int, div
 func amend_last(txt: String) -> void:
 	"""After the guide is placed: a new distance replaces it (and its copies); 5x or /5 sets the copies. Its ids change:
 	the guides are removed and placed again, not redone in place."""
-	if last_action.is_empty(): return
+	if not retypable(): return     # something else was done since, or it was undone (H889)
 	var was: Dictionary = last_action.before
 	var ids: Array = was.ids
-	if ids.is_empty() or ctx.document.op(ids[-1]).is_empty():     # undone since
-		forget_last()
-		return
 	var vector: Vector3 = was.vector
 	var count: int = was.count
 	var divide: bool = was.divide

@@ -43,6 +43,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"an_export_ends_when_the_worker_stops", "plans_let_go_when_the_model_changes", "a_failed_drawing_lets_go",
 	"a_drawing_is_of_the_model_it_was_asked_for", "a_lost_drawing_doesnt_start_again",
 	"the_tape_measures_for_the_pull", "the_tape_forgets_the_pull_with_its_tool", "a_size_clicked_in_a_pull_doesnt_keep_the_tape",
+	"typing_changes_a_guide_only_while_its_last",
 ]
 
 
@@ -1406,4 +1407,38 @@ func a_size_clicked_in_a_pull_doesnt_keep_the_tape() -> void:
 	await harness._key(KEY_T)
 	harness._ok("H888: after the pull, T measures for no size", body != "" and m.tool == "guide" and not "for X size" in m.ui_hint.text,
 		[body, m.tool, m.ui_hint.text])
+	await harness._tool("select")
+
+
+func typing_changes_a_guide_only_while_its_last() -> void:
+	"""H889: a guide, a board hidden, then 100: the guide was taken out and placed again as the newest action."""
+	await _start(_plank())
+	await harness._view(Vector3(100, 50, 18), 0, -75, 0.9)
+	await harness._tool("guide")
+	await harness._click_at(Vector3(100, 0, 18))
+	await harness._drag_to(Vector3(100, 60, 18), 3)
+	await harness._type("50\n")
+	var ys := func() -> Array: return m.doc.ops.filter(func(op): return op.type == "guide").map(func(op): return snappedf(op.point[1], 0.01))
+	await harness._type("40\n")
+	await harness._type("20\n")
+	harness._ok("H889: right after a guide, each number typed changes it", ys.call() == [20.0], ys.call())
+	await harness._type("3x\n")
+	harness._ok("H889: and 3x copies it", ys.call() == [20.0, 40.0, 60.0], ys.call())
+	await harness._drag_to(Vector3(60, 70, 18), 3)
+	await harness._key(KEY_H)
+	var was: Array = m.doc.ops.duplicate(true)
+	harness._ok("H889: H hides the board", was.back().type == "hide", was.back())
+	for typed in ["100\n", "5x\n", "/5\n"]:
+		await harness._type(typed)
+		harness._ok("H889: with a board hidden since, %s changes nothing" % typed.strip_edges(), m.doc.ops == was and m.measure.vcb == "",
+			[m.measure.vcb, m.doc.ops.slice(was.size() - 4)])
+	harness._ok("H889: and the hint offers no retyping", not "5x" in m.tools["guide"].hint(), m.tools["guide"].hint())
+	m.undo()
+	await harness._type("/3\n")
+	harness._ok("H889: with the hiding undone the guides are the last thing again", ys.call().size() == 3 and absf(ys.call()[2] - 20) < 0.01, ys.call())
+	m.undo()
+	was = m.doc.ops.duplicate(true)
+	await harness._type("100\n")
+	harness._ok("H889: with the guides undone, typing brings nothing back", m.doc.ops == was and ys.call().is_empty(), m.doc.ops)
+	await harness._wait_confirm()
 	await harness._tool("select")

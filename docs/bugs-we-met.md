@@ -151,6 +151,7 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H888 | T in a pull, after the tape had been out for a size holding a tape reference: a click on a plain face lost the reading in a script error | `the_tape_measures_for_the_pull` |
 | H888 | (guard) Another tool picked while the tape measures for a pull | `the_tape_forgets_the_pull_with_its_tool` |
 | H888 | A size clicked while the tape measured for a pull was still waiting for the tape after the pull | `a_size_clicked_in_a_pull_doesnt_keep_the_tape` |
+| H889 | Typing after a guide with something else done since took the guide out and placed it again as the newest action | `typing_changes_a_guide_only_while_its_last` |
 
 ## In, not checked yet
 

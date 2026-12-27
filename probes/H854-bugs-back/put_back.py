@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "scratch" / f"bug-back-{os.getpid()}"      # its own, so several can run side by side
 
 BACK = {
+    "typing_changes_a_guide_only_while_its_last": [("viewport/tools/guide_tool.gd", "return _drawing() or retypable()", "return _drawing() or not last_action.is_empty()"),
+                                                    ("viewport/tools/guide_tool.gd", "	if not retypable(): return ", "	if last_action.is_empty(): return ")],
     "the_tape_measures_for_the_pull": ("viewport/main.gd", """	tools["guide"].tape_for = {"who": "pull"}\n""",
                                        """	tools["guide"].tape_for = {"who": "formula", "label": "X size"}\n"""),
     "the_tape_forgets_the_pull_with_its_tool": ("viewport/main.gd", """	menus.reset_trim()\n	tools["guide"].tape_for = {}\n""", "	menus.reset_trim()\n"),
