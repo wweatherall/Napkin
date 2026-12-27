@@ -577,9 +577,9 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T638 | Napkin finds and opens other programs on Linux, and names that keyboard's keys (William... | On the board (H894) |
 | T639 | The speckle on the Linux box's screen is gone from every material (William's feedback, ... | On the board (H895) |
 | T640 | A size typed with nothing picked never starts another tool, and four small things (Will... | On the board (H896) |
-| T641 | Pulling a slice of a circle, rectangle or polygon takes away the lines only that slice ... | Open |
-| T642 | After a Union, Properties lists the joined pieces under a heading of what they were (Wi... | Open |
-| T643 | An arrow turns a circle or polygon already started, and the next shape starts fresh, Re... | Open |
+| T641 | Pulling a slice of a circle, rectangle or polygon takes away the lines only that slice ... | On the board (H897) |
+| T642 | After a Union, Properties lists the joined pieces under a heading of what they were (Wi... | On the board (H898) |
+| T643 | An arrow turns a circle or polygon already started, and the next shape starts fresh, Re... | On the board (H899) |
 
 ## Tunables
 
