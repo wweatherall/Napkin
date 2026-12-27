@@ -36,6 +36,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"a_cove_on_the_centre_line_opens_its_own_outline",
 	"a_guide_starts_on_the_edge_you_pressed", "a_guide_line_and_a_guide_point_are_both_drawn",
 	"a_guide_too_far_to_draw_is_refused",
+	"a_failed_sync_doesnt_hold_later_work", "a_lost_worker_doesnt_hold_later_work", "a_failed_keep_asks_again",
 ]
 
 
@@ -983,3 +984,104 @@ func a_guide_too_far_to_draw_is_refused() -> void:
 	harness._ok("H879: a guide 5 km away is refused, and says why", not left.call() and m.pres.guide_layer.saved_guides.is_empty()
 		and "drawn" in m.ui_sync.text, [m.ui_sync.text, m.doc.ops.size()])
 	await harness._tool("select")
+
+
+func _held_model(name: String) -> String:
+	"""A saved board, and the same file with the board made 42 thick and saved in FreeCAD: its path. Renaming it over
+	the model is FreeCAD's save arriving."""
+	await harness._fresh(name, _plank(), true)
+	await harness.until(func(): return m.doc.pending_rev > 0 and m.doc.saved_rev >= m.doc.pending_rev)
+	m.prompts.outside_asked.clear()
+	var theirs: String = m.doc.model_path + ".theirs.FCStd"
+	DirAccess.copy_absolute(m.doc.model_path, theirs)
+	var script := theirs + ".py"
+	var f := FileAccess.open(script, FileAccess.WRITE)
+	f.store_string("import FreeCAD as App\ndoc = App.openDocument(%s)\n" % JSON.stringify(theirs)
+		+ "[o for o in doc.Objects if o.TypeId == 'PartDesign::Pad'][0].Length = 42\ndoc.recompute()\ndoc.save()\n")
+	f.close()
+	OS.execute("env", ["TMPDIR=" + m.doc.out_dir, "python3", m.files._beside_project("tools/freecad_probe.py"), script])
+	DirAccess.remove_absolute(script)
+	return theirs
+
+
+func _save_while_a_sync_is_out(theirs: String, op: Dictionary) -> Array:
+	"""Draw `op`, and let FreeCAD's save arrive before the answer to its sync, which is kept back: [the answer]."""
+	var kept := []
+	m.doc.defer_sync_reply = func(resp: Dictionary) -> bool:
+		kept.append(resp)
+		return true
+	m.doc.add_op(op.type, op)
+	await harness.until(func(): return not kept.is_empty())
+	DirAccess.rename_absolute(theirs, m.doc.model_path)
+	await harness.until(func(): return not m.doc.outside.is_empty())
+	m.doc.defer_sync_reply = Callable()
+	harness._ok("H885: FreeCAD's save arrives while a sync is out", m.doc.outside.get("freecad", false) and m.doc.requests.in_flight, m.doc.outside)
+	return kept
+
+
+func _nothing_is_held(what: String, drawn: String) -> void:
+	"""The next drawing reaches FreeCAD and the file, and the one drawn before is in the model or on a branch."""
+	await harness.until(func(): return m.doc.outside.is_empty() and not m.doc.busy())
+	var next: Dictionary = m.doc.add_op("rect", _drawing_fields(900))
+	var went := await harness.until(func(): return not m.doc.busy() and m.doc.confirmed_ids.has(next.id) and m.doc.saved_rev >= m.doc.pending_rev)
+	harness._ok("H885: %s, the next drawing goes to FreeCAD and is saved" % what, went, [m.doc.outside, m.doc.requests.dirty, m.ui_sync.text])
+	var kept: bool = m.doc.model_history_tree.nodes.values().any(func(n): return n.get("op", {}).get("id", "") == drawn and not n.get("archived", false))
+	harness._ok("H885: %s, what was drawn before is in the model or on a branch" % what, kept, m.doc.model_history_tree.export())
+
+
+func _drawing_fields(x: float) -> Dictionary:
+	return {"plane": {"normal": [0, 0, 1], "origin": [x, 0, 0]}, "size": [40, 30]}
+
+
+func a_failed_sync_doesnt_hold_later_work() -> void:
+	"""H885: FreeCAD saved while a sync was out and that sync failed: nothing drawn after reached FreeCAD or the file."""
+	var theirs: String = await _held_model("bugs_failed_sync")
+	var out_dir: String = m.doc.out_dir
+	m.doc.out_dir = "/dev/null/no-such-folder"          # the worker takes the drawing but can't write its answer
+	var drawn := _drawing_fields(500).merged({"type": "rect"})
+	var kept := await _save_while_a_sync_is_out(theirs, drawn)
+	m.doc.out_dir = out_dir
+	var id: String = m.doc.ops.back().id
+	harness._ok("H885: that sync failed", not kept[0].get("ok", true), kept)
+	m.client.dispatch_reply(kept[0])
+	await _nothing_is_held("after a failed sync", id)
+
+
+func a_lost_worker_doesnt_hold_later_work() -> void:
+	"""H885: FreeCAD saved while a sync was out and the worker stopped: nothing drawn after reached FreeCAD or the file."""
+	var theirs: String = await _held_model("bugs_lost_worker")
+	await _save_while_a_sync_is_out(theirs, _drawing_fields(500).merged({"type": "rect"}))
+	var id: String = m.doc.ops.back().id
+	OS.kill(m.worker.worker_pid)
+	await harness.until(func(): return not m.client.connected)
+	await harness.until(func(): return m.client.connected, 20000)
+	await _nothing_is_held("after the worker stopped", id)
+	harness._ok("H885: a new worker has only FreeCAD's version, so that is the line", harness._bbox(harness.id("b1"))[5] == 42.0
+		and m.doc.op_of(id).is_empty(), [harness._bbox(harness.id("b1")), m.ui_sync.text])
+	m.doc.restore(id)
+	await harness.until(func(): return m.doc.confirmed_ids.has(id) and not m.doc.busy())
+	harness._ok("H885: and going to the branch brings back what was drawn", m.doc.confirmed_ids.has(id), m.doc.op_statuses.get(id))
+
+
+func a_failed_keep_asks_again() -> void:
+	"""H885: Keep Napkin's failed on a FreeCAD save, and the question never came back; later work was held for good."""
+	var theirs: String = await _held_model("bugs_failed_keep")
+	var folder: String = m.doc.model_path.get_base_dir()
+	DirAccess.rename_absolute(theirs, m.doc.model_path)
+	OS.execute("chmod", ["a-w", folder])                 # neither version can be written
+	await harness.until(func(): return not m.prompts.outside_asked.is_empty())
+	var asked: Array = m.prompts.outside_asked.duplicate()
+	harness._ok("H885: FreeCAD's save couldn't be taken, and the window asks", asked.size() == 1, [asked, m.ui_sync.text])
+	m.prompts.outside_choice("mine")
+	await harness.until(func(): return m.prompts.outside_asked.size() > 1, 3000)
+	OS.execute("chmod", ["u+w", folder])
+	var step: Dictionary = m.doc.add_action("rect", _drawing_fields(500))
+	await harness.until(func(): return not m.doc.requests.queued)
+	harness._ok("H885: a drawing that is held says so, and so does the save indicator", "on hold" in m.ui_sync.text
+		and "On hold" in m.ui_saved.text, [m.ui_sync.text, m.ui_saved.text])
+	m.undo()
+	harness._ok("H885: Undo works while the question is open", m.doc.op_of(step.id).is_empty(), m.ui_sync.text)
+	harness._ok("H885: Keep Napkin's failed, so it asks again", m.prompts.outside_asked == asked + asked, [m.prompts.outside_asked, m.ui_sync.text])
+	m.prompts.outside_choice("mine")
+	await _nothing_is_held("after Keep Napkin's worked", "r1")
+	harness._ok("H885: then nothing says it is on hold", not "hold" in (m.ui_sync.text + m.ui_saved.text).to_lower(), [m.ui_sync.text, m.ui_saved.text])

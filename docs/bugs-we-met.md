@@ -128,6 +128,12 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H872 | A file saved with those extra shelves kept them | `extra_shelves_go_when_the_file_opens` |
 | H872 | Copying a bookshelf stopped its joints and the copy's following their shelves | `copied_joints_follow_their_own_shelf` |
 | H875 | Double-clicking a turned leg's cove opened the leg's outline, not the cove's: the centre line runs in front | `a_cove_on_the_centre_line_opens_its_own_outline` |
+| H885 | FreeCAD saved while a sync was out and the sync failed: nothing drawn after reached FreeCAD or the file | `a_failed_sync_doesnt_hold_later_work` (window) |
+| H885 | FreeCAD saved while a sync was out and the worker stopped: the same | `a_lost_worker_doesnt_hold_later_work` (window) |
+| H885 | Keep Napkin's failed on a FreeCAD save and the question never came back; Undo said FreeCAD's version was loading | `a_failed_keep_asks_again` (window) |
+| H885 | After the worker stopped, FreeCAD's save couldn't be taken in, however often you asked | `a_new_worker_keeps_both_versions` |
+| H885 | An action whose sync failed was left out when FreeCAD's save was taken in | `an_action_left_out_of_a_sync_is_kept` |
+| H885 | The link came up and broke before the new worker was there: the new worker got the same open, sync, reload or keep_mine twice, and its first answer was ignored | `viewport/test_worker_link.gd` (`_a_flapping_link_sends_each_once`) |
 | H879 | A guide pressed a pixel or two outside a board's edge started on the ground a metre behind it | `a_guide_starts_on_the_edge_you_pressed` |
 | H879 | With a guide line in the model, a guide point was saved but never drawn | `a_guide_line_and_a_guide_point_are_both_drawn` |
 | H879 | A guide too far away to draw was saved, with nothing to see | `a_guide_too_far_to_draw_is_refused` |

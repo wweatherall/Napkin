@@ -71,7 +71,10 @@ func _init(main) -> void:
 
 func update_saved() -> void:
 	if m.ui_saved == null or Commands.play_only: return
-	if _document.save_error != "":            # stays until a save lands (I54); the worker retries on the next change
+	if _document.holding():                   # nothing drawn now reaches FreeCAD or the file (H885)
+		m.ui_saved.text = "On hold until FreeCAD's save is settled"
+		m.ui_saved.add_theme_color_override("font_color", Palette.STATUS_WAITING)
+	elif _document.save_error != "":          # stays until a save lands (I54); the worker retries on the next change
 		m.ui_saved.text = "Couldn't save: %s" % _document.save_error
 		m.ui_saved.add_theme_color_override("font_color", Color(0.75, 0.1, 0.1))
 	else:

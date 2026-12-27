@@ -29,7 +29,7 @@ MESSAGES = {
                            request_id=REQUEST_ID),
         "without_step": dict(DELAYED, model="text", outdir="text", body="text", object="text", of="list", request_id=REQUEST_ID),
         "reload": dict(DELAYED, model="text", outdir="?text", previous_boards="?list", branch="?bool",
-                       merge_branch="?text"),
+                       merge_branch="?text", oplog="?object"),
         "keep_mine": dict(DELAYED, model="text", outdir="?text", session_id="?text", keep_token="?text", retry="?bool"),
         "set_units": dict(DELAYED, model="text", units="text", hyphens="?text", request_id="?" + REQUEST_ID),
         "export_3mf": dict(DELAYED, model="text", outdir="text", targets="?list"),

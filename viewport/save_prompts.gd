@@ -137,12 +137,13 @@ func _close_window() -> void:
 # FreeCAD saved the open model. The document reloads it once nothing is on its way; if actions haven't landed in
 # OUTSIDE_SAVE_WAIT, FreeCAD's version is taken as the line and what Napkin hadn't saved goes to a branch of the history
 # (H640, A72); no question. A reload that can't read the file still asks. The worker writes nothing over FreeCAD's save meanwhile.
+# Once syncs are held nothing more can land, so there is nothing to wait for: it is settled at once, unless a question is open (H885).
 const OUTSIDE_SAVE_WAIT := 10.0  # tunable: Seconds pending actions have to land after a save in FreeCAD before Napkin takes FreeCAD's version and moves its own actions to a branch of the history. (A36, H640)
 const UNRECOVERABLE_KEEP_TEXT := "Napkin couldn’t recover its original model. FreeCAD’s file is unchanged. Your pending edits are still in this window."
 const UNCERTAIN_KEEP_TEXT := "Napkin lost the FreeCAD worker while saving your version and can’t confirm whether the file on disk was updated. Your pending edits are still in this window."
 var _outside_try := 0               # numbers each wait, so an old wait's timer can't ask
 var _outside_dialog: ConfirmationDialog
-var outside_question_model := ""  # the open Godot dialog, or the question simulated in test mode
+var outside_question_model := ""  # the model an open question is about
 var _outside_closed_model := ""    # report an automatically closed question when its reload lands
 var _outside_question_text := ""
 var _outside_question_reason := ""
@@ -155,9 +156,12 @@ var _doc: Node                     # optional direct Document reference (preferr
 
 func on_outside_waiting() -> void:
 	if m.doc.outside.get("keep_unrecoverable", false): return
-	status.worker_message("FreeCAD saved %s - waiting for Napkin's last actions to land" % m.doc.model_path.get_file())
 	_outside_try += 1
-	if m.doc.outside.get("freecad", false): return
+	if _doc.holding():
+		if outside_question_model != _doc.model_path: ask_outside()
+		return
+	status.worker_message("FreeCAD saved %s - waiting for Napkin's last actions to land" % _doc.model_path.get_file())
+	if _doc.outside.get("freecad", false): return     # A74 takes both once the sync that is out lands; if it can't, syncs are held
 	var try_then := _outside_try
 	get_tree().create_timer(OUTSIDE_SAVE_WAIT).timeout.connect(func() -> void:
 		if _outside_try == try_then and not m.doc.outside.is_empty() and not m.doc.resolving():
@@ -165,20 +169,23 @@ func on_outside_waiting() -> void:
 
 
 func ask_outside() -> void:
-	"""No question (H640, A72): FreeCAD's save becomes the line and Napkin's actions not saved go to a branch of the
-	history. A worker that is stuck or gone is said so in worker.log and the status line; the reload waits for it."""
+	"""No question: FreeCAD's save is read now. If the worker knows both versions and FreeCAD made the save, Napkin's
+	line is kept and FreeCAD's goes beside it (A74); else FreeCAD's becomes the line and Napkin's actions not saved go to
+	a branch of the history (H640, A72). Why it couldn't wait is said in worker.log and the status line."""
 	if m.doc.outside.get("keep_unrecoverable", false):
 		_show_unrecoverable_keep()
 		return
 	if m.doc.resolving(): return
 	var reason := "they hadn't landed after %d s" % int(OUTSIDE_SAVE_WAIT)
-	if not m.client.connected or (m.worker.worker_pid > 0 and not OS.is_process_running(m.worker.worker_pid)):
+	if _doc.holding():
+		reason = _doc.outside.get("held_because", reason)
+	elif not m.client.connected or (m.worker.worker_pid > 0 and not OS.is_process_running(m.worker.worker_pid)):
 		reason = "the FreeCAD worker stopped"
 	elif m.doc.requests.in_flight:
 		reason = "the FreeCAD worker hasn't answered for %d s (it may be stuck)" % int(OUTSIDE_SAVE_WAIT)
-	m.worker.log_worker("outside save of %s with actions pending: %s; taking FreeCAD's version, Napkin's actions go to a branch" % [m.doc.model_path, reason])
+	m.worker.log_worker("outside save of %s with actions pending: %s; reading it now, Napkin's actions are kept" % [m.doc.model_path, reason])
 	if m.test_mode: outside_asked.append(reason)
-	status.worker_message("FreeCAD saved %s while Napkin still had actions on their way (%s): taking FreeCAD's version; Napkin's go to a branch in the history" % [
+	status.worker_message("FreeCAD saved %s while Napkin still had actions on their way (%s): reading FreeCAD's version now; both are kept in the history" % [
 		m.doc.model_path.get_file(), reason])
 	outside_choice("freecad")
 
@@ -207,7 +214,6 @@ func on_outside_keep_failed(error: String) -> void:
 			_show_unrecoverable_keep()
 		show_recovery.call_deferred()
 		return
-	if m.doc.outside.get("freecad", false): return
 	var try_then := _outside_try
 	# The macOS alert handles its choice on the same call stack. Reopen on the next turn.
 	var ask_again := func() -> void:
@@ -228,8 +234,8 @@ func _show_unrecoverable_keep() -> void:
 	dismiss_outside_question()
 	_outside_question_text = lead
 	_outside_question_reason = reason
+	outside_question_model = _doc.model_path
 	if m.test_mode:
-		outside_question_model = m.doc.model_path
 		outside_asked.append(lead)
 		return
 	var title := "Couldn’t confirm Napkin’s save" if uncertain else "Couldn’t recover Napkin’s model"
@@ -244,7 +250,6 @@ func _show_unrecoverable_keep() -> void:
 		return
 	var dlg := ConfirmationDialog.new()
 	_outside_dialog = dlg
-	outside_question_model = m.doc.model_path
 	dlg.title = title
 	dlg.dialog_text = text
 	dlg.ok_button_text = "Use FreeCAD's version"
@@ -259,8 +264,8 @@ func _show_outside_question(text: String, reason: String) -> void:
 	dismiss_outside_question()
 	_outside_question_text = text
 	_outside_question_reason = reason
+	outside_question_model = _doc.model_path
 	if m.test_mode:
-		outside_question_model = m.doc.model_path
 		outside_asked.append(reason)
 		return
 	var title := "FreeCAD saved this model while Napkin was busy"
@@ -270,7 +275,6 @@ func _show_outside_question(text: String, reason: String) -> void:
 		return
 	var dlg := ConfirmationDialog.new()
 	_outside_dialog = dlg
-	outside_question_model = m.doc.model_path
 	dlg.title = title
 	dlg.dialog_text = text
 	dlg.ok_button_text = "Use FreeCAD's version"

@@ -320,7 +320,7 @@ func _ready() -> void:
 	doc.history_selected.connect(pres.board_view.on_history_selected)
 	doc.history_notice.connect(status.quiet)
 	doc.undo_floor_reached.connect(func(): status.error("✗ can't undo past changes made in FreeCAD (yet)"))
-	doc.redone.connect(func(): status.waiting("↷ redone - FreeCAD catching up (%d ops)" % doc.ops.size()))
+	doc.redone.connect(func(): _say_catching_up("↷ redone"))
 	doc.outside_waiting.connect(prompts.on_outside_waiting)
 	doc.outside_conflict.connect(prompts.on_outside_conflict)
 	doc.reload_started.connect(prompts.on_reload_started)
@@ -894,7 +894,11 @@ func restore_history(node: String) -> void:
 func _on_sync_started() -> void:
 	var message := "↶ undone" if pres.board_view.predicted_undo else "● draft"
 	pres.board_view.predicted_undo = false
-	status.waiting("%s - FreeCAD catching up (%d ops)" % [message, doc.ops.size()])
+	_say_catching_up(message)
+
+
+func _say_catching_up(what: String) -> void:
+	status.waiting("%s - %s (%d ops)" % [what, "on hold until FreeCAD's save is settled" if doc.holding() else "FreeCAD catching up", doc.ops.size()])
 
 
 # ---------------- worker replies ----------------

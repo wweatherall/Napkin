@@ -1315,10 +1315,22 @@ class Session:
         self._unmodified_sha = self._last_export = None
         self.ids.seed_native(doc)
 
-    def reload_outside(self, outdir=None, *, previous_boards=None, write_boards=False):
+    def catch_up(self, oplog):
+        """Take in the window's actions before FreeCAD's save is recorded beside them (H885): a sync that failed, or was
+        held, left some out. If they can't be taken in now, the window sends them again once the save is settled."""
+        ops = [untag(o) for o in oplog["ops"]]
+        if [canon(o) for o in ops] == [e["key"] for e in self.applied]:
+            return
+        try:
+            self.sync(ops, oplog.get("reserved_ids", []), removed=oplog.get("removed", []), groups=oplog.get("groups"))
+        except Exception as e:
+            print(f"WORKER couldn't take in the window's actions before the reload: {type(e).__name__}: {e}", flush=True)
+
+    def reload_outside(self, outdir=None, *, previous_boards=None, write_boards=False, oplog=None):
         """FreeCAD saved the file (A36): it becomes the live document. Actions the file doesn't hold (made since
         the revision FreeCAD opened) leave the list and are kept in the journal as dropped (T65); undo stops at the
-        FreeCAD change, in this session and the next (the journal's floor). Returns the diff and replacement boards."""
+        FreeCAD change, in this session and the next (the journal's floor). Returns the diff and replacement boards.
+        oplog: the window's actions, which this session may not have (a restarted worker, a failed sync; H885)."""
         need_marks = not (outdir and previous_boards is not None)
         before = self.board_marks() if need_marks else None
         sig = self.disk_sig()
@@ -1363,6 +1375,12 @@ class Session:
             prior_ops = self.applied
             if self.rev > int(self.doc.Meta.get("NapkinRev", "0") or 0) and self.rev in self.rev_ops:
                 prior_ops = self.rev_ops[self.rev]
+            window_groups = {}
+            if oplog:
+                prior_ops = [{"op": o, "key": canon(o), "status": "ok"} for o in map(untag, oplog["ops"])]
+                staged.ids.reserved.update(oplog.get("reserved_ids", []))
+                groups = oplog.get("groups") or {}
+                window_groups = {e["key"]: groups.get(e["op"].get("id")) for e in prior_ops}
             when = time.strftime("%Y-%m-%dT%H:%M:%S")
             gone = [{"op": e["op"], "after_rev": frev, "at": when} for e in prior_ops
                     if e["status"] == "ok" and e["key"] not in kept_keys]
@@ -1370,7 +1388,7 @@ class Session:
             staged.applied = kept
             staged.undo_floor = staged.session_base = len(kept)
             staged.external = False
-            staged.dirty = ties_moved      # followed ties aren't in FreeCAD's file yet
+            staged.dirty = ties_moved or bool(oplog and gone)     # followed ties and the window's branch aren't in FreeCAD's file yet
             staged.in_freecad = set(self.in_freecad) if back is not None else set()
             if back is not None:
                 staged.undo_floor = staged.session_base = 0
@@ -1389,6 +1407,7 @@ class Session:
                 membership = self.tree.get("groups", {})
                 by_op = {e["key"]: membership.get(key) for key, e in
                          zip(self.tree["path"], self.applied[self.undo_floor:])}
+                by_op.update(window_groups)
                 if prior_ops is not self.applied:
                     # Resuming a reload can start with the newer journal already archived.
                     for epoch in self.tree.get("archived", []):

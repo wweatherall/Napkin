@@ -309,6 +309,44 @@ def freecads_save_found_by_our_own(folder):
     see("the two sides are compared", not err and reply.get("merge_kind"), (err, reply.get("merge_kind")))
 
 
+def drawn_beside_freecads_save(folder, restarted):
+    """Board b was drawn and never reached the worker, or did and the worker stopped; FreeCAD made board a 35 thick."""
+    w, window = serve.Worker(), Heard()
+    w.connect(window)
+    path = os.path.join(folder, "Model.FCStd")
+    s = w.session_for(path, fresh=True)
+    s.sync(board("a"))
+    s.save()
+    edit_in_freecad(path, pad("a", 35))
+    if restarted:
+        s.close()
+        w = serve.Worker()
+        w.connect(window)
+    ops = board("a") + board("b", 300)
+    req = dict(cmd="reload", model=path, branch=True, outdir=folder, seq=1, oplog={"ops": ops, "groups": {o["id"]: "g" for o in ops[2:]}})
+    reply, after = serve.on_reload(w, window, req, 0)
+    if after:
+        after[0].save(folder)
+    w.sessions[path].close()                     # FreeCAD hands an open document back for its own path
+    return reply, Session(path), {o["id"] for o in ops[2:]}
+
+
+@bug("H885", "after the worker stopped, FreeCAD's save couldn't be taken in, however often you asked")
+def a_new_worker_keeps_both_versions(folder):
+    reply, again, drawn = drawn_beside_freecads_save(folder, restarted=True)
+    see("FreeCAD's version is the line", box(again, "a")[5] == 35 and "b" not in again.model.bodies(), reply.get("merge_kind"))
+    branch = {b["id"] for b in again.tree["branches"]}
+    see("what Napkin had not saved is a branch, in the file", drawn <= branch and {d["id"] for d in reply["dropped"]} == drawn, again.tree)
+    see("and one step to undo, as it was", {again.tree["groups"].get(i) for i in drawn} == {"g"}, again.tree["groups"])
+
+
+@bug("H885", "an action whose sync failed was left out when FreeCAD's save was taken in")
+def an_action_left_out_of_a_sync_is_kept(folder):
+    reply, again, _ = drawn_beside_freecads_save(folder, restarted=False)
+    see("both sides are in", reply.get("merge_kind") == "auto_merged" and box(again, "a")[5] == 35 and "b" in again.model.bodies(),
+        (reply.get("merge_kind"), reply.get("clash_reason")))
+
+
 @bug("H842", "a model with a Plans page could never merge with a FreeCAD save")
 def plans_page_doesnt_stop_a_merge(folder):
     s = Session(os.path.join(folder, "Model.FCStd"), fresh=True)
