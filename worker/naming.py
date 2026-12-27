@@ -1,10 +1,11 @@
 """Names, construction history, and edit levels from the live FreeCAD model and its journal."""
 from collections import defaultdict
+import re
 
 import FreeCAD as App
 
 from board_kinds import is_array_assembly, is_assembly, is_board, is_definition, is_row, linear_row_of, row_answers, row_host, single_board_tip
-from common import OpError, board_label
+from common import OpError, _mm, board_label
 from feature_stack import BAKED, KEPT_LAST, active_pattern, board_shape_chain, kept_last_stack, shape_chain
 
 CONTRACT = {
@@ -91,6 +92,21 @@ def _length(q):
     return float(getattr(q, "Value", q))
 
 
+def _own_label(feat):
+    """A step's Label without the number FreeCAD puts after one another object already has ("Fillet 6.35 mm005")."""
+    return re.sub(r"(?<=[^\W\d])\d{3,}$", "", feat.Label)
+
+
+def step_name(feat, size=True):
+    """A step as a message names it: Properties' words and its size, in mm (`session.lengths_in` puts it in the window's
+    units), never FreeCAD's Label. Anything that isn't a step answers its Label."""
+    body = feat.getParentGeoFeatureGroup() if feat.TypeId == "PartDesign::Pad" else None
+    first = board_shape_chain(body)[:1] if body is not None else []
+    step = step_of(feat, 0 if first and first[0].Name == feat.Name else 1)
+    detail = step["detail"].format(*(f"{_mm(mm)} mm" for mm in step["detail_mm"]))
+    return f"{step['label']} ({detail})" if size and detail else step["label"]
+
+
 def step_of(feat, index):
     """One shape step as Properties lists it (T312 section 3): William's words, never FreeCAD's type names.
     `detail` is a template whose `{0}` are lengths in `detail_mm`, formatted by the window in the model's units."""
@@ -128,7 +144,7 @@ def step_of(feat, index):
         detail, mm = (preset, []) if preset else ("{0}", [_length(feat.Diameter)])
     elif feat.Name.startswith("ProfilePipe"):
         label = "Edge profile"
-        detail = feat.Label.split(" ", 1)[1] if " " in feat.Label else ""
+        detail = _own_label(feat).partition(" ")[2]
     elif t in ("PartDesign::AdditivePipe", "PartDesign::SubtractivePipe"):
         label = "Sweep"
     elif "Loft" in t:
@@ -142,11 +158,11 @@ def step_of(feat, index):
         each = [step.UniformScale] * 3 if step.Uniform else [step.XScale, step.YScale, step.ZScale]
         detail = " × ".join(f"{f:.4g}" for f in ([each[0]] if step.Uniform else each)) + " times"
     elif t in ("PartDesign::Revolution", "PartDesign::Groove"):
-        label = feat.Label
+        label = _own_label(feat)
         if _length(feat.Angle) < 360 - 1e-6:
             detail = f"{_length(feat.Angle):g}°"
     else:
-        label = feat.Label
+        label = _own_label(feat)
     return dict(feature=feat.Name, label=label, detail=detail, detail_mm=mm)
 
 
@@ -359,14 +375,17 @@ class ModelNames:
 
     def assembly_name(self, obj):
         aid = getattr(obj, "AssemblyId", "")
+        # A mirror group's own label names its boards by ID (mirror.py, T347), and keeps it when Make unique or Delete
+        # leaves no mirrored pair (H880): it is never shown, the boards it still mirrors are named as the panel does.
         made = obj.Label.removeprefix("Mirrored ").split(", ") if obj.Label.startswith("Mirrored ") else []
-        if made and getattr(obj, "SSKind", "") == "mirror" and all(bid in self.bodies for bid in made):
-            for bid in made:
-                self._mirror_deps[bid].add(obj.Name)
-            # A mirror group's own label names its boards by ID (mirror.py, T347): name them as the panel does.
-            return self._given(obj, ("assembly", aid), aid, obj.Label) or "Mirrored " + _counted(
-                [self.board_name(self.bodies[bid]) for bid in made])
-        return self._given(obj, ("assembly", aid), aid) or "Assembly"
+        if not all(bid in self.bodies or board_label(bid) != bid for bid in made):
+            made = []
+        if given := self._given(obj, ("assembly", aid), aid, *([obj.Label] if made else [])):
+            return given
+        here = [bid for bid in made if bid in self.bodies] if getattr(obj, "SSKind", "") == "mirror" else []
+        for bid in here:
+            self._mirror_deps[bid].add(obj.Name)
+        return "Mirrored " + _counted([self.board_name(self.bodies[bid]) for bid in here]) if here else "Assembly"
 
     def _row_member(self, row):
         source = self.bodies.get(getattr(row, "SSSource", ""))

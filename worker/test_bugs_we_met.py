@@ -1151,6 +1151,61 @@ def copied_hole_in_a_run_exports(folder):
         (refused(s), listed))
 
 
+def rounded(oid, bid, x, w, h, radius=6.35):
+    """A board's top front edge, from (x, 0), rounded."""
+    return dict(id=oid, type="fillet", radius=radius, targets=[dict(body=bid, a=[x, 0, h], b=[x + w, 0, h])])
+
+
+@bug("H880", "refusals named a step by FreeCAD's label: Fillet 6.35 mm005")
+def a_refusal_names_a_step_in_napkins_words(folder):
+    s = Session(os.path.join(folder, "Model.FCStd"), fresh=True)
+    s.units = "in-frac:1/16"
+    ops = board("a") + board("b", x=200) + [rounded("f1", "a", 0, 100, 20), rounded("f2", "b", 200, 100, 20)]
+    s.sync(ops)
+    second = [o for o in s.doc.Objects if o.TypeId == "PartDesign::Fillet"][-1]
+    second.Label = "Fillet 6.35 mm005"        # as FreeCAD numbers it in a file from before
+    s.sync(ops + [dict(id="thin", type="property_edit", body="b", object=pad_of(s, "b"), property="Length", value="4", mode="value")])
+    said = str(dict(refused(s)).get("thin", ""))
+    see("the refusal names it, its size in inches", 'Round edges (radius 1/4")' in said and "005" not in said and " mm" not in said, refused(s))
+
+
+@bug("H880", "after U on one side of a mirrored pair, the group was named by its board's id")
+def an_unlinked_pair_is_a_group(folder):
+    from naming import ModelNames
+    s = Session(os.path.join(folder, "Model.FCStd"), fresh=True)
+    pair = board("b1" + LONG) + [dict(id="m", type="mirror", targets=["b1" + LONG], new_ids=["b2" + LONG], group="g1" + LONG,
+                                      plane=dict(point=[300, 0, 0], normal=[1, 0, 0]))]
+
+    def name():
+        return ModelNames(s.model, s.applied).assembly_name(s.model.assemblies()["g1" + LONG])
+
+    s.sync(pair)
+    before = name()
+    s.sync(pair + [dict(id="u", type="make_unique", targets=["b2" + LONG])])
+    after = name()
+    s.sync(pair + [dict(id="d", type="delete", targets=["b2" + LONG])])
+    see("the pair's name while mirrored, after Make unique, after Delete", (before, after) == ("Mirrored Rectangular board", "Assembly")
+        and "_0" not in str(name()), (before, after, name()))
+
+
+@bug("H880", "a small hole's edge was drawn as a triangle or a diamond")
+def a_small_hole_is_drawn_round(folder):
+    import Part
+    import export
+    from common import EDGE_SIDES
+    for r in (0.2, 0.5, 1.5, 3, 10):
+        shape = Part.makeBox(60, 60, 3).cut(Part.makeCylinder(r, 3, App.Vector(30, 30, 0)))
+        counts = export._mesh_bytes(shape)
+        runs = array_at_end(counts, len(shape.Edges))
+        rims = [n for n, e in zip(runs, shape.Edges) if isinstance(e.Curve, Part.Circle)]
+        see(f"the sides of a hole of radius {r}", len(rims) == 2 and min(rims) >= EDGE_SIDES, rims)
+
+
+def array_at_end(data, count):
+    import struct
+    return struct.unpack(f"<{count}i", data[-4 * count:])
+
+
 # ---------------- running them ----------------
 @bug("H856", "a bookcase wouldn't stretch: its sides are a mirrored pair, and its shelves a row let into them")
 def bookcase_stretches(folder):

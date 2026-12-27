@@ -567,7 +567,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T614 | Pulling a hole's floor up joins it while the chip says Separate piece (the stacking toy... | Open |
 | T626 | Rotate turns the way you're pulling, shows its axis, and offers every copy (from the bu... | Open |
 | T628 | Select everything, group everything, make all of it unique (from the builds, William 20... | On the board (H878) |
-| T630 | Nine small leftovers from the bookshelf and the stool (from the builds, William 2026-12... | On the board (H880) |
 | T632 | What the workers asked for: a new action's missing places, and tests that run the right... | On the board (H882) |
 | T634 | Move knows what it's moving and how as two named values, not five flags (William, 2026-... | On the board (H891) |
 | T635 | Push/Pull's five ways are one named value, not four flags (William, 2026-12-27) | On the board (H892) |
@@ -596,6 +595,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | BREATH_W | `2.4` | Breathing speed in radians per second. | viewport/waves.gd | W07 | Code |
 | cell_size | `0.016` | Size of the pigment cells, in metres. | viewport/waves.gd | W03 | Code |
 | CLOSE_WAIT_S | `10.0` | Closing a window waits this long (seconds) for FreeCAD to save the latest revision before asking Retry / Close without saving / Cancel. | viewport/save_prompts.gd | I55 | Code |
+| common.EDGE_SIDES | `20` | the fewest sides a drawn circle has, however small; FreeCAD's mesh has 126 | worker/common.py | H880 | Code |
 | common.MESH_SAG | `0.1` | mm the window's mesh may lie inside a curved face, at the finest | worker/common.py | H855 | Code |
 | common.MESH_SAG_MAX | `0.5` | mm the same, at the coarsest: a ball over 0.75 m | worker/common.py | H855; selection_view.gd COARSE_TOL | Code |
 | common.MESH_SAG_SHARE | `1 / 3000` | the sag as a share of the face's width between the two | worker/common.py | H855 | Code |
@@ -669,6 +669,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | TOOLBAR_ICON_PT | `30` | Toolbar icon size in points; the icons are redrawn and the bars grow at once when preferences.json changes. | viewport/preferences.gd | I96, H327 | Preferences |
 | TRACKPAD_PX | `33.0` | Trackpad speed during orbit and pan. | viewport/preferences.gd | I22 | Preferences |
 | trim.panel_seconds | `8.0` | After Trim cuts clicked boards, how long its Cutter / Loses material panel stays up for changes (counted while the pointer is off it) before it fades. | viewport/preferences.gd | I128, I129 | Preferences |
+| Undone steps height | `90.0` | px; more of them than fit in this scroll | viewport/property_panel.gd | H880 | Code |
 | units.default | `null` | Default display units for new models. | viewport/preferences.gd | I63 | Preferences |
 | units.hyphens | `"first"` | What a hyphen before a fraction means (1-3/4"): set by the first measure typed in a model that shows a style (1-3/4 joins, 1 3/4 subtracts), or always the one way. Units has the switch for a model. | viewport/preferences.gd | I143 | Preferences |
 | units.spaced_hyphens | `"subtract"` | With spaces round it (24 - 1/2), where hyphens join: it subtracts, or joins too. | viewport/preferences.gd | I143 | Preferences |

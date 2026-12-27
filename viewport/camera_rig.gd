@@ -44,6 +44,7 @@ var pres             # presenter.gd: the boards' corners (`body_verts`) and draw
 var sel              # selection.gd: what's selected, and what's hidden (`is_hidden`)
 var fit_on_open := true      # a model opens fitted; main turns it off in test mode, where each test sets its view
 var _fit_pending := false
+var view_area := Callable()  # ui.view_area: what the toolbar and the status bar leave of the window (H880)
 const FIT_MARGIN := 1.1      # tunable [Zoom to fit margin]: Zoom to fit leaves this much room round what it frames (1 = touching the edges). (H787)
 
 
@@ -74,8 +75,14 @@ func zoom_to_fit(whole := false) -> String:
 		return ""
 	var vp: Viewport = camera.get_viewport() if camera != null else null
 	var size := vp.get_visible_rect().size if vp != null else Vector2(1280, 720)
-	var half_v := deg_to_rad(camera.fov if camera != null else 45.0) / 2.0
-	var half_h := atan(tan(half_v) * size.x / maxf(size.y, 1.0))
+	var tan_v := tan(deg_to_rad(camera.fov if camera != null else 45.0) / 2.0)
+	var half_h := atan(tan_v * size.x / maxf(size.y, 1.0))
+	# The turning point stays in the middle of the window, so the nearer bar decides (H880: a leg's top was behind the toolbar)
+	var clear := size.y / 2.0
+	if view_area.is_valid():
+		var area: Rect2 = view_area.call()
+		clear = clampf(minf(clear - area.position.y, area.end.y - clear), clear * 0.25, clear)
+	var half_v := atan(tan_v * clear / maxf(size.y / 2.0, 1.0))
 	var radius := maxf(box.size.length() / 2.0, 0.001)
 	target = box.get_center()
 	dist = clampf(radius * FIT_MARGIN / sin(minf(half_v, half_h)), DIST_MIN, DIST_MAX)
@@ -84,9 +91,11 @@ func zoom_to_fit(whole := false) -> String:
 
 
 func _points_of(id) -> PackedVector3Array:
-	"""A board's corners or a drawing's points, model mm (empty for anything else)."""
+	"""A board's corners or a drawing's points, model mm (empty for anything else, and for a drawing used up by a pull: it
+	is kept but not shown, H880)."""
 	var id_s := str(id)
 	if pres.body_verts.has(id_s): return pres.body_verts[id_s]
+	if pres.profiles.drawing_owner(id_s) == null: return PackedVector3Array()
 	if pres.profiles.rects.has(id_s): return pres.profiles.rects[id_s].get("pts", PackedVector3Array())
 	var line: Dictionary = pres.profiles.loose_lines.get(id_s, {})
 	if line.is_empty(): return PackedVector3Array()

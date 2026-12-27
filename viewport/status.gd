@@ -27,8 +27,8 @@ func create_label() -> Label:
 	label = Label.new()
 	label.theme_type_variation = "Quiet"
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	label.clip_text = true
+	# A line too long for its place wraps and the bar grows upwards: the end of a refusal says what to do (H880)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return label
 
 

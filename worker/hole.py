@@ -28,7 +28,7 @@ import FreeCAD as App
 import Part
 
 from common import OpError, PICK_TOL, TOL, V, add_props, board_label, is_flat, is_line, mesh_sag, plane_of, rotation_from, unit, vec
-from naming import set_label
+from naming import set_label, step_name
 from feature_stack import walk
 
 # Wood-screw presets (William, 2026-12-09), defined once here and sent to the window in `hello` (`holes`, C06).
@@ -292,8 +292,8 @@ class HoleActions:
         base = feat.Base[0].Shape
         for rec in held:
             sk, d = rec["sk"], rec["d"]
-            name = rec["hole"].Label
-            gone = OpError(f"{name} sits on {feat.Label}'s face of {label}, and that face has no room for it at the new size",
+            gone = OpError(f"{step_name(rec['hole'])} sits on the face {step_name(feat)} made on {label}, and that face has no "
+                           "room for it at the new size",
                            about=[bid])
             if rec["kind"] == "Cylinder":
                 faces = [f for f in new.Faces if f.Surface.__class__.__name__ == "Cylinder"
@@ -340,7 +340,7 @@ class HoleActions:
             h = rec["hole"]
             before = h.BaseFeature.Shape.Volume if h.BaseFeature is not None else 0.0
             if not h.isValid() or h.Shape.isNull() or not h.Shape.Solids or before - h.Shape.Volume < 1e-6:
-                raise OpError(f"{h.Label} would no longer cut {label} on {feat.Label}'s face at the new size", about=[bid])
+                raise OpError(f"{step_name(h)} would no longer cut {label} on the face {step_name(feat)} made, at the new size", about=[bid])
 
     def reseat_through_holes(self):
         """After every native op (model.apply, H444): a through hole's sketch back on the board's surface. A step put in

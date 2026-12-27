@@ -20,7 +20,7 @@ import Sketcher
 
 from feature_stack import board_shape_chain
 from common import OpError, TOL, V, add_props, rotation_from
-from naming import set_label
+from naming import set_label, step_name
 
 NUMBERS, EGG, OVAL, STEP = "numbers", "egg", "oval", "step"
 PULLS = ("PartDesign::Pad", "PartDesign::Pocket")
@@ -292,7 +292,7 @@ class ScaleBaseActions:
             return self._scale_by_step(body, base, k, c, label)
         if is_joined(base):
             for i, feat in enumerate(built_on(base), 1):
-                self._remap(sketch_of(feat), whole, label, f"step {i}, {feat.Label},")
+                self._remap(sketch_of(feat), whole, label, f"step {i}, {step_name(feat)},")
                 if feat.TypeId in PULLS and str(feat.Type) != "ThroughAll":
                     self._scale_pull(feat, k, whole, label)
         elif base.TypeId == ELLIPSOID:
@@ -543,5 +543,5 @@ class ScaleBaseActions:
             body.Tip = new
         left = [u for u in dict.fromkeys(old.InList) if u != body and u not in skip and u != new]
         if left:
-            raise OpError(f"{label} can't be stretched like that: {left[0].Label} takes a size from it by a formula. "
+            raise OpError(f"{label} can't be stretched like that: {step_name(left[0])} takes a size from it by a formula. "
                           "Clear that first", about=[])

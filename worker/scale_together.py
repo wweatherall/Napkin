@@ -18,6 +18,7 @@ import FreeCAD as App
 from board_kinds import is_row, linear_row_of, outside_dependents, parent_placement, row_answers, row_host
 from common import OpError, TOL, V, board_label, unit
 from feature_stack import walk
+from naming import step_name
 from scale_base import AXIS_TOL, PULLS, aligned, others_shown, scaled_chain
 from sitting import tie_text
 
@@ -123,7 +124,7 @@ class Everything:
         self.inside(obj, grow.inside(obj.Placement.Rotation), who)
 
     def unread(self, obj, who):
-        return OpError(f"{board_label(who)} can't be scaled with others yet: {obj.Label} was made on it alone. Scale it on "
+        return OpError(f"{board_label(who)} can't be scaled with others yet: {step_name(obj)} was made on it alone. Scale it on "
                        "its own", about=[who])
 
     def inside(self, obj, grow, who):

@@ -133,7 +133,7 @@ def run(ctx):
     note = st.get("fl_rm_cut", {}).get("message", "")
     ctx.check("H394: pocket removing one filleted edge succeeds with status note and keeps 3 edges",
               st.get("fl_rm_cut", {}).get("status") == "ok"
-              and "dropped" in note.lower() and "fillet" in note.lower()
+              and "dropped" in note.lower() and "round edges" in note.lower()
               and dfn.Tip.TypeId == "PartDesign::Fillet"
               and len(dfn.Tip.Base[1]) == 3 and dfn.Tip.isValid(),
               (st.get("fl_rm_cut"), len(dfn.Tip.Base[1]) if dfn.Tip.TypeId == "PartDesign::Fillet" else None))

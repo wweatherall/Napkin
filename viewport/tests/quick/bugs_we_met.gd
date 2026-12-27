@@ -45,6 +45,8 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"the_tape_measures_for_the_pull", "the_tape_forgets_the_pull_with_its_tool", "a_size_clicked_in_a_pull_doesnt_keep_the_tape",
 	"typing_changes_a_guide_only_while_its_last",
 	"a_number_typed_before_the_hinge_isnt_the_sides", "a_number_left_in_the_box_while_tilting_isnt_the_sides",
+	"an_unlinked_pair_isnt_named_by_its_id", "a_long_refusal_can_be_read_to_its_end", "zoom_to_fit_stays_between_the_bars",
+	"zoom_to_fit_forgets_a_deleted_board", "an_edge_can_be_picked_from_just_outside_its_board", "undone_steps_never_move_the_boxes",
 ]
 
 
@@ -1509,3 +1511,138 @@ func a_number_left_in_the_box_while_tilting_isnt_the_sides() -> void:
 	harness._ok("H890: 5 typed before Tab without Return is still the sides, and the box is empty for the angle",
 		polygon.sides == 5 and m.measure.vcb == "" and plane.stage == plane.Stage.HINGE, [polygon.sides, m.measure.vcb, plane.stage])
 	await harness._tool("select")
+
+
+func an_unlinked_pair_isnt_named_by_its_id() -> void:
+	"""H880: after U on one side of a mirrored pair, the breadcrumb said "Mirrored b1_0844296e...". """
+	await _start(_plank() + [{"id": "m1", "type": "mirror", "targets": ["b1"], "new_ids": ["b2"], "group": "g1",
+		"plane": {"point": [300, 0, 0], "normal": [1, 0, 0]}}])
+	m.sel.enter_context_of(harness.id("b1"))
+	var said := func() -> String: return " > ".join(m.level_trail._path.map(func(l): return m.level_trail._level_label(l)))
+	var before: String = said.call()
+	m.doc.add_op("make_unique", {"targets": [harness.id("b2")]})
+	await harness._wait_confirm()
+	harness._ok("H880: after U the breadcrumb names the pair as a group, not by its board's id",
+		before == "Model > Mirrored Rectangular board" and said.call() == "Model > Group", [before, said.call()])
+	m.sel.leave_levels(1)
+
+
+func a_long_refusal_can_be_read_to_its_end() -> void:
+	"""H880: a long refusal was cut off just before the part that says what to do (William's feedback, 2026-12-27)."""
+	await _start(_plank())
+	var label: Label = m.status.label
+	m.status.quiet("Short")
+	await harness._frames(3)
+	var short: float = m.ui._status.size.y
+	m.status.rejection("Chamfer: Can't chamfer this curved edge on Board 2 at ~0.04\". The largest size FreeCAD found that fits is 0.59 mm")
+	await harness._frames(3)
+	var bar: Rect2 = m.ui._status.get_global_rect()
+	if m.shots_dir != "": await harness._shot("item-3")
+	harness._ok("H880: every line of a long refusal is shown, in a bar that stays on the window's bottom edge",
+		label.get_line_count() > 1 and label.get_visible_line_count() == label.get_line_count() and not label.clip_text
+		and bar.encloses(label.get_global_rect()) and is_equal_approx(bar.end.y, m.get_viewport().get_visible_rect().end.y),
+		[label.get_line_count(), label.get_visible_line_count(), bar, label.get_global_rect()])
+	m.status.quiet("Short")
+	await harness._frames(3)
+	harness._ok("H880: and the bar goes back after it", is_equal_approx(m.ui._status.size.y, short), [short, m.ui._status.size.y])
+
+
+func zoom_to_fit_stays_between_the_bars() -> void:
+	"""H880: Shift+Z on a table leg put its top behind the toolbar."""
+	await _start(harness._plank(1, Vector3.ZERO, Vector3(40, 40, 400)))
+	await harness._view(Vector3(20, 20, 200), -30, -5, 1.0)
+	m.sel.set_selection([harness.id("b1")])
+	m.camera_rig.zoom_to_fit()
+	await harness._frames(3)
+	var seen := Rect2(m.cam.unproject_position(Main.m2g(Vector3(20, 20, 200))), Vector2.ZERO)
+	for p in m.pres.body_verts[harness.id("b1")]: seen = seen.expand(m.cam.unproject_position(Main.m2g(p)))
+	if m.shots_dir != "": await harness._shot("item-4")
+	var area: Rect2 = m.ui.view_area()
+	harness._ok("H880: the whole leg is between the toolbar and the status bar, and fills most of it",
+		area.encloses(seen) and seen.size.y > area.size.y * 0.7, [seen, area])
+
+
+func zoom_to_fit_forgets_a_deleted_board() -> void:
+	"""H880: after a floor board drawn in the window was deleted, Shift+Z still left room for its outline."""
+	await _start(harness._plank(1, Vector3.ZERO, Vector3(40, 40, 40)))
+	m.sel.set_selection([])
+	m.camera_rig.zoom_to_fit()
+	var alone: float = m.camera_rig.dist
+	var floor_rect: Dictionary = m.doc.add_op("rect", {"plane": {"normal": [0, 0, 1], "origin": [-500, -500, 0]}, "size": [1000, 1000]})
+	m.pres.profiles.rebuild_rect_drafts(m.doc.ops, m.doc.consumed_rects())      # as a drawing made in the window
+	m.camera_rig.zoom_to_fit()
+	var drawn: float = m.camera_rig.dist
+	m.doc.add_op("new_board", {"target": {"rect": floor_rect.id}, "distance": -25.0, "body": "floor"})
+	await harness._wait_confirm()
+	m.doc.add_op("delete", {"targets": ["floor"]})
+	await harness._wait_confirm()
+	m.camera_rig.zoom_to_fit()
+	harness._ok("H880: a drawing on show counts, and one whose board is gone doesn't", drawn > alone * 5 and is_equal_approx(m.camera_rig.dist, alone),
+		[alone, drawn, m.camera_rig.dist])
+
+
+func an_edge_can_be_picked_from_just_outside_its_board() -> void:
+	"""H880: Fillet took an edge from 8 px inside the board and 0 px outside it, and a click that missed said nothing."""
+	await _start(harness._plank(1, Vector3.ZERO, Vector3(600, 190, 19)) + harness._plank(2, Vector3(-300, 500, 0), Vector3(1200, 19, 900)))
+	await harness._view(Vector3(300, 0, 19), -10, -25, 1.2)
+	await harness._tool("fillet")
+	var fillet = m.tools["fillet"]
+	fillet.set_run("edge")
+	var top: Vector2 = m.cam.unproject_position(Main.m2g(Vector3(300, 0, 19)))
+	var low: Vector2 = m.cam.unproject_position(Main.m2g(Vector3(300, 0, 0)))
+	var back: Vector2 = m.cam.unproject_position(Main.m2g(Vector3(300, 190, 19)))
+	fillet.click(top)
+	fillet.click(low + Vector2(0, 5))
+	fillet.click(back - Vector2(0, 5))               # over the board standing behind
+	var ends: Array = fillet.rows.map(func(r): return [r.edges[0].a.y, r.edges[0].a.z])
+	harness._ok("H880: 5 px outside a board takes its edge, over nothing and over the board behind", ends == [[0.0, 19.0], [0.0, 0.0], [190.0, 19.0]],
+		[ends, top, low, back])
+	m.status.label.text = ""
+	fillet.click(low + Vector2(0, 60))
+	harness._ok("H880: a click that misses says so, and the list stays", "no edge or face there" in m.status.label.text and fillet.rows.size() == 3,
+		[m.status.label.text, fillet.rows.size()])
+	fillet.set_run("tangent")
+	await harness._key(KEY_ESCAPE)
+	await harness._tool("select")
+
+
+func undone_steps_never_move_the_boxes() -> void:
+	"""H880: a row's undone steps were listed only when the first copy was clicked, above the boxes, so the same row's boxes
+	and buttons stood in two places."""
+	await _start(harness._plank(1, Vector3.ZERO, Vector3(60, 60, 60)))
+	await harness._view(Vector3(120, 0, 30), 0, -30, 1.2)
+	var undone: Dictionary = m.doc.add_op("move", {"targets": [harness.id("b1")], "vector": [50, 0, 0]})
+	var panel = m.properties_panel
+	panel.show()
+	var look := func(x: float) -> Array:            # after a click on the copy at x: where the boxes start, the undone steps
+		m.sel.set_selection([])
+		await harness._click(Vector3(x, 30, 60))
+		await harness._wait_properties()
+		await harness._frames(3)
+		return [panel.values_scroll.global_position.y, panel._branch_steps.get_children().map(func(b): return b.get_meta("branch_step"))]
+	await harness._wait_confirm()
+	await harness._tool("select")
+	var before: Array = await look.call(80)
+	m.undo()
+	await harness._wait_confirm()
+	var after: Array = await look.call(30)
+	harness._ok("H880: an undo lists the undone step and the boxes stay where they were", after == [before[0], [undone.id]] and before[1].is_empty(),
+		[before, after])
+	m.doc.add_op("move", {"targets": [harness.id("b1")], "vector": [100, 0, 0], "copy": true, "count": 2, "new_ids": ["b2", "b3"]})
+	await harness._wait_confirm()
+	var copies := []
+	for x in [30, 130, 230]: copies.append(await look.call(x))
+	if m.shots_dir != "": await harness._shot("item-8")
+	harness._ok("H880: a row lists the same undone step, in the same place, whichever copy is clicked",
+		copies.all(func(c): return c == copies[0]) and copies[0][1] == [undone.id], copies)
+	var asked := []
+	var listen := func(id, body, _at): asked.append([id, m.doc.branch_steps(id, body)])
+	panel.branch_requested.connect(listen)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	if panel._branch_steps.get_child_count() > 0: panel._branch_steps.get_child(0).gui_input.emit(click)
+	panel.branch_requested.disconnect(listen)
+	m.ui.model_history_panel.apply_menu.hide()
+	harness._ok("H880: and its right-click offers the step from there", asked == [[undone.id, [undone.id]]], asked)
+	panel.hide()

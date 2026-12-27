@@ -25,7 +25,7 @@ from op_contracts import contract_paths
 from shared_facts import FACTS
 from hole import HOLE_PRESETS
 from profiles import PRESETS
-from session import Session, atomic_json, file_rev, inspect_disk_state
+from session import Session, atomic_json, file_rev, inspect_disk_state, lengths_in
 import length_input
 import project_files
 from protocol_spec import MESSAGES, MessageCheck
@@ -705,7 +705,7 @@ def on_drawing_at(w, conn, req, t0):    # the drawing a face was made from, or a
     face = {"normal": req["normal"], "point": req["point"]} if req.get("point") else None
     found = drawing_at(s.model, req["body"], face, req.get("object", ""))
     return {"ok": True, "cmd": "drawing_at", "seq": reply_seq(req), "model": model, "request_id": req["request_id"],
-            "drawing": found["drawing"], "step": found["step"], "reason": found["reason"]}, None
+            "drawing": found["drawing"], "step": found["step"], "reason": lengths_in(s.units, found["reason"])}, None
 
 
 @model_handler

@@ -17,7 +17,7 @@ import weakref
 import materials as wood
 from outside import is_outside_edit
 from board_kinds import BoardRef, is_board, is_outside_feature, is_row_host, repeated_by, row_answers
-from common import HERE, MESH_SAG, V, exact_box, is_flat, is_line, mesh_sag, unit
+from common import HERE, MESH_SAG, V, edge_sag, exact_box, is_flat, is_line, mesh_sag, unit
 from naming import rolled_back
 from scale_base import factors_of, scale_step
 
@@ -509,7 +509,7 @@ def _mesh_bytes(ws, *, corners=True):
         elif is_line(e) and len(e.Vertexes) == 2:
             pts = [e.Vertexes[0].Point, e.Vertexes[1].Point]
         else:
-            pts = e.discretize(Deflection=MESH_SAG)
+            pts = e.discretize(Deflection=edge_sag(e))
         for i in range(len(pts) - 1):
             edges += (pts[i], pts[i + 1])
         edge_runs.append(max(len(pts) - 1, 0))

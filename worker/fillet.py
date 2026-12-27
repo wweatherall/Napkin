@@ -33,7 +33,7 @@ from edge_shapes import _mm, draw_section, shape_of_feature, shape_of_op, straig
 from feature_stack import (BAKED, DRESSUP_TYPES, HOLE, KEPT_LAST, begin_source_edit,
                            finish_source_edit, insertion, board_shape_chain, shape_chain, walk)
 from later_steps import find_face, made
-from naming import bake_stacks, rolled_back
+from naming import bake_stacks, rolled_back, step_name
 
 CONTRACTS = [{
     "type": "bake",
@@ -315,14 +315,14 @@ class FilletActions:
         for feat in dressups:
             if feat.TypeId == HOLE:
                 sk = feat.Profile[0] if feat.Profile else None
-                captured.append({"feat": feat, "kind": "hole", "label": feat.Label, "specs": [], "sk": sk,
+                captured.append({"feat": feat, "kind": "hole", "label": step_name(feat), "specs": [], "sk": sk,
                                  "sk_base": vec(sk.Placement.Base) if sk is not None else None,
                                  "sk_n": sk.Placement.Rotation.multVec(App.Vector(0, 0, 1)) if sk is not None else None})
             elif feat.TypeId in ("PartDesign::Fillet", "PartDesign::Chamfer"):
                 base = getattr(feat, "Base", None)
                 bshape = base[0].Shape if base and base[0] and not base[0].Shape.isNull() else None
                 specs = self._capture_edge_specs(bshape, list(base[1])) if bshape is not None else []
-                captured.append({"feat": feat, "kind": "dressup", "label": feat.Label, "specs": specs})
+                captured.append({"feat": feat, "kind": "dressup", "label": step_name(feat), "specs": specs})
             else:
                 spine = getattr(feat, "Spine", None)
                 sshape = spine[0].Shape if spine and spine[0] and not spine[0].Shape.isNull() else None
@@ -331,7 +331,7 @@ class FilletActions:
                 sk = prof[0] if isinstance(prof, (tuple, list)) and prof else prof
                 sk_base = vec(sk.Placement.Base) if sk is not None and hasattr(sk, "Placement") else None
                 captured.append({
-                    "feat": feat, "kind": "pipe", "label": feat.Label,
+                    "feat": feat, "kind": "pipe", "label": step_name(feat),
                     "specs": specs, "sk": sk, "sk_base": sk_base,
                 })
         if held:
@@ -561,7 +561,7 @@ class FilletActions:
         if not found:
             done = [f for f in c.Group if f.TypeId in KEPT_LAST and of in feature_ops(f) and baked(f)]
             if done:
-                raise OpError(f"{done[0].Label} is already baked in on {label}", about=[bid])
+                raise OpError(f"{step_name(done[0])} is already baked in on {label}", about=[bid])
             raise OpError(f"Only a fillet, chamfer, edge profile or screw hole that {label} shows can be baked in",
                           about=[bid])
         row, pre, stack = found[0]
@@ -569,7 +569,7 @@ class FilletActions:
         if stack[:len(feats)] != feats:
             tip = c.Tip
             before = tip.Shape.Volume
-            refusal = (f"{feats[0].Label} is on an edge or face a later step of {label} makes: "
+            refusal = (f"{step_name(feats[0])} is on an edge or face a later step of {label} makes: "
                        f"bake that step in first")
             captured = self.capture_dressup_stack(feats + [f for f in stack if f not in feats])
             captured = [e for e in captured if e.get("kind") != "held"]    # nothing changes size: no hole to carry
@@ -655,7 +655,7 @@ class FilletActions:
                     continue
                 specs = self._capture_edge_specs(link[1].Shape, link[2])
                 if specs:
-                    held.append(dict(body=body, feat=feat, label=feat.Label, specs=specs,
+                    held.append(dict(body=body, feat=feat, label=step_name(feat), specs=specs,
                                      before=chain[:chain.index(feat.Name)]))
         return held
 

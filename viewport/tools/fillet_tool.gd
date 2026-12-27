@@ -566,17 +566,27 @@ func _on_profile(fe: Dictionary, info: Dictionary, from_edge: Vector3, normal: V
 
 
 func _pick(screen: Vector2) -> Dictionary:
-	"""What a click here adds: {"edge": ref} or {"face": ref} (and the board), or {}."""
+	"""What a click here adds: {"edge": ref} or {"face": ref} (and the board), or {}. An edge is taken from just outside
+	its board too, where the pointer is over nothing or another board behind it (H880)."""
 	var hit := ctx.pick.hit_board(screen)
 	var body: String = hit.get("body", "")
-	if body == "" or not ctx.selection.in_context(body) or ctx.selection.is_hidden(body) or not ctx.model.has_body(body):
-		return {}
-	var existing := _existing_edge_at(body, hit)
-	if not existing.is_empty(): return {"edge": existing, "body": body}
-	var edge := ctx.pick.board_edge(screen, body)
-	if not edge.is_empty(): return {"edge": ctx.model.whole_edge(edge), "body": body}     # a curve's piece means its whole edge (T282)
+	var edge := {}
+	if not _can_take(body): body = ""
+	else:
+		var existing := _existing_edge_at(body, hit)
+		if not existing.is_empty(): return {"edge": existing, "body": body}
+		edge = ctx.pick.board_edge(screen, body)
+	if edge.is_empty():
+		var beside: String = ctx.pick.point(screen, "").get("body", "")
+		if beside != body and _can_take(beside): edge = ctx.pick.board_edge(screen, beside)
+	if not edge.is_empty(): return {"edge": ctx.model.whole_edge(edge), "body": edge.body}     # a curve's piece means its whole edge (T282)
+	if body == "": return {}
 	var face := ctx.model.face_at(body, hit.normal, hit.point, hit.get("tri", -1))
 	return {"face": face, "body": body} if not face.is_empty() else {}
+
+
+func _can_take(body: String) -> bool:
+	return body != "" and ctx.selection.in_context(body) and not ctx.selection.is_hidden(body) and ctx.model.has_body(body)
 
 
 func mouse_moved(screen: Vector2) -> void:
@@ -616,7 +626,9 @@ func click(screen: Vector2) -> void:
 		_sync_stop()
 		if _last_added >= 0 and _picking_stops(): _set_between_stops(p.edge, screen)
 	elif p.has("face"): _last_added = _add(_face_row(p.face))
-	else: return
+	else:
+		ctx.ui.show_rejection("%s: no edge or face there. Click nearer to one" % _title())
+		return
 	if _refused_at_pick(_last_added): _last_added = -1
 	_show_rows()
 

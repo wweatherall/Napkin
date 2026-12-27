@@ -27,6 +27,7 @@ import Part
 from board_kinds import BoardRef
 from common import OpError, TOL, V, board_label, exact_box, is_flat, is_line, unit, vec
 from feature_stack import DRESSUP_TYPES, HOLE
+from naming import step_name
 from sitting import holder, tie_text
 from scale_base import AXIS_TOL, PULLS, _drawing_stretches, aligned, built_on, first_later, is_joined, scaled_chain, sketch_of
 
@@ -558,7 +559,7 @@ class ScaleActions:
             for number, feat in enumerate(built_on(base) if is_joined(base) else (), 1):
                 tied = getattr(feat, "SSTiedBoard", "") or ""
                 if tied and tied not in moving:                    # its end would come from two places at once: the tie and the scale
-                    raise OpError(f"{board_label(bid)}'s step {number}, {feat.Label}, is tied to {board_label(tied)}'s face: "
+                    raise OpError(f"{board_label(bid)}'s step {number}, {step_name(feat)}, is tied to {board_label(tied)}'s face: "
                                   "scaling would pull it off. Type its length in Properties to untie it", about=[bid])
             tied = getattr(base, "SSTiedBoard", "") or ""
             if tied and tied not in moving and base.TypeId in PULLS:
@@ -577,7 +578,7 @@ class ScaleActions:
                 n = aligned(sk.Placement.Rotation.multVec(V(0, 0, 1)))
                 c = sk.Placement.Base[n] if n is not None else 0.0
                 if n is not None and abs(st.kept(n, c) - c) > TOL:     # its end would leave the face it is tied to
-                    raise OpError(f"{board_label(bid)}'s step {number}, {feat.Label}, is tied to {board_label(tied)}'s face: "
+                    raise OpError(f"{board_label(bid)}'s step {number}, {step_name(feat)}, is tied to {board_label(tied)}'s face: "
                                   f"scaling would pull it off. Type its length in Properties to untie it, or scale "
                                   f"{board_label(tied)} with it", about=[bid])
             frame = plane_fit.tie_frame(obj)
@@ -641,7 +642,7 @@ class ScaleActions:
                             setattr(feat, prop, getattr(feat, prop).Value * st.s[0])
                 continue
             if "Loft" in feat.TypeId or feat.TypeId in PIPES and _spine_is_a_path(feat):
-                shift = self._shift_drawings(feat, st, label, f"step {n}, {feat.Label},")
+                shift = self._shift_drawings(feat, st, label, f"step {n}, {step_name(feat)},")
                 if shift is not None:
                     maps.append(shift)
                 continue
@@ -652,10 +653,10 @@ class ScaleActions:
             if _touches(sk):
                 continue                    # on a curved face: `_seat_on_face`, once that face is there
             if getattr(sk, "MapMode", "Deactivated") != "Deactivated":
-                raise OpError(f"{label} can't be scaled: step {n}, {feat.Label}, is attached to a face in FreeCAD", about=[bid])
+                raise OpError(f"{label} can't be scaled: step {n}, {step_name(feat)}, is attached to a face in FreeCAD", about=[bid])
             if feat.Name in was.joints:
                 m = st.joint(sk)
-                _remap_sketch(sk, [((0, len(sk.Geometry)), m)], label, f"step {n}, {feat.Label},")
+                _remap_sketch(sk, [((0, len(sk.Geometry)), m)], label, f"step {n}, {step_name(feat)},")
                 maps += [m, whole]
                 if str(getattr(feat, "Type", "Length")) == "Length" and not getattr(feat, "SSThrough", False):
                     if getattr(feat, "SSTiedBoard", ""):
@@ -670,7 +671,7 @@ class ScaleActions:
                 spans.append((lo_hi, st.later(lo, hi, normal if normal is not None else -1)))
             if all(m.same(IDENTITY) for _, m in spans) and not (st.features and st.even):
                 continue
-            _remap_sketch(sk, spans, label, f"step {n}, {feat.Label},")
+            _remap_sketch(sk, spans, label, f"step {n}, {step_name(feat)},")
             maps += [m for _, m in spans]
             if st.features and st.even:
                 self._scale_depths(feat, st.s[0])

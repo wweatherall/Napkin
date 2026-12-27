@@ -177,7 +177,7 @@ UNTIE = {
     "a board tie at each end": (A + B + RAIL, "R", AWAY, ["A", "B"]),
     "a pull to a face": (A + P + PULL, "P", AWAY, ["A"]),
     "a pull half way to a face": (A + P + HALF, "P", AWAY, ["A"]),
-    "a cut to another cut's floor": (A + FLOOR, "A", deeper, ["the floor of Cut"]),
+    "a cut to another cut's floor": (A + FLOOR, "A", deeper, ["the floor of Rectangle cut"]),
     "a moulding's stop": (FRAME, "st", move("mv", "ra", [0, 0, -10]), ["ra"]),
     "a moulding's stop, the mitred corner in the other board": (FRAME, "ra", move("mv", "st", [10, 0, 0]), ["st"]),
     "a tape": (A + B + M + [tape("M", ("A", [100, 300, 0]), ("B", [500, 300, 0]))], "M", AWAY, ["the tape, A to B"]),

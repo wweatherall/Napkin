@@ -28,7 +28,7 @@ from common import (
     Frame, NORMAL_TOL, OpError, PICK_TOL, TOL, V, add_props, board_label, is_line, mesh_sag, plane_of,
     rotation_from, unit, vec,
 )
-from naming import board_shape_chain, rolled_back, set_label, step_of
+from naming import board_shape_chain, rolled_back, set_label, step_name, step_of
 
 CONTRACTS = [
     {
@@ -1334,7 +1334,7 @@ class Model(*action_mixins()):
                 typed = op.get("object", "") in (o.Name, *(used.Name for used in o.OutList if used.TypeId.startswith("Sketcher")))
                 raise later_steps.refusal(self, body, o, edited=typed)
         if bad:
-            raise OpError(f"FreeCAD couldn't recompute: {', '.join(o.Label for o in bad[:3])}")
+            raise OpError(f"FreeCAD couldn't recompute: {', '.join(step_name(o) for o in bad[:3])}")
         if op["type"] == "property_edit":     # the edit can't tell what followed it, so it names every board (H862)
             now = self._shown_shapes()
             changed = [b for b in changed if b == op["body"] or b not in shapes or b not in now

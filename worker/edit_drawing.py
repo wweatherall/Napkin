@@ -20,6 +20,7 @@ from board_kinds import BoardRef
 from common import Frame, NORMAL_TOL, OpError, PICK_TOL, TOL, V, board_label, exact_box, is_flat, mesh_sag, rotation_from, unit, vec
 from feature_stack import DRESSUP_TYPES, HOLE, board_shape_chain, walk
 from later_steps import _family, ride_ahead
+from naming import step_name
 from scale_base import ELLIPSOID, oval_sizes, scale_step
 
 CONTRACT = {
@@ -177,7 +178,7 @@ def drawing_at(model, bid, ref=None, name=""):
                     reason=f"That was made on this copy of {board_label(bid)} alone: its drawing can't be opened yet")
     body = feat.getParentGeoFeatureGroup()
     chain = board_shape_chain(body) if body is not None else []
-    step = dict(object=feat.Name, label=feat.Label, number=chain.index(feat) + 1 if feat in chain else 0, kind="step")
+    step = dict(object=feat.Name, label=step_name(feat, size=False), number=chain.index(feat) + 1 if feat in chain else 0, kind="step")
     sk = sketch_of(feat)
     step["sketch"] = sk.Name if sk is not None else ""
     if feat.TypeId in DRESSUP_TYPES or feat.TypeId in (HOLE, ELLIPSOID) or getattr(feat, "SSRevolveKind", "") == "sphere":
@@ -189,7 +190,7 @@ def drawing_at(model, bid, ref=None, name=""):
     if feat.TypeId == "PartDesign::Boolean":
         by = [o.SSTrimBy for o in feat.OutListRecursive if getattr(o, "SSTrimBy", "")]
         step["kind"] = "cut by"
-        whose = f"{board_label(by[0])}'s cut" if by else feat.Label
+        whose = f"{board_label(by[0])}'s cut" if by else step_name(feat)
         return dict(drawing=None, step=step, reason=f"That face is {whose}: change it on that board" if by else
                     f"That face was made by {whose}: it has no drawing of its own")
     if scale_step(feat) is not None:
@@ -199,21 +200,21 @@ def drawing_at(model, bid, ref=None, name=""):
         shared = getattr((feat.Profile or [None])[0], "TypeId", "") if hasattr(feat, "Profile") else ""
         why = "one cut across several boards" if shared == "PartDesign::SubShapeBinder" else \
             "a loft or a sweep" if "Loft" in feat.TypeId or "Pipe" in feat.TypeId else ""
-        return dict(drawing=None, step=step, reason=f"{feat.Label} is {why}: its drawing can't be opened yet" if why else
-                    f"{feat.Label} has no drawing of its own")
+        return dict(drawing=None, step=step, reason=f"{step_name(feat)} is {why}: its drawing can't be opened yet" if why else
+                    f"{step_name(feat)} has no drawing of its own")
     place = App.Placement(sk.Placement)
     turn = place.Rotation
     x, y, n = (turn.multVec(V(*a)) for a in ((1, 0, 0), (0, 1, 0), (0, 0, 1)))
     back = frame.back()
     world = lambda d: list(unit(back.dir(d)))
     drawing = dict(
-        object=feat.Name, label=feat.Label, geometry=_read(sk, lambda p: p), count=len(sk.Geometry),
+        object=feat.Name, label=step_name(feat, size=False), geometry=_read(sk, lambda p: p), count=len(sk.Geometry),
         plane=dict(origin=list(place.Base), x=list(x), y=list(y)),
         origin=list(back.pt(place.Base)), x=world(x), y=world(y), n=world(n),
         cut=feat.TypeId in ("PartDesign::Pocket", "PartDesign::Groove"), whole=len(chain) == 1, base=bool(chain) and chain[0] == feat)
     if feat.TypeId in SPINS:
         if not _centre_line(feat, sk):
-            return dict(drawing=None, step=step, reason=f"{feat.Label} turns about an axis set in FreeCAD: change its drawing there")
+            return dict(drawing=None, step=step, reason=f"{step_name(feat)} turns about an axis set in FreeCAD: change its drawing there")
         way = (-1 if feat.Reversed else 1) * (-1 if back.mirrored else 1)
         drawing["spin"] = dict(angle=feat.Angle.Value, way=way)
     else:
@@ -536,7 +537,7 @@ class EditDrawingActions:
             raise OpError("The step this drawing belongs to is gone", about=[bid])
         spun = feat.TypeId in SPINS
         if spun and not _centre_line(feat, sk):
-            raise OpError(f"{feat.Label} turns about an axis set in FreeCAD: change its drawing there", about=[bid])
+            raise OpError(f"{step_name(feat)} turns about an axis set in FreeCAD: change its drawing there", about=[bid])
         try:
             plane = op["plane"]
             origin, x, y = vec(plane["origin"]), unit(vec(plane["x"])), unit(vec(plane["y"]))
@@ -575,7 +576,7 @@ class EditDrawingActions:
         self.doc.recompute([sk])
         ride_ahead(self, feat.getParentGeoFeatureGroup())       # what stands on it goes with it, then FreeCAD builds once
         if (feat.TypeId in SPINS and feat.BaseFeature is not None and not self.settle_spin(feat)) or not self._made_whole(feat):
-            raise OpError(f"{label} can't take that shape: FreeCAD couldn't make {feat.Label} from it", about=[bid])
+            raise OpError(f"{label} can't take that shape: FreeCAD couldn't make {step_name(feat)} from it", about=[bid])
         family = _family(self, feat.getParentGeoFeatureGroup())
         return list(dict.fromkeys([bid] + family + list(self.bodies())))      # what follows it may change too
 

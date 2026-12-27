@@ -14,6 +14,7 @@ import Part
 import Sketcher
 
 from common import OpError, TOL, V
+from naming import step_name
 
 ON = 0.05               # mm: how near the result's skin a point on it must be
 NEAR = 0.2              # mm: a point this near another input's skin is left out: it can't tell enough
@@ -226,5 +227,5 @@ class BooleanActions:
                 continue
             feat = self.doc.getObject(name)
             if feat is not None and not self.settle_boolean(feat):
-                raise OpError(f"FreeCAD can't work out {feat.Label} there: move or size it a little differently",
+                raise OpError(f"FreeCAD can't work out {step_name(feat)} there: move or size it a little differently",
                               about=[op["body"]] if op.get("body") else op.get("targets", []))

@@ -154,6 +154,14 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H889 | Typing after a guide with something else done since took the guide out and placed it again as the newest action | `typing_changes_a_guide_only_while_its_last` |
 | H890 | Polygon, Tab, then `30` Return before clicking the hinge made 30 sides | `a_number_typed_before_the_hinge_isnt_the_sides` |
 | H890 | A number typed while tilting and not entered stayed in the box, and the centre click took it as the polygon's sides | `a_number_left_in_the_box_while_tilting_isnt_the_sides` |
+| H880 | After U on one side of a mirrored pair, the breadcrumb and Trim said "Mirrored b1_0844296e..." | `an_unlinked_pair_isnt_named_by_its_id`, `an_unlinked_pair_is_a_group` |
+| H880 | Refusals named a step by FreeCAD's label, "Fillet 6.35 mm005", in mm in an inch model | `a_refusal_names_a_step_in_napkins_words` |
+| H880 | The status bar cut a long refusal off just before the part that says what to do | `a_long_refusal_can_be_read_to_its_end` |
+| H880 | Shift+Z put the top of a table leg behind the toolbar | `zoom_to_fit_stays_between_the_bars` |
+| H880 | Shift+Z still left room for a board that had been deleted | `zoom_to_fit_forgets_a_deleted_board` |
+| H880 | A small hole was drawn as a triangle or a diamond | `a_small_hole_is_drawn_round` |
+| H880 | Fillet missed an edge clicked just outside its board, and a missed click said nothing | `an_edge_can_be_picked_from_just_outside_its_board` |
+| H880 | Undone steps in Properties pushed the boxes down, and for a row only on its first copy | `undone_steps_never_move_the_boxes` |
 
 ## In, not checked yet
 

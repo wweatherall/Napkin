@@ -249,6 +249,7 @@ func _ready() -> void:
 	feedback.bind_ui(ui.root, frames)
 	menus.bind_feedback(feedback.open)
 	menus.bind_zoom(camera_rig.zoom_to_fit)
+	camera_rig.view_area = ui.view_area
 	menus.make_menus()
 	files._set_title()
 	if not test_mode: files._remember_model(doc.model_path)

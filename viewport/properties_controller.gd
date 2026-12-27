@@ -122,13 +122,19 @@ func _on_reply(resp: Dictionary, counts: bool, group: String) -> void:
 	var body: String = resp.properties.body
 	var tree := _document.model_history_tree
 	var branches := []
+	var branch_boards := {}      # an undone step -> the board it was made on: any of a row's, whichever copy was clicked (H880)
+	var unit := _selection.inspection_unit()
+	var boards: Array = [body] + (unit.bodies.filter(func(b): return b != body) if unit.get("kind", "") == "row" else [])
 	for row in tree.browse_rows(tree.nodes):
 		if row.branch or row.get("diagnostic", false) or row.get("active", false): continue
-		if tree.selectable(row.id) and _document.branch_affects(row.id, body):
-			branches.append(row.id)
+		if not tree.selectable(row.id): continue
+		var on := boards.find_custom(func(b): return _document.branch_affects(row.id, b))
+		if on < 0: continue
+		branches.append(row.id)
+		branch_boards[row.id] = boards[on]
 	_shown_unit = group
 	var snapshot: Dictionary = resp.properties.duplicate()
-	if not branches.is_empty(): snapshot["branch_steps"] = branches
+	if not branches.is_empty(): snapshot.merge({"branch_steps": branches, "branch_boards": branch_boards})
 	# The export on screen already knows the support of each separate piece (A61), and ties.gd holds the one follower list (H827).
 	if _shown_unit == "":
 		var children := []
