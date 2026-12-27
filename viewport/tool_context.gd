@@ -115,6 +115,10 @@ class PickCapability extends _Capability:
 		"""A tool's first click that takes hold of a point: `snap(hit(screen))`, a ball's top, bottom and centre too (H861)."""
 		return _infer.snap_point(screen)
 
+	func edge_or_point(screen: Vector2) -> Dictionary:
+		"""`snap_point`, but a press just outside a board takes the edge or corner beside it, not the ground behind (H879)."""
+		return _infer.edge_or_point(screen)
+
 	func draw_start(screen: Vector2) -> Dictionary:
 		"""Where a flat drawing's first click would go, and on what plane: `snap(hit(screen))`, except on a curved face,
 		where it is the true surface's point and normal (the plane touching it there, H806), put on the face's grid.

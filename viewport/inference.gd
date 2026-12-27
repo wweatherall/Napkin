@@ -6,7 +6,7 @@ extends RefCounted
 ## Never references Main; inputs (camera, physics world, read-only presenter caches, selection `is_hidden`, grid toggle)
 ## are wired once by Main. Owns built-in snap/grid constants and live preference static vars (`grid`, `snap_px`,
 ## `edge_px`, `infer_deg`, `release_deg`).
-## Entry points: pick, snap, on_grid, on_curved_grid, point, axis, axis_dest, plane_dest, ray, project.
+## Entry points: pick, snap, snap_point, edge_or_point, on_grid, on_curved_grid, point, axis, axis_dest, plane_dest, ray, project.
 
 ##
 ## Its inputs are explicit (T88 step 0), wired once by main.gd: the camera, the physics world, the presenter's
@@ -695,6 +695,48 @@ func snap_point(screen: Vector2) -> Dictionary:
 	if p.get("snap", "") in ["endpoint", "midpoint"]: return p
 	var on_ball := _caught_ball_point(screen, false)
 	return p if on_ball.is_empty() else on_ball
+
+
+func edge_or_point(screen: Vector2) -> Dictionary:
+	"""`snap_point` for a tool that measures from what's pressed (H879): where that catches no corner or edge of what's under
+	the pointer, the edge or corner seen within reach is taken, whatever plane it's in. Just outside a board's outline
+	the pointer is really over the ground, or another board, far behind it."""
+	var p := snap_point(screen)
+	if p.get("snap", "") not in ["", "grid", "on guide"] and str(p.get("body", "")) != "": return p
+	var near := point(screen, "", {}, true)
+	var on: String = near.get("body", "")
+	if on == "" or on == p.get("body", ""): return p           # on the board itself, its own face's edges were tried
+	if p.get("hit", false) and Vector3(near["point"]).distance_to(p["point"]) < CROSSING_TOL: return p
+	var along: Vector3 = near.get("edge_direction", Vector3.ZERO)
+	var out := {"hit": true, "point": near["point"], "normal": _normal_beside(on, near["point"], along), "rect": "",
+		"body": on if pres.body_edges.has(on) else "", "snap": near["kind"]}
+	if along != Vector3.ZERO: out["edge_direction"] = along
+	return out
+
+
+func _normal_beside(on: String, at: Vector3, along: Vector3) -> Vector3:
+	"""The way the drawing `on` faces, or the face of board `on` seen beside this point of its edge (`along`) or corner
+	(zero): the one facing most upward. With none wide enough to see, square to the edge and toward the eye."""
+	for kind in [["rect ", pres.profiles.rects], ["line ", pres.profiles.loose_lines]]:
+		var drawn: Dictionary = kind[1].get(on.trim_prefix(kind[0]), {}) if on.begins_with(kind[0]) else {}
+		if not drawn.is_empty(): return drawn["n"]
+	var here: Vector2 = project(at)["screen"]
+	var ways: Array[Vector2] = []
+	var there := project(at + along)
+	if along != Vector3.ZERO and not there["behind"]:
+		var side: Vector2 = (Vector2(there["screen"]) - here).normalized().orthogonal()
+		ways = [side, -side]
+	else:
+		for i in 8: ways.append(Vector2.from_angle(i * PI / 4.0))
+	var best := Vector3.ZERO
+	for reach in [4.0, 1.5]:
+		for way in ways:
+			var seen := pick_board(here + way * px(reach))
+			if seen.get("body", "") != on or absf(Vector3(seen["normal"]).dot(along)) > 0.05: continue
+			if best == Vector3.ZERO or seen["normal"].z > best.z: best = seen["normal"]
+		if best != Vector3.ZERO: return best
+	var eye := Geo.g2m(cam.global_position) - at
+	return (eye - along * eye.dot(along)).normalized()
 
 
 static func _on_ball(ball: Dictionary, p: Vector3) -> bool:

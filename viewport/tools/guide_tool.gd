@@ -94,7 +94,7 @@ func mouse_moved(screen: Vector2) -> void:
 	if _drawing():
 		_drag(screen)
 	else:
-		_hover = ctx.pick.snap_point(screen)
+		_hover = ctx.pick.edge_or_point(screen)
 		ctx.view.marker(_hover)
 		ctx.ui.refresh_tip(screen)
 
@@ -105,7 +105,7 @@ func click(screen: Vector2) -> void:
 		_drag(screen)
 		_finish()
 		return
-	var hit := ctx.pick.snap_point(screen)
+	var hit := ctx.pick.edge_or_point(screen)
 	if not hit.get("hit", false): return
 	if tape_cell != "" and face_token and hit.get("snap", "") in ["", "grid"] and _body_of(hit, screen) != "":
 		var at: Vector3 = hit.point

@@ -226,6 +226,7 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
 - `guide_tool.gd` (T, I90): drag from a face edge, model axis or saved straight line for a parallel construction line,
   or from a point (including the origin) or along the picked edge (within `ALONG_EDGE_DEG` = 15°) for a guide point.
   Arrows cycle axis lock → plane lock → free (shared `tool.gd` lock, T314).
+  A press just outside a board takes the edge or corner beside it, not the ground behind (`ctx.pick.edge_or_point`, H879).
   Use a second click, a drag release or a typed Distance to finish. Double-click an edge to extend it as a guide.
   The tool previews through `ctx.view.preview_guide` and appends one journal op with a guide prediction through `ctx.document`.
 - `move_tool.gd` (M), SketchUp style: grabbing a selected board transforms the whole selection (T34; move/copy/mirror

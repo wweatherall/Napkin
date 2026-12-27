@@ -34,6 +34,8 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"revolve_centre_line", "revolve_nearest_drawing", "shorter_cut_stays_a_cut", "revolve_inside_group",
 	"a_pull_over_a_curved_face_measures_it_once", "a_refused_trim_cuts_nothing",
 	"a_cove_on_the_centre_line_opens_its_own_outline",
+	"a_guide_starts_on_the_edge_you_pressed", "a_guide_line_and_a_guide_point_are_both_drawn",
+	"a_guide_too_far_to_draw_is_refused",
 ]
 
 
@@ -911,3 +913,73 @@ func a_cove_on_the_centre_line_opens_its_own_outline() -> void:
 	var kinds: Array = await opened.call(Vector3(0, 0, 122))
 	harness._ok("H875: past the leg's end the centre line opens the leg's", kinds.size() == 4, [m.tool, kinds])
 	m.set_tool("select")
+
+
+func a_guide_starts_on_the_edge_you_pressed() -> void:
+	"""H879: a press a pixel or two outside a board's edge took the ground a metre behind it, not the edge."""
+	await _start(harness._plank(1, Vector3(0, 0, 700), Vector3(600, 200, 19)))
+	await harness._view(Vector3(300, 100, 719), 0, -30, 1.2)
+	await harness._tool("guide")
+	await harness.get_tree().physics_frame              # the board is picked by a physics ray (H344)
+	var guide = m.tools["guide"]
+	var edge := Vector3(230, 200, 719)                   # the top's back edge: past it is only the ground, far behind
+	for off in [2.0, 6.0]:
+		var at := harness._screen_of(edge, Vector2(0, -off))
+		var under: Dictionary = m.infer.pick(at)
+		guide.mouse_moved(at)
+		var shown: String = m.pres.marker_snap
+		guide.click(at)
+		var start: Vector3 = guide.state.get("start", Vector3.INF)
+		harness._ok("H879: %d px outside an edge the press takes the edge" % off, under.get("ground", false) and shown == "on edge"
+			and absf(start.y - 200) < 0.01 and absf(start.z - 719) < 0.01, [under, shown, start])
+		guide.mouse_moved(harness._screen_of(Vector3(230, 120, 719), Vector2.ZERO))
+		guide.typed("50.8")
+		var made: Dictionary = m.doc.ops.back()
+		harness._ok("H879: and the guide lies in the board's top, that far from it", made.type == "guide" and made.has("direction")
+			and absf(made.point[1] - 149.2) < 0.01 and absf(made.point[2] - 719) < 0.01, made)
+	await harness._wait_confirm()
+	var hover := func(p: Vector3, nudge: Vector2) -> Dictionary: return m.infer.edge_or_point(harness._screen_of(p, nudge))
+	var corner: Dictionary = hover.call(Vector3(600, 200, 719), Vector2(3, -3))
+	harness._ok("H879: just outside a corner it is the corner, in the top", corner.get("snap", "") == "endpoint"
+		and corner.point.distance_to(Vector3(600, 200, 719)) < 0.01 and corner.normal.z > 0.99, corner)
+	var clear: Dictionary = hover.call(edge, Vector2(0, -40))
+	harness._ok("H879: well clear of the edge it is still the ground", clear.get("ground", false), clear)
+	await _start(harness._plank(1, Vector3(0, 0, 700), Vector3(600, 200, 19)) + harness._plank(2, Vector3(-500, 900, 0), Vector3(1600, 19, 1500)))
+	await harness.get_tree().physics_frame
+	var over_board: Dictionary = hover.call(edge, Vector2(0, -3))
+	harness._ok("H879: with another board behind it, the edge is taken, not that board's face", over_board.get("snap", "") == "on edge"
+		and over_board.body == harness.id("b1") and absf(over_board.point.y - 200) < 0.01 and over_board.normal.z > 0.99, over_board)
+	await harness._tool("select")
+
+
+func a_guide_line_and_a_guide_point_are_both_drawn() -> void:
+	"""H879: with a guide line in the model, a guide point was saved but never drawn (its surface had another format)."""
+	await _start(_plank() + [{"id": "g1", "type": "guide", "point": [0, 50, 18], "direction": [1, 0, 0]}])
+	var layer = m.pres.guide_layer
+	var line_only: int = layer.saved_guide_lines.mesh.get_surface_count()
+	m.doc.add_op("guide", {"point": [60, 50, 18]})
+	await harness._wait_confirm()
+	var mesh: ArrayMesh = layer.saved_guide_lines.mesh
+	var box := AABB()
+	if mesh.get_surface_count() == 2:
+		var at := PackedVector3Array(mesh.surface_get_arrays(1)[Mesh.ARRAY_VERTEX])
+		box = AABB(at[0], Vector3.ZERO)
+		for v in at: box = box.expand(v)
+	harness._ok("H879: the guide line and the guide point are both drawn", layer.saved_guides.size() == 2 and line_only == 1
+		and mesh.get_surface_count() == 2 and box.get_center().distance_to(Geo.m2g(Vector3(60, 50, 18))) < 1e-4, [mesh.get_surface_count(), box])
+
+
+func a_guide_too_far_to_draw_is_refused() -> void:
+	"""H879: a guide the window can't draw was saved with nothing to see."""
+	await _start(_plank())
+	await harness._view(Vector3(100, 50, 18), 0, -75, 0.9)
+	await harness._tool("guide")
+	await harness._click_at(Vector3(100, 0, 18))
+	await harness._drag_to(Vector3(100, 60, 18), 3)
+	await harness._type("5000000\n")
+	await harness._wait_confirm()
+	var left := func() -> bool: return m.doc.ops.any(func(op): return op.type == "guide")
+	await harness.until(func(): return not left.call(), 5000)
+	harness._ok("H879: a guide 5 km away is refused, and says why", not left.call() and m.pres.guide_layer.saved_guides.is_empty()
+		and "drawn" in m.ui_sync.text, [m.ui_sync.text, m.doc.ops.size()])
+	await harness._tool("select")

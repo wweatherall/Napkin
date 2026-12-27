@@ -128,6 +128,9 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H872 | A file saved with those extra shelves kept them | `extra_shelves_go_when_the_file_opens` |
 | H872 | Copying a bookshelf stopped its joints and the copy's following their shelves | `copied_joints_follow_their_own_shelf` |
 | H875 | Double-clicking a turned leg's cove opened the leg's outline, not the cove's: the centre line runs in front | `a_cove_on_the_centre_line_opens_its_own_outline` |
+| H879 | A guide pressed a pixel or two outside a board's edge started on the ground a metre behind it | `a_guide_starts_on_the_edge_you_pressed` |
+| H879 | With a guide line in the model, a guide point was saved but never drawn | `a_guide_line_and_a_guide_point_are_both_drawn` |
+| H879 | A guide too far away to draw was saved, with nothing to see | `a_guide_too_far_to_draw_is_refused` |
 | H875 | A turned leg's taper or ring said "made on this copy alone", or opened another step's outline | `a_picked_curved_face_opens_its_own_outline` |
 
 ## In, not checked yet

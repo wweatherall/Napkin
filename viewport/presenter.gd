@@ -24,6 +24,8 @@ const Light := preload("res://light.gd")
 static var _Inference = load("res://inference.gd")
 const LINE_SHADER := preload("res://line.gdshader")
 const Outline := preload("res://outline.gd")
+# What a surface `line_mesh` made (without rims) is stored as: adding it to another mesh takes the same (H879).
+const LINE_FORMAT := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 const LINE_PX := 1.5  # tunable: Width of board edges, outlines and previews, in points (doubled on a Retina screen). (W12)
 # Board edges thin with distance (H623): (floor, near m, far m). Full width within near m of the camera, floor times it
 # beyond far m. Floor 1 turns it off. Grid and axes don't taper (they don't pass it).
@@ -309,7 +311,7 @@ func line_mesh(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bi
 	arr[Mesh.ARRAY_CUSTOM0] = (b + b + a + a).to_byte_array().to_float32_array()
 	arr[Mesh.ARRAY_TEX_UV] = uvs
 	arr[Mesh.ARRAY_INDEX] = idx
-	var format := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	var format := LINE_FORMAT
 	if not rims.is_empty():
 		var always := PackedVector3Array(); always.resize(drawn)       # no facets: an edge of its own, always drawn
 		var na: PackedVector3Array = always + rims.na; var nb: PackedVector3Array = always + rims.nb

@@ -259,8 +259,7 @@ func _draw_guides() -> void:
 		if mesh == null:
 			mesh = part
 			continue
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part.surface_get_arrays(0), [], {},
-			Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part.surface_get_arrays(0), [], {}, pres.LINE_FORMAT)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, part.surface_get_material(0))
 	saved_guide_lines.mesh = mesh
 

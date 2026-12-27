@@ -16,6 +16,10 @@ ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "scratch" / f"bug-back-{os.getpid()}"      # its own, so several can run side by side
 
 BACK = {
+    "a_guide_starts_on_the_edge_you_pressed": ("viewport/inference.gd", """if on == "" or on == p.get("body", ""): return p""", "if true: return p"),
+    "a_guide_line_and_a_guide_point_are_both_drawn": ("viewport/guides.gd", "[], {}, pres.LINE_FORMAT)",
+                                                      "[], {},\n\t\t\tMesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)"),
+    "a_guide_too_far_to_draw_is_refused": ("worker/guide.py", """if max(abs(v) for v in op["point"]) > FARTHEST_MM:""", "if False:"),
     "a_cove_on_the_centre_line_opens_its_own_outline": ("viewport/tools/select_tool.gd", "if face.is_empty() else", "if true else"),
     "a_picked_curved_face_opens_its_own_outline": ("worker/edit_drawing.py", "reach = PICK_TOL + sag if picked", "reach = PICK_TOL if picked"),
     "a_pull_over_a_curved_face_measures_it_once": ("viewport/tools/push_tool.gd", """if state.get("depth_memo", {}).get("key") != key:""",
