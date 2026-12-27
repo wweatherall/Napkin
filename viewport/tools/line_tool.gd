@@ -11,6 +11,7 @@ const VARIANTS := [
 	{"id": "curve", "label": "Curve", "keys": "{key}, {key}", "icon": "curve"},
 ]   # H363: Curve is FreeCAD Sketcher's cubic B-spline by control points
 
+const NEAR_AXIS_DEG := 3.0      # a line this close to an axis, but not on it, says how far off it is (H884)
 const POINT_SNAPS := ["endpoint", "midpoint", "on edge"]
 var state := {}
 var curve := false
@@ -31,7 +32,20 @@ func shape_plane() -> Dictionary:
 
 func shape_toolbar_hint() -> String: return "%s = %s" % [LeftHand.key_of(TOOL), "Line" if curve else "Curve"]
 
-func shape_tip() -> String: return "Curve" if curve else ""
+func shape_tip() -> String:
+	if curve: return "Curve"
+	return "" if state.is_empty() else off_axis(state.b - state.a, state.n)
+
+## "2.0° off the red axis" for a line that nearly runs along an axis of its plane (H884); "" on the axis, or well off it.
+static func off_axis(delta: Vector3, n: Vector3) -> String:
+	for k in 3:
+		var axis := Geo.axis_vector(k)
+		if absf(axis.dot(n)) > 0.001: continue
+		var off := delta.slide(axis).length()
+		var angle := rad_to_deg(atan2(off, absf(delta.dot(axis))))
+		if angle > NEAR_AXIS_DEG or off < 0.01: continue
+		return "%s off the %s axis" % ["%.1f°" % angle if angle >= 0.1 else "less than 0.1°", AXIS_LOCK_AXES[k]]
+	return ""
 
 func tip() -> String:
 	if curve and state.get("closing", false): return "Click to close" + ("\n" + draw_plane.label() if draw_plane.label() != "" else "") + lands_tip()
@@ -39,11 +53,14 @@ func tip() -> String:
 
 func shape_key(event: InputEventKey) -> bool:
 	if not state.is_empty() and not curve and axis_lock_key(event, state):
-		_apply_lock()
+		turn_to_lock(state, PackedVector3Array(state.chain))
+		_drag(ctx.pick.cursor())
+		ctx.ui.refresh_tip(ctx.pick.cursor())
 		return true
 	if not state.is_empty() and not curve and event.keycode == KEY_DOWN:
 		var cursor := ctx.pick.cursor()
 		if perp_lock_key(event, state, _perp_direction(cursor)):
+			state["refused"] = ""
 			_drag(cursor)
 			ctx.ui.refresh_tip(cursor)
 			return true
@@ -62,10 +79,10 @@ func reset_shape() -> void:
 
 func started() -> bool: return not state.is_empty()
 func axes_now() -> bool: return started() and not curve
-func shape_takes() -> Array: return [{"kind": "length"}]
+func shape_takes() -> Array: return [{"kind": "length"}] if curve else [{"kind": "length", "pair": "may"}]
 func shape_hint() -> String:
 	if curve: return "Curve: click control points; Esc, Return or double-click finishes, click the start to close; %s for Line; %s" % [LeftHand.key_of(TOOL), DrawPlane.LOCK_HINT]
-	return "Line: click points to chain lines, click the start to close; Esc ends; drag for one line; %s; after the first click, %s" % [DrawPlane.LOCK_HINT, AXIS_LOCK_HINT]
+	return "Line: click points to chain lines, click the start to close; Esc ends; drag for one line; type a length, or along,up; %s; after the first click, %s" % [DrawPlane.LOCK_HINT, AXIS_LOCK_HINT]
 func shape_label() -> String: return "Length"
 func shape_value() -> String:
 	if state.is_empty() or curve: return ""
@@ -103,9 +120,10 @@ func shape_click(screen: Vector2) -> void:
 		state = {"curve": true, "touch": touch, "poles": [p.point], "cursor": p.point, "n": p.normal, "on": on, "plane_point": p.point,
 			"start_snap": p.get("snap", "") in POINT_SNAPS, "end_snap": false, "tilted": tilted, "xdir": xdir, "clicked": p.get("clicked", on)}
 		return
-	state = {"a": p.point, "touch": touch, "b": p.point, "n": p.normal, "on": on, "n0": p.normal, "on0": on, "chain": [p.point], "plane_point": p.point,
+	state = {"a": p.point, "touch": touch, "b": p.point, "n": p.normal, "on": on, "chain": [p.point], "plane_point": p.point,
 		"edge_direction": p.get("edge_direction", Vector3.ZERO), "clicked": p.get("clicked", on),
-		"start_snap": p.get("snap", "") in ["endpoint", "midpoint", "on edge"], "tilted": tilted, "xdir": xdir}
+		"start_snap": p.get("snap", "") in ["endpoint", "midpoint", "on edge"], "tilted": tilted, "xdir": xdir, "refused": ""}
+	state["start"] = plane_of(state)
 	press_started(screen)
 
 func release(screen: Vector2) -> void:
@@ -130,31 +148,15 @@ func _perp_direction(screen: Vector2) -> Vector3:
 	return Vector3.ZERO
 
 
-## After an arrow key: an axis lock runs the segment along that axis; a plane lock stands the line in that plane
-## (through its start). A chain keeps the plane its first segment set, so a plane lock there is refused.
-func _apply_lock() -> void:
-	var chained: bool = state.chain.size() > 1
-	var normal: Vector3 = state.n if chained else state.n0
-	var on: String = state.on if chained else state.on0
-	if state.get("lock_mode", "free") == "plane":
-		if chained:
-			state["lock_mode"] = "free"
-			state.erase("lock")
-			ctx.ui.show_status("A chain stays in its first plane")
-		else:
-			var locked := Geo.axis_vector(state.lock)
-			if absf(locked.dot(state.n0)) < 0.999:
-				normal = locked if locked.dot(ctx.pick.ray(ctx.pick.cursor()).direction) < 0.0 else -locked
-				on = ""
-	state.n = normal
-	state.on = on
-	if lock_dir(state, state.n) == Vector3.ZERO and state.get("lock_mode", "free") == "axis" and state.get("lock", -1) >= 0:
-		ctx.ui.show_status("That axis points straight out of the line's plane")
-	_drag(ctx.pick.cursor())
-	ctx.ui.refresh_tip(ctx.pick.cursor())
-
-
 func _drag(screen: Vector2) -> void:
+	if state.refused != "":            # an axis no plane of this chain holds: nothing to show, nothing to draw (H884)
+		state.b = state.a
+		ctx.view.clear_preview()
+		ctx.view.clear_dashed()
+		ctx.view.clear_guides()
+		ctx.view.hide_marker()
+		ctx.ui.refresh_measurements()
+		return
 	var axis := lock_dir(state, state.n)
 	if state.get("lock_mode", "free") == "axis" and axis != Vector3.ZERO:
 		var dest = dir_dest(screen, state.a, axis, "")
@@ -209,7 +211,20 @@ func shape_typed(txt: String) -> void:
 	if state.is_empty():
 		amend_last(txt)
 		return
+	if state.refused != "":
+		ctx.ui.show_rejection(state.refused)
+		return
 	var delta: Vector3 = state.b - state.a
+	if txt.contains(","):
+		var axes := pair_axes(state.n, state.xdir if state.tilted else Vector3.ZERO)
+		var sizes := typed_pair(txt, Vector2(delta.dot(axes[0]), delta.dot(axes[1])))
+		if sizes.is_empty(): return
+		var across: Vector3 = axes[0] * sizes[0] + axes[1] * sizes[1]
+		if not size_ok(across.length(), NEEDS): return
+		state.b = state.a + across
+		state.snapped = false
+		_commit(false)
+		return
 	var length := float(txt)
 	if not size_ok(length, NEEDS): return
 	var axis := lock_dir(state, state.n)
@@ -245,6 +260,7 @@ func _commit(single: bool) -> void:
 		chain.append(b)
 		state.a = b
 		state.start_snap = state.get("snapped", false)
+		state["start"] = plane_of(state)      # the chain goes on in this segment's plane
 		state["lock_mode"] = "free"
 		state.erase("lock")
 		state.erase("perp_dir")
@@ -257,9 +273,19 @@ func retype_op(txt: String, op: Dictionary) -> Dictionary:
 	var src: Dictionary = op.plane.get("on", op.plane)
 	var from: Array = src["point" if op.plane.has("on") else "origin"]
 	var a := Vector3(from[0], from[1], from[2])
-	var length := float(txt)
-	if not size_ok(length, NEEDS): return {}
-	var b := a + (Vector3(op.end[0], op.end[1], op.end[2]) - a).normalized() * length
+	var delta := Vector3(op.end[0], op.end[1], op.end[2]) - a
+	if txt.contains(","):
+		var xdir: Array = op.plane.get("xdir", [0, 0, 0])
+		var axes := pair_axes(Vector3(src.normal[0], src.normal[1], src.normal[2]), Vector3(xdir[0], xdir[1], xdir[2]))
+		var sizes := typed_pair(txt, Vector2(delta.dot(axes[0]), delta.dot(axes[1])))
+		if sizes.is_empty(): return {}
+		delta = axes[0] * sizes[0] + axes[1] * sizes[1]
+		if not size_ok(delta.length(), NEEDS): return {}
+	else:
+		var length := float(txt)
+		if not size_ok(length, NEEDS): return {}
+		delta = delta.normalized() * length
+	var b := a + delta
 	op.end = [b.x, b.y, b.z]
 	op.snap_end = false
 	return Profiles.line_prediction(op)

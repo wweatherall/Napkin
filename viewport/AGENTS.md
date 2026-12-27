@@ -68,6 +68,9 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 - `outline_edit.gd` (H864): an outline while it is edited, pure functions on the worker's `[u, v]` lines, kept as 64-bit numbers.
   It makes the checks worker/edit_drawing.py makes (P21, `tests/quick/edit_drawing.gd`).
 - `centre_lines.gd` (H864), `pres.centre_lines`: a spun board's dotted centre line, while the board is selected or hovered.
+- `in_wood.gd` (H884), `pres.in_wood`: drawings inside a board, faint through its wood while a drawing tool is on: the stroke
+  being drawn always, saved ones only where they run inside a board (`Geo.inside`), so one that merely lies behind a board
+  stays hidden. What shows can be snapped to: inference.gd asks `board_of`.
 - `waves.gd` (H181, H458): the confirmation and rejection waves (W01-W09), `pres.waves`. It accepts or rejects each
   wave and signals `rejection_finished` to Rejections after the red wave plays. The presenter forwards `op_waves`,
   `trace_wave`, `trace_rows`, `begin_wave`, `step_waves`.
@@ -198,6 +201,10 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   a drawing tool's click on empty space starts drawing, so it stays inside. Inside an entered array a moved copy leaves
   the row (op `"detach": true`, I32); a board pushed out inside an assembly joins it (op `"assembly"`). Inside a
   mirror group the plane shows and moving the copy moves the original reflected.
+- Inside a drawing (H884): entering one line, arc or outline opens everything that touches it (`profiles.gd` `touching`, the
+  drawing Revolve would take), kept in `sel._drawing` so it outlives the line it was entered by. A click takes one line, or
+  one side of a rectangle or polygon as an `edges()` reference whose `body` is the drawing; deleting that side leaves the
+  others as lines, one undo step (`_delete_sides`).
 - Geometric selection (I93): inside a board, `ctx.selection.edges()` returns `{body, a, b}` references and
   `ctx.selection.faces()` returns `{body, normal, point}` references. Points are Vector3 in model mm. These are
   independent of the board and drawing IDs read by `ctx.selection.ids()`. The presenter resolves them against

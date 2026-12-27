@@ -7,6 +7,7 @@ extends RefCounted
 const Palette := preload("res://palette.gd")
 const Regions := preload("res://regions.gd")
 const Geo := preload("res://tool_geometry.gd")
+const RevolveShape := preload("res://revolve_shape.gd")
 # A viewport approximation only. The op contains the radius; FreeCAD keeps an exact sketch circle.
 const CIRCLE_SEGMENTS := 64
 
@@ -189,6 +190,45 @@ func drawing(id: String) -> Dictionary:
 		var profile: Dictionary = rects[id]
 		return {"on": profile.on, "normal": profile.n, "segments": PackedVector3Array(), "tris": profile.tris}
 	return {}
+
+
+func outline(id: String) -> PackedVector3Array:
+	"""A shown drawing's lines, as pairs of ends; empty when it isn't shown."""
+	if loose_lines.has(id): return _stroke_segments(loose_lines[id])
+	if not rects.has(id) or not pres.draft_layer.drafts.has(id): return PackedVector3Array()
+	return pres.rect_perimeter(rects[id].pts)
+
+
+func sides_of(id: String) -> PackedVector3Array:
+	"""The straight sides of a drawn rectangle or polygon, as pairs of ends; empty for anything else."""
+	return outline(id) if not loose_lines.has(id) and rects.get(id, {}).get("kind", "") in ["rect", "polygon"] else PackedVector3Array()
+
+
+func sides_without(id: String, gone: Array) -> Array:
+	"""The sides of a rectangle or polygon but for those in `gone` ({a, b}), each as a line action {op, prediction} (H884)."""
+	var out := []
+	var sides := sides_of(id)
+	var keys := gone.map(func(e): return Geo.edge_key(e.a, e.b))
+	for i in range(0, sides.size(), 2):
+		if keys.has(Geo.edge_key(sides[i], sides[i + 1])): continue
+		var b := sides[i + 1]
+		var op := {"type": "line", "plane": Geo.plane_ref(sides[i], rects[id].n, rects[id].on, Vector3.ZERO, false),
+			"end": [b.x, b.y, b.z], "snap_start": true, "snap_end": true}
+		out.append({"op": op, "prediction": line_prediction(op)})
+	return out
+
+
+func touching(id: String) -> Array:
+	"""The drawing `id` is part of: every line, arc and outline that touches it or one another, in one plane, on one
+	board (revolve_shape.gd `drawings`, as Revolve takes them)."""
+	var strokes := []
+	for other in loose_lines.keys() + rects.keys().filter(func(r): return not loose_lines.has(r)):
+		if pres.sel.is_hidden(other): continue
+		var s := RevolveShape.stroke(other, drawing(other), rects.get(other, {}))
+		if not s.is_empty(): strokes.append(s)
+	for d in RevolveShape.drawings(strokes):
+		if d.ids.has(id): return d.ids
+	return [id]
 
 
 func _canonical_normal(n: Vector3) -> Vector3:

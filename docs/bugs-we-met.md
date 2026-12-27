@@ -134,6 +134,9 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H885 | After the worker stopped, FreeCAD's save couldn't be taken in, however often you asked | `a_new_worker_keeps_both_versions` |
 | H885 | An action whose sync failed was left out when FreeCAD's save was taken in | `an_action_left_out_of_a_sync_is_kept` |
 | H885 | The link came up and broke before the new worker was there: the new worker got the same open, sync, reload or keep_mine twice, and its first answer was ignored | `viewport/test_worker_link.gd` (`_a_flapping_link_sends_each_once`) |
+| H884 | An arc from the end of one upright line to the end of another looked joined but lay on the ground behind them | `an_arc_joins_the_ends_of_two_upright_lines` (window) |
+| H884 | Up with a line started on a board's top was refused, yet the blue guide showed and a typed length went across the top | `a_line_locked_down_goes_into_the_wood` (window) |
+| H884 | A drawing plane stuck to a pulled board's top stayed at the old height after the pull was undone, still "on top face" | `a_stuck_plane_goes_when_its_face_moves` (window) |
 | H879 | A guide pressed a pixel or two outside a board's edge started on the ground a metre behind it | `a_guide_starts_on_the_edge_you_pressed` |
 | H879 | With a guide line in the model, a guide point was saved but never drawn | `a_guide_line_and_a_guide_point_are_both_drawn` |
 | H879 | A guide too far away to draw was saved, with nothing to see | `a_guide_too_far_to_draw_is_refused` |

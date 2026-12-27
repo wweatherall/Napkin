@@ -160,18 +160,8 @@ func _drawings() -> Array:
 	var strokes := []
 	for id in ctx.model.drawing_ids():
 		if ctx.selection.is_hidden(id) or not ctx.selection.in_context(id): continue
-		var d: Dictionary = ctx.model.drawing(id)
-		if d.is_empty(): continue
-		var pts := PackedVector3Array()
-		if not d.segments.is_empty():
-			pts.append(d.segments[0])
-			for i in range(1, d.segments.size(), 2): pts.append(d.segments[i])
-		else:
-			var profile: Dictionary = ctx.model.profile(id)
-			if profile.get("kind", "rect") == "line" or profile.get("pts", []).is_empty(): continue     # its lines are there themselves
-			pts = PackedVector3Array(profile.pts)
-			pts.append(pts[0])
-		if pts.size() > 1: strokes.append({"id": id, "on": d.on, "n": d.normal, "pts": pts})
+		var stroke := Shape.stroke(id, ctx.model.drawing(id), ctx.model.profile(id))
+		if not stroke.is_empty(): strokes.append(stroke)
 	if strokes != _seen:
 		_seen = strokes
 		_sorted = Shape.drawings(strokes)

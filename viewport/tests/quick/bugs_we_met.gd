@@ -36,6 +36,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"a_cove_on_the_centre_line_opens_its_own_outline",
 	"a_guide_starts_on_the_edge_you_pressed", "a_guide_line_and_a_guide_point_are_both_drawn",
 	"a_guide_too_far_to_draw_is_refused",
+	"an_arc_joins_the_ends_of_two_upright_lines", "a_line_locked_down_goes_into_the_wood", "a_stuck_plane_goes_when_its_face_moves",
 	"a_failed_sync_doesnt_hold_later_work", "a_lost_worker_doesnt_hold_later_work", "a_failed_keep_asks_again",
 ]
 
@@ -1085,3 +1086,58 @@ func a_failed_keep_asks_again() -> void:
 	m.prompts.outside_choice("mine")
 	await _nothing_is_held("after Keep Napkin's worked", "r1")
 	harness._ok("H885: then nothing says it is on hold", not "hold" in (m.ui_sync.text + m.ui_saved.text).to_lower(), [m.ui_sync.text, m.ui_saved.text])
+
+
+func an_arc_joins_the_ends_of_two_upright_lines() -> void:
+	"""H884: an arc from the end of one upright line to the end of another looked joined, but lay on the ground behind."""
+	await _start([_upright("l1", Vector3(0, 0, 0), Vector3(0, 0, 60)), _upright("l2", Vector3(120, 0, 0), Vector3(120, 0, 40))])
+	m.pres.profiles.rebuild_rect_drafts(m.doc.ops, m.doc.consumed_rects())      # seeded lines have no drafts of their own
+	await harness._view(Vector3(60, 0, 40), -25, -25, 0.7)
+	await harness._tool("arc")
+	await harness._click(Vector3(0, 0, 60))
+	await harness._click(Vector3(120, 0, 40))
+	await harness._click(Vector3(60, 0, 20))
+	await harness._wait_confirm()
+	var op: Dictionary = m.doc.ops.back()
+	var from: Array = op.plane.get("origin", [9, 9, 9])
+	var ends := [Vector3(from[0], from[1], from[2]), Vector3(op.end[0], op.end[1], op.end[2])] if op.type == "arc" else []
+	harness._ok("H884: an arc from one upright line's end to another's joins them", ends.size() == 2
+		and ends[0].distance_to(Vector3(0, 0, 60)) < 0.002 and ends[1].distance_to(Vector3(120, 0, 40)) < 0.002, op)
+
+
+func _upright(id: String, a: Vector3, b: Vector3) -> Dictionary:
+	return {"id": id, "type": "line", "plane": {"origin": [a.x, a.y, a.z], "normal": [0, -1, 0]}, "end": [b.x, b.y, b.z]}
+
+
+func a_line_locked_down_goes_into_the_wood() -> void:
+	"""H884: Up on a board's top was refused, yet the blue guide showed and a typed length went across the top."""
+	await _start(_plank())
+	await harness._view(Vector3(100, 50, 18), -25, -30, 0.7)
+	await harness._tool("line")
+	await harness._click(Vector3(100, 50, 18))
+	await harness._key(KEY_UP)
+	await harness._mouse_to(Vector3(100, 50, 5))
+	await harness._type("10\n")
+	await harness._key(KEY_ESCAPE)
+	await harness._wait_confirm()
+	var op: Dictionary = m.doc.ops.back()
+	harness._ok("H884: a line locked to blue on a board's top goes down into the wood", op.type == "line"
+		and Vector3(op.end[0], op.end[1], op.end[2]).distance_to(Vector3(100, 50, 8)) < 0.002 and m.rejections.reject_note == "",
+		[op, m.rejections.reject_note])
+
+
+func a_stuck_plane_goes_when_its_face_moves() -> void:
+	"""H884: a plane stuck to a pulled board's top stayed at the old height, still "on top face", after the pull was undone."""
+	await _start(_plank() + [{"id": "p2", "type": "push_pull", "target": {"face": {"body": "b1", "normal": [0, 0, 1], "point": [100, 50, 18]}}, "distance": 20}])
+	await harness._view(Vector3(100, 50, 18), -25, -40, 0.8)
+	await harness._tool("rect")
+	await harness._mouse_to(Vector3(100, 50, 38))
+	await harness._key(KEY_DOWN)
+	var plane = m.tool_ctx.draw_plane
+	var stuck: String = plane.label()
+	m.undo()
+	await harness._wait_confirm()
+	await harness._mouse_to(Vector3(110, 50, 18))
+	harness._ok("H884: a plane stuck to a face lets go once the face has moved, and says so",
+		stuck.begins_with("on top face") and not plane.held() and not "locked" in m.tools.rect.tip()
+		and "face" in m.status.label.text, [stuck, plane.lock, m.tools.rect.tip(), m.status.label.text])

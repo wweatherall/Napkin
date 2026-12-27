@@ -121,6 +121,29 @@ static func flat(tris: PackedVector3Array, normal: Vector3, point: Vector3) -> b
 	return true
 
 
+static func box_of(points: PackedVector3Array) -> AABB:
+	if points.is_empty(): return AABB()
+	var box := AABB(points[0], Vector3.ZERO)
+	for p in points: box = box.expand(p)
+	return box
+
+
+static func inside(tris: PackedVector3Array, p: Vector3) -> bool:
+	"""Whether `p` is in the solid these triangles close round, not on its surface: a line both ways from it goes out
+	through an odd number of them."""
+	const CLEAR_MM := 0.05
+	const WAY := Vector3(0.5377, 0.2691, 0.7990)     # square to nothing drawn, so it doesn't run along a face or an edge
+	for way in [WAY, -WAY]:
+		var through := 0
+		for i in range(0, tris.size(), 3):
+			var hit: Variant = Geometry3D.ray_intersects_triangle(p, way, tris[i], tris[i + 1], tris[i + 2])
+			if hit == null: continue
+			if (hit as Vector3).distance_to(p) < CLEAR_MM: return false
+			through += 1
+		if through % 2 == 0: return false
+	return true
+
+
 static func feature_edges(tris: PackedVector3Array) -> PackedVector3Array:
 	var edges := {}
 	for i in range(0, tris.size(), 3):

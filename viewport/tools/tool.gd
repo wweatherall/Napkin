@@ -126,6 +126,7 @@ func left() -> void:
 ## This tool is chosen. A tool that doesn't draw lets the drawing plane go (I166).
 func chosen() -> void:
 	if ctx.draw_plane != null: ctx.draw_plane.drop()
+	ctx.view.drawings_in_wood(false)
 
 
 ## Esc with nothing unfinished: let go of a locked or tilted drawing plane; true = there was one (I166).

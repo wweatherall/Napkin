@@ -194,7 +194,7 @@ func shape_click(screen: Vector2) -> void:
 			stage = Stage.EDGE
 			ctx.ui.refresh_measurements()
 		else:
-			var b := [xdir, n.cross(xdir).normalized()] if tilted else Geo.plane_basis(n)
+			var b := pair_axes(n, xdir)
 			state = {"active": true, "touch": touch, "origin": p["point"], "n": n, "x": b[0], "y": b[1], "on": on,
 				"du": 0.0, "dv": 0.0, "rotated": false, "point_snap": false, "tilted": tilted, "xdir": xdir}
 			state["start"] = {"n": n, "on": on, "x": b[0], "y": b[1], "tilted": tilted}
@@ -238,26 +238,18 @@ func shape_typed(txt: String) -> void:
 		var sv := -1.0 if state["dv"] < 0 else 1.0
 		commit_rect(state["du"], width * sv)
 		return
-	if parts.size() != 2: return
-	# A minus flips that side's direction from where the pointer is (22,-5 goes the other way up from 22,5; H695).
-	var fw := float(parts[0]); var fh := float(parts[1])
-	var w := absf(fw); var h := absf(fh)
-	if not size_ok(minf(w, h), NEEDS): return
-	var su := 1.0 if rotated else (-1.0 if state["du"] < 0 else 1.0)
-	var sv := -1.0 if state["dv"] < 0 else 1.0
-	if fw < 0 and not rotated: su = -su
-	if fh < 0: sv = -sv
-	commit_rect(w * su, h * sv)
+	var sizes := typed_pair(txt, Vector2(1.0 if rotated else state["du"], state["dv"]))
+	if sizes.is_empty() or not size_ok(minf(absf(sizes[0]), absf(sizes[1])), NEEDS): return
+	commit_rect(absf(sizes[0]) if rotated else sizes[0], sizes[1])
 
 
 func retype_op(txt: String, op: Dictionary) -> Dictionary:
 	"""SketchUp's after-the-fact typing (I65): width, height, each going the way that side already goes."""
-	var parts := txt.split(",")
-	if parts.size() != 2 or not (parts[0].strip_edges().is_valid_float() and parts[1].strip_edges().is_valid_float()): return {}
-	if not size_ok(minf(float(parts[0]), float(parts[1])), NEEDS): return {}
+	var sizes := typed_pair(txt, Vector2.ONE)
+	if sizes.is_empty() or not size_ok(minf(sizes[0], sizes[1]), NEEDS): return {}
 	for i in 2:
-		op.size[i] = float(parts[i])
-		if op.corner[i] < 0.0: op.corner[i] = -float(parts[i])
+		op.size[i] = sizes[i]
+		if op.corner[i] < 0.0: op.corner[i] = -sizes[i]
 	return {"profile": Profiles.rect_profile(op)}
 
 

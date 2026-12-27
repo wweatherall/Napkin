@@ -5,7 +5,7 @@ extends "res://tools/tool.gd"
 ## A drawing tool extends this and answers the shape's half: `started`, `reset_shape`, `shape_move`, `shape_click`,
 ## `shape_plane`, `shape_hint`, `shape_takes`, `shape_typed`, `shape_label`, `shape_value`, and where it has them
 ## `hover`, `free_pick`, `shape_tip`, `shape_toolbar_hint`, `shape_key`, `shape_enter`, `axes_now`.
-## Entry points: start_pick, board_for, stand_on, note_lands.
+## Entry points: start_pick, turn_to_lock, turn_shape, board_for, stand_on, note_lands, typed_pair.
 
 const DrawPlane := preload("res://draw_plane.gd")
 const ARROW_KEYS := [KEY_RIGHT, KEY_LEFT, KEY_UP, KEY_DOWN]
@@ -34,7 +34,11 @@ func reset() -> void:
 
 
 func chosen() -> void:
-	pass      # the plane stays from one drawing tool to the next
+	ctx.view.drawings_in_wood(true)      # and the plane stays from one drawing tool to the next
+
+
+func document_changed(_idle: bool) -> void:
+	ctx.view.drawings_in_wood(true)
 
 
 func esc_lets_go() -> bool:
@@ -139,6 +143,55 @@ func start_pick(screen: Vector2) -> Dictionary:
 	return free_pick(p, screen)
 
 
+# ---------------- a shape that turns its plane (H884) ----------------
+
+const PLANE_KEYS := ["n", "on", "tilted", "xdir", "touch"]
+
+## What a shape under way keeps of its plane, to go back to when an arrow lets go.
+func plane_of(shape: Dictionary) -> Dictionary:
+	var out := {"turned": draw_plane.turned}
+	for key in PLANE_KEYS: out[key] = shape[key]
+	return out
+
+
+## Put the shape back on the plane `plane_of` gave.
+func go_back(shape: Dictionary) -> void:
+	for key in PLANE_KEYS: shape[key] = shape["start"][key]
+	draw_plane.turned = shape["start"]["turned"]
+
+
+## Turn the shape onto the plane with normal `n`, off the board and tilt it started on; `why` ends "plane turned ...".
+func turn_shape(shape: Dictionary, n: Vector3, why: String) -> void:
+	draw_plane.turned = {"normal": n, "why": why}
+	shape.merge({"n": n, "on": "", "tilted": false, "xdir": Vector3.ZERO, "touch": {}}, true)
+
+
+## After an arrow key with a shape under way (tool.gd `axis_lock_key`), for a shape that has gone through `points`: a plane
+## lock stands it in that plane; an axis lock that points straight out of its plane turns the plane to hold the axis. A
+## run of lines stays in one plane, so where no plane holds them all, `refused` says so in the shape: draw nothing.
+func turn_to_lock(shape: Dictionary, points: PackedVector3Array) -> void:
+	go_back(shape)
+	shape["refused"] = ""
+	var mode: String = shape.get("lock_mode", "free")
+	if mode not in ["axis", "plane"]: return
+	var axis := Geo.axis_vector(shape["lock"])
+	if mode == "plane":
+		if points.size() > 1:
+			shape["lock_mode"] = "free"
+			shape.erase("lock")
+			ctx.ui.show_status("A chain stays in its first plane")
+		elif absf(axis.dot(shape["n"])) < 0.999:
+			turn_shape(shape, axis if axis.dot(ctx.pick.ray(ctx.pick.cursor()).direction) < 0.0 else -axis,
+				"square to %s" % DrawPlane.LOCK_PLANES[shape["lock"]])
+	elif lock_dir(shape, shape["n"]) == Vector3.ZERO:
+		var n := draw_plane.through(points + PackedVector3Array([points[-1] + axis * 100.0]))
+		if n != Vector3.ZERO:
+			turn_shape(shape, n, "to hold the %s axis" % AXIS_LOCK_AXES[shape["lock"]])
+			return
+		shape["refused"] = "The %s axis points out of the plane these lines are in: end them (Esc) and start there" % AXIS_LOCK_AXES[shape["lock"]]
+		ctx.ui.show_status(shape["refused"])
+
+
 ## The board a locked plane puts the shape on (H788): `shape` is the tool's state, `samples` points over it.
 func board_for(shape: Dictionary, start: Vector3, samples: PackedVector3Array) -> Dictionary:
 	if shape.is_empty() or shape.get("on", "") != "" or shape.get("tilted", false): return {}
@@ -162,6 +215,23 @@ func note_lands(board: Dictionary) -> void:
 
 func lands_tip() -> String:
 	return "" if lands.is_empty() else "\non " + draw_plane.face_name(lands)
+
+
+## Two typed sizes, `along,up` or `width,height`, as [first, second] each with its sign: a size goes the way the pointer is
+## (`at`, its place along the plane's two directions) and a minus the other way (H695). [] when it isn't a pair.
+static func typed_pair(txt: String, at: Vector2) -> PackedFloat64Array:
+	var parts := txt.split(",")
+	if parts.size() != 2: return PackedFloat64Array()
+	var out := PackedFloat64Array()
+	for i in 2:
+		if not parts[i].strip_edges().is_valid_float(): return PackedFloat64Array()
+		out.append(float(parts[i]) * (-1.0 if at[i] < 0.0 else 1.0))
+	return out
+
+
+## The directions a typed pair is measured in on a plane: along it, and up it.
+static func pair_axes(n: Vector3, xdir: Vector3) -> Array:
+	return Geo.plane_basis(n) if xdir == Vector3.ZERO else [xdir, n.cross(xdir).normalized()]
 
 
 static func disc_samples(centre: Vector3, n: Vector3, radius: float) -> PackedVector3Array:

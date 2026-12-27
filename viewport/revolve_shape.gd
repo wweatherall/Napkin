@@ -6,7 +6,7 @@ extends RefCounted
 ## (its first point again at the end). A drawing is {ids, on, n, p, strokes}: strokes of one plane and owner that touch.
 ## An area is regions.gd's {outline, holes, tris, area} with `side` (+1 toward n x axis, -1 the other way) and `inside`.
 ## worker/revolve.py splits the same way with FreeCAD's own edges.
-## Entry points: drawings, coplanar, split, closing_lines, bodies, solid, volume.
+## Entry points: stroke, drawings, coplanar, split, closing_lines, bodies, solid, volume.
 const Regions := preload("res://regions.gd")
 const Geo := preload("res://tool_geometry.gd")
 const EPS := Regions.EPS
@@ -38,6 +38,21 @@ static func drawings(strokes: Array) -> Array:
 		by_root[r].ids.append(strokes[i].id)
 		by_root[r].strokes.append(strokes[i])
 	return by_root.values()
+
+
+static func stroke(id: String, drawing: Dictionary, profile: Dictionary) -> Dictionary:
+	"""One drawn thing as a stroke, from profiles.gd's `drawing` and its outline; {} for one with no line of its own (a
+	filled chain's lines are there themselves)."""
+	if drawing.is_empty(): return {}
+	var pts := PackedVector3Array()
+	if not drawing.segments.is_empty():
+		pts.append(drawing.segments[0])
+		for i in range(1, drawing.segments.size(), 2): pts.append(drawing.segments[i])
+	else:
+		if profile.get("kind", "rect") == "line" or profile.get("pts", []).is_empty(): return {}
+		pts = PackedVector3Array(profile.pts)
+		pts.append(pts[0])
+	return {"id": id, "on": drawing.on, "n": drawing.normal, "pts": pts} if pts.size() > 1 else {}
 
 
 static func merged(parts: Array) -> Dictionary:

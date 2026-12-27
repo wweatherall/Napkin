@@ -420,6 +420,18 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 	return {} if snap_held.call() else _score_candidates(_collect_point_candidates(screen, exclude, plane, with_rects, not_on, free_guides), screen, true)
 
 
+func drawn_end(screen: Vector2) -> Dictionary:
+	"""The end of a drawn line, arc or curve under the pointer, whatever plane it is in (H884): {point, id}, or {}."""
+	if snap_held.call(): return {}
+	var cands := []
+	for id in pres.profiles.loose_lines:
+		var stroke: Dictionary = pres.profiles.loose_lines[id]
+		if sel.is_hidden(id) or not sel.in_context(id) or stroke.a.is_equal_approx(stroke.b): continue
+		for v in [stroke.a, stroke.b]: cands.append({"point": v, "kind": "endpoint", "id": id, "through": pres.in_wood.board_of(id)})
+	var won := _score_candidates(cands, screen, true)
+	return {} if won.is_empty() else {"point": won["point"], "id": won["id"]}
+
+
 func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictionary, with_rects: bool, not_on: Dictionary, free_guides: bool, curved_face := false, step := grid, grid_on := false) -> Array:
 	var cands := []
 	var geom: Dictionary = pres.visible_snap_geometry(exclude, with_rects, sel)
@@ -497,6 +509,11 @@ func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictiona
 		var q := closest_on_segment_to_ray(a, b, o, d); var g := _grid_along(q, a, b, step)
 		if not _on_other(q, not_on) and not _on_other(g, not_on):
 			cands.append({"point": g, "kind": "on edge", "body": "", "edge_point": q, "edge_direction": ax.dir})
+	if pres.get("in_wood") != null and pres.in_wood.showing:          # drawings seen through their board (H884)
+		for c in cands:
+			var on: String = c["body"]
+			if not c.has("through") and (on.begins_with("line ") or on.begins_with("rect ")):
+				c["through"] = pres.in_wood.board_of(on.get_slice(" ", 1))
 	return cands
 
 

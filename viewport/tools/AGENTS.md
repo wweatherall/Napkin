@@ -104,7 +104,7 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
 
 ## The tools
 - `select_tool.gd` (Space; context-only, H071): click selects boards or drawings (from outside, an assembly or array row whole), Shift-click adds or
-  removes, empty space clears; drag right selects enclosed units, left selects crossing units, Shift adds.
+  removes, empty space clears; inside a drawing a click takes one line or side (`_side_at`, H884); drag right selects enclosed units, left selects crossing units, Shift adds.
   Double-click enters an edit level or isolates the clicked linked instance (I69). Inside a board (I93), a click
   picks an edge within the edge snap radius or the face under the cursor. A second quick click on a face opens the drawing that
   made it (H864; `../open_drawing.gd`), as a double-click on a spun board's dotted centre line does from outside. Quick repeats on an edge pick
@@ -121,7 +121,12 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   stays through finished shapes and a change of drawing tool; Esc with something unfinished ends that and keeps it, Esc
   with nothing unfinished lets it go (only the next Esc goes up a level, I160); a tool that doesn't draw (`chosen`) and
   opening another model let it go. A shape on an axis-locked plane that lies on a board's face is on that board, as if
-  drawn there (`board_for` / `stand_on`, said in the tip), so its pull joins (H788). Inside an entered level Up is the
+  drawn there (`board_for` / `stand_on`, said in the tip), so its pull joins (H788). A shape under way can turn off
+  its plane (H884, `drawing.gd` `turn_to_lock` / `turn_shape`, `draw_plane.gd` `through` / `turned`): Line and Arc when an
+  arrow's axis points straight out of it, Arc also to hold both its ends. The tip says "plane turned to hold ...", and the
+  turn ends with that shape (a Line chain: the whole chain); the plane locked before comes back as it was. A plane stuck to
+  a face that moves or goes lets go and says so. Two typed sizes are read by `typed_pair`, on the plane's `pair_axes`.
+  Inside an entered level Up is the
   lock, not leaving (keys.gd asks the tool first). A new drawing tool extends `drawing.gd`, answers the shape's half
   (`started`, `reset_shape`, `shape_*`; the list is at the top of the file), picks its first point with `start_pick`,
   and gets a row in `tests/quick/drawing_planes.gd`.
@@ -134,9 +139,9 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   board. Outside a row or component the op carries `outside: true` and the preview shows one place. After entering,
   the preview and the definition edit reach the linked copies. Variant Connect (T295): click two or more drawings or
   faces for an amber loft draft, Tab toggles Smooth/Ruled, Return or double-click commits a `loft` op.
-- `line_tool.gd` (L, T82): context-only click-click chains and single press-drag-release segments; typed lengths follow the cursor, or the locked axis (arrows: axis, plane, free; a chain keeps its first plane, H630). Esc ends a chain, clicking its start closes a polygon profile. Each segment is a saved `line` op, with world-mm endpoint and plane; explicit snap flags distinguish edge snaps from free endpoints; the closing op also holds the ordered outline. The closing prediction carries the filled outline; polygon profiles share `target.rect` Push/Pull. `regions.gd` finds the cell under Push/Pull from the source face and coplanar saved lines, including holes; the op carries `target.region` with its outline and holes. Unsplit profiles retain their exact native path. Curved boundary cells are refined against native arcs by FreeCAD.
+- `line_tool.gd` (L, T82): context-only click-click chains and single press-drag-release segments; typed lengths follow the cursor, or the locked axis (arrows: axis, plane, free; a chain keeps its plane, H630), and `along,up` works as Rectangle's pair. An axis that points out of the plane turns it, if one plane holds the chain so far and the axis; else nothing shows or draws (`refused`, H884). Within 3° of an axis the tip says how far off (`off_axis`). Esc ends a chain, clicking its start closes a polygon profile. Each segment is a saved `line` op, with world-mm endpoint and plane; explicit snap flags distinguish edge snaps from free endpoints; the closing op also holds the ordered outline. The closing prediction carries the filled outline; polygon profiles share `target.rect` Push/Pull. `regions.gd` finds the cell under Push/Pull from the source face and coplanar saved lines, including holes; the op carries `target.region` with its outline and holes. Unsplit profiles retain their exact native path. Curved boundary cells are refined against native arcs by FreeCAD.
 - Curve (H363, `line_tool.gd` variant, L again or the toolbar arrow): click control points on the plane (Line's snapping), amber dashed control polygon and the cubic B-spline drawn live (`profiles.gd bspline_points`, P21-checked against FreeCAD by `tests/curve_cases.json`); Return (`enter_pressed`, called by measure_box with nothing typed) or a double-click finishes (a last point on the start closes it); Esc finishes too and goes to Select (`esc_finishes`, I160's exception). Two points make a `line` op, three a curve of one bend; with one, Return says so and Esc drops it. From the third point on the start is a snap of its own (H807: within `ctx.pick.snap_radius()` pixels at any zoom, ahead of the grid and any point near it; the no-snap key, `ctx.pick.snapping_off()`, lets a click through): a ring marks it for the whole gesture (larger while it holds the pointer), the tip says "Click to close" and the preview is the closed curve as made. A closed curve is `closed: true` with the poles clicked, one periodic B-spline, smooth all the way round (`profiles.gd periodic_bspline_points`); the preference `view.closed_curves` set to Corner makes the old clamped curve with its start repeated. One `curve` op (`poles`, plane origin = first pole), with a tessellated stroke prediction; worker/curve.py keeps one Sketcher B-spline. L on the active Line tool flips the variant, so a test starts from `m.set_tool("select")`.
-- `arc_tool.gd` (A, T83, I60): A toggles 2-Point (start, end, then the bulge) and Centre (centre, start, then the
+- `arc_tool.gd` (A, T83, I60): it catches the ends of drawn lines on any plane (`ctx.pick.drawn_end`, H884) and turns its plane to go through both. A toggles 2-Point (start, end, then the bulge) and Centre (centre, start, then the
   sweep). Typed: chord, then bulge; a radius with `r`; Centre's sweep in degrees (`takes`: degrees). One `arc` op (start
   as the plane's point, `mid`, `end`, snap flags), with a tessellated stroke prediction, so it splits
   faces for Push/Pull; FreeCAD keeps an exact Block-constrained sketch arc (worker/arc.py).

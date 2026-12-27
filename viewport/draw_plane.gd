@@ -7,6 +7,10 @@ extends RefCounted
 ## edge, drawn line/profile edge, or red/green/blue axis on the ground), then ANGLE (drag or type degrees, 15° snap
 ## unless Shift), then SET (the next click starts the shape on it, sending `{origin, normal, xdir}`). Tilting drops
 ## the lock and locking drops the tilt; Esc or a tool that doesn't draw lets both go (`drop`).
+##
+## A shape under way can turn off the plane it started on (H884): Line to run along a locked axis that points out of it,
+## Arc to go through both its ends. `through` works the plane out and `turned` keeps it until that shape is done; the
+## lock or tilt underneath stays for the next one.
 
 const ToolContext := preload("res://tool_context.gd")
 const Geo := preload("res://tool_geometry.gd")
@@ -17,6 +21,7 @@ const Palette := preload("res://palette.gd")
 const SNAP_DEG := RotateTool.SNAP_DEG
 const AXIS_SNAP_PX := 12.0
 const DEFAULT_PLANE_MM := 220.0
+const ON_PLANE_MM := 0.002      # how far off a plane a point may be and still be on it (`through`)
 
 enum Stage { OFF, HINGE, ANGLE, SET }
 
@@ -33,6 +38,8 @@ var normal := Vector3(0, 0, 1)
 var xdir := Vector3.ZERO
 var origin := Vector3.ZERO
 var lock := {}        # {} | {"axis": 0/1/2} | {"face": {body, normal, point}; {} = the plane the shape started on}
+var _face_seen := PackedVector3Array()      # the stuck face's board when the face was last found on it
+var turned := {}      # {} | {"normal", "why"}: the plane the shape under way turned to (H884)
 
 
 func setup(context: ToolContext) -> void:
@@ -47,12 +54,14 @@ func held() -> bool:
 
 ## Let the plane go, lock and tilt.
 func drop() -> void:
+	turned = {}
 	_clear_tilt()
 	if not lock.is_empty(): _set_lock({})
 
 
 ## A shape was finished or given up: a tilt half chosen goes, and so does "the plane it started on".
 func end_gesture() -> void:
+	turned = {}
 	if is_tilting(): _clear_tilt()
 	if lock.has("face") and lock["face"].is_empty(): _set_lock({})
 
@@ -223,9 +232,37 @@ func vcb_value(base_value: String) -> String:
 
 # ---------------- the lock: arrows, and sticking to a face (H657, T434) ----------------
 
+## The plane through all of `points`, its normal toward the camera; ZERO when no one plane holds them. Points in a line
+## leave a choice: square to red, green or blue, whichever faces the camera most, else upright.
+func through(points: PackedVector3Array) -> Vector3:
+	var a := points[0]
+	var far := a
+	for p in points:
+		if p.distance_to(a) > far.distance_to(a): far = p
+	var along := (far - a).normalized()
+	var off := Vector3.ZERO
+	for p in points:
+		var o := (p - a).slide(along) if along != Vector3.ZERO else Vector3.ZERO
+		if o.length() > off.length(): off = o
+	var view: Vector3 = ctx.pick.ray(ctx.pick.cursor())["direction"]
+	var n := Vector3.ZERO
+	if off.length() > ON_PLANE_MM:
+		n = along.cross(off).normalized()
+	else:
+		for k in 3:
+			var axis := Geo.axis_vector(k)
+			if absf((far - a).dot(axis)) < ON_PLANE_MM and absf(view.dot(axis)) > absf(view.dot(n)): n = axis
+		if n == Vector3.ZERO: n = along.cross(Vector3(0, 0, 1)).normalized()
+	n = Geo.clean_normal(n)
+	for p in points:
+		if absf((p - a).dot(n)) > ON_PLANE_MM: return Vector3.ZERO
+	return -n if view.dot(n) > 0.0 else n
+
+
 ## The words for the lock ("green plane (locked)"), "" when nothing is locked.
 func label() -> String:
 	_check_face()
+	if not turned.is_empty(): return "plane turned %s" % turned["why"]
 	if lock.has("axis"): return "%s plane (locked)" % LOCK_PLANES[int(lock["axis"])]
 	if lock.has("face"):
 		return "starting plane (locked)" if lock["face"].is_empty() else "on %s (locked)" % face_name(lock["face"])
@@ -303,13 +340,13 @@ func show_at(p: Dictionary) -> void:
 		ctx.view.face_highlight(ctx.model.face_triangles(lock["face"]))
 
 
-## The visible board face a shape on an axis-locked plane lies on, or {} (H788). The first click takes the face beside
+## The visible board face a shape on an axis-locked or turned plane lies on, or {} (H788). The first click takes the face beside
 ## the corner it hits, so the lock's plane can be a board's own end without the pick saying so; left off that board, a
 ## joined pull made a separate one. `samples`: points over the shape, its start at `start`; `first`: the board clicked,
 ## which goes before others on the same plane; `cache`: a Dictionary kept for this shape.
 func board_under(start: Vector3, samples: PackedVector3Array, first: String, cache: Dictionary) -> Dictionary:
-	if not lock.has("axis") or samples.is_empty(): return {}
-	var axis := Geo.axis_vector(int(lock["axis"]))
+	if (turned.is_empty() and not lock.has("axis")) or samples.is_empty(): return {}
+	var axis: Vector3 = Geo.axis_vector(int(lock["axis"])) if turned.is_empty() else turned["normal"]
 	var toward: float = Vector3(ctx.pick.ray(ctx.pick.cursor())["origin"] - start).dot(axis)
 	if absf(toward) < Tool.GEOMETRY_TOLERANCE_MM: return {}
 	var n := axis * signf(toward)      # only a face looking at the camera
@@ -383,6 +420,7 @@ static func _same_lock(a: Dictionary, b: Dictionary) -> bool:
 
 func _set_lock(want: Dictionary) -> void:
 	lock = want
+	_face_seen = PackedVector3Array()
 	if ctx == null: return
 	ctx.view.clear_guides()
 	ctx.view.clear_face_highlight()
@@ -390,9 +428,18 @@ func _set_lock(want: Dictionary) -> void:
 		ctx.view.face_highlight(ctx.model.face_triangles(lock["face"]))
 
 
-## A board the plane was stuck to that has gone (deleted, undone) takes the lock with it.
+## A face the plane was stuck to that has gone takes the lock with it: its board deleted or undone, or the face moved by a
+## pull, an undo or a retyped length (H884).
 func _check_face() -> void:
-	if lock.has("face") and not lock["face"].is_empty() and not ctx.model.has_body(lock["face"]["body"]): _set_lock({})
+	if not lock.has("face") or lock["face"].is_empty(): return
+	var face: Dictionary = lock["face"]
+	var gone: bool = not ctx.model.has_body(face["body"])
+	var tris := ctx.model.triangles(face["body"])
+	if not gone and (tris == _face_seen or not ctx.model.face_triangles(face).is_empty()):
+		_face_seen = tris          # looked for again only when the board changes
+		return
+	_set_lock({})
+	ctx.ui.show_status("The drawing plane let go: " + ("the board it was on is gone" if gone else "the %s has moved" % face_name(face)))
 
 
 ## The board face under the pointer as {body, normal, point} (a profile drawn on a face: that face), else {}.

@@ -87,7 +87,9 @@ func shape_hint() -> String:
 
 func shape_key(event: InputEventKey) -> bool:
 	if stage == Stage.SECOND_POINT and not centre and axis_lock_key(event, state):
-		_apply_lock()
+		turn_to_lock(state, PackedVector3Array([state.first]))
+		_follow(ctx.pick.cursor())
+		ctx.ui.refresh_tip(ctx.pick.cursor())
 		return true
 	if event.keycode != KEY_A or event.ctrl_pressed or event.meta_pressed or event.alt_pressed:
 		return false
@@ -159,7 +161,7 @@ func release(screen: Vector2) -> void:
 
 func _idle_snap(screen: Vector2) -> Dictionary:
 	_idle_same_as_last = false
-	var p := start_pick(screen)
+	var p := _start_pick(screen)
 	if not p.get("hit", false): return {"p": p}
 	var profile := ctx.model.profile(p.rect) if p.rect != "" else {}
 	var on: String = profile.get("on", p.body)
@@ -177,6 +179,53 @@ func _idle_snap(screen: Vector2) -> Dictionary:
 	return {"p": p, "source": source, "profile": profile, "on": on}
 
 
+## `start_pick`, and with no plane held in place the end of a drawn line on any plane, which the arc starts from in that
+## line's plane, or in the locked axis' plane through it (H884).
+func _start_pick(screen: Vector2) -> Dictionary:
+	var p := start_pick(screen)
+	if draw_plane.fixes_the_plane(): return p
+	var end := _line_end(p, screen)
+	if end.is_empty(): return p
+	var line := ctx.model.drawing(end.id)
+	return draw_plane.square({"hit": true, "point": end.point, "normal": line.normal, "body": line.on, "rect": "", "snap": "endpoint"})
+
+
+## The end of a drawn line under the pointer, unless `p` caught a corner or middle at least as near it.
+func _line_end(p: Dictionary, screen: Vector2) -> Dictionary:
+	var end := ctx.pick.drawn_end(screen)
+	if end.is_empty() or not p.get("hit", false) or p.get("snap", "") not in ["endpoint", "midpoint"]: return end
+	return {} if _screen_distance(p.point, screen) <= _screen_distance(end.point, screen) + 0.01 else end
+
+
+## The arc's end on a drawn line's end that its plane doesn't reach: the plane turns to go through both its ends, and
+## through the lines there when one plane holds them all. False: `p`, what the plane itself offers, stands.
+func _join_end(p: Dictionary, screen: Vector2) -> bool:
+	var end := _line_end(p, screen)
+	if end.is_empty() or Vector3(end.point).distance_to(state.first) < GEOMETRY_TOLERANCE_MM: return false
+	var ends := PackedVector3Array([state.first, end.point])
+	if absf((end.point - state.first).dot(state.n)) >= GEOMETRY_TOLERANCE_MM:
+		var n := Vector3.ZERO
+		var here := _strokes_at(state.first)
+		if not here.is_empty(): n = draw_plane.through(ends + here + _strokes_at(end.point))
+		if n == Vector3.ZERO: n = draw_plane.through(ends)
+		if n == Vector3.ZERO: return false
+		turn_shape(state, n, "to hold both ends")
+	state.corner = {}
+	state.fillet = PackedVector3Array()
+	p.merge({"hit": true, "point": end.point, "snap": "endpoint", "normal": state.n}, true)
+	return true
+
+
+## Every point of the drawn lines that end at `at`.
+func _strokes_at(at: Vector3) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for id in ctx.model.drawing_ids():
+		if ctx.selection.is_hidden(id) or not ctx.selection.in_context(id): continue
+		var line: PackedVector3Array = ctx.model.drawing(id).get("segments", PackedVector3Array())
+		if line.size() >= 2 and minf(line[0].distance_to(at), line[-1].distance_to(at)) < GEOMETRY_TOLERANCE_MM: out.append_array(line)
+	return out
+
+
 func _start(screen: Vector2) -> void:
 	var snapped := _idle_snap(screen)
 	if snapped.get("blocked", false): return
@@ -190,7 +239,8 @@ func _start(screen: Vector2) -> void:
 	var tilted: bool = draw_plane.has_plane()
 	if tilted: ctx.view.clear_preview()
 	state = {"first": p.point, "second": p.point, "n": normal, "on": on, "first_snap": _point_snapped(p),
-		"xdir": draw_plane.xdir if tilted else Vector3.ZERO, "clicked": p.get("clicked", on), "n0": normal, "on0": on, "touch": p.get("touch", {})}
+		"xdir": draw_plane.xdir if tilted else Vector3.ZERO, "clicked": p.get("clicked", on), "tilted": tilted, "touch": p.get("touch", {})}
+	state["start"] = plane_of(state)
 	if not centre and state.first_snap and profile.get("kind", "") != "circle":
 		state.corners = _corners_at(source, p.point, normal, on, not profile.is_empty())
 	stage = Stage.SECOND_POINT
@@ -200,15 +250,17 @@ func _start(screen: Vector2) -> void:
 
 func _follow(screen: Vector2) -> void:
 	var ray := ctx.pick.ray(screen)
-	var normal: Vector3 = state.n
 	if stage == Stage.SECOND_POINT and not centre and _follow_axis(screen): return
+	if stage == Stage.SECOND_POINT and state.get("lock_mode", "free") == "free": go_back(state)     # off the end that turned it
+	var normal: Vector3 = state.n
 	var den: float = ray.direction.dot(normal)
 	if absf(den) < 1e-8: return
 	var q: Vector3 = ray.origin + ray.direction * ((state.first - ray.origin).dot(normal) / den)
 	if stage == Stage.SECOND_POINT:
 		var p := _snap(q, screen)
+		var joined: bool = state.get("lock_mode", "free") == "free" and _join_end(p, screen)
 		if not centre:
-			p = _snap_corner(p, screen)
+			if not joined: p = _snap_corner(p, screen)
 			axis_lock_guides(state.first, state)
 		state.second = p.point
 		state.second_snap = _point_snapped(p)
@@ -243,23 +295,6 @@ func _follow_axis(screen: Vector2) -> bool:
 	_preview_segment()
 	ctx.ui.refresh_measurements()
 	return true
-
-
-func _apply_lock() -> void:
-	"""After an arrow key: a plane lock stands the arc in that plane (off the face), otherwise it goes back to where it started."""
-	var normal: Vector3 = state.n0
-	var on: String = state.on0
-	if state.get("lock_mode", "free") == "plane":
-		var locked := Geo.axis_vector(state.lock)
-		if absf(locked.dot(state.n0)) < 0.999:
-			normal = locked if locked.dot(ctx.pick.ray(ctx.pick.cursor()).direction) < 0.0 else -locked
-			on = ""
-	state.n = normal
-	state.on = on
-	if lock_dir(state, state.n) == Vector3.ZERO and state.get("lock_mode", "free") == "axis" and state.get("lock", -1) >= 0:
-		ctx.ui.show_status("That axis points straight out of the arc's plane")
-	_follow(ctx.pick.cursor())
-	ctx.ui.refresh_tip(ctx.pick.cursor())
 
 
 func _snap(q: Vector3, screen: Vector2) -> Dictionary:

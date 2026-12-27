@@ -281,7 +281,8 @@ func show_selection() -> void:
 		else: t.append_array(tris)
 		lit[b] = true
 	for edge in pres.sel.edges:
-		if not pres.sel.is_hidden(edge.body) and _has_edge(edge):
+		if pres.sel.in_drawing(): segments.append_array([edge.a, edge.b])       # a side of a drawn rectangle (H884)
+		elif not pres.sel.is_hidden(edge.body) and _has_edge(edge):
 			segments.append_array(edge_segments(edge))
 	for face in pres.sel.faces:
 		if pres.sel.is_hidden(face.body): continue

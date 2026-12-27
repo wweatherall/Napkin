@@ -240,6 +240,7 @@ func _take_selection() -> void:
 	"""Started with a selection (I94): every edge, face and board in it becomes a row, and the selection clears."""
 	var taken := false
 	for e in ctx.selection.edges():
+		if not ctx.model.has_body(e.body): continue          # a side of a drawing (H884)
 		_add(_edge_row(e)); taken = true
 	for f in ctx.selection.faces():
 		_add(_face_row(f)); taken = true

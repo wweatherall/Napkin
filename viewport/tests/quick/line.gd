@@ -311,7 +311,7 @@ func _arrow_locks() -> void:
 	harness._ok("a plane-locked Line stays in its plane", absf(tool.state.b.y) < 0.001, tool.state.b)
 	await harness._key(KEY_LEFT)
 	harness._ok("the third press frees the lock and restores the starting plane",
-		tool.state.lock_mode == "free" and tool.state.n.is_equal_approx(tool.state.n0), tool.state)
+		tool.state.lock_mode == "free" and tool.state.n.is_equal_approx(tool.state.start.n), tool.state)
 	await harness._key(KEY_ESCAPE)
 	harness._ok("Escape clears the plane lock too", tool.state.is_empty())
 

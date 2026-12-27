@@ -11,6 +11,9 @@ var m: Main:
 const A := Vector3(-150, 0, 20)
 const B := Vector3(-60, 0, 90)
 const C := Vector3(-120, 0, 130)
+const H884 := ["a_turned_plane_ends_with_its_shape", "a_chain_turns_once_and_no_further", "an_outline_closes_down_a_face",
+	"a_line_takes_along_and_up", "a_line_near_an_axis_says_so", "an_arc_between_ends_no_plane_holds",
+	"a_dish_is_drawn_inside_the_wood", "one_side_of_a_drawing_goes_alone"]
 const ROWS := [
 	["rect", "rect", [A, B], ""],
 	["rect", "rotated", [A, B, C], ""],
@@ -29,6 +32,7 @@ func run() -> void:
 		await _check(row)
 	await _check_kept_between_tools()
 	await _check_on_the_board()
+	for check in H884: await call(check)
 
 
 func _choose(row: Array) -> Object:
@@ -160,3 +164,276 @@ func _check_on_the_board() -> void:
 		harness._ok("%s: a locked plane lying on a board's end draws on that board" % t,
 			m.doc.ops.size() == count + 1 and op.plane.get("on", {}).get("body", "") == harness.id("b1")
 			and m.rejections.reject_note == "", [op, m.rejections.reject_note])
+
+
+# ---------------- H884: Line and Arc draw where they look like they draw ----------------
+
+func _board() -> void:
+	await harness._fresh("drawing_planes_h884", harness._plank(1, Vector3.ZERO, Vector3(200, 100, 40)), true)
+	await harness._view(Vector3(100, 50, 20), -25, -30, 0.8)
+
+
+func _seed(ops: Array) -> void:
+	await harness._fresh("drawing_planes_h884", ops, true)
+	m.pres.profiles.rebuild_rect_drafts(m.doc.ops, m.doc.consumed_rects())      # seeded ops have no drafts of their own
+
+
+func _line(id: String, a: Vector3, b: Vector3, n := [0, -1, 0]) -> Dictionary:
+	return {"id": id, "type": "line", "plane": {"origin": [a.x, a.y, a.z], "normal": n}, "end": [b.x, b.y, b.z]}
+
+
+func _start_of(op: Dictionary) -> Vector3:
+	var from: Array = op.plane.on.point if op.plane.has("on") else op.plane.origin
+	return Vector3(from[0], from[1], from[2])
+
+
+func _end_of(op: Dictionary) -> Vector3:
+	return Vector3(op.end[0], op.end[1], op.end[2]) if op.has("end") else Vector3.INF
+
+
+func _guide_shows() -> bool:
+	var node: MeshInstance3D = m.pres.guide_layer.guides
+	return node != null and node.mesh != null
+
+
+func _confirmed() -> bool:
+	await harness._wait_confirm()
+	return m.rejections.reject_note == ""
+
+
+func a_turned_plane_ends_with_its_shape() -> void:
+	"""William's (a), 2026-12-27: Up turns the plane for this line only; a plane locked before comes back as it was."""
+	await _board()
+	var line = await _choose(["line", "line"])
+	var plane = m.tool_ctx.draw_plane
+	await harness._mouse_to(Vector3(100, 50, 40))
+	await harness._key(KEY_DOWN)
+	var stuck: String = plane.label()
+	await harness._click(Vector3(100, 50, 40))
+	await harness._key(KEY_UP)
+	await harness._mouse_to(Vector3(100, 50, 20))
+	harness._ok("Up from a board's top turns the line's plane, shows the guide and says so", absf(line.state.n.z) < 0.001
+		and _guide_shows() and "turned to hold the blue axis" in line.tip(), [line.state, line.tip()])
+	await harness._type("10\n")
+	harness._ok("the chain goes on in the plane it turned to", line.started() and absf(line.state.n.z) < 0.001 and line.state.on == "", line.state)
+	await harness._key(KEY_ESCAPE)
+	harness._ok("and with the line done the face locked before is locked again", stuck.begins_with("on top face")
+		and plane.label() == stuck and plane.turned.is_empty(), [stuck, plane.label()])
+	await harness._key(KEY_ESCAPE)
+	await harness._click(Vector3(100, 50, 40))
+	await harness._key(KEY_UP)
+	await harness._key(KEY_UP)
+	await harness._key(KEY_UP)
+	harness._ok("letting the arrow go puts the line back on the board's top", line.state.on == harness.id("b1")
+		and line.state.n.z > 0.999 and plane.turned.is_empty(), line.state)
+	await harness._key(KEY_ESCAPE)
+	harness._ok("FreeCAD takes the line down into the wood", await _confirmed(), m.rejections.reject_note)
+
+
+func a_chain_turns_once_and_no_further() -> void:
+	await _board()
+	var line = await _choose(["line", "line"])
+	await harness._click(Vector3(40, 20, 40))
+	await harness._click(Vector3(140, 20, 40))
+	await harness._key(KEY_UP)
+	await harness._mouse_to(Vector3(140, 20, 20))
+	await harness._type("15\n")
+	var down: Dictionary = m.doc.ops.back()
+	harness._ok("a chain of one line turns to hold it and the axis", _end_of(down).distance_to(Vector3(140, 20, 25)) < 0.002
+		and absf(_normal(down).y) > 0.999, down)
+	await harness._key(KEY_ESCAPE)
+
+	await harness._click(Vector3(40, 20, 40))
+	await harness._click(Vector3(140, 20, 40))
+	await harness._click(Vector3(140, 80, 40))
+	var count := m.doc.ops.size()
+	await harness._key(KEY_UP)
+	await harness._mouse_to(Vector3(140, 80, 20))
+	var nothing: bool = not _guide_shows() and m.overlay_lines.mesh == null and not m.marker.visible
+	await harness._click(Vector3(140, 80, 20))
+	await harness._type("15\n")
+	harness._ok("a chain that has already bent is refused: no guide, no preview, and neither a click nor a length draws",
+		nothing and m.doc.ops.size() == count and "blue axis" in m.rejections.reject_note, [nothing, m.rejections.reject_note])
+	m.rejections.reset()
+	await harness._key(KEY_UP)
+	await harness._mouse_to(Vector3(60, 80, 40))
+	await harness._click(Vector3(60, 80, 40))
+	harness._ok("the same arrow again lets it go on along the top", m.doc.ops.size() == count + 1 and m.doc.ops.back().plane.has("on"), m.doc.ops.back())
+	await harness._key(KEY_ESCAPE)
+	harness._ok("FreeCAD takes them", await _confirmed(), m.rejections.reject_note)
+
+
+func an_outline_closes_down_a_face() -> void:
+	"""Down from a front edge runs over the front face, so the outline is on that board and splits its face."""
+	await _board()
+	var line = await _choose(["line", "line"])
+	await harness._mouse_to(Vector3(60, 40, 40))
+	await harness._key(KEY_DOWN)          # the top, or the edge's first click takes the front and nothing has to turn
+	await harness._click(Vector3(50, 0, 40))
+	await harness._key(KEY_UP)
+	await harness._mouse_to(Vector3(50, 0, 20))
+	harness._ok("Up from the top's front edge turns the plane", not line.draw_plane.turned.is_empty(), line.state)
+	await harness._type("20\n")
+	await harness._click(Vector3(100, 0, 20))
+	await harness._click(Vector3(100, 0, 40))
+	await harness._click(Vector3(50, 0, 40))
+	var op: Dictionary = m.doc.ops.back()
+	harness._ok("a chain turned down a board's front closes into an outline on that board", not line.started()
+		and op.get("outline", []).size() == 4 and op.plane.get("on", {}).get("body", "") == harness.id("b1") and _normal(op).y < -0.999, op)
+	harness._ok("FreeCAD takes the outline", await _confirmed() and m.pres.profiles.rects.has(op.id), m.rejections.reject_note)
+
+
+func a_line_takes_along_and_up() -> void:
+	await _seed([])
+	await harness._view(Vector3(0, 0, 0), -25, -40, 0.9)
+	var line = await _choose(["line", "line"])
+	await harness._click(Vector3(0, 0, 0))
+	await harness._mouse_to(Vector3(60, 40, 0))
+	await harness._type("90,12\n")
+	var first := _end_of(m.doc.ops.back())
+	await harness._mouse_to(Vector3(40, -30, 0))
+	await harness._type("20,5\n")
+	var second := _end_of(m.doc.ops.back())
+	await harness._mouse_to(Vector3(100, 30, 0))
+	await harness._type("10,-6\n")
+	var third := _end_of(m.doc.ops.back())
+	await harness._key(KEY_ESCAPE)
+	harness._ok("a typed pair goes along and up from the start, each the way the pointer is, a minus the other way",
+		first.distance_to(Vector3(90, 12, 0)) < 0.002 and second.distance_to(Vector3(70, 7, 0)) < 0.002
+		and third.distance_to(Vector3(80, 1, 0)) < 0.002, [first, second, third])
+
+	await harness._drag_to(Vector3(-80, -60, 0), 2)
+	await harness._button(true)
+	await harness._drag_to(Vector3(-20, -90, 0), 4)
+	await harness._button(false)
+	var id: String = m.doc.ops.back().id
+	var from := _start_of(m.doc.ops.back())
+	await harness._type("30,8\n")
+	harness._ok("and typed right after one line it changes that line", m.doc.ops.back().id == id
+		and (_end_of(m.doc.ops.back()) - from).distance_to(Vector3(30, -8, 0)) < 0.002, m.doc.ops.back())
+
+	await harness._key(KEY_TAB)
+	await harness._click(Vector3(150, 0, 0))
+	await harness._type("30\n")
+	var plane = m.tool_ctx.draw_plane
+	var n: Vector3 = plane.normal
+	var x: Vector3 = plane.xdir
+	await harness._click(Vector3(50, 60, 20))
+	var at: Vector3 = line.state.a
+	line.state.b = at + x * 10.0 + n.cross(x) * 10.0
+	line.typed("40,25")
+	var end := _end_of(m.doc.ops.back())
+	harness._ok("on a tilted plane along is its hinge and up is up the slope", plane.has_plane()
+		and end.distance_to(at + x * 40.0 + n.cross(x) * 25.0) < 0.002, [at, end, n, x])
+	await harness._key(KEY_ESCAPE)
+	harness._ok("FreeCAD takes them", await _confirmed(), m.rejections.reject_note)
+
+
+func a_line_near_an_axis_says_so() -> void:
+	var line = m.tools.line
+	var up := Vector3(0, 0, 1)
+	var two := Vector3(cos(deg_to_rad(2.0)), sin(deg_to_rad(2.0)), 0) * 100.0
+	var said := [line.off_axis(two, up), line.off_axis(Vector3(100, 0, 0), up), line.off_axis(Vector3(100, 20, 0), up),
+		line.off_axis(Vector3(-0.02, -100, 0), up)]
+	harness._ok("a line 2° off an axis says so; one on it, or well off it, says nothing",
+		said == ["2.0° off the red axis", "", "", "less than 0.1° off the green axis"], said)
+	await _seed([])
+	await harness._view(Vector3(0, 0, 0), -25, -50, 0.6)
+	line = await _choose(["line", "line"])
+	m.grid_snap = false
+	await harness._click(Vector3(20, 20, 0))
+	await harness._mouse_to(Vector3(140, 24, 0))
+	var tip: String = line.tip()
+	await harness._key(KEY_ESCAPE)
+	m.grid_snap = true
+	harness._ok("the tip at the pointer has it while you draw", "off the red axis" in tip, tip)
+
+
+func an_arc_between_ends_no_plane_holds() -> void:
+	"""Two lines that share no plane: the arc's own plane still goes through both ends, and the bulge is in it."""
+	await _seed([_line("l1", Vector3(0, 0, 0), Vector3(0, 0, 60)), _line("l2", Vector3(120, 50, 40), Vector3(120, 90, 40), [0, 0, 1])])
+	await harness._view(Vector3(60, 25, 40), -25, -25, 0.7)
+	var arc = await _choose(["arc", "two_point"])
+	var plane = m.tool_ctx.draw_plane
+	await harness._click(Vector3(0, 0, 60))
+	await harness._mouse_to(Vector3(120, 50, 40))
+	var n: Vector3 = arc.state.n
+	await harness._mouse_to(Vector3(60, 0, 100))
+	harness._ok("off the end again, the arc is back on the plane it started in", absf(arc.state.n.y) > 0.999 and plane.turned.is_empty(), arc.state)
+	await harness._click(Vector3(120, 50, 40))
+	await harness._click(Vector3(60, 25, 20))
+	var op: Dictionary = m.doc.ops.back()
+	var mid := Vector3(op.mid[0], op.mid[1], op.mid[2]) if op.type == "arc" else Vector3.INF
+	harness._ok("an arc between the ends of two lines no one plane holds joins both", op.type == "arc"
+		and _start_of(op).distance_to(Vector3(0, 0, 60)) < 0.002 and _end_of(op).distance_to(Vector3(120, 50, 40)) < 0.002
+		and absf((mid - Vector3(0, 0, 60)).dot(_normal(op))) < 0.002 and n.is_equal_approx(_normal(op)), [op, n])
+	harness._ok("its plane ends with it, and FreeCAD takes it", await _confirmed() and not plane.held() and plane.turned.is_empty(), m.rejections.reject_note)
+
+
+func a_dish_is_drawn_inside_the_wood() -> void:
+	"""The stool's dish: down from the middle of the seat, along its top, and an arc between the two ends, one of them inside."""
+	await _board()
+	await _choose(["line", "line"])
+	await harness._click(Vector3(100, 50, 40))
+	await harness._key(KEY_UP)
+	await harness._mouse_to(Vector3(100, 50, 20))
+	var wood = m.pres.in_wood
+	var seen_live: bool = wood._drawn.mesh != null
+	await harness._type("15\n")
+	await harness._key(KEY_ESCAPE)
+	var down: String = m.doc.ops.back().id
+	var seen_after: bool = wood._saved.mesh != null and wood.board_of(down) == harness.id("b1")
+	await harness._click(Vector3(100, 50, 40))
+	await harness._key(KEY_RIGHT)
+	await harness._mouse_to(Vector3(170, 50, 40))
+	await harness._type("70\n")
+	await harness._key(KEY_ESCAPE)
+	var along: Dictionary = m.doc.ops.back()
+	harness._ok("a line inside a board shows through the wood while it is drawn and after", seen_live and seen_after, [seen_live, seen_after])
+	harness._ok("a line along its top is on it, not in it", along.plane.has("on") and wood.board_of(along.id) == "", along)
+	await _choose(["arc", "two_point"])
+	await harness._click(Vector3(170, 50, 40))
+	await harness._click(Vector3(100, 50, 25))
+	await harness._click(Vector3(140, 50, 26))
+	var op: Dictionary = m.doc.ops.back()
+	harness._ok("the arc joins the line on the top to the end inside the wood", op.type == "arc"
+		and _start_of(op).distance_to(Vector3(170, 50, 40)) < 0.002 and _end_of(op).distance_to(Vector3(100, 50, 25)) < 0.002
+		and absf(_normal(op).y) > 0.999, op)
+	harness._ok("FreeCAD takes the dish", await _confirmed(), m.rejections.reject_note)
+	m.set_tool("select")
+	harness._ok("a tool that doesn't draw hides what's inside the wood again", wood._saved.mesh == null and wood.board_of(down) == "")
+
+
+func one_side_of_a_drawing_goes_alone() -> void:
+	"""The stool, step 8: inside a rectangle with an arc across it, one side goes and the arc stays in view."""
+	var arc := {"id": "a1", "type": "arc", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "mid": [60, 30, 0], "end": [120, 0, 0]}
+	await _seed([{"id": "r1", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [120, 60]}, arc,
+		_line("l9", Vector3(0, 200, 0), Vector3(50, 200, 0), [0, 0, 1])])
+	await harness._view(Vector3(60, 30, 0), 0, -60, 0.5)
+	m.set_tool("select")
+	var ids := [harness.id("r1"), harness.id("a1"), harness.id("l9")]
+	m.sel.enter_context_of(ids[0])
+	await harness._frames(2)
+	var shown: Node3D = m.pres.draft_layer.drafts["line:" + ids[1]]
+	harness._ok("inside a drawing its arc stays in view, and what isn't part of it doesn't", m.sel.in_drawing() and shown.visible
+		and not m.pres.draft_layer.drafts["line:" + ids[2]].visible, [m.sel.context, shown.visible])
+	await harness._click(Vector3(90, 60, 0))
+	var picked: Array = m.sel.edges.duplicate(true)
+	harness._ok("a click takes one side, lit alone", picked.size() == 1 and picked[0].body == ids[0]
+		and m.pres.selection_view._sel_edges.mesh != null and m.sel.selection.is_empty(), [picked, m.sel.selection])
+	await harness._key(KEY_DELETE)
+	await _confirmed()
+	var lines: Array = m.pres.profiles.loose_lines.keys()
+	harness._ok("Delete takes that side and leaves the other three and the arc", lines.size() == 5 and lines.has(ids[1])
+		and not m.pres.draft_layer.drafts.has(ids[0]) and m.rejections.reject_note == "", [lines, m.rejections.reject_note])
+	harness._ok("still inside the drawing, with all of it in view", m.sel.in_drawing()
+		and lines.all(func(l): return l == ids[2] or m.pres.draft_layer.drafts["line:" + l].visible), m.sel.context)
+	await harness._click(Vector3(0, 30, 0))
+	harness._ok("the next side is picked as a line of its own", m.sel.selection.size() == 1 and lines.has(m.sel.selection[0]), m.sel.selection)
+	await harness._key(KEY_DELETE)
+	await _confirmed()
+	harness._ok("and goes alone too", m.pres.profiles.loose_lines.keys().filter(func(l): return not m.sel.is_hidden(l)).size() == 4, m.pres.profiles.loose_lines.keys())
+	m.undo(); m.undo()
+	await _confirmed()
+	harness._ok("two undos bring the whole rectangle back", m.pres.draft_layer.drafts.has(ids[0]) and m.pres.profiles.loose_lines.size() == 2,
+		m.pres.profiles.loose_lines.keys())

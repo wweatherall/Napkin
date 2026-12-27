@@ -16,6 +16,7 @@ const Ties := preload("res://ties.gd")
 const Grid := preload("res://grid.gd")
 const Cuts := preload("res://cuts.gd")
 const CentreLines := preload("res://centre_lines.gd")
+const InWood := preload("res://in_wood.gd")
 const Ghosts := preload("res://ghosts.gd")
 const Drafts := preload("res://drafts.gd")
 const BoardView := preload("res://board_view.gd")
@@ -58,6 +59,7 @@ var mismatch_log: MismatchLog       # supplied by Main for a live document
 
 var cuts := Cuts.new()
 var centre_lines := CentreLines.new()
+var in_wood := InWood.new(self)
 var ghost_layer := Ghosts.new(self)
 var draft_layer := Drafts.new(self)
 var board_view := BoardView.new(self)
@@ -945,3 +947,4 @@ func _init() -> void:
 	centre_lines.pres = self
 	centre_lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(centre_lines)
+	add_child(in_wood)

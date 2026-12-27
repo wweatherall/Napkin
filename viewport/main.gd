@@ -743,6 +743,9 @@ func _make_selection() -> void:
 	sel.doc = doc
 	sel.has_board = func(b): return pres.body_tris.has(b)
 	sel.drawing_owner = pres.profiles.drawing_owner
+	sel.drawing_with = pres.profiles.touching
+	sel.sides_without = pres.profiles.sides_without
+	doc.op_added.connect(sel.note_drawn)
 	add_child(sel)
 	sel.selection_changed.connect(_on_selection_changed)
 	sel.selection_changed.connect(func(): ui.model_history_panel.set_selection(sel.selection))
