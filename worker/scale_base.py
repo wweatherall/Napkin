@@ -198,7 +198,7 @@ def _cut_by(model, obj, chain):
     trims = [f for f in chain if f.TypeId == "PartDesign::Boolean"]
     trims += [f for f in (outside_dependents(scope) if scope is not None else ()) if f.TypeId == "Part::Cut"]
     ids = [getattr(link, "SSTrimBy", "") for step in trims for used in step.OutList for link in (used, *used.OutList)]
-    return list(dict.fromkeys(others_shown(chain[0], live) + [i for i in ids if i in live]))
+    return sorted({*others_shown(chain[0], live), *(i for i in ids if i in live)})     # FreeCAD lists them in another order once reopened
 
 
 def window_facts(model, obj):
