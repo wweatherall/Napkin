@@ -562,7 +562,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T607 | Revolve: pick a drawing, put a dotted centre line across it and spin one side, joining ... | Open |
 | T614 | Pulling a hole's floor up joins it while the chip says Separate piece (the stacking toy... | Open |
 | T622 | Copying a row or a jointed piece copies what you see, and leaves the original alone (fr... | On the board (H872) |
-| T623 | A refused Trim leaves nothing behind, and a board that only touches doesn't stop it (fr... | Open |
 | T624 | Revolve spins every outline it shows filled, and picks it by its middle (from the build... | On the board (H874) |
 | T625 | Double-click opens the outline of the face you clicked, on the copy you clicked, and de... | On the board (H875) |
 | T626 | Rotate turns the way you're pulling, shows its axis, and offers every copy (from the bu... | Open |
