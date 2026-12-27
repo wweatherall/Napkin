@@ -34,7 +34,7 @@ from protocol_spec import MESSAGES, MessageCheck
 # (tools/number_protocol.py) changes it. A job that changes a message adds docs/protocol-pending/<job>.md (one line:
 # what changed) and never touches the number; until it merges its version is the base plus one per pending file.
 # Reported in hello; the window refuses a worker older than its MIN_PROTOCOL (worker_process.gd).
-PROTOCOL_BASE = 130
+PROTOCOL_BASE = 131
 PROTOCOL_PENDING_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "protocol-pending")
 PROTOCOL_VERSION = PROTOCOL_BASE + (len([n for n in os.listdir(PROTOCOL_PENDING_DIR) if n.endswith(".md")])
                                     if os.path.isdir(PROTOCOL_PENDING_DIR) else 0)
@@ -166,8 +166,8 @@ class Worker:
         except OSError:
             pass
 
-    def export_progress(self, conn, what, done, total):     # an event: boards meshed (H521) or, for a drawing, parts drawn (H793) so far, while an export runs
-        self.send(conn, {"ok": True, "cmd": "export_progress", "what": what, "done": done, "total": total})
+    def export_progress(self, conn, what, seq, done, total):     # an event: boards meshed (H521) or, for a drawing, parts drawn (H793) so far, while an export runs; `seq` is the request's (H887)
+        self.send(conn, {"ok": True, "cmd": "export_progress", "what": what, "done": done, "total": total, "seq": seq})
 
     def owned(self, path):
         """The window that owns this model, if it's still connected."""
@@ -718,9 +718,9 @@ def on_without_step(w, conn, req, t0):    # what a board would be with one step 
             "refused": found["refused"], "boards": found["boards"], "gone": found["gone"]}, None
 
 
-def export_progress(w, conn, what):
+def export_progress(w, conn, req, what):
     """A callback(done, total) that tells the window how far an export is (H521)."""
-    return lambda done, total: w.export_progress(conn, what, done, total)
+    return lambda done, total: w.export_progress(conn, what, reply_seq(req), done, total)
 
 
 @model_handler
@@ -752,7 +752,7 @@ def on_export_3mf(w, conn, req, t0):        # a 3MF of the boards for a slicer; 
     os.makedirs(outdir, exist_ok=True)
     from export import print_file_name, write_3mf
     path = print_file_name(model, outdir)
-    made = write_3mf(s.model, path, req.get("targets"), export_progress(w, conn, "3mf"))
+    made = write_3mf(s.model, path, req.get("targets"), export_progress(w, conn, req, "3mf"))
     return {"ok": True, "cmd": "export_3mf", "seq": reply_seq(req), "model": model, "path": path,
             "objects": len(made), "boards": made}, None
 
@@ -765,7 +765,7 @@ def on_export_web(w, conn, req, t0):        # a folder with model.glb and an ind
     name = os.path.splitext(os.path.basename(model))[0]
     folder = os.path.join(req["outdir"], name + "_web")
     from export import write_web_model
-    count = write_web_model(s.model, folder, name, export_progress(w, conn, "web"))
+    count = write_web_model(s.model, folder, name, export_progress(w, conn, req, "web"))
     return {"ok": True, "cmd": "export_web", "seq": reply_seq(req), "model": model, "folder": folder,
             "page": os.path.join(folder, "index.html"), "objects": count}, None
 
@@ -778,7 +778,7 @@ def on_export_glb(w, conn, req, t0):        # model.glb as the model is now, for
     os.makedirs(req["outdir"], exist_ok=True)
     path = os.path.join(req["outdir"], "model.glb")
     from export import write_glb
-    count = write_glb(s.model, path, export_progress(w, conn, "glb"))
+    count = write_glb(s.model, path, export_progress(w, conn, req, "glb"))
     if not count:
         raise ValueError("no boards to render")
     return {"ok": True, "cmd": "export_glb", "seq": reply_seq(req), "model": model, "path": path, "objects": count}, None
@@ -789,7 +789,7 @@ def on_sync(w, conn, req, t0):
     model = os.path.abspath(req.get("model") or os.path.join(req["outdir"], "model.FCStd"))
     w.claim_or_refuse(conn, model)
     s = w.session_for(model)
-    res, outdir = run_sync(s, req, export_progress(w, conn, "drawing"))
+    res, outdir = run_sync(s, req, export_progress(w, conn, req, "drawing"))
     if req.get("drawing") and s.dirty:     # drawing.py reads the ops from the file's journal (H249)
         w.to_save[s.path] = (s, outdir)
         w.unsaved_since.setdefault(s.path, time.monotonic())

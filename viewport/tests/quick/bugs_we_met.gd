@@ -39,6 +39,8 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"an_arc_joins_the_ends_of_two_upright_lines", "a_line_locked_down_goes_into_the_wood", "a_stuck_plane_goes_when_its_face_moves",
 	"a_failed_sync_doesnt_hold_later_work", "a_lost_worker_doesnt_hold_later_work", "a_failed_keep_asks_again",
 	"a_held_hole_is_never_mirrored", "move_lets_go_of_an_undone_board",
+	"an_export_ends_when_the_worker_stops", "plans_let_go_when_the_model_changes", "a_failed_drawing_lets_go",
+	"a_drawing_is_of_the_model_it_was_asked_for", "a_lost_drawing_doesnt_start_again",
 ]
 
 
@@ -1220,3 +1222,109 @@ func move_lets_go_of_an_undone_board() -> void:
 		and m.tools["move"].state.get("active", false) and m.tools["move"].state.get("body", "") == harness.id("b1"),
 		[waiting, m.sel.selection, m.tools["move"].state.get("body", "")])
 	await harness._tool("select")
+
+
+func an_export_ends_when_the_worker_stops() -> void:
+	"""H887: the worker stopped during an export: "Making the 3MF…" stayed amber and every ordinary line was dropped."""
+	await _start(_plank())
+	m.menus.print_3d()
+	var on: bool = m.status.working
+	OS.kill(m.worker.worker_pid)
+	await harness.until(func(): return not m.client.connected)
+	harness._ok("H887: the worker stops during a 3D print: it says so, and the amber goes", on and not m.status.working
+		and m.ui_sync.text.begins_with("✗ 3D print stopped"), [on, m.status.working, m.ui_sync.text])
+	await harness.until(func(): return m.client.connected, 20000)
+	await harness._wait_confirm()
+	harness._ok("H887: with FreeCAD back, the line still says to try again", "Try again" in m.ui_sync.text, m.ui_sync.text)
+	m.status.quiet("an ordinary line")
+	harness._ok("H887: and ordinary lines show", m.ui_sync.text == "an ordinary line", m.ui_sync.text)
+
+
+func _open_another_without_saving(name: String) -> void:
+	"""Open a new model while FreeCAD is still busy with this one, and answer its question with Close without saving."""
+	var path: String = m.doc.out_dir.path_join(name + ".FCStd")
+	m.files.switch_model(path, true)
+	m.prompts.close_choice("discard")
+	await harness.until(func(): return m.doc.model_path == path and m.doc.opened and not m.doc.busy(), 10000)
+
+
+func plans_let_go_when_the_model_changes() -> void:
+	"""H887: Plans in FreeCAD waited for a sync, the model changed, and the line stayed "opening the plans" for good."""
+	await _start(_plank())
+	m.doc.test_delay_ms = 500
+	m.doc.add_action("rect", _drawing_fields(500))
+	await harness.until(func(): return m.doc.requests.in_flight)
+	m.menus.open_plans()
+	var on: bool = m.status.working
+	await _open_another_without_saving("bugs_plans")
+	await harness._frames(3)
+	harness._ok("H887: plans waiting for FreeCAD let go of the line when another model opens", on and not m.status.working
+		and not "plans" in m.ui_sync.text, [on, m.status.working, m.ui_sync.text])
+
+
+func _stand_in_for_the_pdf() -> String:
+	"""In place of drawing.py, a script that writes down the model it was given: [the file it writes]."""
+	var said: String = m.doc.out_dir.path_join("drawn_%d.txt" % Time.get_ticks_usec())
+	var script := said.get_basename() + ".py"
+	var file := FileAccess.open(script, FileAccess.WRITE)
+	file.store_string("import sys\nopen(%s, 'a').write(sys.argv[2] + '\\n')\nprint('DRAWING: made')\n" % JSON.stringify(said))
+	file.close()
+	m.drawing_script = script
+	return said
+
+
+func _drawn(said: String) -> Array:
+	return Array(FileAccess.get_file_as_string(said).split("\n", false)) if FileAccess.file_exists(said) else []
+
+
+func a_failed_drawing_lets_go() -> void:
+	"""H887: a drawing whose sync failed kept the line amber, and the next action's answer made a PDF of old views."""
+	await _start(_plank())
+	var real: String = m.drawing_script
+	var said := _stand_in_for_the_pdf()
+	var out_dir: String = m.doc.out_dir
+	m.doc.out_dir = "/dev/null/no-such-folder"            # FreeCAD can't write its views
+	m.export_drawing()
+	m.doc.out_dir = out_dir
+	await harness.until(func(): return not m.doc.busy())
+	harness._ok("H887: a drawing FreeCAD couldn't make says why and lets go of the line", not m.status.working
+		and m.ui_sync.text.begins_with("✗ "), [m.status.working, m.ui_sync.text])
+	m.doc.add_action("rect", _drawing_fields(500))
+	await harness._wait_confirm()
+	await harness.until(func(): return not m.status.working)
+	harness._ok("H887: and the next action makes no PDF", _drawn(said).is_empty() and "confirmed" in m.ui_sync.text, [_drawn(said), m.ui_sync.text])
+	m.drawing_script = real
+
+
+func a_drawing_is_of_the_model_it_was_asked_for() -> void:
+	"""H887: a drawing was asked for, another model opened, and the PDF was made of that one."""
+	await _start(_plank())
+	var real: String = m.drawing_script
+	var said := _stand_in_for_the_pdf()
+	var asked_for: String = m.doc.model_path
+	m.doc.test_delay_ms = 300
+	m.export_drawing()
+	await _open_another_without_saving("bugs_drawing")
+	await harness.until(func(): return not _drawn(said).is_empty())
+	await harness.until(func(): return asked_for.get_file() in m.ui_sync.text)
+	harness._ok("H887: a drawing is of the model it was asked for, and its line names it", _drawn(said) == [asked_for]
+		and m.ui_sync.text.begins_with(asked_for.get_file() + ": ✓"), [_drawn(said), m.ui_sync.text])
+	m.drawing_script = real
+
+
+func a_lost_drawing_doesnt_start_again() -> void:
+	"""H887: the link to FreeCAD broke during a drawing, and the drawing began again by itself."""
+	await _start(_plank())
+	var real: String = m.drawing_script
+	var said := _stand_in_for_the_pdf()
+	m.doc.test_delay_ms = 300
+	m.export_drawing()
+	m.client.link.peer.disconnect_from_host()
+	await harness.until(func(): return not m.client.connected)
+	harness._ok("H887: a drawing lost with the link says it stopped", not m.status.working and m.ui_sync.text.begins_with("✗ Drawing stopped"),
+		[m.status.working, m.ui_sync.text])
+	await harness.until(func(): return m.client.connected, 20000)
+	await harness._wait_confirm()
+	await harness.until(func(): return not m.status.working)
+	harness._ok("H887: and it doesn't start again by itself", _drawn(said).is_empty() and "Try again" in m.ui_sync.text, [_drawn(said), m.ui_sync.text])
+	m.drawing_script = real

@@ -268,12 +268,11 @@ func _menu(path: String) -> void:
 	var tag = NativeMenu.get_item_tag(it.rid, it.i)
 	NativeMenu.get_item_callback(it.rid, it.i).call(tag)
 	# 3D print ends by opening a slicer on the Mac's screen: keep the file, leave the screen alone.
-	if str(tag) == "export:print3d" and m.client.reply_handlers.has("export_3mf"):
-		m.client.reply_handlers["export_3mf"] = func(resp: Dictionary) -> void:
-			if resp.get("ok", false): m.status.export_done("✓ 3MF written: %s (slicer not opened by the driver)" % resp.path)
-			else: m.status.export_failed("✗ 3D print: %s" % str(resp.get("error", "?")))
+	if str(tag) == "export:print3d" and not m.exports.running.is_empty():
+		m.exports.running.back().then = func(resp: Dictionary, run) -> void:
+			m.exports.done(run, "✓ 3MF written: %s (slicer not opened by the driver)" % resp.path)
 		for i in 600:
-			if not m.client.reply_handlers.has("export_3mf"): break
+			if m.exports.running.is_empty(): break
 			await m.get_tree().create_timer(0.1, true, false, true).timeout
 	await harness._frames(4)
 

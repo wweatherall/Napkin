@@ -134,6 +134,11 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H885 | After the worker stopped, FreeCAD's save couldn't be taken in, however often you asked | `a_new_worker_keeps_both_versions` |
 | H885 | An action whose sync failed was left out when FreeCAD's save was taken in | `an_action_left_out_of_a_sync_is_kept` |
 | H885 | The link came up and broke before the new worker was there: the new worker got the same open, sync, reload or keep_mine twice, and its first answer was ignored | `viewport/test_worker_link.gd` (`_a_flapping_link_sends_each_once`) |
+| H887 | The FreeCAD worker stopped during an export: "Making the 3MF…" stayed amber and every ordinary line was dropped | `an_export_ends_when_the_worker_stops` (window) |
+| H887 | Plans in FreeCAD waited for a sync, then another model was opened with Close without saving: the line stayed amber for good | `plans_let_go_when_the_model_changes` (window) |
+| H887 | A drawing whose sync failed kept the line amber, and the next action made a PDF from old views | `a_failed_drawing_lets_go` (window) |
+| H887 | A drawing asked for just before another model opened was made of that other model | `a_drawing_is_of_the_model_it_was_asked_for` (window) |
+| H887 | The link to FreeCAD broke during a drawing, and the drawing started again by itself | `a_lost_drawing_doesnt_start_again` (window) |
 | H886 | M again with a hole held, then a typed distance, mirrored the whole board; Mirror in the menu dropped the hole | `a_held_hole_is_never_mirrored` (window) |
 | H886 | M with the pointer off the view, then Undo of the selected board: every click was swallowed until Esc | `move_lets_go_of_an_undone_board` (window) |
 | H884 | An arc from the end of one upright line to the end of another looked joined but lay on the ground behind them | `an_arc_joins_the_ends_of_two_upright_lines` (window) |

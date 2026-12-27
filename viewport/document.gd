@@ -23,6 +23,7 @@ signal history_notice(message: String)
 signal undo_floor_reached
 signal redone
 signal sync_started                 # a new desired state is on its way to FreeCAD (sync())
+signal drawing_sent(seq: int)       # the sync numbered `seq` asks for the drawing
 signal answered(resp: Dictionary)   # accepted sync or reload; last_answer is ready to display
 signal sync_failed(error: String)   # the worker couldn't run the sync
 signal steps_refused(ids: Array)    # it couldn't, because of steps brought back from another path: they go (H862)
@@ -170,6 +171,7 @@ func _send() -> void:
 		requests.dirty = true
 		return
 	model_history_tree.note_sent(seq, undo_floor)
+	if requests.drawing: drawing_sent.emit(seq)
 	requests.send("sync", {"oplog": oplog(), "outdir": out_dir, "delay_ms": test_delay_ms})
 	model_history_tree.erased.clear()        # the worker has them now (H431: it takes those nodes out of its tree too)
 	test_delay_ms = 0

@@ -112,8 +112,9 @@ class FakeStatus extends RefCounted:
 	func export_working(text: String, fraction := -1.0) -> void:
 		if _last_working: said.pop_back()
 		said.append("… " + text); fractions.append(fraction); _last_working = true
-	func export_done(text: String) -> void: _last_working = false; said.append(text)
-	func export_failed(text: String) -> void: _last_working = false; said.append(text)
+	func export_done(text: String, _again := false) -> void: _last_working = false; said.append(text)
+	func export_failed(text: String, _again := false) -> void: _last_working = false; said.append(text)
+	func export_over() -> void: _last_working = false
 
 
 func _ready() -> void:

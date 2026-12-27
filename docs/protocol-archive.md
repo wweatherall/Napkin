@@ -406,3 +406,4 @@ One line per version, written by tools/number_protocol.py at merge (H643).
 - 128 (H856): `scale` takes several boards as one: whole rows, mirrored pairs, linked copies placed apart and tied boards (H856); bodies.json `scale` adds `origin`, `cut_by`, and `joint` and `round` in `keeps`.
 - 129 (H873): `sync`: when one `solid` op of an undo group is refused, every `solid` op of that group is (H873)
 - 130 (H885): `reload` takes `oplog`: the window's actions, so a restarted worker or a failed sync loses none of them when FreeCAD's save is taken in (H885)
+- 131 (H887): `export_progress` carries the `seq` of the export or sync it reports on, so a late count never shows as another export's (H887)

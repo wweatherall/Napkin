@@ -16,6 +16,15 @@ ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "scratch" / f"bug-back-{os.getpid()}"      # its own, so several can run side by side
 
 BACK = {
+    "an_export_ends_when_the_worker_stops": ("viewport/main.gd", "	if exports.link_lost(): return\n", ""),
+    "plans_let_go_when_the_model_changes": [("viewport/main.gd", "	files.model_resetting.connect(exports.model_changed)\n", ""),
+                                            ("viewport/menus.gd", "	if _exports.has(export): _exports.send(", "	if export.model == _document.model_path: _exports.send(")],
+    "a_failed_drawing_lets_go": ("viewport/exports.gd", """	else: failed(run, "✗ %s: %s" % [run.what, resp.get("error", "?")])""", """	else: run.cmd = "sync"; run.seq += 1; run.at_worker = true"""),
+    "a_drawing_is_of_the_model_it_was_asked_for": ("viewport/main.gd", "	var model_path := export.model\n", "	var model_path: String = doc.model_path\n"),
+    "a_lost_drawing_doesnt_start_again": [("viewport/main.gd", "	if exports.link_lost(): return\n", ""),
+                                          ("viewport/requests.gd", "	if not awaiting.erase(\"sync\") or _last_sync.is_empty(): return []\n",
+                                           "	if not awaiting.erase(\"sync\") or _last_sync.is_empty(): return []\n	drawing = _last_sync.get(\"drawing\", false)\n"),
+                                          ("viewport/exports.gd", "		if run.cmd == \"sync\" and run.seq == 0: run.seq = seq", "		if run.cmd == \"sync\": run.seq = seq")],
     "a_held_hole_is_never_mirrored": ("viewport/tools/move_tool.gd", """if not state.get("cut", {}).is_empty() and id != "copy": return""", "if false: return"),
     "move_lets_go_of_an_undone_board": ("viewport/tools/move_tool.gd", "	if anchor.is_empty(): return false\n", "	if anchor.is_empty():\n		_pickup_pending = true\n		return true\n"),
     "a_guide_starts_on_the_edge_you_pressed": ("viewport/inference.gd", """if on == "" or on == p.get("body", ""): return p""", "if true: return p"),

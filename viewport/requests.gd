@@ -124,7 +124,8 @@ func drop(cmd: String) -> void:
 
 func link_lost() -> void:
 	"""No reply is coming over the dropped link: its asks wait to go again. Units don't: measure_box.gd remembers a
-	choice until it is saved, and knows when it may be sent."""
+	choice until it is saved, and knows when it may be sent. Nor does a drawing: exports.gd says it stopped (H887)."""
+	drawing = false
 	asked.erase("set_units")
 	_inspecting = {}
 	for slot in asked: asked[slot].sent = false
@@ -137,10 +138,9 @@ func send_waiting(about_the_model: bool) -> void:
 
 
 func lost_sync() -> Array:
-	"""The link is back: a sync still out gets no answer, so another goes. What it carried only once goes with that one:
-	the drawing asked for, and the history steps taken out (returned)."""
+	"""The link is back: a sync still out gets no answer, so another goes. The history steps the lost one took out go with
+	that one (returned)."""
 	if not awaiting.erase("sync") or _last_sync.is_empty(): return []
-	drawing = drawing or _last_sync.get("drawing", false)
 	return _last_sync.get("oplog", {}).get("removed", [])
 
 

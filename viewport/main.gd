@@ -13,6 +13,7 @@ const Palette := preload("res://palette.gd")
 const Commands := preload("res://commands.gd")
 const Status := preload("res://status.gd")
 const WorkerClient := preload("res://worker_client.gd")
+const Exports := preload("res://exports.gd")
 const RenderExport := preload("res://render_export.gd")
 const PropertiesController := preload("res://properties_controller.gd")
 const Geo := preload("res://tool_geometry.gd")
@@ -256,8 +257,11 @@ func _ready() -> void:
 	add_child(client)
 	doc.name = "Document"
 	doc.client = client
-	var render := RenderExport.new(doc, client, cam, status, _beside_project("tools/render.py"))
-	menus.bind_render(render, status)
+	exports = Exports.new(doc, client, status)
+	doc.drawing_sent.connect(exports.on_drawing_sent)
+	files.model_resetting.connect(exports.model_changed)
+	var render := RenderExport.new(doc, exports, cam, _beside_project("tools/render.py"))
+	menus.bind_exports(exports, render, status)
 	prompts.on_close = render.stop
 	prompts.units_spec = func() -> String: return measure.units
 	doc.start_fresh = test_mode and suite != "heavy"
@@ -912,6 +916,10 @@ func _bind_worker_replies() -> void:
 		"open": files.on_open_reply,
 		"export_progress": menus.on_export_progress,
 	}.merged(doc.reply_handlers())
+	for cmd in ["export_3mf", "export_web", "export_plans", "export_glb"]: client.reply_handlers[cmd] = exports.on_reply
+	client.reply_handlers["sync"] = func(resp):       # a sync's answer is a drawing's too, when it asked for one
+		doc.on_sync_reply(resp)
+		exports.on_reply(resp)
 	client.unhandled_error.connect(func(reason): status.worker_message("✗ worker error: %s" % reason))
 
 
@@ -954,9 +962,6 @@ func _on_answered(resp: Dictionary) -> void:
 			if prefs_note != "": live_prefs._startup_prefs_problem = ""
 			else: files.project_note = ""
 		confirmed.emit(doc.seq)
-		if result.has("export_ms") and drawing_pending:
-			drawing_pending = false
-			_run_drawing_script()
 		pres.history_pictures.capture_history_confirmation(resp)
 		properties.on_sync_applied(result)
 		if rejections.reject_note != "": feedback.record_rejection(rejections.reject_note)
@@ -1052,6 +1057,7 @@ var op_contracts: Dictionary = {}   # op_type -> {"creates", "refers_to"} from h
 
 func _on_link_down() -> void:
 	doc.on_link_down()
+	if exports.link_lost(): return
 	if worker.worker_pid > 0 or doc.opened:
 		status.worker_message("● lost the FreeCAD worker - reconnecting")
 
@@ -1114,27 +1120,28 @@ func new_window() -> void:
 
 
 # ---------------- drawing export ----------------
-var drawing_pending := false
+var exports: Exports
 
 func export_drawing() -> void:
-	drawing_pending = true
-	status.export_working("Making the drawing…")
+	var export := exports.start("Drawing", "Making the drawing…", -1.0, true)
+	if export == null: return
+	exports.wait_for_sync(export, _run_drawing_script)
 	doc.request_drawing()
 
 
-func _run_drawing_script() -> void:
+func _run_drawing_script(_resp: Dictionary, export: Exports.Run) -> void:
 	"""drawing.py OUTDIR MODEL.FCStd [DESTDIR] --paper=<Export's pick> (H249, T278), with FreeCAD's own python (it
 	has Qt for the PDF; the system python3 has neither Qt nor CairoSVG). It takes ~1 s, so it runs beside the window
 	(G01) and the status line says when it's done."""
 	if drawing_script == "":
-		status.export_failed("no drawing script to write the PDF (--drawing=<path to drawing.py>)")
+		exports.failed(export, "no drawing script to write the PDF (--drawing=<path to drawing.py>)")
 		return
 	var python := "python3"
 	if worker.freecad_path != "" and FileAccess.file_exists(worker.freecad_path.get_base_dir().path_join("python")):
 		python = worker.freecad_path.get_base_dir().path_join("python")
 	var t0 := Time.get_ticks_msec()
-	var outdir: String = doc.out_dir                   # this model's, even if the window switches model meanwhile
-	var model_path: String = doc.model_path
+	var outdir := export.outdir                        # its own model's, even if the window switches model meanwhile
+	var model_path := export.model
 	var dest_dir := outdir if test_mode else model_path.get_base_dir()
 	var args := [drawing_script, outdir, model_path]
 	if dest_dir != "" and dest_dir != outdir:
@@ -1142,14 +1149,14 @@ func _run_drawing_script() -> void:
 	args.append("--paper=" + menus.drawing_paper)        # Export's paper pick (T278); drawing.py fits the scale to it
 	var proc := OS.execute_with_pipe(python, args, false)
 	if proc.is_empty():
-		status.export_failed("✗ drawing failed: couldn't start %s" % python)
+		exports.failed(export, "✗ drawing failed: couldn't start %s" % python)
 		return
 	var output := PackedByteArray()
 	while OS.is_process_running(proc.pid):
 		await get_tree().create_timer(0.05).timeout
 		output.append_array(_read_pipe(proc.stdio))
 		var count := drawing_sheet_count(output.get_string_from_utf8())
-		if count.y > 0: status.drawing_sheets(count.x, count.y)
+		if count.y > 0: exports.drawing_sheets(export, count.x, count.y)
 	output.append_array(_read_pipe(proc.stdio))
 	var code := OS.get_process_exit_code(proc.pid)
 	var said := "\n".join(Array(output.get_string_from_utf8().split("\n")).filter(func(l): return not l.begins_with("SHEET "))).strip_edges()
@@ -1158,12 +1165,12 @@ func _run_drawing_script() -> void:
 	var pdf_path := outdir.path_join("drawing.pdf") if dest_dir == outdir or dest_dir == "" else dest_dir.path_join(model_path.get_file().get_basename() + "_drawing.pdf")
 	if code != 0:
 		var lines := err.split("\n") if err != "" else said.split("\n")
-		status.export_failed("✗ drawing failed: %s" % lines[lines.size() - 1])
+		exports.failed(export, "✗ drawing failed: %s" % lines[lines.size() - 1])
 	elif FileAccess.file_exists(pdf_path):
 		var shown := not test_mode and OS.shell_open(pdf_path) == OK
-		status.export_done("✓ drawing written to %s%s (%d ms)" % [pdf_path, " (opened)" if shown else "", ms])
+		exports.done(export, "✓ drawing written to %s%s (%d ms)" % [pdf_path, " (opened)" if shown else "", ms])
 	else:
-		status.export_done("✓ %s (%d ms)" % [said.trim_prefix("DRAWING: "), ms])
+		exports.done(export, "✓ %s (%d ms)" % [said.trim_prefix("DRAWING: "), ms])
 
 
 static func _read_pipe(pipe: FileAccess) -> PackedByteArray:

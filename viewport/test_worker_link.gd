@@ -113,11 +113,11 @@ func _a_flapping_link_sends_each_once() -> void:
 			check("H885: the link %s: the new worker gets one %s, the latest" % [how, cmd],
 				got.size() == 1 and got[0].cmd == cmd and int(got[0].seq) == d.requests.awaiting.get(cmd, -1), got.map(func(m): return [m.cmd, m.seq]))
 			if cmd == "sync":
-				check("H885: the link %s: a sync still asks for the drawing, and says which history steps went" % how,
-					got.any(func(m): return m.drawing) and got.any(func(m): return "gone" in m.oplog.removed), got)
+				check("H885: the link %s: a sync still says which history steps went, and starts no drawing by itself (H887)" % how,
+					not got.any(func(m): return m.drawing) and got.any(func(m): return "gone" in m.oplog.removed), got)
 			d.free()
 			c.free()
-	# What nobody sends again still waits for the link: an export, and all of it before the first link.
+	# What nobody sends again still waits for the link, and so does all of it before the first link; an export is over (H887).
 	var link := PageLink.new()
 	var c := _client(link)
 	c.send({"cmd": "open"})
@@ -126,10 +126,11 @@ func _a_flapping_link_sends_each_once() -> void:
 	link.state = Link.DOWN
 	c._process(0.1)
 	c.send({"cmd": "export_glb"})
+	c.send({"cmd": "set_units"})
 	link.state = Link.UP
 	c._process(0.1)
-	check("H885: an open before the first link, and an export while it is down, go when it comes up",
-		link.sent.map(func(l): return JSON.parse_string(l).cmd) == ["open", "export_glb"], link.sent)
+	check("H885: an open before the first link, and units while it is down, go when it comes up; an export doesn't (H887)",
+		link.sent.map(func(l): return JSON.parse_string(l).cmd) == ["open", "set_units"], link.sent)
 	c.free()
 
 

@@ -556,7 +556,7 @@ try:
     flushed = w.ask({"cmd": "flush"}, "flush")           # settle the save, then watch nothing changes
     saved_before = digest(model)
 
-    r = w.ask({"cmd": "export_3mf", "model": model, "outdir": out}, "export_3mf")
+    r = w.ask({"cmd": "export_3mf", "seq": 41, "model": model, "outdir": out}, "export_3mf")
     path = (r or {}).get("path", "")
     check("whole model: the file is written into the output folder, named after the model",
           r and r["ok"] and path == os.path.join(out, "print_me.3mf") and os.path.exists(path), r)
@@ -564,6 +564,8 @@ try:
     w.extra[:] = [m for m in w.extra if m not in ticks]
     check("the 3MF reports each board before it's meshed (H521): done 0, 1, 2 of 3",
           [(t["done"], t["total"]) for t in ticks] == [(0, 3), (1, 3), (2, 3)], ticks)
+    check("each count and the reply carry the request's seq: the window tells two exports apart by it (H887)",
+          [t["seq"] for t in ticks] + [r["seq"]] == [41] * 4, (ticks, r["seq"]))
     unit, vols = read_3mf(path) if os.path.exists(path) else (None, [])
     check("it is in millimetres", unit == "millimeter", unit)
     check("every board is its own object, the linked copy included", len(vols) == len(boards) == r["objects"] == 3, (boards, vols))

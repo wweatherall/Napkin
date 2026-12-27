@@ -60,7 +60,7 @@ Examples are illustrative JSON lines. Timing values, paths, IDs and hashes vary.
 | `quit` | `cmd: text`, `seq?: number or null` | `cmd: text`, `ok: bool`, `seq: number or null`, `saved: list`, `failed: list`, `stopped: bool` |
 | `focus` (event) | — | `cmd: text`, `ok: bool`, `model: text` |
 | `outside_save` (event) | — | `cmd: text`, `ok: bool`, `model: text`, `rev: number or null`, `unsaved: bool`, `freecad?: bool`, `branch?: bool` |
-| `export_progress` (event) | — | `cmd: text`, `ok: bool`, `what: text`, `done: number`, `total: number` |
+| `export_progress` (event) | — | `cmd: text`, `ok: bool`, `what: text`, `done: number`, `total: number`, `seq: number or null` |
 | `saved` (event) | — | `cmd: text`, `ok: bool`, `model: text`, `rev: number`, `project?: object` |
 | `project_written` (event) | — | `cmd: text`, `ok: bool`, `model: text`, `project: object` |
 | `save_failed` (event) | — | `cmd: text`, `ok: bool`, `model: text`, `rev: number`, `error: text` |
@@ -308,9 +308,9 @@ Producer: [worker/serve.py](../worker/serve.py):`on_flush`, `on_bye`, `on_quit`,
 
 ### `saved`, `project_written`, `save_failed`, `save_check`, `outside_save`, `focus` and `export_progress` events
 
-All seven are unsolicited, worker → window only; there is no matching request or `seq`.
+All seven are unsolicited, worker → window only. Only `export_progress` has a `seq`; the others match no request.
 
-- `export_progress`: `ok: true`, `cmd: "export_progress"`, `what: "3mf" | "web" | "glb" | "drawing"`, `done`, `total` (boards meshed so far, of all; for `drawing`, different parts drawn so far, of all), sent to the window that asked while `export_3mf`, `export_web`, `export_glb` or a `sync` with `drawing` runs, before its reply. The window's status bar shows it as an amber bar.
+- `export_progress`: `ok: true`, `cmd: "export_progress"`, `what: "3mf" | "web" | "glb" | "drawing"`, `done`, `total` (boards meshed so far, of all; for `drawing`, different parts drawn so far, of all), `seq` (the request's own, so the window never shows an ended export's count as another's, H887), sent to the window that asked while `export_3mf`, `export_web`, `export_glb` or a `sync` with `drawing` runs, before its reply. The window's status bar shows it as an amber bar.
 - `saved`: `ok: true`, `cmd: "saved"`, `model: absolute string`, `rev: integer`, sent only to the owner after successful pending save (drives the viewport's quiet 'Saved' indicator, Q22).
 
 ```json
