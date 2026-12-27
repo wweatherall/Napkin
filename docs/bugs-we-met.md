@@ -89,6 +89,7 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H870 | Pulling over a turned board froze the app: its mesh was measured again at every motion | `a_pull_over_a_curved_face_measures_it_once` (window) |
 | H862 | Properties listed other boards' typed sizes as this board's steps | `a_board_lists_only_its_own_steps` (window), `typed_size_names_only_what_changed` |
 | H862 | A ball's step was called "Revolve" | `a_balls_step_is_a_sphere` (window) |
+| H873 | A refused Trim by several boards had already made some of its cuts, and saved them | `a_refused_cut_leaves_nothing`, `a_refused_trim_cuts_nothing` (window) |
 | H863 | A peg pulled up from a hole's floor joined the board while the chip said Separate piece | `a_holes_floor_pulls_as_the_chip_says` |
 | H762 | A copy of a member inside a row was copied onto every copy instead of standing alone | `copy_member_inside_row_is_independent` |
 | H754 | A curve drawn on a face wasn't projected onto the face plane | `curve_on_face_projects_to_plane` |

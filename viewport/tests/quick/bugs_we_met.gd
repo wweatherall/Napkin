@@ -32,7 +32,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"typed_pull_follows_direction", "assembly_new_dialog_has_filter", "return_in_size_box_sets_size",
 	"a_zero_typed_after_drawing_says_why", "a_balls_centre_can_be_caught", "a_corner_behind_a_ball_isnt_caught",
 	"revolve_centre_line", "revolve_nearest_drawing", "shorter_cut_stays_a_cut", "revolve_inside_group",
-	"a_pull_over_a_curved_face_measures_it_once",
+	"a_pull_over_a_curved_face_measures_it_once", "a_refused_trim_cuts_nothing",
 ]
 
 
@@ -156,6 +156,51 @@ func stray_key_doesnt_drop_a_waiting_cut() -> void:
 	await harness._key(KEY_ESCAPE)
 	LeftHand.keys_enabled = false
 	m.refresh_left_hand()
+
+
+func a_refused_trim_cuts_nothing() -> void:
+	"""H873: a Trim by a row of shelves and a back that only touches said "rejected", but the shelves had cut both sides."""
+	var side := Vector3(20, 200, 400)
+	await _start(harness._plank(1, Vector3.ZERO, side) + harness._plank(2, Vector3(300, 0, 0), side)
+		+ harness._plank(3, Vector3(10, 0, 50), Vector3(300, 180, 20))
+		+ [{"id": "row", "type": "move", "targets": ["b3"], "vector": [0, 0, 120], "copy": true, "count": 2, "new_ids": ["s2", "s3"]}]
+		+ harness._plank(4, Vector3(0, 200, 0), Vector3(320, 10, 400)))
+	var sides := [harness.id("b1"), harness.id("b2")]
+	var shelves := [harness.id("b3"), harness.id("s2"), harness.id("s3")]
+	var look := func() -> Array:
+		return [m.doc.ops.duplicate(true), m.doc.model_history_tree.nodes.keys(), sides.map(func(b): return harness._bodies()[b].volume_mm3)]
+	var before: Array = look.call()
+	var settled := func() -> bool:
+		return not m.doc.busy() and m.doc.ops.size() <= before[0].size() + 1 and m.doc.saved_rev >= m.doc.pending_rev
+	await harness._tool("select")
+	for back_first in [false, true]:
+		var back := [harness.id("b4")]
+		m.menus._apply_cut("trim", back + shelves if back_first else shelves + back, sides)
+		var sent: int = m.doc.ops.size() - before[0].size()
+		var landed: bool = await harness.until(settled, 8000)
+		await harness._wait_confirm()
+		var after: Array = look.call()
+		harness._ok("H873: a refused Trim leaves the sides, the actions and the history as they were (back %s)" % ("first" if back_first else "last"),
+			landed and sent == 2 and after == before, [landed, sent, after[0].size() - before[0].size(), after[1].size() - before[1].size(), before[2], after[2]])
+		harness._ok("H873: and says why, once", m.rejections.reject_note.contains("doesn't overlap")
+			and not m.rejections.reject_note.contains("built on it") and m.menus.solid_preview_active(), m.rejections.reject_note)
+		m.menus.reset_trim()
+	var panel_seconds: float = m.menus.trim_panel_seconds
+	m.menus.trim_panel_seconds = 120.0
+	m.sel.set_selection(shelves + [sides[0]])
+	m.menus.run_solid("trim")
+	await harness._wait_confirm()
+	var cut: float = harness._bodies()[sides[0]].volume_mm3
+	m.menus._trim_panel.move_row(harness.id("s2"), "targets")      # a shelf nothing reaches; then it's all there is to cut
+	m.menus._trim_panel.move_row(sides[0], "cutters")
+	await harness.until(settled, 8000)
+	await harness._wait_confirm()
+	var after_sort: Array = look.call()
+	harness._ok("H873: re-sorting the panel into a refused Trim leaves no cut either", cut < before[2][0] and after_sort[0] == before[0]
+		and after_sort[2] == before[2] and m.rejections.reject_note.contains("doesn't overlap"),
+		[cut, after_sort[0].size() - before[0].size(), after_sort[2], m.rejections.reject_note])
+	m.menus.trim_panel_seconds = panel_seconds
+	m.menus.reset_trim()
 
 
 func a_click_finishes_where_it_is() -> void:

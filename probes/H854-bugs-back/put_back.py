@@ -18,7 +18,9 @@ WORK = ROOT / "scratch" / f"bug-back-{os.getpid()}"      # its own, so several c
 BACK = {
     "a_pull_over_a_curved_face_measures_it_once": ("viewport/tools/push_tool.gd", """if state.get("depth_memo", {}).get("key") != key:""",
                                                   "if true:"),
+    "a_refused_trim_cuts_nothing": ("worker/session.py", """if op.get("type") == "solid" else None""", "if False else None"),
     # FreeCAD
+    "a_refused_cut_leaves_nothing": ("worker/session.py", """if op.get("type") == "solid" else None""", "if False else None"),
     "failed_save_is_tried_again": ("worker/serve.py", "                self.failed.add(path)\n",
                                    "                self.failed.add(path); self.to_save.pop(path, None)\n"),
     "refused_action_stays_gone": ("worker/session.py", """for op, st in zip(j["ops"], j["status"]) if st.get("status") == "ok"]""",
@@ -253,7 +255,7 @@ def copy_checkout():
     (WORK / "scratch").mkdir(parents=True)
     for part in ("worker", "tools", "tests", "common.sh", "viewport"):
         if (ROOT / part).exists():                 # -c: APFS clones, so a copy costs nothing
-            subprocess.run(["cp", "-cR", ROOT / part, WORK / part], check=True)
+            subprocess.run(["cp", *(["-cR"] if sys.platform == "darwin" else ["-R", "--reflink=auto"]), ROOT / part, WORK / part], check=True)
 
 
 def put_back(how):

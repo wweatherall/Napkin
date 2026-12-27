@@ -360,6 +360,38 @@ def trim_a_board_beside_its_neighbour(folder):
     see("it loses its end and what crosses it, no more", not refused(s) and volume(s, "b") == want, (refused(s), volume(s, "b"), want))
 
 
+@bug("H873", "a refused Trim by several boards had already made some of its cuts, and saved them")
+def a_refused_cut_leaves_nothing(folder):
+    # sides: one with a linked copy (c), and a mirrored pair (l and r); a row of shelves; a back that only touches
+    ops = (board("l", 0, 0, 20, 200, 100) + [move("copy", "l", 150, 0, 0, copy=True, count=1, new_ids=["c"]),
+            dict(id="mir", type="mirror", targets=["l"], new_ids=["r"], plane=dict(point=[160, 0, 0], normal=[1, 0, 0]))]
+            + board("s", 10, 0, 300, 180, 10, 10) + [row("s", ["s2"], 0, 0, 40)] + board("back", 0, 200, 320, 10, 100))
+    shelves, back = ["s", "s2"], ["back"]
+    for name, kind, pieces, on in (("last", "trim", [shelves, back], "lrc"), ("first", "trim", [back, shelves], "lrc"),
+                                   ("subtract", "subtract", [["s"], back], "l")):
+        s = saved(folder, ops, name)
+        look = lambda s: {b: (volume(s, b), box(s, b)) for b in boards(s)}
+        before, objects = look(s), sorted(o.Name for o in s.doc.Objects)
+        cuts = [dict(id=f"cut{i}", type="solid", kind=kind, targets=[*by, *on], **(dict(follow=True, cutters=len(by)) if kind == "trim" else {}))
+                for i, by in enumerate(pieces)]
+        group = {c["id"]: "cut0" for c in cuts}
+        s.sync(ops + cuts, groups=group)
+        why = refused(s)
+        see(f"{name}: every cut is refused, for the same reason", [oid for oid, _ in why] == list(group)
+            and len({text for _, text in why}) == 1 and "back doesn't overlap" in why[0][1], why)
+        see(f"{name}: the boards and the file's objects are as they were", look(s) == before
+            and sorted(o.Name for o in s.doc.Objects) == objects, (before, look(s)))
+        s.save()
+        again = Session(s.path)
+        see(f"{name}: so is the saved file", look(again) == before and len(again.applied) == len(ops), (look(again), len(again.applied)))
+        again.close()
+        s.sync(ops + cuts + [move("later", "back", 0, 50, 0)], groups=group)
+        see(f"{name}: what you did next still happens", box(s, "back")[1] == before["back"][1][1] + 50, refused(s))
+        s.sync(ops[:-2], removed=list(group))
+        see(f"{name}: and Undo goes on from there", boards(s) == sorted(set(before) - {"back"}) and not refused(s), (boards(s), refused(s)))
+        s.close()
+
+
 @bug("H804", "the lines of a pulled drawing stayed behind")
 def pulled_lines_go(folder):
     pts = [[0, 0, 0], [100, 0, 0], [0, 60, 0]]

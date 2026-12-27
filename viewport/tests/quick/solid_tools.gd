@@ -71,7 +71,7 @@ func run() -> void:
 	m.set_tool("move")
 	await harness._grab(Vector3(90, 50, 20))
 	await harness._key(KEY_ALT)
-	await harness._key(KEY_UP)
+	await harness._key(KEY_LEFT)
 	await harness._drag_to(Vector3(90, 100, 20), 4)
 	await harness._type("100\n")
 	await harness._wait_wave()
@@ -79,7 +79,8 @@ func run() -> void:
 	var panels: Array = harness._shown_ids().filter(func(id): return id != stile)
 	var stile_vol: float = harness._bodies()[stile]["volume_mm3"]
 	var panel_vol: float = harness._bodies()[panels[0]]["volume_mm3"]
-	harness._ok("panel array has two boards overlapping the stile", panels.size() == 2, panels)
+	harness._ok("panel array has two boards overlapping the stile", panels.size() == 2 and panels.all(func(p): return _overlaps(harness._bbox(p), harness._bbox(stile))),
+		[harness._bbox(stile), panels.map(func(p): return harness._bbox(p))])
 
 	m.set_tool("select")
 	var select = m.tools["select"]
@@ -307,3 +308,7 @@ static func _volume(tris: PackedVector3Array) -> float:
 	for i in range(0, tris.size(), 3):
 		v += tris[i].dot(tris[i + 1].cross(tris[i + 2])) / 6.0
 	return absf(v)
+
+
+func _overlaps(a: Array, b: Array) -> bool:
+	return range(3).all(func(i): return minf(a[i + 3], b[i + 3]) - maxf(a[i], b[i]) > 0.01)

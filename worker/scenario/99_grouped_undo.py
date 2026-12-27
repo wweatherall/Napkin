@@ -1,4 +1,5 @@
-"""H767: groups are history metadata, survive save/open, undo, branches and refusals."""
+"""H767: groups are history metadata, survive save/open, undo, branches and refusals. H873: a Trim by several pieces is
+refused whole, even with more cuts than FreeCAD keeps undo steps for."""
 from contextlib import closing
 
 from journal_file import read_journal
@@ -55,3 +56,22 @@ def run(ctx):
         branch = {n["op"]["id"]: n["id"] for n in s.tree["branches"]}
         ctx.check("a reload keeps the displaced group on a branch",
                   all(s.tree["groups"].get(branch.get(op["id"])) == guides[0]["id"] for op in guides))
+
+    # 22 pegs cut a post, then a back that only touches it is refused (test_bugs_we_met.py has the small cases).
+    pegs = ["gu_p"] + [f"gu_p{i}" for i in range(2, 23)]
+    def board(bid, origin, size, height):
+        return [dict(id=f"r_{bid}", type="rect", plane=dict(normal=[0, 0, 1], origin=origin), size=size),
+                dict(id=f"n_{bid}", type="new_board", target=dict(rect=f"r_{bid}"), distance=height, body=bid)]
+    ops = (board("gu_post", [9500, 500, 0], [20, 20], 400) + board("gu_p", [9495, 505, 5], [10, 5], 5)
+           + [dict(id="gu_row", type="move", targets=["gu_p"], vector=[0, 0, 15], copy=True, count=21, new_ids=pegs[1:])]
+           + board("gu_back", [9500, 520, 0], [20, 10], 400))
+    cuts = [dict(id=f"gu_c{i}", type="solid", kind="trim", targets=[by, "gu_post"], cutters=1, follow=True)
+            for i, by in enumerate([*pegs, "gu_back"])]
+    with closing(Session("")) as s:
+        s.sync(ops)
+        volume = lambda: round(s.model.world_shape(s.model.body("gu_post")).Volume, 2)
+        before, objects = volume(), sorted(o.Name for o in s.doc.Objects)
+        s.sync(ops + cuts, groups={c["id"]: "gu_c0" for c in cuts})
+        ctx.check("a Trim past FreeCAD's undo steps is refused whole and leaves nothing",
+                  {e["status"] for e in s.applied[len(ops):]} == {"failed"} and len(s.applied) == len(ops) + len(cuts)
+                  and volume() == before and sorted(o.Name for o in s.doc.Objects) == objects)

@@ -148,6 +148,9 @@ Notes under the table:
   an undo after opening needn't replay from empty (H468). A delta that would hold most of the shapes again (FreeCAD rewrites
   a shape it reloaded with other bytes) isn't written. A missing, damaged or changed member offers none; a file FreeCAD
   changed offers none.
+- A Trim or Subtract by several pieces is one `solid` op per piece in one undo group (the sync's `groups`), and is refused
+  whole (H873): `Session._apply_all` takes back the ones already made and marks them failed with the refused one's reason.
+  Only `solid` ops; in any other group the ops that work stay.
 - After each action: `bodies.json` plus `meshes/<board>-<key>.bin` for boards whose shape changed (A29).
 - Autosave is atomic, after `IDLE_SAVE_S` seconds idle, one file per model (A44: `<model>.saving.FCStd` renamed atomically over
   `<model>.FCStd`; nothing is written beside the model; a leftover `.saving.FCStd` is removed on open). `doc.Meta["NapkinJournal"]` holds the one op list and its results (A45), and (format 0.2, H431) the model history tree beside it (the window's `viewport/model_history_tree.gd` mirrors it), which the worker alone records from the syncs (`journal_file.record_sync`, `Session.tree`): what a sync takes back stays a branch, `oplog.removed` and failed ops go, a same-ID op with a new payload replaces its node's op (U08); a FreeCAD edit moves the whole tree to `archived`. The other Meta keys are

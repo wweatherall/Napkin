@@ -1506,6 +1506,38 @@ class Session:
         entry["ms"] = round((time.perf_counter() - t0) * 1000, 1)
         self.applied.append(entry)
 
+    def _apply_all(self, ops, groups):
+        """Apply `ops` in order. A Trim or Subtract by several pieces is one `solid` op per piece, in one undo group
+        (`groups`, {op ID: group}): when FreeCAD refuses one of them the whole cut is refused, for that op's reason (G10)."""
+        refused = {}
+        for op in ops:
+            group = groups.get(op.get("id")) if op.get("type") == "solid" else None
+            if group in refused:
+                self.applied.append({"op": op, "key": canon(op), "id": op.get("id"), "type": "solid", "ms": 0.0, **refused[group]})
+                continue
+            self._apply(op)
+            if group is not None and self.applied[-1]["status"] != "ok":
+                refused[group] = {k: self.applied[-1][k] for k in ("status", "message", "about") if k in self.applied[-1]}
+                self._refuse_cuts_before(group, groups, refused[group])
+
+    def _refuse_cuts_before(self, group, groups, why):
+        """Take back the cuts of `group` made just before the last op, which was refused, and mark them refused too."""
+        last, first = self.applied[-1], len(self.applied) - 1
+        while first and self.applied[first - 1]["type"] == "solid" and groups.get(self.applied[first - 1]["id"]) == group:
+            first -= 1
+        cuts = self.applied[first:-1]
+        if not cuts:
+            return
+        if self._take_back([e for e in reversed(cuts) if e.get("undo_step", True)]):
+            self._recompute_taken_back()
+            del self.applied[first:]
+        else:                                   # more cuts than FreeCAD keeps undo steps for
+            kept = [e["op"] for e in self.applied[:first]]
+            self._rebuild(kept, [canon(o) for o in kept], groups)
+        for e in cuts:
+            self.applied.append({**{k: e[k] for k in ("op", "key", "id", "type", "ms")}, **why})
+        self.applied.append(last)
+
     def preview(self, op, outdir):
         """What an action would leave, for the window's draft of it (H867): done, read and taken back whole, as a refused one
         is, so the model, its journal and its undo steps are as they were. {refused, boards: [{id, mesh, volume_mm3}] for the
@@ -1559,7 +1591,7 @@ class Session:
                 return rp
         return None
 
-    def _rebuild(self, ops, keys):
+    def _rebuild(self, ops, keys, groups):
         point = self._best_restore_point(keys)
         if point is not None:
             entries, data = point.entries, point.data
@@ -1576,8 +1608,7 @@ class Session:
             self._load_snapshot(data)
         self.applied = list(entries)
         self.session_base = len(entries)
-        for op in ops[self.session_base:]:
-            self._apply(op)
+        self._apply_all(ops[self.session_base:], groups)
         if drawings is not None and (drawings or drawing_pages(self.doc)):
             restore_drawings(self.doc, drawings)
 
@@ -1650,12 +1681,13 @@ class Session:
                        if e["status"] == "ok" and e["type"] not in JOURNAL_ONLY_OPS and e.get("undo_step", True)]
         n_undo = len(native_tail)
         added = ops[k:]
+        cut_groups = {**self.tree.get("groups", {}), **(groups if isinstance(groups, dict) else {})}
         need_before = bool(added and not n_undo)
         before_ties = (self._collect_ties() if self._live_ties is None else self._live_ties) if need_before else {}
         how = "nothing"
         if n_undo and (native_tail[0] < self.session_base or n_undo > self.doc.UndoCount
                        or not self._take_back([self.applied[i] for i in reversed(native_tail)])):
-            self._rebuild(ops, keys)
+            self._rebuild(ops, keys, cut_groups)
             how = "rebuilt"
         else:
             if n_undo:
@@ -1663,8 +1695,7 @@ class Session:
             del self.applied[k:]
             # A journal-only suffix can be removed even if it is already in the saved file.
             self.session_base = min(k, self.session_base)
-            for op in added:
-                self._apply(op)
+            self._apply_all(added, cut_groups)
             if tail or len(ops) > k:
                 how = f"undid {n_undo}, applied {len(ops) - k}"
         if leaving != entering:

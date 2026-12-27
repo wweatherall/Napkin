@@ -1327,7 +1327,7 @@ static func spun_drawings(op: Dictionary) -> Array:
 # face it changed. Those later actions fail too (what they refer to is gone): they join the first rejection,
 # go red with it and are removed together, with one message. Independent work stays.
 const REJECT_WINDOW_MS := 15000     # a rejection collects its dependents for this long
-var _rejected := {}                 # root op id -> {"ids", "bodies", "deps", "at", "note"}
+var _rejected := {}                 # root op id -> {"ids", "bodies", "deps", "at", "group", "note"}
 var _rejection_results := {}        # op id -> reject() result from the latest reply
 var _deferred_rejections := {}      # op ids waiting for a view's red wave to finish
 
@@ -1416,9 +1416,10 @@ func reject(oid: String, msg: String, now_ms: int, still_playing: Callable = Cal
 		step["failed"] = true
 		step["reason"] = readable_ids(msg if not msg.is_empty() else "FreeCAD refused this action")
 	var root := ""
+	var group := model_history_tree.group_of(oid)      # a cut by several pieces is refused whole: one refusal (H873)
 	for r in _rejected:
 		var e: Dictionary = _rejected[r]
-		if _op_refs(op).any(func(ref): return e["ids"].has(ref)) or about.any(func(b): return e["bodies"].has(b)):
+		if (group != "" and e["group"] == group) or _op_refs(op).any(func(ref): return e["ids"].has(ref)) or about.any(func(b): return e["bodies"].has(b)):
 			root = r
 			break
 	var joined := root != ""
@@ -1426,13 +1427,13 @@ func reject(oid: String, msg: String, now_ms: int, still_playing: Callable = Cal
 		root = oid
 		# The action's name, never its raw op id (H702): "Trim: Board 41 doesn't overlap Board 2".
 		var action := "Sphere" if op.type == "revolve" and op.get("kind", "") == "sphere" else str(op.get("type", "action")).capitalize()
-		_rejected[root] = {"ids": {}, "bodies": {}, "deps": [], "at": now_ms, "note": "%s: %s" % [action, msg]}
+		_rejected[root] = {"ids": {}, "bodies": {}, "deps": [], "at": now_ms, "group": group, "note": "%s: %s" % [action, msg]}
 	var e: Dictionary = _rejected[root]
 	if joined and not e["deps"].has(oid): e["deps"].append(oid)
 	for x in _op_makes(op): e["ids"][x] = true
 	for b in _op_touches(op): e["bodies"][b] = true
-	var n: int = e["deps"].size()
-	var note: String = e["note"] if not joined else "%s (and %d action%s that built on it)" % [e["note"], n, "" if n == 1 else "s"]
+	var n: int = e["deps"].filter(func(id): return e["group"] == "" or model_history_tree.group_of(id) != e["group"]).size()
+	var note: String = e["note"] if n == 0 else "%s (and %d action%s that built on it)" % [e["note"], n, "" if n == 1 else "s"]
 	return {"root": root, "joined": joined, "note": note}
 
 
