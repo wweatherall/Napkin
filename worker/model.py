@@ -1246,7 +1246,8 @@ class Model(*action_mixins()):
             later_steps.ride_ahead(self, body)
         self.doc.recompute()  # Resolve native features and expressions before reading fit frames.
         # What stood on a face that moved goes with it, and later fillets find their edges again (H785).
-        changed = list(dict.fromkeys(list(changed or []) + later_steps.settle(self, steps) + self.refresh_row_mirrors()))
+        changed = list(dict.fromkeys(list(changed or []) + later_steps.settle(self, steps) + self.refresh_row_copies()
+                                     + self.refresh_row_mirrors()))
         self.refind_outside_edges(op, outside_held)
         tied = plane_fit.refresh_board_ties(self, before=face_before)   # boards drawn against others back on their faces (I125, H699)
         if tied:

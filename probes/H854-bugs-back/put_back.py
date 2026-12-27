@@ -20,6 +20,11 @@ BACK = {
                                                   "if true:"),
     "a_refused_trim_cuts_nothing": ("worker/session.py", """if op.get("type") == "solid" else None""", "if False else None"),
     # FreeCAD
+    "copied_row_is_the_same_in_freecad": ("worker/move.py", """row = linear_row_of(shared) if shared.TypeId == "PartDesign::Body" else None""",
+                                          "row = None"),
+    "extra_shelves_go_when_the_file_opens": ("worker/session.py", "            model.refresh_row_copies() ", "            # "),
+    "copied_joints_follow_their_own_shelf": ("worker/trim.py", """own = {} if op["type"] == "mirror" else self._trims_off(op, members, before, stood)""",
+                                             "own = {}"),
     "a_big_ball_cuts_the_board_under_it": ("worker/boolean_check.py", "        if self._boolean_right(feat):\n            return True\n        for ball",
                                            "        return True\n        for ball"),
     "a_wrong_boolean_is_refused": ("worker/boolean_check.py", "        if self._boolean_right(feat):\n            return True\n        for ball",

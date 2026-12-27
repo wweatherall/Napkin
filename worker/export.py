@@ -16,7 +16,7 @@ import struct
 import weakref
 import materials as wood
 from outside import is_outside_edit
-from board_kinds import BoardRef, is_board, is_outside_feature, is_row_host, row_answers
+from board_kinds import BoardRef, is_board, is_outside_feature, is_row_host, repeated_by, row_answers
 from common import HERE, MESH_SAG, V, exact_box, is_flat, is_line, mesh_sag, unit
 from naming import rolled_back
 from scale_base import factors_of, scale_step
@@ -260,7 +260,7 @@ def component_of(model, obj):
     if ref.is_mirror:
         base = component_of(model, ref.mirror_source)
         return f"{base} (mirrored)" if base else None
-    return (getattr(obj.LinkedObject, "ComponentName", "") or None) if ref.is_instance else None
+    return (getattr(repeated_by(obj), "ComponentName", "") or None) if ref.is_instance else None
 
 
 # ---------- glTF writer (pure python, flat-shaded, mm -> m, Z-up -> Y-up) ----------

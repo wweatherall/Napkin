@@ -825,8 +825,10 @@ class SolidActions:
             by = [o.SSTrimBy for o in placed if getattr(o, "SSTrimBy", "")]
             saved.append((cut.Name, cut.Label, cut.SSOp, [(getattr(o, "LinkedObject", None) or o).Name for o in placed], inside,
                           by if len(by) == len(placed) else [],
-                          # a mirrored side's cutter is reflected in the mirror, and goes when it does: its shape now
-                          self._native_world_shape(cut.Tool).copy() if cut.Tool.TypeId == "Part::Mirroring" else None))
+                          # a mirrored side's cutter is reflected in the mirror, and goes when it does: its shape now;
+                          # so does a shape a copy kept (H872)
+                          self._native_world_shape(cut.Tool).copy() if cut.Tool.TypeId == "Part::Mirroring"
+                          or any(getattr(o, "SSRole", "") == "cutter-kept" for o in placed) else None))
         yield
         if not saved:
             return
@@ -838,7 +840,7 @@ class SolidActions:
                 placed.SSLocalPlacement = placed.SSLocalPlacement.multiply(placed.Placement.inverse()).multiply(was)
         self.doc.recompute()
         bodies = self.bodies()
-        for name, label, oid, tools, inside, by, reflected in saved:
+        for name, label, oid, tools, inside, by, shape in saved:
             cut = self.doc.getObject(name)
             tools = [t for t in map(self.doc.getObject, tools) if t is not None]
             for bid in inside:
@@ -848,8 +850,9 @@ class SolidActions:
                 if by and all(b in bodies for b in by):          # a trim of boards still here: made again (H784)
                     if any(self._solid_overlap(self.world_shape(bodies[b]), self.world_shape(board)) for b in by):
                         self.trim_boards({"id": oid, "targets": [*by, bid], "cutters": len(by)})
-                elif reflected is not None:
-                    self._trim_keep_shape({"id": oid}, board, reflected, label)
+                elif shape is not None:
+                    if self._solid_overlap(shape, self.world_shape(board)):
+                        self._trim_keep_shape({"id": oid}, board, shape, label)
                 elif hits := [t for t in tools if self._solid_overlap(self._native_world_shape(t), self.world_shape(board))]:
                     self._solid_trim_again(board, hits, label, oid)
                 bodies = self.bodies()      # a trim made again may have changed the boards
@@ -985,7 +988,7 @@ class SolidActions:
             result.Visibility = False
             self.group("ComponentDefinitions", "Component definitions").addObject(result)
             for instance in families[old[i].Name]:
-                instance.LinkedObject = result
+                self.point_link(instance, result)
         consume = ([0] if op["kind"] == "subtract" else [] if op["kind"] == "trim"
                    else range(1, len(boards)))
         for i in consume:

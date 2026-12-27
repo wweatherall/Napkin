@@ -79,3 +79,4 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H863-hole-floor | a separate piece pulled off a hole's floor with no drawing (`new_board` on a plain `{face}`): moved, reopened, in and out of a row, mirrored, off a drilled hole, up to another board | its docstring; every case is one exact solid |
 | H864-outline-pictures | pictures of a turned leg's outline edited in place: the dotted centre line, a drag, a pipe, an open outline, linked legs, a hole's size | its README |
 | H865-small-facets | which boards a physics ray goes through (small facets), against the nearest triangle by hand, and picks, sights and times on the door with the shape at both sizes | its README |
+| H872-copies | copied rows and jointed pieces: solids in the window against the saved file, and dados against the shelves they were cut for, about 40 cases | its README |

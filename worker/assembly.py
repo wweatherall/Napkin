@@ -9,7 +9,7 @@ from hashlib import sha256
 import json
 import FreeCAD as App
 from board_kinds import (is_array_assembly, is_component, is_row, linear_row_of, mirror_plane_of, outside_dependents,
-                         row_answers, row_host)
+                         repeated_by, row_answers, row_host)
 from common import TOL, OpError, V, add_props, unit
 from naming import set_label
 
@@ -351,6 +351,8 @@ class AssemblyActions:
             for o in folder.Group:
                 if getattr(o, "SSRole", "") == "assembly":
                     folders.append((o, folder))
+                elif getattr(o, "BodyId", "") in self._trims_lifted:
+                    return None                       # each copy's joints follow that copy's own boards (trim.py)
                 elif getattr(o, "SSRole", "") == "body" and self.row_slot(o) is None and not self.arrays_of(o):
                     boards.append((o, folder))
                     own |= {o.Name, *(f.Name for f in getattr(o, "Group", ()))}
@@ -815,7 +817,7 @@ class AssemblyActions:
                 bid = self.linked_pull_id("piece", primary.BodyId, anchor.BodyId)
                 if bid in self.bodies():
                     raise OpError(f"body id '{bid}' already exists", about=[bid])
-                link = self.new_link(primary.LinkedObject, bid, anchor.Placement.multiply(relative))
+                link = self.new_link(repeated_by(primary), bid, anchor.Placement.multiply(relative))
                 set_label(link, primary.Label)
                 aid = self.linked_pull_id("assembly", primary.BodyId, anchor.BodyId)
                 assembly = self.assembly_of(anchor)

@@ -793,6 +793,7 @@ class Session:
                 page.KeepUpdated = False
             doc.recompute()
             model = Model(doc)
+            model.refresh_row_copies()          # links to a whole row, saved before H872
         except Exception:
             App.closeDocument(doc.Name)
             raise

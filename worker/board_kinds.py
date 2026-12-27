@@ -306,6 +306,12 @@ def linear_row_of(body):
     return None
 
 
+def repeated_by(link):
+    """What a linked copy repeats: the shared Body, a mirror image or another link. A copy of a board in a one-Body row
+    points at the step the row's pattern repeats, since the Body is the whole row; its Body is in `SSCopyOf` (H872)."""
+    return getattr(link, "SSCopyOf", None) or link.LinkedObject
+
+
 def is_board_container(obj):
     return obj is not None and obj.TypeId == "PartDesign::Body" and hasattr(obj, "Tip")
 
@@ -471,7 +477,7 @@ def mirror_plane_of(mirror):
 
 
 def native_world_shape(obj):
-    lo = getattr(obj, "LinkedObject", None) if getattr(obj, "TypeId", "") == "App::Link" else None
+    lo = repeated_by(obj) if getattr(obj, "TypeId", "") == "App::Link" else None
     if lo is not None and (lp := linear_row_of(lo)) is not None and getattr(lp, "BaseFeature", None) is not None:
         base = lp.BaseFeature.Shape
         if base is None or base.isNull():
@@ -755,9 +761,9 @@ class BoardRef:
     def definition(self):
         """The PartDesign::Body whose features an edit changes."""
         obj = self.mirror_root.obj
-        dfn = obj.LinkedObject if (isinstance(obj, ArrayMember) or getattr(obj, "TypeId", "") == "App::Link") else obj
+        dfn = repeated_by(obj) if (isinstance(obj, ArrayMember) or getattr(obj, "TypeId", "") == "App::Link") else obj
         if getattr(dfn, "TypeId", "") == "App::Link":             # a linked board that is a row's part
-            dfn = dfn.LinkedObject
+            dfn = repeated_by(dfn)
         while getattr(dfn, "TypeId", "") == "Part::Mirroring":    # a mirror that is a row's part (A73, H665)
             dfn = mirror_source_of(dfn)
         if dfn is not None and not is_board_container(dfn) and hasattr(dfn, "getParentGeoFeatureGroup"):
@@ -788,8 +794,8 @@ class BoardRef:
         part, steps = self.obj, []
 
         def through(link):
-            linked = link.LinkedObject
-            if link.TypeId == "App::Link" and link.LinkTransform and is_board_container(linked):
+            linked = repeated_by(link)
+            if link.TypeId == "App::Link" and link.LinkTransform and is_board_container(link.LinkedObject):
                 steps.append(("into", linked.Placement))     # a piece shared by linked copies keeps its own place (H788)
             return linked
 
@@ -918,6 +924,8 @@ class BoardRef:
         shape = native_world_shape(obj)
         scope = outside_scope_of(obj) if getattr(obj, "SSRole", "") == "body" else None
         if scope is not None and (tip := outside_tip(scope)) is not None:
+            if scope == obj and len((made := BoardRef(None, tip).world_shape()).Solids) == 1:
+                return made.Solids[0]           # one board, one solid: no need to ask FreeCAD which is whose (H872)
             return _outside_member_shape(shape, tip, others)
         return shape
 
@@ -979,7 +987,8 @@ class BoardRef:
             shape.Placement = obj.Placement.multiply(shape.Placement)
         elif obj is not source:
             shape = Part.Shape(shape)
-            shape.Placement = obj.Placement.multiply(source.Placement.inverse()).multiply(shape.Placement)
+            own = App.Placement() if obj.LinkTransform else source.Placement.inverse()
+            shape.Placement = obj.Placement.multiply(own).multiply(shape.Placement)
         else:
             ppl = parent_placement(obj)
             if not ppl.isIdentity(1e-9):

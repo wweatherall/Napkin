@@ -28,3 +28,20 @@ def bitten(s, pole, r):
     from FreeCAD import Vector
     return s.model.world_shape(s.model.body("b")).common(
         Part.makeSphere(r, Vector(pole[0], pole[1], pole[2] + r), Vector(1, 0, 0))).Volume
+
+
+def solids_freecad_shows(s):
+    """How many solids FreeCAD shows in the model's saved file: what is visible and isn't a step in a Body (H872)."""
+    import shutil
+    import FreeCAD as App
+    import Part
+    s.save()
+    copy = s.path + ".looked-at.FCStd"           # opening the model's own path would close the live document
+    shutil.copyfile(s.path, copy)
+    doc = App.openDocument(copy, True)
+    inside = {f.Name for b in doc.Objects if b.TypeId == "PartDesign::Body" for f in b.Group}
+    inside |= {o.Name for g in doc.Objects if g.Label == "Component definitions" for o in g.Group}
+    solids = sum(len(Part.getShape(o).Solids) for o in doc.Objects
+                 if o.Visibility and o.Name not in inside and "Group" not in o.TypeId and o.TypeId != "App::Part")
+    App.closeDocument(doc.Name)
+    return solids

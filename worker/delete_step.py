@@ -158,7 +158,7 @@ class Gap:
                 if name not in self.was or not any(subs):
                     new.append((target, subs))
                     continue
-                if target is None:
+                if target is None or name == self.gone:
                     target = base
                 now, names = target.Shape, []
                 for sub in subs:

@@ -48,7 +48,7 @@ def see(what, cond, detail=""):
 
 
 if App is not None:
-    from test_load import ball_on, bitten, half_turned_board      # test_load: FreeCAD's settings for a test
+    from test_load import ball_on, bitten, half_turned_board, solids_freecad_shows      # test_load: FreeCAD's settings for a test
     import project_files
     import serve
     from session import Session
@@ -1100,6 +1100,54 @@ def copy_of_a_piece_on_a_lost_face(folder):
     except AttributeError as e:
         said = str(e)
     see("the copy is left alone", link is not None and said is True, (link, said))
+
+
+def copied_row():
+    return board("a") + [row("a", ["b", "c"], 0, 0, 60), dict(id="cp", type="move", targets=["a", "b", "c"], vector=[300, 0, 0], copy=True,
+                                                              count=1, new_ids=["d", "e", "f"])]
+
+
+@bug("H872", "copying a row of 3 shelves left 9 in the FreeCAD file, where the window showed 3")
+def copied_row_is_the_same_in_freecad(folder):
+    s = saved(folder, copied_row())
+    see("6 boards in the window and 6 solids in the file", len(boards(s)) == solids_freecad_shows(s) == 6, (refused(s), boards(s), solids_freecad_shows(s)))
+    s.sync(copied_row() + [dict(id="u", type="make_unique", targets=["e"])])
+    see("make unique on one copied shelf gives that one shelf", volume(s, "e") == 100 * 50 * 20 and box(s, "e") == [300, 0, 60, 400, 50, 80]
+        and solids_freecad_shows(s) == 6, (refused(s), volume(s, "e"), box(s, "e"), solids_freecad_shows(s)))
+    s.sync(copied_row() + [dict(id="x", type="delete", targets=["a", "b", "c"])])
+    see("with the first row deleted its copies are still 3", boards(s) == ["d", "e", "f"] and solids_freecad_shows(s) == 3
+        and volume(s, "d") == 100 * 50 * 20, (refused(s), boards(s), solids_freecad_shows(s)))
+
+
+@bug("H872", "a file saved with those extra shelves kept them")
+def extra_shelves_go_when_the_file_opens(folder):
+    s = saved(folder, copied_row())
+    for link in s.doc.findObjects(Type="App::Link"):            # as it was saved before
+        if (whole := getattr(link, "SSCopyOf", None)) is not None:
+            link.SSCopyOf = None
+            link.LinkTransform, link.LinkedObject = False, whole
+    s.doc.recompute()
+    before = solids_freecad_shows(s)
+    s.close()
+    s = Session(s.path)
+    see("12 solids in the old file, 6 once it is opened", (before, solids_freecad_shows(s), len(boards(s))) == (12, 6, 6), (before, solids_freecad_shows(s), boards(s)))
+
+
+@bug("H872", "copying a bookshelf stopped the joints of both: a moved shelf left its dado behind")
+def copied_joints_follow_their_own_shelf(folder):
+    ops = board("side", w=20, d=100, h=300) + board("shelf", x=10, w=190, d=100, h=20, z=50) + [
+        dict(id="tr", type="solid", kind="trim", targets=["shelf", "side"], cutters=1, follow=True),
+        dict(id="cp", type="move", targets=["side", "shelf"], vector=[500, 0, 0], copy=True, count=1, new_ids=["side2", "shelf2"])]
+    s = Session(None)
+    s.sync(ops)
+    s.sync(ops + [move("m1", "shelf", 0, 0, 60), move("m2", "shelf2", 0, 0, 130)])
+    solid = {b: s.model.world_shape(s.model.body(b)) for b in ("side", "side2", "shelf", "shelf2")}
+    lost = [solid["side" + n].common(solid["shelf" + n]).Volume for n in ("", "2")]
+    left = [solid[b].isInside(App.Vector(x, 50, z), 0.01, False) for b, x, z in (("side", 15, 60), ("side2", 515, 60), ("side2", 515, 120))]
+    see("each side has one dado, where its own shelf is now", not refused(s) and max(lost) < 0.01 and all(left)
+        and volume(s, "side") == volume(s, "side2") == 20 * 100 * 300 - 10 * 100 * 20, (refused(s), lost, left, volume(s, "side"), volume(s, "side2")))
+    s.sync(ops[:-1])
+    see("the copy undoes in one step", boards(s) == ["shelf", "side"] and volume(s, "side") == 20 * 100 * 300 - 10 * 100 * 20, boards(s))
 
 
 def run_in_freecad():
