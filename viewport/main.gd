@@ -290,6 +290,7 @@ func _ready() -> void:
 		_arm_tape()
 	files.model_resetting.connect(properties.invalidate)
 	files.model_resetting.connect(menus.reset_trim)
+	files.model_resetting.connect(tool_ctx.draw_plane.drop)
 	doc.history_selected.connect(func(_redone): menus.reset_trim())
 	doc.op_added.connect(func(_op): menus.reset_trim())
 	doc.reload_started.connect(menus.reset_trim)
@@ -628,6 +629,7 @@ func set_tool(t: String, from_shortcut := false) -> void:
 	measure.length_pending = {}
 	if tool != t and tools.has(tool): tools[tool].left()
 	tool = t
+	tools[t].chosen()
 	show_levels()
 	for k in tools: tools[k].reset()
 	measure.vcb = ""

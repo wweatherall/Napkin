@@ -144,17 +144,17 @@ func _check_export() -> void:
 
 
 func _check_rect_plane_locks() -> void:
-	"""H657: Rectangle's plane locks: the same lock again unlocks; a face lock is the same face by body, side and plane."""
-	var Rect = load("res://tools/rect_tool.gd")
+	"""H657: the drawing plane's locks: the same lock again unlocks; a face lock is the same face by body, side and plane."""
+	var DrawPlaneScript = load("res://draw_plane.gd")
 	var face := {"body": "b1", "normal": Vector3(1, 0, 0), "point": Vector3(50.8, 10, 300)}
 	var same_face := {"body": "b1", "normal": Vector3(1, 0, 0), "point": Vector3(50.8, 40, 20)}
 	var other_side := {"body": "b1", "normal": Vector3(-1, 0, 0), "point": Vector3(0, 10, 300)}
-	check("Rectangle: the same arrow again unlocks; another axis or face doesn't",
-		Rect._same_lock({"axis": 2}, {"axis": 2}) and not Rect._same_lock({"axis": 0}, {"axis": 2})
-		and not Rect._same_lock({"axis": 2}, {}) and not Rect._same_lock({"face": face}, {"axis": 0}))
-	check("Rectangle: Down on the same face unlocks; the other side of the board is another face",
-		Rect._same_lock({"face": face}, {"face": same_face}) and not Rect._same_lock({"face": face}, {"face": other_side})
-		and Rect._same_lock({"face": {}}, {"face": {}}) and not Rect._same_lock({"face": {}}, {"face": face}))
+	check("Drawing plane: the same arrow again unlocks; another axis or face doesn't",
+		DrawPlaneScript._same_lock({"axis": 2}, {"axis": 2}) and not DrawPlaneScript._same_lock({"axis": 0}, {"axis": 2})
+		and not DrawPlaneScript._same_lock({"axis": 2}, {}) and not DrawPlaneScript._same_lock({"face": face}, {"axis": 0}))
+	check("Drawing plane: Down on the same face unlocks; the other side of the board is another face",
+		DrawPlaneScript._same_lock({"face": face}, {"face": same_face}) and not DrawPlaneScript._same_lock({"face": face}, {"face": other_side})
+		and DrawPlaneScript._same_lock({"face": {}}, {"face": {}}) and not DrawPlaneScript._same_lock({"face": {}}, {"face": face}))
 
 
 func _check_face_and_plane_refs() -> void:

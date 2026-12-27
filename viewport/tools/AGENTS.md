@@ -40,7 +40,7 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
   itself; return true when handled), `typed(txt)` (a value from the measurements box, after Return), `reset()`
   (switching tools, Esc). Status: `hint()`, `tip()` (by the cursor), `vcb_label()`, `vcb_value()`. Shared arrow-key
   axis locks (`axis_lock_key`, `axis_lock_label`, `axis_lock_axes`, `axis_lock_plane_normal`, `axis_lock_guides`,
-  `AXIS_LOCK_HINT`) live in `tool.gd` and are used by Move, Push/Pull (To a point), Guide, Line and the 2-Point Arc's chord (G05, T314, H617, H630);
+  `AXIS_LOCK_HINT`), for an action under way, live in `tool.gd` and are used by Move, Push/Pull (To a point), Guide, Line and the 2-Point Arc's chord (G05, T314, H617, H630);
   `lock_dir(state, normal)` is the locked axis' direction in a drawing's plane.
 - The last action, retyped after finishing (T525, I14, I65), as SketchUp: one record, `last_action` = {id, before},
   the action just made and what the tool held before making it. A tool calls `remember_last(id, before)` when its
@@ -111,19 +111,24 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   its two faces, then the whole board; with the preference "Double-click a face" on the old way a face grows too. Cmd-click toggles a pick. Esc cancels a box or clears geometry before
   leaving, and a plain click on empty space outside the entered level's screen rectangle clears and leaves: every level it falls outside of at once (T433, `levels_outside`; `leave_outside` does the same for another tool's unused click). Delete acts on the reusable board and drawing selection (T34).
 - `paint_tool.gd` (no key yet, Q14; context-only, H065): paints the Wood menu's wood; a linked board paints its family. T turns grain.
+- The drawing plane (`drawing.gd`, `../draw_plane.gd`; H877, I166): one plane, shared by every tool that extends
+  `drawing.gd` (Rectangle, Circle, Polygon, Line with Curve, Arc). Before the first click, Right / Left / Up lock it
+  square to red / green / blue (the axis plane tint at the pointer, "green plane (locked)" in the tip) and Down sticks
+  it to the face under the pointer (the face in the hover tint); the same key unlocks. Tab starts "Tilt plane" (routed
+  in `before_gui`, `keys.gd`): pick a board edge, drawn line/profile edge, or ground axis as the hinge, drag or type
+  degrees (`30`, `30deg`; 15° snap, Shift frees), click or Return sets the amber plane, and the shape starts in it
+  (`{origin, normal, xdir}`, `on` empty); Tab again drops the tilt. Tilting drops the lock and the reverse. The plane
+  stays through finished shapes and a change of drawing tool; Esc with something unfinished ends that and keeps it, Esc
+  with nothing unfinished lets it go (only the next Esc goes up a level, I160); a tool that doesn't draw (`chosen`) and
+  opening another model let it go. A shape on an axis-locked plane that lies on a board's face is on that board, as if
+  drawn there (`board_for` / `stand_on`, said in the tip), so its pull joins (H788). Inside an entered level Up is the
+  lock, not leaving (keys.gd asks the tool first). A new drawing tool extends `drawing.gd`, answers the shape's half
+  (`started`, `reset_shape`, `shape_*`; the list is at the top of the file), picks its first point with `start_pick`,
+  and gets a row in `tests/quick/drawing_planes.gd`.
 - `rect_tool.gd` (R): click a face or the ground, then click or type `width, height` (or press-and-drag, I43). Its
-  second corner ignores snaps that would leave a side at zero (I44). Its plane (H657, SketchUp's keys): Right / Left / Up
-  lock it square to red / green / blue (the axis plane tint at the pointer, "red plane (locked)" in the tip); Down sticks
-  it to the face under the pointer (the face in the hover tint), so the pointer can leave the face; the same key again,
-  or Esc, unlocks; a lock lasts one rectangle. After the first click an arrow stands the rectangle up through its first
-  corner (Down: back to its first plane). One locked to an axis plane that lies on a board's face is on that board, as if
-  drawn there (`_locked_face`, said in the tip), so its pull joins (H788). Inside an entered level Up is the lock, not leaving (keys.gd asks the tool
-  first). A first click a few pixels off the face you were just on starts on that face at its edge (`_keep_face`).
-- Tilt plane (`../tilt_plane.gd`, T296, H372): shared by `rect_tool.gd`, `circle_tool.gd`, `polygon_tool.gd`, and
-  `line_tool.gd`. Before the first click, Tab starts "Tilt plane" (routed in `before_gui`, `keys.gd`): pick a board
-  edge, drawn line/profile edge, or ground axis as the hinge, drag or type degrees (`30`, `30deg`; 15° snap, Shift
-  frees), click or Return sets the amber plane, and the next click starts the shape in it (`{origin, normal, xdir}`,
-  `on` empty); Tab again or Esc drops the tilt.
+  second corner ignores snaps that would leave a side at zero (I44). After the first click an arrow stands the rectangle
+  up through its first corner (Down: back to its first plane). A first click a few pixels off the face you were just on
+  starts on that face at its edge (`_keep_face`).
 - `push_tool.gd` (P, A52/A61, H373): an outward face-profile pull makes a separate board attached to its support face. Option flips Join and Separate; the way a pull off a face is made becomes the next pull's start (I123). A hole's floor (`_hole_depth`: walls all round it) joins up to the
   hole's face, putting the wood back; past it the choice holds, and a separate piece stands on the floor (H863). B makes a free
   board. Outside a row or component the op carries `outside: true` and the preview shows one place. After entering,

@@ -123,6 +123,16 @@ func left() -> void:
 	pass
 
 
+## This tool is chosen. A tool that doesn't draw lets the drawing plane go (I166).
+func chosen() -> void:
+	if ctx.draw_plane != null: ctx.draw_plane.drop()
+
+
+## Esc with nothing unfinished: let go of a locked or tilted drawing plane; true = there was one (I166).
+func esc_lets_go() -> bool:
+	return false
+
+
 ## The plane a shape is being drawn on, from its first click until it is done, for the grid there (T621, grid.gd):
 ## {points: the shape so far, its start first; normal; on: the board drawn on or ""; round: it reaches as far every way
 ## from its start}. {} when nothing is being drawn.

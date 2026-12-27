@@ -155,6 +155,7 @@ func press(e: InputEventKey) -> void:
 				m.set_tool(m.tool)
 			elif not m.tools[m.tool].level().is_empty(): m.tools[m.tool].escape()     # the drawing open in a board (H864)
 			elif m.tools[m.tool].esc_finishes(): m.set_tool("select")
+			elif box.vcb == "" and m.tools[m.tool].esc_lets_go(): m.set_tool(m.tool)     # a locked or tilted plane (I166)
 			elif m.tools[m.tool].in_gesture() or box.vcb != "" or box.last_value != "": m.set_tool(m.tool)
 			elif not m.sel.edges.is_empty() or not m.sel.faces.is_empty(): m.sel.set_selection([])
 			elif m.sel.context != "": m.sel.leave_context()

@@ -1,10 +1,9 @@
-extends "res://tools/tool.gd"
+extends "res://tools/drawing.gd"
 ## I58: click-click chain or a single press-drag-release segment. Model mm throughout.
 ##
 ## Context-only: one saved `line` op per segment; the closing segment carries the loop's `outline`.
 ## Entry points: TOOL, commit.
 const Profiles := preload("res://profiles.gd")
-const TiltPlane := preload("res://tilt_plane.gd")
 const NEEDS := "A line needs a length"
 const TOOL := {"id": "line", "label": "Line", "key": KEY_L, "order": 38, "show_links": true}
 const VARIANTS := [
@@ -15,12 +14,7 @@ const VARIANTS := [
 const POINT_SNAPS := ["endpoint", "midpoint", "on edge"]
 var state := {}
 var curve := false
-var tilt := TiltPlane.new()
 
-
-func setup_context(context: ToolContext) -> void:
-	super.setup_context(context)
-	tilt.setup(context)
 
 func variant() -> String: return "curve" if curve else "line"
 
@@ -32,20 +26,18 @@ func set_variant(id: String) -> void:
 	ctx.ui.refresh_measurements()
 	ctx.ui.refresh_tip(ctx.pick.cursor())
 
-func drawing_plane() -> Dictionary:
-	if state.is_empty(): return {}
+func shape_plane() -> Dictionary:
 	return {"points": state.poles if state.get("curve", false) else state.chain, "normal": state.n, "on": state.on}
 
-func toolbar_hint() -> String: return tilt.toolbar_hint("%s = %s" % [LeftHand.key_of(TOOL), "Line" if curve else "Curve"])
+func shape_toolbar_hint() -> String: return "%s = %s" % [LeftHand.key_of(TOOL), "Line" if curve else "Curve"]
+
+func shape_tip() -> String: return "Curve" if curve else ""
 
 func tip() -> String:
-	if curve and state.get("closing", false): return "Click to close"
-	return tilt.tip("Curve" if curve else "")
+	if curve and state.get("closing", false): return "Click to close" + ("\n" + draw_plane.label() if draw_plane.label() != "" else "") + lands_tip()
+	return super.tip()
 
-func key(event: InputEventKey) -> bool:
-	if tilt.key(event, state.is_empty()):
-		forget_last()      # tilting is the next gesture
-		return true
+func shape_key(event: InputEventKey) -> bool:
 	if not state.is_empty() and not curve and axis_lock_key(event, state):
 		_apply_lock()
 		return true
@@ -61,40 +53,32 @@ func key(event: InputEventKey) -> bool:
 	set_variant("line" if curve else "curve")
 	return true
 
-func reset() -> void:
+func reset_shape() -> void:
 	state = {}
-	forget_last()
-	press_reset()
-	tilt.reset()
 	if ctx != null:
 		ctx.view.clear_preview()
 		ctx.view.clear_dashed()
 		ctx.view.clear_guides()
 
-func busy() -> bool: return not state.is_empty() or tilt.is_tilting()
-func in_gesture() -> bool: return not state.is_empty() or tilt.is_active()
-func holding() -> bool: return busy()
-func keys_now() -> Dictionary: return {"axes": not state.is_empty() and not curve, "tab": tilt.tab_word(state.is_empty())}
-func takes() -> Array: return tilt.takes([{"kind": "length"}])
-func accepts(ch: String) -> bool:
-	return (super.accepts(ch) or ch == "°") if tilt.is_tilting() else super.accepts(ch)
-func hint() -> String:
-	var base := "Curve: click control points; Esc, Return or double-click finishes, click the start to close; %s for Line" % LeftHand.key_of(TOOL) if curve \
-		else "Line: click points to chain lines, click the start to close; Esc ends; drag for one line; %s" % AXIS_LOCK_HINT
-	return tilt.hint(base)
-func vcb_label() -> String: return tilt.vcb_label("Length")
-func vcb_value() -> String:
-	if tilt.is_tilting(): return tilt.vcb_value("")
+func started() -> bool: return not state.is_empty()
+func axes_now() -> bool: return started() and not curve
+func shape_takes() -> Array: return [{"kind": "length"}]
+func shape_hint() -> String:
+	if curve: return "Curve: click control points; Esc, Return or double-click finishes, click the start to close; %s for Line; %s" % [LeftHand.key_of(TOOL), DrawPlane.LOCK_HINT]
+	return "Line: click points to chain lines, click the start to close; Esc ends; drag for one line; %s; after the first click, %s" % [DrawPlane.LOCK_HINT, AXIS_LOCK_HINT]
+func shape_label() -> String: return "Length"
+func shape_value() -> String:
 	if state.is_empty() or curve: return ""
 	return ctx.ui.format_length(state.a.distance_to(state.b))
 
-func mouse_moved(screen: Vector2) -> void:
-	press_moved(screen)
-	if curve and not state.is_empty(): _curve_follow(screen)
-	elif not state.is_empty(): _drag(screen)
-	elif not tilt.mouse_moved(screen): ctx.view.marker(draw_start(screen))
+func shape_move(screen: Vector2) -> void:
+	if curve: _curve_follow(screen)
+	else: _drag(screen)
+	if state.on == "":
+		var points := PackedVector3Array(state.poles + [state.cursor] if curve else [state.a, state.b])
+		note_lands(board_for(state, points[0], stroke_samples(points)))
 
-func click(screen: Vector2) -> void:
+func shape_click(screen: Vector2) -> void:
 	if curve and not state.is_empty():
 		_curve_click(screen)
 		return
@@ -102,9 +86,8 @@ func click(screen: Vector2) -> void:
 		follow(screen)
 		_finish(false)
 		return
-	if tilt.click(screen): return
-	var tilted := tilt.has_plane()
-	var p: Dictionary = tilt.pick_point(screen) if tilted else draw_start(screen)
+	var tilted: bool = draw_plane.has_plane()
+	var p := start_pick(screen)
 	if not p.get("hit", false): return
 	forget_last()
 	var on: String = p.body
@@ -114,14 +97,14 @@ func click(screen: Vector2) -> void:
 	if not tilted and touch.is_empty():
 		var source: PackedVector3Array = ctx.model.profile(p.rect).tris if p.rect != "" else ctx.model.triangles(on)
 		p.point = snap_to_face_plane(source, p.normal, p.point)
-	var xdir := tilt.xdir if tilted else Vector3.ZERO
+	var xdir: Vector3 = draw_plane.xdir if tilted else Vector3.ZERO
 	if tilted: ctx.view.clear_preview()
 	if curve:
 		state = {"curve": true, "touch": touch, "poles": [p.point], "cursor": p.point, "n": p.normal, "on": on, "plane_point": p.point,
-			"start_snap": p.get("snap", "") in POINT_SNAPS, "end_snap": false, "tilted": tilted, "xdir": xdir}
+			"start_snap": p.get("snap", "") in POINT_SNAPS, "end_snap": false, "tilted": tilted, "xdir": xdir, "clicked": p.get("clicked", on)}
 		return
 	state = {"a": p.point, "touch": touch, "b": p.point, "n": p.normal, "on": on, "n0": p.normal, "on0": on, "chain": [p.point], "plane_point": p.point,
-		"edge_direction": p.get("edge_direction", Vector3.ZERO),
+		"edge_direction": p.get("edge_direction", Vector3.ZERO), "clicked": p.get("clicked", on),
 		"start_snap": p.get("snap", "") in ["endpoint", "midpoint", "on edge"], "tilted": tilted, "xdir": xdir}
 	press_started(screen)
 
@@ -221,8 +204,7 @@ func _drag(screen: Vector2) -> void:
 	ctx.view.preview(PackedVector3Array(), "profile", PackedVector3Array([state.a, state.b]), Palette.DRAWING_LINE)
 	ctx.ui.refresh_measurements()
 
-func typed(txt: String) -> void:
-	if tilt.typed(txt): return
+func shape_typed(txt: String) -> void:
 	if curve: return
 	if state.is_empty():
 		amend_last(txt)
@@ -248,6 +230,7 @@ func _finish(single: bool) -> void:
 func _commit(single: bool) -> void:
 	var a: Vector3 = state.a; var b: Vector3 = state.b
 	var xdir: Vector3 = state["xdir"] if state.get("tilted", false) else Vector3.ZERO
+	stand_on(state, board_for(state, a, stroke_samples(PackedVector3Array([a, b]))))
 	var plane := Geo.on_touch(Geo.plane_ref(a, state.n, state.on, xdir, false), state.get("touch", {}))
 	var op := {"type": "line", "plane": plane, "end": [b.x, b.y, b.z], "snap_start": state.get("start_snap", false), "snap_end": state.get("snapped", false)}
 	var chain: Array = state.chain
@@ -381,8 +364,7 @@ func double_click(_screen: Vector2) -> void:
 	if curve and not state.is_empty(): _curve_commit()
 
 ## Return with nothing typed: finish the curve.
-func enter_pressed() -> void:
-	if tilt.enter_pressed(): return
+func shape_enter() -> void:
 	if curve and not state.is_empty(): _curve_commit()
 
 ## Esc keeps the curve as far as it was clicked (William, 2026-12-25). One point is nothing yet.
@@ -407,6 +389,7 @@ func _curve_commit(close := false) -> void:
 		closed = form.closed
 	var a: Vector3 = state.poles[0]
 	var xdir: Vector3 = state["xdir"] if state.get("tilted", false) else Vector3.ZERO
+	stand_on(state, board_for(state, a, stroke_samples(PackedVector3Array(state.poles))))
 	var plane := Geo.on_touch(Geo.plane_ref(a, state.n, state.on, xdir, false), state.get("touch", {}))
 	var points := poles.map(func(v): return [v.x, v.y, v.z])
 	var op := {"type": "curve", "plane": plane, "poles": points}

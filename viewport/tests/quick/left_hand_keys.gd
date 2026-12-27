@@ -359,9 +359,9 @@ func locks_match_arrows() -> void:
 	m.tools["rect"].stage = m.tools["rect"].Stage.WIDTH
 	m.tools["rect"].state = {"origin": Vector3.ZERO, "n": Vector3(0, 0, 1), "x": Vector3(1, 0, 0), "y": Vector3(0, 1, 0), "on": "", "du": 100.0, "dv": 50.0, "rotated": false}
 	_tap_place(KEY_W, LeftHand.QWERTY_LABELS)
-	_ok("locks_match_arrows rect: W locks plane", m.tools["rect"].lock.get("axis", -1) == 2, str(m.tools["rect"].lock))
+	_ok("locks_match_arrows rect: W locks plane", m.tool_ctx.draw_plane.lock.get("axis", -1) == 2, str(m.tool_ctx.draw_plane.lock))
 	_tap_place(KEY_W, LeftHand.QWERTY_LABELS)
-	_ok("locks_match_arrows rect: W again unlocks", m.tools["rect"].lock.is_empty(), str(m.tools["rect"].lock))
+	_ok("locks_match_arrows rect: W again unlocks", m.tool_ctx.draw_plane.lock.is_empty(), str(m.tool_ctx.draw_plane.lock))
 	m.set_tool("select")
 
 
@@ -619,16 +619,16 @@ func locked_axis_is_outlined() -> void:
 	var ov = m.ui.key_overlay
 	_real_overlay()
 	m.set_tool("rect")
-	m.tools["rect"].lock = {"axis": 2}
+	m.tool_ctx.draw_plane.lock = {"axis": 2}
 	ov.refresh()
 	_ok("locked_axis_is_outlined: Rectangle's blue plane lock outlines W", ov.key_info(KEY_W)["active"] and ov.key_info(KEY_W).get("strong", false) and not ov.key_info(KEY_D)["active"])
-	m.tools["rect"].lock = {"axis": 0}
+	m.tool_ctx.draw_plane.lock = {"axis": 0}
 	ov.refresh()
 	_ok("locked_axis_is_outlined: red outlines D", ov.key_info(KEY_D)["active"] and not ov.key_info(KEY_W)["active"])
-	m.tools["rect"].lock = {"face": {}}
+	m.tool_ctx.draw_plane.lock = {"face": {}}
 	ov.refresh()
 	_ok("locked_axis_is_outlined: the face lock outlines S", ov.key_info(KEY_S)["active"])
-	m.tools["rect"].lock = {}
+	m.tool_ctx.draw_plane.lock = {}
 	ov.refresh()
 	m.set_tool("rotate")
 	m.tools["rotate"].axis_lock = 1

@@ -27,6 +27,7 @@ var document: DocumentCapability
 var view: ViewCapability
 var ui: UiCapability
 var paint: PaintCapability
+var draw_plane: RefCounted    # the drawing tools' one plane (draw_plane.gd), made by the first of them (I166)
 
 
 func _init(parts := {}) -> void:

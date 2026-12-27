@@ -1,4 +1,4 @@
-extends "res://tools/tool.gd"
+extends "res://tools/drawing.gd"
 ## I60: both gestures save the start, halfway point and end of one circular arc.
 ##
 ## A toggles 2-Point and Centre modes; `takes` hands the sweep over in degrees; corner tangency (`<n>r` fillet) leaves
@@ -23,33 +23,27 @@ var last_corner_radius := 0.0
 var _idle_same_as_last := false
 
 
-func reset() -> void:
-	_clear_gesture()
-
-
-func _clear_gesture() -> void:
+func reset_shape() -> void:
 	state = {}
 	stage = Stage.FIRST_POINT
 	_idle_same_as_last = false
-	press_reset()
 	if ctx != null:
 		ctx.view.clear_preview()
 		ctx.view.clear_dashed()
 		ctx.view.clear_guides()
 
 
-func busy() -> bool:
+func started() -> bool:
 	return stage != Stage.FIRST_POINT
 
 
-func drawing_plane() -> Dictionary:
-	if state.is_empty(): return {}
+func shape_plane() -> Dictionary:
 	var points: Array = [state.first] if centre or stage == Stage.SECOND_POINT else [state.first, state.second]
 	return {"points": points, "normal": state.n, "on": state.on, "round": centre}
 
 
-func keys_now() -> Dictionary:
-	return {"axes": stage == Stage.SECOND_POINT and not centre}
+func axes_now() -> bool:
+	return stage == Stage.SECOND_POINT and not centre
 
 
 func variant() -> String:
@@ -57,7 +51,7 @@ func variant() -> String:
 
 
 func set_variant(id: String) -> void:
-	_clear_gesture()
+	reset()
 	centre = id == "centre"
 	ctx.view.hide_marker()
 	ctx.ui.refresh_hint()
@@ -71,23 +65,27 @@ func _key_for(form: String) -> String:
 	return "" if key == "" else form % [key, "2-Point Arc" if centre else "Centre Arc"]
 
 
-func toolbar_hint() -> String:
+func shape_toolbar_hint() -> String:
 	return _key_for("%s = %s")
 
 
-func tip() -> String:
-	if state.get("tangent", false): return "Tangent at corner"
+func shape_tip() -> String:
 	if not busy() and not centre and _idle_same_as_last:
 		return "Same as last arc (%s)" % ctx.ui.format_length(last_corner_radius)
 	return "Centre Arc" if centre else "2-Point Arc"
 
 
-func hint() -> String:
-	if centre: return "Centre Arc: click the centre, then the start, then sweep to the end" + _key_for("; %s for %s")
-	return "2-Point Arc: click the start, then the end, then the bulge; %s" % AXIS_LOCK_HINT + _key_for("; %s for %s")
+func tip() -> String:
+	if state.get("tangent", false): return "Tangent at corner"
+	return super.tip()
 
 
-func key(event: InputEventKey) -> bool:
+func shape_hint() -> String:
+	if centre: return "Centre Arc: click the centre, then the start, then sweep to the end; %s" % DrawPlane.LOCK_HINT + _key_for("; %s for %s")
+	return "2-Point Arc: click the start, then the end, then the bulge; %s; after the first click, %s" % [DrawPlane.LOCK_HINT, AXIS_LOCK_HINT] + _key_for("; %s for %s")
+
+
+func shape_key(event: InputEventKey) -> bool:
 	if stage == Stage.SECOND_POINT and not centre and axis_lock_key(event, state):
 		_apply_lock()
 		return true
@@ -99,19 +97,19 @@ func key(event: InputEventKey) -> bool:
 	return true
 
 
-func vcb_label() -> String:
+func shape_label() -> String:
 	if centre: return "Angle" if _sweeping() else "Radius"
 	return "Bulge" if _bulging() else "Length"
 
 
-func vcb_value() -> String:
+func shape_value() -> String:
 	if not busy(): return ""
 	if stage == Stage.SECOND_POINT: return ctx.ui.format_length(state.first.distance_to(state.second))
 	if centre: return "%s°" % str(snappedf(rad_to_deg(state.sweep), 0.1))
 	return ctx.ui.format_length(absf(state.height))
 
 
-func takes() -> Array:
+func shape_takes() -> Array:
 	"""A chord, a bulge (or its radius, 50r), or a Centre Arc's sweep in degrees."""
 	return [{"kind": "degrees"}] if _sweeping() else [{"kind": "length", "r": _bulging()}]
 
@@ -124,18 +122,21 @@ func _bulging() -> bool:
 	return not centre and stage == Stage.SHAPE
 
 
-func mouse_moved(screen: Vector2) -> void:
-	press_moved(screen)
-	if busy():
-		_follow(screen)
-		_update_corner_guides_at(screen)
-	else:
-		var snapped := _idle_snap(screen)
-		ctx.view.marker(snapped.p)
-		_update_corner_guides(snapped)
+func shape_move(screen: Vector2) -> void:
+	_follow(screen)
+	_update_corner_guides_at(screen)
+	if state.on == "":
+		note_lands(board_for(state, state.first, stroke_samples(PackedVector3Array([state.first, state.second]))))
 
 
-func click(screen: Vector2) -> void:
+func hover(screen: Vector2) -> Dictionary:
+	var snapped := _idle_snap(screen)
+	ctx.view.marker(snapped.p)
+	_update_corner_guides(snapped)
+	return snapped.p
+
+
+func shape_click(screen: Vector2) -> void:
 	if not busy():
 		_start(screen)
 		return
@@ -158,14 +159,14 @@ func release(screen: Vector2) -> void:
 
 func _idle_snap(screen: Vector2) -> Dictionary:
 	_idle_same_as_last = false
-	var p := draw_start(screen)
+	var p := start_pick(screen)
 	if not p.get("hit", false): return {"p": p}
 	var profile := ctx.model.profile(p.rect) if p.rect != "" else {}
 	var on: String = profile.get("on", p.body)
 	if ctx.selection.edit_blocked(on): return {"p": p, "blocked": true}
 	var source: PackedVector3Array = profile.tris if not profile.is_empty() else ctx.model.triangles(on)
 	var normal: Vector3 = p.normal
-	if not p.has("touch"): p.point = snap_to_face_plane(source, normal, p.point)
+	if not p.has("touch") and not draw_plane.has_plane(): p.point = snap_to_face_plane(source, normal, p.point)
 	if not centre and last_corner_radius > 0.0 and _point_snapped(p) and profile.get("kind", "") != "circle":
 		var corners := _corners_at(source, p.point, normal, on, not profile.is_empty())
 		var target := _same_as_last_point(p, corners, screen)
@@ -186,8 +187,10 @@ func _start(screen: Vector2) -> void:
 	var source: PackedVector3Array = snapped.source
 	var normal: Vector3 = p.normal
 	_idle_same_as_last = false
+	var tilted: bool = draw_plane.has_plane()
+	if tilted: ctx.view.clear_preview()
 	state = {"first": p.point, "second": p.point, "n": normal, "on": on, "first_snap": _point_snapped(p),
-		"n0": normal, "on0": on, "touch": p.get("touch", {})}
+		"xdir": draw_plane.xdir if tilted else Vector3.ZERO, "clicked": p.get("clicked", on), "n0": normal, "on0": on, "touch": p.get("touch", {})}
 	if not centre and state.first_snap and profile.get("kind", "") != "circle":
 		state.corners = _corners_at(source, p.point, normal, on, not profile.is_empty())
 	stage = Stage.SECOND_POINT
@@ -427,7 +430,7 @@ func _follow_sweep(q: Vector3, screen: Vector2) -> void:
 		ctx.view.clear_preview()
 
 
-func typed(txt: String) -> void:
+func shape_typed(txt: String) -> void:
 	if not busy(): return
 	if _sweeping():
 		if txt.is_valid_float(): _commit_sweep(deg_to_rad(float(txt)))
@@ -512,13 +515,14 @@ func _commit(a: Vector3, mid: Vector3, b: Vector3, snap_start: bool, snap_end: b
 	if absf((mid - a).cross(chord.normalized()).dot(state.n)) < GEOMETRY_TOLERANCE_MM: return false
 	# Rounding the midpoint to 0.001 mm changes the radius and the tangent directions.
 	var exact := tangent or Geo.dir3(state.n) != Geo.arr3(state.n)
+	stand_on(state, board_for(state, a, stroke_samples(Profiles.arc_points(a, mid, b))))
 	var coordinates := func(p: Vector3) -> Array: return [p.x, p.y, p.z] if exact else Geo.arr3(p)
-	var plane := Geo.on_touch(Geo.plane_ref(a, state.n, state.on, Vector3.ZERO, not exact), state.get("touch", {}))
+	var plane := Geo.on_touch(Geo.plane_ref(a, state.n, state.on, state.xdir, not exact), state.get("touch", {}))
 	var op := {"type": "arc", "plane": plane, "mid": coordinates.call(mid),
 		"end": coordinates.call(b), "snap_start": snap_start, "snap_end": snap_end}
 	ctx.ui.clear_rejection()
 	ctx.document.append(op, Profiles.arc_prediction(op))
-	_clear_gesture()
+	reset()
 	ctx.view.hide_marker()
 	ctx.ui.refresh_tip(ctx.pick.cursor())
 	ctx.ui.refresh_measurements()
