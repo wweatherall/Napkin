@@ -121,6 +121,8 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H850 | Shortening a cut made a separate board | `shorter_cut_stays_a_cut` (window) |
 | H850 | Picking a centre line beyond the group left the group and made the board outside | `revolve_inside_group` (window) |
 | H850 | A smaller cove or a narrower leg lost the cut | `a_size_keeps_the_cove` |
+| H871 | Subtract said a big ball doesn't overlap the board under it | `a_big_ball_cuts_the_board_under_it` |
+| H871 | A boolean FreeCAD got wrong was shown as done, or called no overlap | `a_wrong_boolean_is_refused` |
 
 ## In, not checked yet
 

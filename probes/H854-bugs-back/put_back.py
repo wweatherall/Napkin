@@ -20,6 +20,10 @@ BACK = {
                                                   "if true:"),
     "a_refused_trim_cuts_nothing": ("worker/session.py", """if op.get("type") == "solid" else None""", "if False else None"),
     # FreeCAD
+    "a_big_ball_cuts_the_board_under_it": ("worker/boolean_check.py", "        if self._boolean_right(feat):\n            return True\n        for ball",
+                                           "        return True\n        for ball"),
+    "a_wrong_boolean_is_refused": ("worker/boolean_check.py", "        if self._boolean_right(feat):\n            return True\n        for ball",
+                                   "        return True\n        for ball"),
     "a_refused_cut_leaves_nothing": ("worker/session.py", """if op.get("type") == "solid" else None""", "if False else None"),
     "failed_save_is_tried_again": ("worker/serve.py", "                self.failed.add(path)\n",
                                    "                self.failed.add(path); self.to_save.pop(path, None)\n"),

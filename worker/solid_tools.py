@@ -5,6 +5,7 @@ import FreeCAD as App
 import Part
 
 from board_kinds import in_mirrored_pair, is_outside_feature, mirror_chain, outside_base
+from boolean_check import overlaps
 from common import OpError, V, add_props
 from naming import set_label
 from outside import IN_PLACE, is_outside_edit
@@ -122,7 +123,8 @@ class SolidActions:
 
     @staticmethod
     def _solid_overlap(a, b):
-        return bool(a.BoundBox.intersect(b.BoundBox)) and a.common(b).Volume > 1e-6
+        """Asked of FreeCAD, then of points on both: its boolean can find nothing where there is plenty (H871)."""
+        return bool(a.BoundBox.intersect(b.BoundBox)) and (a.common(b).Volume > 1e-6 or overlaps(a, b))
 
     def _solid_cutter_row(self, boards):
         """How many leading boards are copies of one row (1 when the first isn't in a row)."""
@@ -250,8 +252,10 @@ class SolidActions:
         return result
 
     def _solid_check(self, op, result, *, single=True, receiver=0):
-        shape = result.Shape
         kind = op["kind"]
+        if not self.settle_boolean(result):               # it may lean a ball out of the way and make the result again
+            self.refuse_wrong(kind, op["targets"])
+        shape = result.Shape
         if kind == "intersect" and (shape.isNull() or not shape.Solids):
             raise OpError("the selected boards have no solid overlap", about=op["targets"])
         if not result.isValid() or not _valid_solid(shape) or (single and len(shape.Solids) != 1):

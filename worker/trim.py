@@ -157,6 +157,8 @@ class TrimActions:
             tools.append(link)
         cut = self._cut_step(op["id"], body, tools, step_name([self.body(b).Label for b in by]))
         self.doc.recompute()
+        if not self.settle_boolean(cut):
+            self.refuse_wrong("trim", [*by, *targets])
         if not cut.isValid() or not _valid_solid(cut.Shape) or len(cut.Shape.Solids) != 1:
             left = before.Shape.cut(Part.makeCompound([t.Shape for t in tools]))
             what = f"split {body.Label} in two" if len(left.Solids) > 1 else (
@@ -247,6 +249,9 @@ class TrimActions:
         self.doc.recompute()
         cut = self._trim_stack(op, scope, frame, base, tools)
         set_label(cut, step_name([self.body(c).Label for c in order]))
+        self.doc.recompute()
+        if not self.settle_boolean(cut):
+            self.refuse_wrong("trim", op["targets"])
 
     def _trim_stack(self, op, scope, frame, base, tools):
         owner = frame.getParentGeoFeatureGroup()

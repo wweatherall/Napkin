@@ -597,3 +597,57 @@ def run(ctx):
         s7.sync(coves + [edit])
     check("resizing a leg past its one-copy cove refuses and keeps both", s7.applied[-1].get("status") != "ok"
           and "miss" in s7.applied[-1].get("message", "") and abs(volumes(s7)["leg"] - before["leg"]) < .01, s7.applied[-1])
+
+    # A ball whose pole is beside a curved face of the board it cuts (H871): FreeCAD's boolean finds nothing there.
+    s8 = Session(os.path.join(tmp, "ball.FCStd"), fresh=True)
+    from boolean_check import ball_tilt, is_ball_step
+    from test_load import ball_on, bitten, half_turned_board
+    base = half_turned_board()
+    for r, where, pole in ((100, "in", (754.97, -289.64, -45.23)), (100, "out of", (645.69, -381.52, -159.2)),
+                           (6000, "in", (374.7, -161.52, -231.15)), (6000, "out of", (645.69, -381.52, -159.2))):
+        s8.sync(base)
+        whole, want = volumes(s8)["b"], bitten(s8, pole, r)
+        both = base + [ball_on(pole, r)]
+        for kind in ("subtract", "union"):
+            s8.sync(both)
+            shapes = {b: s8.model.world_shape(o) for b, o in s8.model.bodies().items()}
+            skin = sum(x.Area for x in shapes.values())
+            side = Part.makeSphere(r, App.Vector(pole[0], pole[1], pole[2] + r), App.Vector(1, 0, 0))
+            s8.sync(both + [dict(id="join", type="solid", kind=kind, targets=["ball", "b"])])
+            left = s8.model.world_shape(s8.model.body("b" if kind == "subtract" else "ball"))
+            right = abs(whole - left.Volume - want) < .01 * want if kind == "subtract" else \
+                abs(skin - side.common(shapes["b"]).Area - left.Area) < 1e-3 * shapes["b"].Area
+            check(f"{kind} of a ball of {r}, its pole {where} the board", s8.applied[-1].get("status") == "ok" and right
+                  and len(left.Solids) == 1, (s8.applied[-1], whole - left.Volume, want))
+    pole = (754.97, -289.64, -45.23)
+    cut = base + [ball_on(pole, 100), dict(id="cut", type="solid", kind="trim", targets=["ball", "b"], cutters=1)]
+    s8.sync(cut)
+    tilt = lambda s: next(ball_tilt(o) for o in s.doc.Objects if is_ball_step(o))
+    foot = lambda s: (lambda b: (round(b.ZMin, 3), round(b.ZLength, 3)))(s.model.world_shape(s.model.body("ball")).BoundBox)
+    check("the ball's half circle leans, out of the cut's way", tilt(s8) != 0 and foot(s8) == (pole[2], 200), (tilt(s8), foot(s8)))
+    sizes = object_properties.inspect(s8.model, "ball")["summary"]["values"]
+    edit = next(f["edit"] for section in sizes for f in section["fields"] if f["key"] == "shape.diameter")
+    with ctx.affects("b"):                      # the trim follows its cutter
+        s8.sync(cut + [dict(id="dia", type="property_edit", body="ball", object=edit["object"], property=edit["property"], value="300", mode="value")])
+    check("a leaning ball takes a new diameter and keeps its foot", s8.applied[-1].get("status") == "ok" and foot(s8) == (pole[2], 300), foot(s8))
+    with ctx.affects("b"):
+        s8.sync(cut + [dict(id="big", type="scale", targets=["ball"], anchor=list(pole), factors=[2, 2, 2])])
+    check("a leaning ball scales", s8.applied[-1].get("status") == "ok" and foot(s8) == (pole[2], 400), (s8.applied[-1], foot(s8)))
+    s8.sync(cut[:-1])
+    check("undo stands it up again", tilt(s8) == 0, tilt(s8))
+    s8.sync(cut)
+    s8.save(out_dir)
+    reopened = Session(os.path.join(tmp, "ball.FCStd"))
+    for o in reopened.doc.Objects:
+        o.touch()
+    reopened.doc.recompute()
+    check("a leaning ball and its cut reopen", tilt(reopened) == tilt(s8) and all(
+        abs(v - volumes(s8)[b]) < .01 for b, v in volumes(reopened).items()), (volumes(reopened), volumes(s8)))
+    apart = (5000, 5000, 3000)
+    s8.sync(base + [ball_on(apart, 100), dict(id="join", type="solid", kind="subtract", targets=["ball", "b"])])
+    check("a ball beside the board is told it doesn't overlap", "doesn't overlap" in str(s8.applied[-1].get("message")), s8.applied[-1])
+    boards = [op for i, at in enumerate(((0, 0), (50, 0), (0, 60))) for op in (
+        rect(f"q{i}", (*at, 0), (100, 100)), dict(id=f"p{i}", type="new_board", target=dict(rect=f"q{i}"), distance=20, body=f"o{i}"))]
+    s8.sync(boards + [dict(id="join", type="solid", kind="intersect", targets=["o0", "o1", "o2"])])
+    check("three boards that share room aren't told they don't", s8.applied[-1].get("status") == "ok"
+          or "two at a time" in s8.applied[-1].get("message", ""), s8.applied[-1])

@@ -1207,6 +1207,7 @@ class Model(*action_mixins()):
         face_before = later_steps.hold_faces(self) if native else None
         fit_inputs = plane_fit.refit_inputs(self, faces=face_before) if native else None
         spins = self.spins_made() if native else {}
+        balls_cut = self.balls_cut() if native else {}
         # A step inserted or removed before a stepped-back board's later dress-ups renumbers their edges: hold them
         # by geometry around every native op, not in each op that can insert one (H415).
         held = self.hold_rolled_back_dressups() if native else []
@@ -1299,6 +1300,7 @@ class Model(*action_mixins()):
         if trims:
             self.doc.recompute()
         self.mend_spins(spins, op)
+        self.mend_booleans(balls_cut, op)
         trims += later_steps.settle(self, steps, last=True)      # everything has moved: refuse now if a step can't follow
         trims += self.reseat_riders(before=face_before)
         if trims:

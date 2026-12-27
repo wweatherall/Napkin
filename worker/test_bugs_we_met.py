@@ -48,7 +48,7 @@ def see(what, cond, detail=""):
 
 
 if App is not None:
-    import test_load  # noqa: F401  (FreeCAD's settings for a test)
+    from test_load import ball_on, bitten, half_turned_board      # test_load: FreeCAD's settings for a test
     import project_files
     import serve
     from session import Session
@@ -943,6 +943,43 @@ def stretched_loft_keeps_its_sizes(folder):
     long = loft.Profile[0].getDatum("Length").Value
     see("the stretch is in its drawing, with no Scale step", not refused(s) and abs(long - 80) < 1e-6
         and not any(o.TypeId == "Part::Scale" for o in s.doc.Objects), (refused(s), long))
+
+
+@bug("H871", "Subtract said a big ball doesn't overlap the board under it")
+def a_big_ball_cuts_the_board_under_it(folder):
+    size = lambda s: s.model.world_shape(s.model.body("b")).Volume
+    # his ball, its bottom pole beside a curved face; then a small one whose Trim follows it there
+    for pole, r, by in (((374.7, -161.52, -231.15), 6391.4, None), ((754.97, -289.64, -45.23), 100, [7, 5, 30])):
+        s = Session(None)
+        ops = half_turned_board()
+        s.sync(ops)
+        whole, want = size(s), bitten(s, pole, r)
+        if by is None:
+            ops += [ball_on(pole, r), dict(id="cut", type="solid", kind="subtract", targets=["ball", "b"])]
+        else:
+            ops += [ball_on([a + b for a, b in zip(pole, by)], r), dict(id="cut", type="solid", kind="trim", targets=["ball", "b"], cutters=1),
+                    move("mv", "ball", *(-b for b in by))]
+        s.sync(ops)
+        see(f"a ball of {r} cuts", not refused(s), refused(s))
+        see(f"a ball of {r} takes off what it covers", abs(whole - size(s) - want) < 0.01 * want, (whole - size(s), want))
+        s.close()
+
+
+@bug("H871", "a boolean that FreeCAD got wrong was shown as done, or called no overlap")
+def a_wrong_boolean_is_refused(folder):
+    import boolean_check
+    tilts, boolean_check.TILTS = boolean_check.TILTS, ()          # nothing that would mend it
+    try:
+        for kind in ("subtract", "intersect"):
+            s = Session(None)
+            s.sync(half_turned_board() + [ball_on((754.97, -289.64, -45.23), 100)])
+            before = {bid: s.model.world_shape(b).Volume for bid, b in s.model.bodies().items()}
+            s.sync(half_turned_board() + [ball_on((754.97, -289.64, -45.23), 100), dict(id="cut", type="solid", kind=kind, targets=["ball", "b"])])
+            see(f"{kind} says FreeCAD got it wrong", "wrong shape" in str(refused(s)), refused(s))
+            see(f"a refused {kind} leaves both", before == {bid: s.model.world_shape(b).Volume for bid, b in s.model.bodies().items()})
+            s.close()
+    finally:
+        boolean_check.TILTS = tilts
 
 
 @bug("H850", "a typed size could make a cove disappear")
