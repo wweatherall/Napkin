@@ -7,14 +7,17 @@ const ALONG_EDGE_DEG := 15.0    # drag within this angle of the picked edge -> g
 var state := {}
 var _hover := {}
 ## Tape links (William, 2026-12-17): after a click in a length cell in Properties, the tape's first measurement goes
-## into that cell instead of placing a guide. `tape_cell` is the cell's label while it waits ("" otherwise); main
-## sets it and `on_tape` hands the measurement to the panel: {a: {point, body?}, b: {point, body?}, along?} for a
-## live link, or {mm} for a typed distance.
-var tape_cell := ""
+## into that cell instead of placing a guide.
+## Who the tape measures for (H888), one value that main sets whole and nobody edits:
+##   {}                       nobody: a measurement places a guide
+##   {who: "box", label}      a length cell in Properties
+##   {who: "formula", label}  one that holds references (H628): a click on a plain face (no edge, corner or other snap)
+##                            is a face reference, {face: {point, normal, body}}; a snapped point starts a tape as before
+##   {who: "pull"}            the pull it was picked up in (H620)
+var tape_for := {}
+## Hands main the reading, which passes it on and sets `tape_for` again: {a: {point, body?}, b: {point, body?}, along?}
+## for a live link, or {mm} for a typed distance.
 var on_tape: Callable
-## H628: the waiting cell is a formula (it holds references): a click on a plain face (no edge, corner or other snap)
-## hands the panel `{face: {point, normal, body}}`, a face reference; a click on a snapped point starts a tape as before.
-var face_token := false
 
 
 func reset() -> void:
@@ -28,12 +31,13 @@ func reset() -> void:
 
 
 func hint() -> String:
-	if tape_cell == "the pull's length":
-		return "Tape: click two points (or a point and type a distance); the pull takes that length and follows the boards · Esc goes back to the pull"
-	if tape_cell != "" and face_token:
-		return "Tape: click a face for a face reference, or an edge or point to measure, for %s · Esc cancels" % tape_cell
-	if tape_cell != "":
-		return "Tape: measure for %s in Properties, from an edge for a parallel distance or from a point · Esc cancels" % tape_cell
+	match tape_for.get("who", ""):
+		"pull":
+			return "Tape: click two points (or a point and type a distance); the pull takes that length and follows the boards · Esc goes back to the pull"
+		"formula":
+			return "Tape: click a face for a face reference, or an edge or point to measure, for %s · Esc cancels" % tape_for.label
+		"box":
+			return "Tape: measure for %s in Properties, from an edge for a parallel distance or from a point · Esc cancels" % tape_for.label
 	if not last_action.is_empty():
 		return "Guide: type a distance to move it, 5x to copy it 5 times, or /5 to divide it into 5"
 	return "Guide: drag from an edge for a parallel guide, or from a point for a guide point, %s; type a distance" % AXIS_LOCK_HINT
@@ -107,11 +111,9 @@ func click(screen: Vector2) -> void:
 		return
 	var hit := ctx.pick.edge_or_point(screen)
 	if not hit.get("hit", false): return
-	if tape_cell != "" and face_token and hit.get("snap", "") in ["", "grid"] and _body_of(hit, screen) != "":
+	if tape_for.get("who", "") == "formula" and hit.get("snap", "") in ["", "grid"] and _body_of(hit, screen) != "":
 		var at: Vector3 = hit.point
 		var facing: Vector3 = hit.normal
-		tape_cell = ""
-		face_token = false
 		reset()
 		if on_tape.is_valid():
 			on_tape.call({"face": {"point": [at.x, at.y, at.z], "normal": [facing.x, facing.y, facing.z], "body": _body_of(hit, screen)}})
@@ -257,7 +259,7 @@ func _drag(screen: Vector2) -> void:
 		state.toward = raw_offset - direction * raw_offset.dot(direction)
 		state.point = start + offset - direction * offset.dot(direction)
 	perp_lock_guides(start, state, guide_axis)
-	if tape_cell != "": state.end_body = _body_at(screen)
+	if not tape_for.is_empty(): state.end_body = _body_at(screen)
 	ctx.view.marker(hit)
 	ctx.view.preview_guide(start, state.point, direction)
 	ctx.ui.refresh_measurements()
@@ -324,12 +326,11 @@ func _finish() -> void:
 func _commit(point: Vector3, typed_distance := false) -> void:
 	var start: Vector3 = state.start
 	var direction: Vector3 = state.direction
-	if tape_cell != "":
+	if not tape_for.is_empty():
 		var tape := _tape(start, point, typed_distance)
 		ctx.ui.clear_rejection()
 		reset()
 		if tape.is_empty(): return
-		tape_cell = ""
 		if on_tape.is_valid(): on_tape.call(tape)
 		return
 	ctx.ui.clear_rejection()

@@ -148,6 +148,9 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H879 | With a guide line in the model, a guide point was saved but never drawn | `a_guide_line_and_a_guide_point_are_both_drawn` |
 | H879 | A guide too far away to draw was saved, with nothing to see | `a_guide_too_far_to_draw_is_refused` |
 | H875 | A turned leg's taper or ring said "made on this copy alone", or opened another step's outline | `a_picked_curved_face_opens_its_own_outline` |
+| H888 | T in a pull, after the tape had been out for a size holding a tape reference: a click on a plain face lost the reading in a script error | `the_tape_measures_for_the_pull` |
+| H888 | (guard) Another tool picked while the tape measures for a pull | `the_tape_forgets_the_pull_with_its_tool` |
+| H888 | A size clicked while the tape measured for a pull was still waiting for the tape after the pull | `a_size_clicked_in_a_pull_doesnt_keep_the_tape` |
 
 ## In, not checked yet
 

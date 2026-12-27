@@ -2116,19 +2116,20 @@ var _token_insert := {}       # H626: a token just measured: the formula edit th
 var _token_serial := 0
 
 
-func arm_tape(take_keys := true) -> String:
-	"""The tape tool asks for the cell it fills: its label, or "" when nothing waits (no cell clicked, another board on
-	show, a value that isn't a length or follows a fit or expression of its own). Picking the tape (`take_keys`) takes
-	the keys from the cell, putting back anything typed there unsent; a cell clicked while the tape is out keeps them,
-	so its own typing still works (and a focus change from inside the cell's own focus signal would loop)."""
+func arm_tape(take_keys := true) -> Dictionary:
+	"""The tape tool asks for the cell it fills: {who: "box" or "formula", label} (guide_tool's `tape_for`; a formula
+	holds tape references, so a click on a face can add one), or {} when nothing waits (no cell clicked, another board
+	on show, a value that isn't a length or follows a fit or expression of its own). Picking the tape (`take_keys`)
+	takes the keys from the cell, putting back anything typed there unsent; a cell clicked while the tape is out keeps
+	them, so its own typing still works (and a focus change from inside the cell's own focus signal would loop)."""
 	tape_armed = false
-	if tape_target.is_empty() or not visible or tape_target.body != str(data.get("body", "")): return ""
+	if tape_target.is_empty() or not visible or tape_target.body != str(data.get("body", "")): return {}
 	var row := _native_row(tape_target.object, tape_target.property)
-	if row.is_empty() or str(row.get("kind", "")) != "length" or not row.get("editable", false): return ""
+	if row.is_empty() or str(row.get("kind", "")) != "length" or not row.get("editable", false): return {}
 	if str(row.get("expression", "")) != "" and _tape_link(tape_target.object, tape_target.property).is_empty() \
 			and not _face_linked(tape_target.object, tape_target.property):
 		_tape_note("%s follows an expression: type a number in it first, then measure" % tape_target.label)
-		return ""
+		return {}
 	cancel_pick()        # a size field's click also starts picking a face to fit to; the tape takes over
 	tape_armed = true
 	var focused := get_viewport().gui_get_focus_owner() if get_viewport() != null else null
@@ -2139,12 +2140,8 @@ func arm_tape(take_keys := true) -> String:
 		focused.release_focus()      # keys go to the tape now: Esc cancels it, digits type its distance
 	_tape_note("Tape: measure for %s · Esc cancels" % tape_target.label)
 	_mark_armed_cell()
-	return str(tape_target.label)
-
-
-func cell_holds_references() -> bool:
-	"""H628: the cell the tape waits on is a formula (it holds tape references), so a click on a face can add one."""
-	return not tape_target.is_empty() and not _tape_links(tape_target.object, tape_target.property).is_empty()
+	var holds_references := not _tape_links(tape_target.object, tape_target.property).is_empty()
+	return {"who": "formula" if holds_references else "box", "label": str(tape_target.label)}
 
 
 func _face_linked(object: String, path: String) -> bool:

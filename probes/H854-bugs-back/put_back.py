@@ -16,6 +16,11 @@ ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "scratch" / f"bug-back-{os.getpid()}"      # its own, so several can run side by side
 
 BACK = {
+    "the_tape_measures_for_the_pull": ("viewport/main.gd", """	tools["guide"].tape_for = {"who": "pull"}\n""",
+                                       """	tools["guide"].tape_for = {"who": "formula", "label": "X size"}\n"""),
+    "the_tape_forgets_the_pull_with_its_tool": ("viewport/main.gd", """	menus.reset_trim()\n	tools["guide"].tape_for = {}\n""", "	menus.reset_trim()\n"),
+    "a_size_clicked_in_a_pull_doesnt_keep_the_tape": ("viewport/main.gd", """if tools["guide"].tape_for.is_empty() or taping_a_pull():""",
+                                                      """if tools["guide"].tape_for.is_empty():"""),
     "an_export_ends_when_the_worker_stops": ("viewport/main.gd", "	if exports.link_lost(): return\n", ""),
     "plans_let_go_when_the_model_changes": [("viewport/main.gd", "	files.model_resetting.connect(exports.model_changed)\n", ""),
                                             ("viewport/menus.gd", "	if _exports.has(export): _exports.send(", "	if export.model == _document.model_path: _exports.send(")],

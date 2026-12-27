@@ -287,7 +287,7 @@ func _ready() -> void:
 	ui.properties_panel.tape_target_changed.connect(_arm_tape)      # tape links: a length cell, then the tape
 	ui.properties_panel.tape_requested.connect(func() -> void: set_tool("guide", true))
 	tools["guide"].on_tape = func(tape: Dictionary) -> void:
-		if pull_tape:
+		if taping_a_pull():
 			end_pull_tape(tape)         # H620: the reading is the pull's length
 			return
 		ui.properties_panel.submit_tape(tape)
@@ -599,22 +599,22 @@ func _hint_of(id: String) -> String:
 
 ## H620 (T391): T mid-pull measures with the Guide tool's two clicks (or a typed distance) while the pull stays as it
 ## was; the reading becomes the pull's length, a live tape link. Esc comes back to the pull (`end_pull_tape` with no tape).
-var pull_tape := false
+func taping_a_pull() -> bool:
+	return tools["guide"].tape_for.get("who", "") == "pull"
+
 
 func begin_pull_tape() -> void:
-	pull_tape = true
 	tool = "guide"
 	measure.vcb = ""
 	tools["guide"].reset()
-	tools["guide"].tape_cell = "the pull's length"
+	tools["guide"].tape_for = {"who": "pull"}
 	ui_hint.text = _hint_of("guide")
 	_update_tip(_cursor_pos())
 
 
 func end_pull_tape(tape := {}) -> void:
-	pull_tape = false
 	tools["guide"].reset()
-	tools["guide"].tape_cell = ""
+	tools["guide"].tape_for = {}
 	tool = "push"
 	measure.vcb = ""
 	pres.guide_layer.clear_guides()
@@ -629,7 +629,7 @@ func end_pull_tape(tape := {}) -> void:
 
 func set_tool(t: String, from_shortcut := false) -> void:
 	menus.reset_trim()
-	pull_tape = false
+	tools["guide"].tape_for = {}
 	measure.length_pending = {}
 	if tool != t and tools.has(tool): tools[tool].left()
 	tool = t
@@ -644,10 +644,8 @@ func set_tool(t: String, from_shortcut := false) -> void:
 	marker.visible = false
 	overlay.mesh = null; overlay_lines.mesh = null
 	if t == "guide":
-		tools["guide"].tape_cell = ui.properties_panel.arm_tape()
-		tools["guide"].face_token = tools["guide"].tape_cell != "" and ui.properties_panel.cell_holds_references()
+		tools["guide"].tape_for = ui.properties_panel.arm_tape()
 	else:
-		tools["guide"].tape_cell = ""
 		ui.properties_panel.forget_tape_target()
 	ui_hint.text = _hint_of(t)
 	# set_pressed_no_signal skips the button group, so set every tool's button: only this one stays lit
@@ -661,9 +659,8 @@ func set_tool(t: String, from_shortcut := false) -> void:
 
 func _arm_tape() -> void:
 	"""A length cell clicked (or let go) in Properties while the tape is out: its first measurement goes there."""
-	if tool != "guide" or pull_tape: return
-	tools["guide"].tape_cell = ui.properties_panel.arm_tape(false)
-	tools["guide"].face_token = tools["guide"].tape_cell != "" and ui.properties_panel.cell_holds_references()
+	if tool != "guide" or taping_a_pull(): return
+	tools["guide"].tape_for = ui.properties_panel.arm_tape(false)
 	ui_hint.text = tools["guide"].hint()
 
 
@@ -1280,7 +1277,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			tools[tool].double_click(e.position)
 		elif e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
 			measure.stop_typing()      # picking in the view again gives Delete back to the model (I48)
-			if tool != "guide" or tools["guide"].tape_cell == "":
+			if tools["guide"].tape_for.is_empty() or taping_a_pull():
 				ui.properties_panel.forget_tape_target()    # the tape fills a cell only straight after its click
 			tool_click(e.position)
 		elif e.button_index == MOUSE_BUTTON_LEFT:

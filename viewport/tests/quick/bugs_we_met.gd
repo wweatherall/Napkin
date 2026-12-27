@@ -6,6 +6,7 @@ extends RefCounted
 ## time. Put the bug back and see it fail: probes/H854-bugs-back/put_back.py <function>.
 
 const RevolveChecks := preload("res://tests/quick/revolve_tool.gd")
+const TapeChecks := preload("res://tests/quick/tape_links.gd")
 const Main := preload("res://main.gd")
 const Harness := preload("res://tests/harness.gd")
 const LeftHand := preload("res://left_hand.gd")
@@ -41,6 +42,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"a_held_hole_is_never_mirrored", "move_lets_go_of_an_undone_board",
 	"an_export_ends_when_the_worker_stops", "plans_let_go_when_the_model_changes", "a_failed_drawing_lets_go",
 	"a_drawing_is_of_the_model_it_was_asked_for", "a_lost_drawing_doesnt_start_again",
+	"the_tape_measures_for_the_pull", "the_tape_forgets_the_pull_with_its_tool", "a_size_clicked_in_a_pull_doesnt_keep_the_tape",
 ]
 
 
@@ -1328,3 +1330,80 @@ func a_lost_drawing_doesnt_start_again() -> void:
 	await harness.until(func(): return not m.status.working)
 	harness._ok("H887: and it doesn't start again by itself", _drawn(said).is_empty() and "Try again" in m.ui_sync.text, [_drawn(said), m.ui_sync.text])
 	m.drawing_script = real
+
+
+func _tape_checks() -> TapeChecks:
+	var test := TapeChecks.new()
+	test.harness = harness
+	return test
+
+
+func _pull_after_the_tape_was_for_a_formula(test: TapeChecks) -> void:
+	"""b3's X size holds a tape reference and the tape was out for it; then P, and a drawing on b1 is being pulled."""
+	await _start(test._boards())
+	await harness._view(Vector3(150, 100, 0), -30, -50, 0.9)
+	await harness._rect(Vector3(50, 50, 18), Vector3(75, 75, 18), "40,40")
+	await harness._wait_confirm()
+	await test._start("b3", 0, 1)
+	await harness._tape(Vector3(200, 0, 18), Vector3(300, 0, 18))
+	await harness._wait_properties()
+	await test._start("b3", 0, 1)
+	harness._ok("H888: the tape offers faces to a size that holds a reference", "click a face" in m.ui_hint.text, m.ui_hint.text)
+	await harness._key(KEY_P)
+	await harness._click_at(Vector3(75, 75, 18))
+	await harness._drag_to(Vector3(75, 75, 40), 6)
+	harness._ok("H888: and P pulls", m.tools["push"].state.get("active", false), m.tool)
+
+
+func the_tape_measures_for_the_pull() -> void:
+	"""H888: the tape had been out for a size holding a tape reference, where a click on a plain face is a face
+	reference; in a pull that click still was one, and the pull lost its reading in a script error."""
+	await _pull_after_the_tape_was_for_a_formula(_tape_checks())
+	var n: int = m.doc.ops.size()
+	await harness._key(KEY_T)
+	await harness._click_at(Vector3(70, 33, 18))
+	harness._ok("H888: a click on a plain face starts the pull's measurement", m.tool == "guide"
+		and m.tools["guide"].holding() and m.doc.ops.size() == n, [m.tool, m.doc.ops.slice(n)])
+	await harness._key(KEY_ESCAPE)
+	harness._ok("H888: Esc from there goes back to the pull", m.tool == "push" and m.tools["push"].state.get("active", false), m.tool)
+	await harness._drag_to(Vector3(75, 75, 40), 6)
+	await harness._key(KEY_T)
+	await harness._click_at(Vector3(70, 33, 18))
+	await harness._click_at(Vector3(300, 0, 18))
+	await harness._wait_confirm()
+	var sent: Dictionary = m.doc.ops[n] if m.doc.ops.size() > n else {}
+	var ends: Dictionary = sent.get("tape", {})
+	harness._ok("H888: and the pull takes the reading, linked to both boards", m.tool == "push" and m.doc.ops.size() == n + 1
+		and ends.get("a", {}).get("body", "") == harness.id("b1") and ends.get("b", {}).get("body", "") == harness.id("b2"), sent)
+	await harness._tool("select")
+
+
+func the_tape_forgets_the_pull_with_its_tool() -> void:
+	"""H888: another tool picked while the tape measures for a pull: the next tape is nobody's, and places a guide."""
+	await _pull_after_the_tape_was_for_a_formula(_tape_checks())
+	await harness._key(KEY_T)
+	await harness._tool("select")
+	await harness._key(KEY_T)
+	var n: int = m.doc.ops.size()
+	await harness._tape(Vector3(0, 100, 18), Vector3(0, 150, 18))
+	harness._ok("H888: after another tool the tape places a guide", m.doc.ops.size() == n + 1
+		and m.doc.ops[n].type == "guide", m.doc.ops.slice(n))
+	await harness._tool("select")
+
+
+func a_size_clicked_in_a_pull_doesnt_keep_the_tape() -> void:
+	"""H888: a size clicked while the tape measured for a pull was still waiting after the pull, two clicks later."""
+	var test := _tape_checks()
+	await _pull_after_the_tape_was_for_a_formula(test)
+	await harness._key(KEY_T)
+	var cell := test._grid_box(0, 1)
+	cell.grab_focus()
+	await harness._frames(1)
+	cell.release_focus()
+	var body: String = m.properties_panel.tape_target.get("body", "")
+	await harness._tape(Vector3(200, 0, 18), Vector3(300, 0, 18))
+	await harness._wait_properties()
+	await harness._key(KEY_T)
+	harness._ok("H888: after the pull, T measures for no size", body != "" and m.tool == "guide" and not "for X size" in m.ui_hint.text,
+		[body, m.tool, m.ui_hint.text])
+	await harness._tool("select")
