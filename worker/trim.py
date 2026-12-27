@@ -329,6 +329,8 @@ class TrimActions:
         import later_steps
         moved = []
         for bid, piece in self.bodies().items():
+            if piece.TypeId != "PartDesign::Body":      # a link shows its board's attachment as if it were its own
+                continue
             support = getattr(piece, "AttachmentSupport", None)
             if not support or getattr(piece, "MapMode", "") != "FlatFace" or not support[0][1][0].startswith("?"):
                 continue

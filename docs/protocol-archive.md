@@ -403,3 +403,4 @@ One line per version, written by tools/number_protocol.py at merge (H643).
 - 125 (H867): `delete_step` takes one step out of a board, keeping the later ones; `without_step` asks what that would leave; Properties' steps carry `body`, `first` and `made_by` (H867).
 - 126 (H850): H850: revolve, loft and sweep accept an optional assembly ID for new boards in the entered group.
 - 127 (H852): Board `scale` includes turned or worked rectangular stock with `rectangular?: bool` so the draft can move each cut together.
+- 128 (H856): `scale` takes several boards as one: whole rows, mirrored pairs, linked copies placed apart and tied boards (H856); bodies.json `scale` adds `origin`, `cut_by`, and `joint` and `round` in `keeps`.

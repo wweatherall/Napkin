@@ -28,7 +28,7 @@ from board_kinds import BoardRef
 from common import OpError, TOL, V, board_label, exact_box, is_flat, is_line, unit, vec
 from feature_stack import DRESSUP_TYPES, HOLE
 from sitting import holder, tie_text
-from scale_base import AXIS_TOL, PULLS, aligned, built_on, first_later, is_joined, scaled_chain, sketch_of
+from scale_base import AXIS_TOL, PULLS, _drawing_stretches, aligned, built_on, first_later, is_joined, scaled_chain, sketch_of
 
 CONTRACTS = [{
     "type": "scale",
@@ -121,6 +121,16 @@ class Stretch:
                 m = (lo[i] + hi[i]) * 0.5
                 axes.append((1.0, self.kept(i, m) - m))
         return PointMap(axes)
+
+    def joint(self, sk):
+        """The map for the drawing of a joint (a tenon, a mortise, a housing with another board of the selection in it): with
+        the board, so both halves still meet. One the stretch would make another shape (a round tenon) keeps its size and
+        goes with its middle."""
+        whole = PointMap.of(self)
+        if whole.round_in(sk.Placement.Rotation.multVec(V(0, 0, 1))) or _drawing_stretches(sk, self.k):
+            return whole
+        lo, hi = _local_box(sk, 0, len(sk.Geometry))
+        return PointMap([(1.0, self.L(i, (a + b) * 0.5) - (a + b) * 0.5) for i, (a, b) in enumerate(zip(lo, hi))])
 
 
 class ScaledShape:
@@ -372,6 +382,30 @@ def _edge_through(shape, edge, maps):
     return None
 
 
+def _adds(feat):
+    return (feat.TypeId in ("PartDesign::Pad", "PartDesign::Revolution") or "Additive" in feat.TypeId) \
+        and not feat.AddSubShape.isNull()
+
+
+def skewed(bid):
+    return OpError(f"{board_label(bid)} sits at an angle to the stretch: it would be skewed. Scale it on "
+                   "its own, along its own length, or evenly", about=[bid])
+
+
+class Before:
+    """A board's shape as it was before Scale touched anything, for putting back what stood on it."""
+
+    def __init__(self, model, body, st, bid, derived=False, joints=()):
+        self.st, self.bid, self.label, self.joints = st, bid, board_label(bid), joints
+        self.derived = derived          # made from other boards that are scaled themselves: nothing of its own to change
+        self.chain = scaled_chain(body)
+        self.base = self.chain[0]
+        self.size = self.base.Shape.Volume
+        self.shapes = [f.Shape for f in self.chain]
+        self.edges, self.faces = model._scale_edges_before(self.chain), model._scale_faces_before(self.chain)
+        self.went = None if self.base.TypeId in PULLS else ScaledShape(st, self.base.Shape.copy())
+
+
 # ---------- the action ----------
 class ScaleActions:
     """Part of Model (model.py): works through self on the FreeCAD document."""
@@ -388,46 +422,24 @@ class ScaleActions:
             raise OpError("That's the same size", about=op["targets"])
         boards = self._scale_boards(op["targets"])
         world = lambda p: anchor + sum((axes[k] * (factors[k] * (p - anchor).dot(axes[k])) for k in range(3)), V())
-        scaled = {}
-        for bid, obj in boards.items():
-            dfn, frame = BoardRef(self, obj).definition_frame()
-            if dfn is None or getattr(dfn, "TypeId", "") != "PartDesign::Body":
-                raise OpError(f"{board_label(bid)} can't be scaled yet: only boards made in Napkin can", about=[bid])
-            # A board axis can lie anywhere in a plane stretched equally both ways.
-            # Only mixing different factors along one axis would skew the board.
-            local = [frame.dir(a) for a in axes]
-            s = []
-            for i in range(3):
-                along = [f for f, a in zip(factors, local) if abs(a[i]) > AXIS_TOL]
-                if max(along) - min(along) > 1e-12:
-                    raise OpError(f"{board_label(bid)} sits at an angle to the stretch: it would be skewed. Scale it on "
-                                  "its own, along its own length, or evenly", about=[bid])
-                s.append(along[0])
-            # a ball that sits on something keeps its origin, and its tie puts its foot back on its seat
-            a = V() if tie_text(obj) else frame.pt(anchor)
-            chain = scaled_chain(dfn)
-            if not chain or chain[0].Shape.isNull() or chain[-1].Shape.isNull():
-                raise OpError(f"{board_label(bid)} has no shape to scale", about=[bid])
+        lifted = self._scale_lifted_before()
+        if len(boards) > 1:                     # rows, mirrored pairs, linked copies and joints: scale_together.py
+            scaled, changed = self.scale_together(boards, world, anchor, axes, factors, features)
+        else:
+            (bid, obj), = boards.items()
+            st = self._scale_alone(bid, obj, anchor, axes, factors, features)
+            dfn = BoardRef(self, obj).definition_frame()[0]
+            scaled = {dfn.Name: (st, bid)}
+            self._check_ties(boards, scaled, world)
+            drawn = self._drawings_on(scaled)
             try:
-                st = Stretch(s, a, *_bounds(chain[0].Shape), *_bounds(chain[-1].Shape), features, board_label(bid))
-            except OpError as e:
-                raise OpError(str(e), about=[bid]) from None
-            if dfn.Name in scaled:
-                st_was, bid_was = scaled[dfn.Name]
-                if PointMap.of(st_was).same(PointMap.of(st)):
-                    continue
-                raise OpError(f"{board_label(bid_was)} and {board_label(bid)} are linked copies placed apart: scale one and "
-                              "the other follows, or make one unique (U) first", about=[bid_was, bid])
-            scaled[dfn.Name] = (st, bid)
-        self._check_ties(boards, scaled, world)
-        changed = []
-        for name, (st, bid) in scaled.items():
-            try:
-                changed += self._scale_body(self.doc.getObject(name), st, bid)
+                changed = self._scale_body(dfn, st, bid)
             except OpError as e:
                 if e.about:
                     raise
                 raise OpError(str(e), about=[bid]) from None
+            self._scale_drawings_on(drawn, scaled)
+        self._scale_lifted(lifted, scaled)
         for bid, (ball, data) in self.sitting(boards).items():
             if data["on"] in boards:            # scaled with what it sits on: its seat goes along the surface too
                 dfn = BoardRef(self, boards[data["on"]]).definition_frame()[0]
@@ -435,6 +447,39 @@ class ScaleActions:
                 self._scaled_balls[bid] = scaled[dfn.Name][0]
                 holder(ball).Sunk = holder(ball).Sunk.Value * scaled[own.Name][0].s[2]
         return list(dict.fromkeys(changed))
+
+    def _scale_alone(self, bid, obj, anchor, axes, factors, features):
+        """The scale in one board's own frame, which stays where it is."""
+        dfn, frame = BoardRef(self, obj).definition_frame()
+        if dfn is None or getattr(dfn, "TypeId", "") != "PartDesign::Body":
+            raise OpError(f"{board_label(bid)} can't be scaled yet: only boards made in Napkin can", about=[bid])
+        # A board axis can lie anywhere in a plane stretched equally both ways.
+        # Only mixing different factors along one axis would skew the board.
+        local = [frame.dir(a) for a in axes]
+        s = []
+        for i in range(3):
+            along = [f for f, a in zip(factors, local) if abs(a[i]) > AXIS_TOL]
+            if max(along) - min(along) > 1e-12:
+                raise skewed(bid)
+            s.append(along[0])
+        # a ball that sits on something keeps its origin, and its tie puts its foot back on its seat
+        return self._stretch_of(dfn, bid, s, V() if tie_text(obj) else frame.pt(anchor), features)
+
+    @staticmethod
+    def _stretch_of(dfn, bid, s, a, features, joints=()):
+        """`Stretch` for a board's shape. A joint isn't something that sticks out: it goes with the board."""
+        chain = scaled_chain(dfn)
+        if not chain or chain[0].Shape.isNull() or chain[-1].Shape.isNull():
+            raise OpError(f"{board_label(bid)} has no shape to scale", about=[bid])
+        lo, hi = _bounds(chain[0].Shape)
+        wlo, whi = _bounds(chain[-1].Shape)
+        if any(f.Name in joints for f in chain):
+            out = [_bounds(f.AddSubShape) for f in chain[1:] if f.Name not in joints and _adds(f)] + [(lo, hi)]
+            wlo, whi = [min(b[0][i] for b in out) for i in range(3)], [max(b[1][i] for b in out) for i in range(3)]
+        try:
+            return Stretch(s, a, lo, hi, wlo, whi, features, board_label(bid))
+        except OpError as e:
+            raise OpError(str(e), about=[bid]) from None
 
     def resize_shape(self, bid, obj, path, value):
         """A size typed in Properties for an egg, an oval or a Scale step (`sized_axis`): that axis only, by the same
@@ -505,14 +550,14 @@ class ScaleActions:
             dfn = BoardRef(self, obj).definition_frame()[0]
             for feat in scaled_chain(dfn):
                 target = _live_fit(self, feat)
-                if target:
+                if target and target not in moving:
                     raise OpError(f"{board_label(bid)} is fitted to {board_label(target)}: it follows that board. Type "
                                   f"its length in Properties to untie it, or scale {board_label(target)} and it follows",
                                   about=[bid])
             base = scaled_chain(dfn)[0]
             for number, feat in enumerate(built_on(base) if is_joined(base) else (), 1):
                 tied = getattr(feat, "SSTiedBoard", "") or ""
-                if tied:                    # its end would come from two places at once: the tie and the scale
+                if tied and tied not in moving:                    # its end would come from two places at once: the tie and the scale
                     raise OpError(f"{board_label(bid)}'s step {number}, {feat.Label}, is tied to {board_label(tied)}'s face: "
                                   "scaling would pull it off. Type its length in Properties to untie it", about=[bid])
             tied = getattr(base, "SSTiedBoard", "") or ""
@@ -552,23 +597,40 @@ class ScaleActions:
 
     def _scale_body(self, body, st, bid):
         """One board's shape (its family's) at its new sizes, what stood on it put back by `Stretch`."""
-        label = board_label(bid)
-        chain = scaled_chain(body)
-        base = chain[0]
-        size = base.Shape.Volume
-        before = [f.Shape for f in chain]
-        held = self._held_steps
-        if held is not None:
-            held.pop(body.Name, None)       # later_steps' own settle leaves it alone: this puts back every step
-        edges, faces = self._scale_edges_before(chain), self._scale_faces_before(chain)
-        maps = []                           # [(map, the step's old shape)]: where things went, for the edges
-        whole = PointMap.of(st)
-        if base.TypeId not in PULLS:
-            self._scaled[body.Name] = ScaledShape(st, base.Shape.copy())
-        was, base = base, self.scale_shape(body, base, st.k, st.c, label)
-        if base != was:
-            edges.pop(was.Name, None)
-            chain = [base] + chain[1:]
+        was = Before(self, body, st, bid)
+        self._scale_first_step(body, was)
+        return self._scale_later_steps(body, was)
+
+    def _scale_first_step(self, body, was):
+        """The shape a board is made from, at its new sizes."""
+        if self._held_steps is not None:
+            self._held_steps.pop(body.Name, None)       # later_steps' own settle leaves it alone: this puts back every step
+        if was.went is not None:
+            self._scaled[body.Name] = was.went
+        if was.derived:
+            return
+        for pad in filter(None, [getattr(was.base, "SSStock", None)]):      # the board as it was before its fit
+            for prop in ("Length", "Length2"):
+                setattr(pad, prop, getattr(pad, prop).Value * self._along_pull(pad, was.st.k))
+            if pad.Profile[0] != was.base.Profile[0]:
+                self._remap(pad.Profile[0], PointMap.of(was.st), was.label, "its outline")
+        if _live_fit(self, was.base) and str(was.base.Type) == "Length":
+            was.base.setExpression("Length", None)      # plane_fit ties it to its face again after the action
+        base = self.scale_shape(body, was.base, was.st.k, was.st.c, was.label)
+        if base != was.base:
+            was.edges.pop(was.base.Name, None)
+            was.base, was.chain = base, [base] + was.chain[1:]
+
+    @staticmethod
+    def _along_pull(feat, k):
+        n = aligned(sketch_of(feat).Placement.Rotation.multVec(V(0, 0, 1)))
+        return k[n] if n is not None else k[0]
+
+    def _scale_later_steps(self, body, was):
+        """What stands on the board's shape, back where `Stretch` says, on the shape as it is now."""
+        st, bid, label, chain, base = was.st, was.bid, was.label, was.chain, was.base
+        before, edges, faces, size = was.shapes, was.edges, was.faces, was.size
+        maps, whole = [], PointMap.of(st)       # [(map, the step's old shape)]: where things went, for the edges
         maps.append(whole)
         seen = set()
         for n, feat in enumerate(chain[1:], first_later(body)):
@@ -591,6 +653,16 @@ class ScaleActions:
                 continue                    # on a curved face: `_seat_on_face`, once that face is there
             if getattr(sk, "MapMode", "Deactivated") != "Deactivated":
                 raise OpError(f"{label} can't be scaled: step {n}, {feat.Label}, is attached to a face in FreeCAD", about=[bid])
+            if feat.Name in was.joints:
+                m = st.joint(sk)
+                _remap_sketch(sk, [((0, len(sk.Geometry)), m)], label, f"step {n}, {feat.Label},")
+                maps += [m, whole]
+                if str(getattr(feat, "Type", "Length")) == "Length" and not getattr(feat, "SSThrough", False):
+                    if getattr(feat, "SSTiedBoard", ""):
+                        feat.setExpression("Length", None)      # links.refresh_face_ties ties it again after the action
+                    if not self._formula(feat, "Length"):
+                        feat.Length = feat.Length.Value * self._along_pull(feat, st.k)
+                continue
             normal = aligned(sk.Placement.Rotation.multVec(V(0, 0, 1)))
             spans = []
             for lo_hi in _clusters(sk):
@@ -604,7 +676,8 @@ class ScaleActions:
                 self._scale_depths(feat, st.s[0])
         self.doc.recompute()
         self._refind_scaled_edges(body, chain, edges, faces, maps, bid)
-        self._scale_check(base, st, size, label, bid)
+        if not was.derived:
+            self._scale_check(base, st, size, label, bid)
         # A pocket can miss the resized stock entirely and still be valid in FreeCAD.
         import later_steps
         for i, feat in enumerate(chain[1:], 1):

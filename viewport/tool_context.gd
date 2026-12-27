@@ -395,6 +395,9 @@ class SelectionCapability extends _Capability:
 		"""The other boards linked to this one (its row's other copies, a loose copy's twins)."""
 		return _sel.siblings_of(board).duplicate()
 
+	func is_mirror_image(board: String) -> bool:
+		return _sel.body_mirror_plane.has(board)
+
 	func attached_descendants(sources: Array) -> Array:
 		return _sel.attached_descendants(sources)
 

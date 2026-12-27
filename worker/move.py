@@ -468,6 +468,27 @@ class MoveActions:
             raise OpError("this array's Number follows an expression", about=[op["body"]])
         return self._draft_array_number(arr, source, number, list(op.get("new_ids", [])))
 
+    @staticmethod
+    def aim_linear_row(arr, way):
+        """Point a LinearPattern along `way`, in its Body's own space: along one of the Body's axes, or a line of its own."""
+        host = row_host(arr) or arr
+        u = unit(way)
+        axis = next((i for i in range(3) if abs(abs(u[i]) - 1.0) < 1e-6), None)
+        if axis is not None and getattr(host, "Origin", None) is not None:
+            role = ("X_Axis", "Y_Axis", "Z_Axis")[axis]
+            ax_obj = next((f for f in host.Origin.OriginFeatures if f.Role == role), None)
+            arr.Direction = (ax_obj, [""])
+            arr.Reversed = bool(u[axis] < 0)
+        else:
+            dl = next((o for o in host.Group if o.TypeId == "PartDesign::Line" and o.Name.startswith("RowAxis")), None)
+            if dl is None:
+                dl = host.newObject("PartDesign::Line", "RowAxis")
+                dl.Label = f"{host.Label} row axis"
+                dl.Visibility = False
+            dl.Placement = App.Placement(V(), App.Rotation(V(0, 0, 1), u))
+            arr.Direction = (dl, [""])
+            arr.Reversed = False
+
     def op_array_spacing(self, op):
         """Set a row's world spacing vector `(x, y, z)` exactly (T468): its members move to match."""
         source = self.body(op["body"])
@@ -484,22 +505,7 @@ class MoveActions:
             host = row_host(arr) or arr
             local_step = host.Placement.Rotation.inverted().multVec(step_world)
             local_span = local_step * count
-            u = unit(local_step)
-            axis = next((i for i in range(3) if abs(abs(u[i]) - 1.0) < 1e-6), None)
-            if axis is not None and getattr(host, "Origin", None) is not None:
-                role = ("X_Axis", "Y_Axis", "Z_Axis")[axis]
-                ax_obj = next((f for f in host.Origin.OriginFeatures if f.Role == role), None)
-                arr.Direction = (ax_obj, [""])
-                arr.Reversed = bool(u[axis] < 0)
-            else:
-                dl = next((o for o in host.Group if o.TypeId == "PartDesign::Line" and o.Name.startswith("RowAxis")), None)
-                if dl is None:
-                    dl = host.newObject("PartDesign::Line", "RowAxis")
-                    dl.Label = f"{host.Label} row axis"
-                    dl.Visibility = False
-                dl.Placement = App.Placement(V(), App.Rotation(V(0, 0, 1), u))
-                arr.Direction = (dl, [""])
-                arr.Reversed = False
+            self.aim_linear_row(arr, local_step)
             arr.Offset = local_step.Length
             arr.Length = local_span.Length
             arr.SSStep = local_step

@@ -8,6 +8,8 @@ extends "res://tools/tool.gd"
 ## square to it, by one factor (H857): a cylinder gets thicker, a sphere becomes an egg.
 ## The draft moves a cut or hole together by its drawing's middle (worker/scale.py). Rectangular stock keeps
 ## its edge details. Other shapes grow whole. The tip says when FreeCAD's own Scale will take over (H858).
+## Several boards at once keep fitting (H856): a tenon or a cut with another of them in it grows with them (`_mark_joints`),
+## and a copy left out grows where it stands.
 ## With the preference "Scale holes and roundings as well" (`scale_features`) everything scales evenly instead.
 ##
 ## Uses the tool context and pure geometry helpers. Entry points: TOOL, box_of, scaled_points, commit_scale. The op
@@ -117,6 +119,7 @@ func _step_note(box: Dictionary, h: Vector3i) -> String:
 		var letters := ""
 		for i in 3:
 			if local[i] != 1.0: letters += "xyz"[i]
+		if box.unit.boards.size() > 1 and facts.get("cut_by", []).any(func(o): return box.unit.boards.has(o)): continue
 		if facts.steps.has(letters): return "\n" + STEP_NOTE
 	return ""
 
@@ -124,7 +127,7 @@ func _step_note(box: Dictionary, h: Vector3i) -> String:
 func _follow_note(unit: Dictionary) -> String:
 	"""The tip says when linked copies scale too (rule 8: a copy is its family's shape, as Push/Pull's)."""
 	for b in unit.get("boards", []):
-		if not ctx.selection.linked_copies(b).is_empty(): return "\nits linked copies scale too"
+		if ctx.selection.linked_copies(b).any(func(c): return not unit.boards.has(c)): return "\nits linked copies scale too"
 	return ""
 
 
@@ -351,6 +354,14 @@ static func _scaled_shape(points: PackedVector3Array, anchor: Vector3, factors: 
 	var maps := []                      # per later drawing, per axis: [factor, offset]
 	for keep in facts.keeps:
 		var map := []
+		if keep.get("meets", false):    # a joint goes with the boards; a round one keeps its size, its middle going with them
+			var across := [0, 1, 2].filter(func(i): return i != int(keep.n))
+			var stretched: bool = keep.get("round", false) and across.any(func(i): return absf(k[i] - k[across[0]]) > 1e-9)
+			for i in 3:
+				var middle: float = (keep.lo[i] + keep.hi[i]) * 0.5
+				map.append([1.0, k[i] * middle + c[i] - middle] if stretched and i != int(keep.n) else [k[i], c[i]])
+			maps.append(map)
+			continue
 		for i in 3:
 			var spans: bool = keep.lo[i] <= lo[i] + GEOMETRY_TOLERANCE_MM and keep.hi[i] >= hi[i] - GEOMETRY_TOLERANCE_MM
 			var mid: float = keep.at if i == int(keep.n) else (keep.lo[i] + keep.hi[i]) * 0.5
@@ -425,6 +436,12 @@ func _copy_anchor(box: Dictionary, b: String, anchor: Vector3) -> Vector3:
 	"""A linked copy that isn't scaled itself keeps its own corner where the scaled one keeps the anchor."""
 	if box.unit.boards.has(b) or box.unit.boards.is_empty(): return anchor
 	var picked: String = box.unit.boards[0]
+	if box.unit.boards.size() > 1:
+		if not ctx.selection.is_mirror_image(b):        # the shape they share grows about its own origin
+			var at: Array = ctx.model.scale_facts(b).get("origin", ctx.model.stock_frame(b).get("origin", []))
+			if at.size() == 3: return _v3(at)
+		for c in ctx.selection.linked_copies(b):
+			if box.unit.boards.has(c): picked = c
 	var was: Array = box.each.get(picked, [box.lo, box.hi])
 	var own: Array = box.each.get(b, was)
 	var out := Vector3.ZERO
@@ -441,7 +458,65 @@ func _sources(box: Dictionary) -> Dictionary:
 		if not box.each.has(b): continue
 		var tris := ctx.model.triangles(b)
 		out[b] = {"tris": tris, "edges": _board_edges(b, tris), "facts": _facts(b, tris)}
+	if box.unit.boards.size() > 1: _mark_joints(box.unit.boards, out)
 	return out
+
+
+func _mark_joints(boards: Array, sources: Dictionary) -> void:
+	"""`meets` on each cut or tenon with another of `boards` in it or round it (worker/scale_together.py `_joints`), on
+	every copy of its board. A tenon that is a joint isn't something that sticks out: the board's whole box is without it."""
+	var found := {}                     # board -> the places in `keeps` that are joints
+	for b in boards:
+		found[b] = []
+		if not sources.has(b): continue
+		var keeps: Array = sources[b].facts.get("keeps", [])
+		for q in keeps.size():
+			if not keeps[q].has("joint"): continue
+			for o in boards:
+				if o != b and sources.has(o) and _reaches_into(sources[o].tris, sources[b].facts.axes, keeps[q]):
+					found[b].append(q)
+					break
+	for b in sources:
+		var facts: Dictionary = sources[b].facts
+		if facts.is_empty(): continue
+		var cuts := []                 # a trim cuts where its cutter goes
+		for o in facts.get("cut_by", []):
+			if boards.has(o) and sources.has(o):
+				var reach := _reach(sources[o].tris, facts.axes)
+				cuts.append({"lo": reach[0], "hi": reach[1], "n": -1, "at": 0.0, "meets": true})
+		var here: Array = found.get(b, []).duplicate()
+		for c in ctx.selection.linked_copies(b): here.append_array(found.get(c, []))
+		if here.is_empty():
+			facts.keeps.append_array(cuts)
+			continue
+		facts["whole"] = facts.box.duplicate(true)
+		for q in facts.keeps.size():
+			var keep: Dictionary = facts.keeps[q]
+			if here.has(q): keep["meets"] = true
+			elif keep.get("joint", "") == "tenon":
+				for i in 3:
+					facts.whole[0][i] = minf(facts.whole[0][i], keep.lo[i])
+					facts.whole[1][i] = maxf(facts.whole[1][i], keep.hi[i])
+		facts.keeps.append_array(cuts)
+
+
+static func _reach(tris: PackedVector3Array, axes: Array) -> Array:
+	"""How far a board reaches along `axes`: [low, high]."""
+	var out := [[INF, INF, INF], [-INF, -INF, -INF]]
+	for i in 3:
+		var a := _v3(axes[i])
+		for p in tris:
+			out[0][i] = minf(out[0][i], p.dot(a))
+			out[1][i] = maxf(out[1][i], p.dot(a))
+	return out
+
+
+static func _reaches_into(tris: PackedVector3Array, axes: Array, keep: Dictionary) -> bool:
+	"""Whether a board's box and a cut's or tenon's share more than a face."""
+	var reach := _reach(tris, axes)
+	for i in 3:
+		if minf(reach[1][i], keep.hi[i]) - maxf(reach[0][i], keep.lo[i]) <= GEOMETRY_TOLERANCE_MM: return false
+	return true
 
 
 # ---------------------------------------------------------------- the handles

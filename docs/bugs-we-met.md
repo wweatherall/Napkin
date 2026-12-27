@@ -34,6 +34,8 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H834 | A copy inside a row was made with wrong group ids | `move_checks_its_group_ids` |
 | H842 | A turned copy inside a row was made with wrong group ids | `rotate_checks_its_group_ids` |
 | H842 | A chamfer that fits was refused, and one that doesn't was let through | `chamfer_tried_the_right_way_round` |
+| H856 | A bookcase with mirrored sides and a row of shelves let into them couldn't be stretched | `bookcase_stretches` |
+| H856 | A copy of a piece drawn on a face stopped the action once that face had gone | `copy_of_a_piece_on_a_lost_face` |
 | H852 | A turned board in a group blocked an edge stretch that kept it square | `turned_board_in_scaled_group` |
 | H852 | Shortening a board could silently lose a hole | `scale_keeps_hole` |
 | H852 | Turning a sweep left the path behind and Scale enlarged the bent result | `turn_sweep_path` |

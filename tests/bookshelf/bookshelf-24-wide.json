@@ -1,0 +1,585 @@
+{
+ "from": "probes/builds/dolls-house-shelf/bookshelf-24-wide.FCStd (H853): its journal's actions",
+ "units": "in",
+ "ops": [
+  {
+   "type": "rect",
+   "plane": {
+    "origin": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "normal": [
+     0.0,
+     0.0,
+     1.0
+    ]
+   },
+   "corner": [
+    0.0,
+    0.0
+   ],
+   "size": [
+    19.05,
+    203.2
+   ],
+   "id": "r1_d23ffc535977a9d55083cba8cb34ddf4"
+  },
+  {
+   "type": "new_board",
+   "target": {
+    "rect": "r1_d23ffc535977a9d55083cba8cb34ddf4"
+   },
+   "distance": 762.0,
+   "body": "b1_0844296e94a3da86a4edf94f8d445d49",
+   "ties": {
+    "between_faces": true,
+    "corner": true,
+    "drawn_on_face": true,
+    "trim_follows_cutter": true,
+    "copies_tie": true,
+    "property_edit_unties": true,
+    "move_snap_ties": true,
+    "move_unties": true
+   },
+   "id": "nb1_881cc1d2a72400785b101f2b8ee45263"
+  },
+  {
+   "type": "fillet",
+   "targets": [
+    {
+     "body": "b1_0844296e94a3da86a4edf94f8d445d49",
+     "a": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "b": [
+      0.0,
+      0.0,
+      762.0
+     ]
+    },
+    {
+     "body": "b1_0844296e94a3da86a4edf94f8d445d49",
+     "a": [
+      19.05,
+      0.0,
+      0.0
+     ],
+     "b": [
+      19.05,
+      0.0,
+      762.0
+     ]
+    }
+   ],
+   "radius": 6.35,
+   "id": "fl1_8ae98d3b753957478185b72e2431e595"
+  },
+  {
+   "type": "guide",
+   "point": [
+    0.0,
+    101.5999984741211,
+    76.19999694824219
+   ],
+   "direction": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "id": "g2_473dee2a3dd162c9082b8edab3579900"
+  },
+  {
+   "type": "guide",
+   "point": [
+    5.921183817781187e-17,
+    104.7750015258789,
+    406.3999938964844
+   ],
+   "direction": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "id": "g4_ea28386a7f843a591ababe873fcbcbee"
+  },
+  {
+   "type": "guide",
+   "point": [
+    -7.07400624690613e-16,
+    127.0,
+    736.5999755859375
+   ],
+   "direction": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "id": "g6_1cc4fba26029b0c5a0c0a98d98d3776d"
+  },
+  {
+   "type": "guide",
+   "point": [
+    0.0,
+    50.80000305175781,
+    482.6000061035156
+   ],
+   "direction": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "id": "g16_9d14cc50470fd5ec37150b3ccf75b725"
+  },
+  {
+   "type": "guide",
+   "point": [
+    0.0,
+    152.39999389648438,
+    457.20001220703125
+   ],
+   "direction": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "id": "g18_44b8edde8b4e1df103d6b74021d981b1"
+  },
+  {
+   "diameter": 4.4,
+   "depth_type": "through",
+   "cut_type": "countersink",
+   "preset": "#8",
+   "cut_diameter": 8.1,
+   "cut_angle": 82.0,
+   "type": "hole",
+   "face": {
+    "normal": [
+     -1.0,
+     0.0,
+     0.0
+    ],
+    "point": [
+     0.0,
+     50.800000000000004,
+     76.2
+    ],
+    "body": "b1_0844296e94a3da86a4edf94f8d445d49"
+   },
+   "center": [
+    0.0,
+    50.800000000000004,
+    76.2
+   ],
+   "id": "hl2_26fd60afaea93eb302b5ba45b74c3f3b"
+  },
+  {
+   "diameter": 4.4,
+   "depth_type": "through",
+   "cut_type": "countersink",
+   "preset": "#8",
+   "cut_diameter": 8.1,
+   "cut_angle": 82.0,
+   "type": "hole",
+   "face": {
+    "normal": [
+     -1.0,
+     0.0,
+     0.0
+    ],
+    "point": [
+     0.0,
+     152.4,
+     76.2
+    ],
+    "body": "b1_0844296e94a3da86a4edf94f8d445d49"
+   },
+   "center": [
+    0.0,
+    152.4,
+    76.2
+   ],
+   "id": "hl3_8b2a97a165d6cd43488e145849dfd2a4"
+  },
+  {
+   "diameter": 4.4,
+   "depth_type": "through",
+   "cut_type": "countersink",
+   "preset": "#8",
+   "cut_diameter": 8.1,
+   "cut_angle": 82.0,
+   "type": "hole",
+   "face": {
+    "normal": [
+     -1.0,
+     0.0,
+     0.0
+    ],
+    "point": [
+     0.0,
+     50.800000000000004,
+     406.40000000000003
+    ],
+    "body": "b1_0844296e94a3da86a4edf94f8d445d49"
+   },
+   "center": [
+    0.0,
+    50.800000000000004,
+    406.40000000000003
+   ],
+   "id": "hl4_98ff302f2ff58a7767745525c60721f2"
+  },
+  {
+   "diameter": 4.4,
+   "depth_type": "through",
+   "cut_type": "countersink",
+   "preset": "#8",
+   "cut_diameter": 8.1,
+   "cut_angle": 82.0,
+   "type": "hole",
+   "face": {
+    "normal": [
+     -1.0,
+     0.0,
+     0.0
+    ],
+    "point": [
+     0.0,
+     152.4,
+     406.40000000000003
+    ],
+    "body": "b1_0844296e94a3da86a4edf94f8d445d49"
+   },
+   "center": [
+    0.0,
+    152.4,
+    406.40000000000003
+   ],
+   "id": "hl5_5d452a7ca775f86ea373f2e4614fcdec"
+  },
+  {
+   "diameter": 4.4,
+   "depth_type": "through",
+   "cut_type": "countersink",
+   "preset": "#8",
+   "cut_diameter": 8.1,
+   "cut_angle": 82.0,
+   "type": "hole",
+   "face": {
+    "normal": [
+     -1.0,
+     0.0,
+     0.0
+    ],
+    "point": [
+     0.0,
+     50.800000000000004,
+     736.6
+    ],
+    "body": "b1_0844296e94a3da86a4edf94f8d445d49"
+   },
+   "center": [
+    0.0,
+    50.800000000000004,
+    736.6
+   ],
+   "id": "hl6_fecbba483c8e136f05f30315628ec935"
+  },
+  {
+   "diameter": 4.4,
+   "depth_type": "through",
+   "cut_type": "countersink",
+   "preset": "#8",
+   "cut_diameter": 8.1,
+   "cut_angle": 82.0,
+   "type": "hole",
+   "face": {
+    "normal": [
+     -1.0,
+     0.0,
+     0.0
+    ],
+    "point": [
+     0.0,
+     152.4,
+     736.6
+    ],
+    "body": "b1_0844296e94a3da86a4edf94f8d445d49"
+   },
+   "center": [
+    0.0,
+    152.4,
+    736.6
+   ],
+   "id": "hl7_9ae2447076fac6a511b168cbaa36f09b"
+  },
+  {
+   "id": "dg1_ca92e8bd36c78abe8d917bbbb6e32051",
+   "type": "delete_guides"
+  },
+  {
+   "type": "mirror",
+   "targets": [
+    "b1_0844296e94a3da86a4edf94f8d445d49"
+   ],
+   "plane": {
+    "normal": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "point": [
+     304.8,
+     0.0,
+     0.0
+    ]
+   },
+   "new_ids": [
+    "b2_73549cd46432cfca0094c4397fc50212"
+   ],
+   "group": "a1_e4d712efab21d0eb59caad7b033fde8c",
+   "id": "m1_0ac4f9e9516e1f88faf4935c2588c9ce"
+  },
+  {
+   "type": "rect",
+   "plane": {
+    "origin": [
+     152.4,
+     -101.60000000000001,
+     0.0
+    ],
+    "normal": [
+     0.0,
+     0.0,
+     1.0
+    ]
+   },
+   "corner": [
+    0.0,
+    -190.5
+   ],
+   "size": [
+    584.2,
+    190.5
+   ],
+   "id": "r2_b5d1f4d454700a8f6c270bcc10cfd483"
+  },
+  {
+   "type": "new_board",
+   "target": {
+    "rect": "r2_b5d1f4d454700a8f6c270bcc10cfd483"
+   },
+   "distance": 19.05,
+   "body": "b3_eb5af1b46773dd1249915718ccb849cb",
+   "ties": {
+    "between_faces": true,
+    "corner": true,
+    "drawn_on_face": true,
+    "trim_follows_cutter": true,
+    "copies_tie": true,
+    "property_edit_unties": true,
+    "move_snap_ties": true,
+    "move_unties": true
+   },
+   "id": "nb2_8266cce4d6ee424e85aa91b62d47d8a8"
+  },
+  {
+   "type": "fillet",
+   "targets": [
+    {
+     "body": "b3_eb5af1b46773dd1249915718ccb849cb",
+     "a": [
+      152.4,
+      -292.1,
+      19.05
+     ],
+     "b": [
+      736.6,
+      -292.1,
+      19.05
+     ]
+    },
+    {
+     "body": "b3_eb5af1b46773dd1249915718ccb849cb",
+     "a": [
+      152.4,
+      -292.1,
+      0.0
+     ],
+     "b": [
+      736.6,
+      -292.1,
+      0.0
+     ]
+    }
+   ],
+   "radius": 6.35,
+   "id": "fl3_c02f138f2b1adc172e76b52c0b348f51"
+  },
+  {
+   "body": "b3_eb5af1b46773dd1249915718ccb849cb",
+   "object": "Board001",
+   "property": "Placement.Base.x",
+   "value": "12.7 mm",
+   "mode": "value",
+   "expected": {
+    "value": "152.4 mm",
+    "expression": ""
+   },
+   "default_unit": "in",
+   "id": "pr1_dee1ad2933d86bf823fd2030c7b05c18",
+   "type": "property_edit"
+  },
+  {
+   "body": "b3_eb5af1b46773dd1249915718ccb849cb",
+   "object": "Board001",
+   "property": "Placement.Base.y",
+   "value": "66.675 mm",
+   "mode": "value",
+   "expected": {
+    "value": "-292.1 mm",
+    "expression": ""
+   },
+   "default_unit": "in",
+   "id": "pr2_8e454257de704b10462ec24e1f31c3b3",
+   "type": "property_edit"
+  },
+  {
+   "body": "b3_eb5af1b46773dd1249915718ccb849cb",
+   "object": "Board001",
+   "property": "Placement.Base.y",
+   "value": "12.7 mm",
+   "mode": "value",
+   "expected": {
+    "value": "66.675 mm",
+    "expression": ""
+   },
+   "default_unit": "in",
+   "id": "pr3_095c14869d396b6afe6c99bd2b4aea72",
+   "type": "property_edit"
+  },
+  {
+   "body": "b3_eb5af1b46773dd1249915718ccb849cb",
+   "object": "Board001",
+   "property": "Placement.Base.z",
+   "value": "66.675 mm",
+   "mode": "value",
+   "expected": {
+    "value": "0.0 mm",
+    "expression": ""
+   },
+   "default_unit": "in",
+   "id": "pr4_2d1c16ca4dac395810422078bf6fe0dc",
+   "type": "property_edit"
+  },
+  {
+   "type": "move",
+   "targets": [
+    "b3_eb5af1b46773dd1249915718ccb849cb"
+   ],
+   "selection": false,
+   "vector": [
+    0.0,
+    0.0,
+    330.20001220703125
+   ],
+   "copy": true,
+   "count": 2,
+   "divide": false,
+   "new_ids": [
+    "b5_a95938ee11c3269f186d24ce71efa722",
+    "b6_e0aa06eb9c3865cb5cebb5c3b7609c7b"
+   ],
+   "id": "mv1_695401174f2d3c89c7bdb791d93107f6"
+  },
+  {
+   "type": "rect",
+   "plane": {
+    "origin": [
+     241.608,
+     -406.40000000000003,
+     0.0
+    ],
+    "normal": [
+     0.0,
+     0.0,
+     1.0
+    ]
+   },
+   "corner": [
+    0.0,
+    -6.35
+   ],
+   "size": [
+    609.6,
+    6.35
+   ],
+   "id": "r3_24d1f59420241f224df1519ef78f27ff"
+  },
+  {
+   "type": "new_board",
+   "target": {
+    "rect": "r3_24d1f59420241f224df1519ef78f27ff"
+   },
+   "distance": 762.0,
+   "body": "b7_9806baaad9efc528e3fc5129aa867129",
+   "ties": {
+    "between_faces": true,
+    "corner": true,
+    "drawn_on_face": true,
+    "trim_follows_cutter": true,
+    "copies_tie": true,
+    "property_edit_unties": true,
+    "move_snap_ties": true,
+    "move_unties": true
+   },
+   "id": "nb3_1781793b9cbbd600a8ea2873982cc0f4"
+  },
+  {
+   "body": "b7_9806baaad9efc528e3fc5129aa867129",
+   "object": "Board002",
+   "property": "Placement.Base.x",
+   "value": "0",
+   "mode": "value",
+   "expected": {
+    "value": "241.608 mm",
+    "expression": ""
+   },
+   "default_unit": "in",
+   "id": "pr5_d1b59d9596c8c3316d3daf68f41ac744",
+   "type": "property_edit"
+  },
+  {
+   "body": "b7_9806baaad9efc528e3fc5129aa867129",
+   "object": "Board002",
+   "property": "Placement.Base.y",
+   "value": "8",
+   "mode": "value",
+   "expected": {
+    "value": "-412.75000000000006 mm",
+    "expression": ""
+   },
+   "default_unit": "in",
+   "id": "pr6_69e36e701cd6540db72ec00ed718f825",
+   "type": "property_edit"
+  },
+  {
+   "kind": "trim",
+   "targets": [
+    "b5_a95938ee11c3269f186d24ce71efa722",
+    "b3_eb5af1b46773dd1249915718ccb849cb",
+    "b6_e0aa06eb9c3865cb5cebb5c3b7609c7b",
+    "b1_0844296e94a3da86a4edf94f8d445d49",
+    "b2_73549cd46432cfca0094c4397fc50212"
+   ],
+   "inside": false,
+   "follow": true,
+   "cutters": 3,
+   "id": "sb7_58baa78ce531f483ff7501436c4bee45",
+   "type": "solid"
+  }
+ ]
+}

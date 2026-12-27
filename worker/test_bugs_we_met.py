@@ -1000,6 +1000,39 @@ def copied_hole_in_a_run_exports(folder):
 
 
 # ---------------- running them ----------------
+@bug("H856", "a bookcase wouldn't stretch: its sides are a mirrored pair, and its shelves a row let into them")
+def bookcase_stretches(folder):
+    s = Session(None)
+    s.sync(board("side", w=20, d=100, h=300) + [
+        dict(id="m", type="mirror", targets=["side"], new_ids=["other"], plane=dict(point=[150, 0, 0], normal=[1, 0, 0]))]
+        + board("shelf", x=10, w=280, d=100, h=20, z=50) + [
+        row("shelf", ["shelf2"], 0, 0, 150),
+        dict(id="tr", type="solid", kind="trim", targets=["shelf", "shelf2", "side", "other"], cutters=2, follow=True),
+        dict(id="sc", type="scale", targets=["side", "other", "shelf", "shelf2"], anchor=[0, 0, 0], factors=[1.5, 1, 1])])
+    solid = {b: s.model.world_shape(s.model.body(b)) for b in ("side", "other", "shelf", "shelf2")}
+    lost = max(solid[a].common(solid[b]).Volume for a in ("side", "other") for b in ("shelf", "shelf2"))
+    see("both sides and both shelves are half as wide again, the shelves still in their dados", not refused(s)
+        and box(s, "other")[0::3] == [420, 450] and box(s, "shelf2") == [15, 0, 200, 435, 100, 220] and lost < 0.01
+        and volume(s, "side") == volume(s, "other") == 30 * 100 * 300 - 2 * 15 * 100 * 20, (refused(s), box(s, "other"), box(s, "shelf2"), lost))
+
+
+@bug("H856", "a copy of a piece drawn on a face stopped the action once that face had gone: a link has no place of its own to put back")
+def copy_of_a_piece_on_a_lost_face(folder):
+    s = Session(None)
+    s.sync(board("a") + [rect("r", 10, 10, 30, 20, z=20, on="a"),
+                         dict(id="p", type="new_board", target=dict(rect="r"), distance=15, body="b", support="a"),
+                         move("cp", "b", 200, 0, 0, copy=True, count=1, new_ids=["c"])])
+    link = next((o for o in s.model.bodies().values() if o.TypeId == "App::Link"), None)
+    piece = link.LinkedObject if link is not None else None
+    if piece is not None:
+        piece.AttachmentSupport = [(s.model.body("a"), "?Face99")]
+    try:
+        said = s.model.reseat_riders() is not None
+    except AttributeError as e:
+        said = str(e)
+    see("the copy is left alone", link is not None and said is True, (link, said))
+
+
 def run_in_freecad():
     """Run the checks named in BUGS_TO_RUN, one after another. Each says when it starts, so the other side knows which
     one FreeCAD stopped in."""

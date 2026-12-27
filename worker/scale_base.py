@@ -182,13 +182,35 @@ def step_axes(base):
     return [s for s in sets if way_of(base, [2.0 if a in s else 1.0 for a in "xyz"]) == STEP]
 
 
+def others_shown(base, live):
+    """The boards in the model that a board made from another shape shows: its trims' cutters, the board it is a copy of."""
+    if base.TypeId != "PartDesign::FeatureBase" or base.BaseFeature is None:
+        return []
+    ids = [getattr(o, p, "") for o in (base.BaseFeature, *base.BaseFeature.OutListRecursive)
+           for p in ("SSStationBody", "SSTrimBy", *(("BodyId",) if getattr(o, "SSRole", "") == "body" else ()))]
+    return [i for i in dict.fromkeys(ids) if i in live]
+
+
+def _cut_by(model, obj, chain):
+    """The boards that shape this one: `others_shown`, and those that trim it, in its own steps or on this copy alone."""
+    from board_kinds import outside_dependents
+    live, scope = model.bodies(), model.outside_scope(obj)
+    trims = [f for f in chain if f.TypeId == "PartDesign::Boolean"]
+    trims += [f for f in (outside_dependents(scope) if scope is not None else ()) if f.TypeId == "Part::Cut"]
+    ids = [getattr(link, "SSTrimBy", "") for step in trims for used in step.OutList for link in (used, *used.OutList)]
+    return list(dict.fromkeys(others_shown(chain[0], live) + [i for i in ids if i in live]))
+
+
 def window_facts(model, obj):
     """What the window needs to draw a board while it is scaled, and to say beforehand that FreeCAD's Scale will do it;
     None for plain axis-aligned stock, whose corners say it all. World mm along the board's own `axes` (world
     directions): `box` the shape it is made from, `steps` the stretches that take the Scale (`step_axes`), `keeps` the
     drawings of its later steps, which keep their size: the part of the board each reaches (`lo`, `hi`), the axis it
-    faces (`n`, -1 for none), where its plane is on that axis (`at`), and `touch` for one lying on a curved face. `foot`: where a ball or an egg touches what it stands on (world)."""
-    from scale import _bounds, _clusters, _local_box, _touches
+    faces (`n`, -1 for none), where its plane is on that axis (`at`), and `touch` for one lying on a curved face. `foot`: where a ball or an egg
+    touches what it stands on (world). For several boards at once (scale_together.py): `joint` on a pull ("tenon") or a cut ("housing"), which grows with the
+    boards when another of them is in it, `round` on one that can't take an uneven stretch; `origin`, the point (world) the
+    board grows about when only its copies are scaled; `cut_by`, the boards that shape it, which are scaled themselves."""
+    from scale import _adds, _bounds, _clusters, _local_box, _touches
     from feature_stack import HOLE
     from sitting import ball_size, foot_below
     dfn, frame = model.board(obj).definition_frame()
@@ -201,7 +223,8 @@ def window_facts(model, obj):
     rectangular = base.TypeId in PULLS and getattr(sk, "SSRole", "") == "rect-profile" and _is_rectangle(sk) \
             and aligned(sk.Placement.Rotation.multVec(V(1, 0, 0))) is not None and aligned(sk.Placement.Rotation.multVec(V(0, 0, 1))) is not None
     turned = [frame.dir(V(*(float(i == j) for j in range(3)))) for i in range(3)]
-    if rectangular and len(chain) == 1 and all(aligned(a) is not None for a in turned):
+    cut_by = _cut_by(model, obj, chain)
+    if rectangular and len(chain) == 1 and not cut_by and all(aligned(a) is not None for a in turned):
         return None
     zero = frame.pt(V())
     to = lambda p: [round(p[i] - zero[i], 6) + 0.0 for i in range(3)]
@@ -220,13 +243,19 @@ def window_facts(model, obj):
             elif reach is not None and n is not None:
                 lo[n], hi[n] = reach[0][n], reach[1][n]
             keep = dict(lo=to(lo), hi=to(hi), n=-1 if n is None else n, at=round(at - (zero[n] if n is not None else 0.0), 6))
+            if feat.TypeId in PULLS:
+                keep["joint"] = "tenon" if _adds(feat) else "housing"
+                if not _drawing_stretches(drawn, (1.0, 2.0, 3.0)):
+                    keep["round"] = True
             if _touches(drawn):
                 keep["touch"] = to(drawn.AttachmentSupport[1][0].Placement.Base)
             keeps.append(keep)
     lo, hi = _bounds(base.Shape)
     return dict(axes=[[round(turned[j][i], 9) + 0.0 for j in range(3)] for i in range(3)], box=[to(lo), to(hi)],
                 steps=[] if rectangular or scale_step(base) else step_axes(base), keeps=keeps,
+                origin=[round(v, 6) + 0.0 for v in frame.back().pt(V())],
                 **({"rectangular": True} if rectangular else {}),
+                **({"cut_by": cut_by} if cut_by else {}),
                 **({"foot": [round(v, 6) + 0.0 for v in frame.back().pt(V(0, 0, -foot_below(obj)))]} if ball_size(obj) else {}))
 
 
