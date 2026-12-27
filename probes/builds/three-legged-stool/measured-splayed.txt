@@ -1,0 +1,13 @@
+seat valid True z 14.6875..15.9375
+leg 1 valid True z -0.0000..15.7048 overlap with seat 0.000000 cubic inches
+    flat face z 14.7492..15.0530, 3.998 from the middle at 0 deg, tilted 10.00 deg
+    flat face z 15.5746..15.7048, 3.867 from the middle at -0 deg, tilted 10.00 deg
+    flat face z 0.0000..0.0000, 6.621 from the middle at -0 deg, tilted 0.00 deg
+leg 2 valid True z 0.0000..15.7048 overlap with seat 0.000000 cubic inches
+    flat face z 14.7492..15.0530, 3.998 from the middle at 120 deg, tilted 10.00 deg
+    flat face z 15.5746..15.7048, 3.867 from the middle at 120 deg, tilted 10.00 deg
+    flat face z 0.0000..0.0000, 6.621 from the middle at 120 deg, tilted 0.00 deg
+leg 3 valid True z 0.0000..15.7048 overlap with seat 0.000000 cubic inches
+    flat face z 14.7492..15.0530, 3.998 from the middle at -120 deg, tilted 10.00 deg
+    flat face z 15.5746..15.7048, 3.867 from the middle at -120 deg, tilted 10.00 deg
+    flat face z 0.0000..0.0000, 6.621 from the middle at -120 deg, tilted 0.00 deg

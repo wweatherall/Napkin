@@ -1,0 +1,49 @@
+== Board Board 1 PartDesign::Body
+Board valid True solids 1 size in [12.0, 12.0, 1.25] z 15.25 16.5 vol in3 125.631
+    Cylinder r 6.0000 in z 15.2500..16.5000
+    Plane  z 16.5000..16.5000
+    SurfaceOfRevolution  z 16.1250..16.5000
+    Plane  z 15.2500..15.2500
+    Cylinder r 0.3750 in z 15.2500..16.0000
+    Plane  z 16.0000..16.0000
+    Cylinder r 0.3750 in z 15.2500..16.0000
+    Plane  z 16.0000..16.0000
+    Cylinder r 0.3750 in z 15.2500..16.0000
+    Plane  z 16.0000..16.0000
+== Board001 Board 5 PartDesign::Body
+Board001 valid True solids 3 size in [8.6599, 9.542, 16.0] z 0.0 16.0 vol in3 84.655
+    Plane  z 15.2500..15.2500
+    Cylinder r 0.8750 in z 11.5000..15.2500
+    Cylinder r 0.3750 in z 15.2500..16.0000
+    Toroid  z 9.9375..11.5625
+    Plane  z 16.0000..16.0000
+    Cylinder r 0.8750 in z 9.7500..10.0000
+    Toroid  z 9.0000..9.7500
+    Cone r 0.5000 in z 0.0000..9.0000
+    Plane  z 0.0000..0.0000
+    Plane  z 15.2500..15.2500
+    Cylinder r 0.8750 in z 11.5000..15.2500
+    Cylinder r 0.3750 in z 15.2500..16.0000
+    Toroid  z 9.9375..11.5625
+    Plane  z 16.0000..16.0000
+    Cylinder r 0.8750 in z 9.7500..10.0000
+    Toroid  z 9.0000..9.7500
+    Cone r 0.5000 in z 0.0000..9.0000
+    Plane  z 0.0000..0.0000
+    Plane  z 15.2500..15.2500
+    Cylinder r 0.8750 in z 11.5000..15.2500
+    Cylinder r 0.3750 in z 15.2500..16.0000
+    Toroid  z 9.9375..11.5625
+    Plane  z 16.0000..16.0000
+    Cylinder r 0.8750 in z 9.7500..10.0000
+    Toroid  z 9.0000..9.7500
+    Cone r 0.5000 in z 0.0000..9.0000
+    Plane  z 0.0000..0.0000
+== PolarPattern Board 5 polar row PartDesign::PolarPattern
+StationStock 'App.DocumentObject' object has no attribute 'getGlobalPlacement'
+TrimCutter 'App.DocumentObject' object has no attribute 'getGlobalPlacement'
+StationStock001 'App.DocumentObject' object has no attribute 'getGlobalPlacement'
+TrimCutter001 'App.DocumentObject' object has no attribute 'getGlobalPlacement'
+StationStock002 'App.DocumentObject' object has no attribute 'getGlobalPlacement'
+TrimCutter002 'App.DocumentObject' object has no attribute 'getGlobalPlacement'
+overlap in3 1 0 0.0
