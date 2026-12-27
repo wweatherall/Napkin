@@ -106,13 +106,17 @@ engine (all on the Mac); phones and tablets aren't tried.
 
 GitHub Pages: no file over 100 MB, about 1 GB for the site, and no threads (it can't send the headers they need).
 
-## 6. Pips, a walker game on top (spike, branch claude/project-thread-8wb81e, 27 Dec 2026)
+## 6. Pips, a kitten game on top (spike, branch claude/project-thread-8wb81e, 27 Dec 2026)
 
-`--pips` adds `viewport/pips/pips.gd`: little walkers march along +X and the player gets them to a door with Napkin's own
-tools, one tool per level (`viewport/pips/levels.gd`). The page passes `--pips` when its address has "pips" in it
-(`.../napkin/pips/` or `?pips`). Walkers stand on whatever shows as a board (drafts and FreeCAD's meshes both have physics
-shapes); the stone, hatch and door are the game's own, on physics layer 16, so no tool picks them. Without the flag nothing changes.
+`--pips` adds `viewport/pips/pips.gd`: kittens drop into a 3D yard as soon as a level opens and look for a way home; the
+player builds with Napkin's own tools (`viewport/pips/levels.gd`, eight levels). The page passes `--pips` when its address
+has "pips" or "tutorial" in it. Twice a second the game feels each grid tile's top with rays (Napkin's boards, drafts
+included, and the ground); each kitten plans on those heights (Dijkstra after the kitten-paths spike: step 1, scramble 2.5,
+hop 2, fall 60) and plans again when they change. The ground is a Napkin board per block, so tools snap to the grass; those
+boards draw on no render layer and an action that would change them is taken back. Each level start opens a fresh model file.
+Without the flag nothing changes.
 
 Test: `probes/pips/freecad_web_in_node.cjs <port>` runs the slim FreeCAD web build's `worker.js` in Node as a TCP worker (folder
-beside it: `fc/` = the FreeCAD build, `worker/` = Napkin's worker files plus `files.json`), then
-`Godot --path viewport -- --pips --pipstest --port=<port> --shots=<dir>` plays six levels and checks the walkers get home.
+beside it: `fc/` = the FreeCAD build, `worker/` = Napkin's worker files plus `files.json`; start a fresh one per test run, as its
+files outlive the run), then `Godot --path viewport -- --pips --pipstest --port=<port> --shots=<dir>` plays the levels.
+`probes/pips/make_tutorial_folder.py dist/web <out>` makes the site's small napkin/tutorial/ folder.
