@@ -65,8 +65,8 @@ function loading(now, all) {
   $("says").textContent = now < all ? `Loading: ${mb(now)} of ${mb(all)} MB` : "Starting…";
 }
 
-// The Pips walker game (a spike): any address with "pips" in it, such as .../napkin/pips/ or ...?pips
-const PIPS = /pips/i.test(location.pathname + location.search + location.hash);
+// The Pips walker game (a spike): any address with "pips" or "tutorial" in it, such as .../napkin/tutorial/ or ...?pips
+const PIPS = /pips|tutorial/i.test(location.pathname + location.search + location.hash);
 if (PIPS) document.title = "Pips: a Napkin game";
 // Napkin's own program downloads first and FreeCAD after it, so they don't share a slow connection.
 const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });

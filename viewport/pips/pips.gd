@@ -66,6 +66,8 @@ func _ready() -> void:
 	mat_stone = _mat(Color("8f9aa6"))
 	mat_grass = _mat(Color("79b957"))
 	_make_ui()
+	m.camera_rig.fit_on_open = false          # each level sets its own view
+	_web_hooks()
 	if m.test_mode:
 		_start()
 	else:
@@ -89,6 +91,7 @@ func load_level(i: int) -> void:
 	for t in L.terrain: _block(t[0], t[1], t[2], t[3])
 	_hatch(); _door()
 	m.files.reset_model_state()
+	m.measure.set_units("mm:1")             # bare typed numbers are millimetres, as every hint says
 	m.doc.ops.append_array(L.wood.duplicate(true))
 	m.doc.restore_counters()
 	m.doc.sync()
@@ -342,6 +345,29 @@ func won() -> bool:
 	return ended and home >= int(L.need)
 
 
+# ---------------- the page's test hooks ----------------
+var _js_callbacks: Array = []     # held, or the page's functions stop working
+
+
+func _web_hooks() -> void:
+	"""In a page: window.pipsScreen(x, y, z) puts a model point's place on the canvas in window.pipsOut as JSON;
+	window.pipsState() puts the level, home, lost and whether the run ended there. For trying the page from a script."""
+	if not OS.has_feature("web"): return
+	var win = JavaScriptBridge.get_interface("window")
+	var screen := JavaScriptBridge.create_callback(func(args):
+		var at: Vector2 = m.cam.unproject_position(Geo.m2g(Vector3(float(args[0]), float(args[1]), float(args[2]))))
+		win.pipsOut = JSON.stringify([at.x, at.y]))
+	var state := JavaScriptBridge.create_callback(func(_args):
+		win.pipsOut = JSON.stringify({"level": li + 1, "home": home, "lost": lost, "ended": ended, "won": won(), "ops": m.doc.ops.size()}))
+	var level := JavaScriptBridge.create_callback(func(args): load_level(int(args[0]) - 1))
+	var start := JavaScriptBridge.create_callback(func(_args): go())
+	_js_callbacks = [screen, state, level, start]
+	win.pipsScreen = screen
+	win.pipsState = state
+	win.pipsLevel = level
+	win.pipsGo = start
+
+
 # ---------------- interface ----------------
 func _status() -> void:
 	if ui_status == null or L.is_empty(): return
@@ -391,14 +417,14 @@ func _make_ui() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	box.add_child(row)
-	row.add_child(_button("◀", func(): load_level(li - 1)))
+	row.add_child(_button("Back", func(): load_level(li - 1)))
 	ui_go = _button("Go", go)
 	ui_go.custom_minimum_size = Vector2(90, 40)
 	row.add_child(ui_go)
 	ui_fast = _button("Fast", _toggle_fast)
 	row.add_child(ui_fast)
 	row.add_child(_button("Reset level", func(): load_level(li)))
-	row.add_child(_button("▶", func(): load_level(li + 1)))
+	row.add_child(_button("Next", func(): load_level(li + 1)))
 	ui_status = Label.new()
 	ui_status.add_theme_color_override("font_color", Color("eaf2f7"))
 	row.add_child(ui_status)
