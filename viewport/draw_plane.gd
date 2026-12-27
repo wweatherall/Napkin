@@ -6,7 +6,8 @@ extends RefCounted
 ## G05), Down the face under the pointer; the same key unlocks. The tilt (T296, H372): Tab enters HINGE (pick a board
 ## edge, drawn line/profile edge, or red/green/blue axis on the ground), then ANGLE (drag or type degrees, 15° snap
 ## unless Shift), then SET (the next click starts the shape on it, sending `{origin, normal, xdir}`). Tilting drops
-## the lock and locking drops the tilt; Esc or a tool that doesn't draw lets both go (`drop`).
+## the lock and locking drops the tilt; Esc or a tool that doesn't draw lets both go (`drop`). From Tab until the tilt is set
+## or dropped the measurements box is the angle's (H890): a number typed then never reaches the tool, entered or left in it.
 ##
 ## A shape under way can turn off the plane it started on (H884): Line to run along a locked axis that points out of it,
 ## Arc to go through both its ends. `through` works the plane out and `turned` keeps it until that shape is done; the
@@ -68,6 +69,7 @@ func end_gesture() -> void:
 
 func _clear_tilt() -> void:
 	var was_active := stage != Stage.OFF
+	var was_tilting := is_tilting()
 	stage = Stage.OFF
 	hinge = {}
 	angle = 0.0
@@ -80,6 +82,7 @@ func _clear_tilt() -> void:
 		ctx.view.clear_see_through()
 		ctx.view.clear_preview()
 		ctx.view.hide_marker()
+		if was_tilting: ctx.ui.clear_typed()
 
 
 func is_active() -> bool:
@@ -145,6 +148,9 @@ func click(screen: Vector2) -> bool:
 
 
 func typed(txt: String) -> bool:
+	if stage == Stage.HINGE:
+		ctx.ui.show_status("Click the hinge first, then type the angle")
+		return true
 	if stage != Stage.ANGLE: return false
 	var deg = RotateTool.parse_angle(txt)
 	if deg == null:
@@ -223,7 +229,7 @@ func takes(forms: Array) -> Array:
 
 
 func vcb_label(base_label: String) -> String:
-	return "Angle" if stage == Stage.ANGLE else base_label
+	return "Angle" if is_tilting() else base_label
 
 
 func vcb_value(base_value: String) -> String:
@@ -474,6 +480,7 @@ func _pick_on_face(screen: Vector2, face: Dictionary) -> Dictionary:
 
 func _confirm_tilt(screen: Vector2) -> void:
 	stage = Stage.SET
+	ctx.ui.clear_typed()
 	ctx.view.clear_see_through()
 	_preview_plane(false)
 	var p := pick_point(screen)

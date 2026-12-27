@@ -152,6 +152,8 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H888 | (guard) Another tool picked while the tape measures for a pull | `the_tape_forgets_the_pull_with_its_tool` |
 | H888 | A size clicked while the tape measured for a pull was still waiting for the tape after the pull | `a_size_clicked_in_a_pull_doesnt_keep_the_tape` |
 | H889 | Typing after a guide with something else done since took the guide out and placed it again as the newest action | `typing_changes_a_guide_only_while_its_last` |
+| H890 | Polygon, Tab, then `30` Return before clicking the hinge made 30 sides | `a_number_typed_before_the_hinge_isnt_the_sides` |
+| H890 | A number typed while tilting and not entered stayed in the box, and the centre click took it as the polygon's sides | `a_number_left_in_the_box_while_tilting_isnt_the_sides` |
 
 ## In, not checked yet
 

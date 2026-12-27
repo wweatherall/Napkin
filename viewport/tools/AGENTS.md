@@ -117,7 +117,8 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   it to the face under the pointer (the face in the hover tint); the same key unlocks. Tab starts "Tilt plane" (routed
   in `before_gui`, `keys.gd`): pick a board edge, drawn line/profile edge, or ground axis as the hinge, drag or type
   degrees (`30`, `30deg`; 15° snap, Shift frees), click or Return sets the amber plane, and the shape starts in it
-  (`{origin, normal, xdir}`, `on` empty); Tab again drops the tilt. Tilting drops the lock and the reverse. The plane
+  (`{origin, normal, xdir}`, `on` empty); Tab again drops the tilt. Until it is set or dropped the measurements box is the
+  angle's: a number never reaches the shape (H890; `shape_keep_typed` takes what was typed before Tab). Tilting drops the lock and the reverse. The plane
   stays through finished shapes and a change of drawing tool; Esc with something unfinished ends that and keeps it, Esc
   with nothing unfinished lets it go (only the next Esc goes up a level, I160); a tool that doesn't draw (`chosen`) and
   opening another model let it go. A shape on an axis-locked plane that lies on a board's face is on that board, as if

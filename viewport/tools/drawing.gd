@@ -3,7 +3,7 @@ extends "res://tools/tool.gd"
 ## wiring into keys, pointer, typed values, the tip and the hint.
 ##
 ## A drawing tool extends this and answers the shape's half: `started`, `reset_shape`, `shape_move`, `shape_click`,
-## `shape_plane`, `shape_hint`, `shape_takes`, `shape_typed`, `shape_label`, `shape_value`, and where it has them
+## `shape_plane`, `shape_hint`, `shape_takes`, `shape_typed`, `shape_keep_typed`, `shape_label`, `shape_value`, and where it has them
 ## `hover`, `free_pick`, `shape_tip`, `shape_toolbar_hint`, `shape_key`, `shape_enter`, `axes_now`.
 ## Entry points: start_pick, turn_to_lock, turn_shape, board_for, stand_on, note_lands, typed_pair.
 
@@ -82,6 +82,9 @@ func enter_pressed() -> void:
 
 func key(e: InputEventKey) -> bool:
 	if draw_plane.tab_key(e, not started()):
+		if draw_plane.is_tilting():      # the box is the angle's now
+			shape_keep_typed()
+			ctx.ui.clear_typed()
 		forget_last()      # tilting is the next gesture
 		return true
 	if not started() and draw_plane.lock_key(e, true):
@@ -303,6 +306,11 @@ func shape_takes() -> Array:
 
 
 func shape_typed(_txt: String) -> void:
+	pass
+
+
+## Tab is about to empty the box for the tilt's angle: keep what was typed before it, if it counts without Return.
+func shape_keep_typed() -> void:
 	pass
 
 

@@ -44,6 +44,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"a_drawing_is_of_the_model_it_was_asked_for", "a_lost_drawing_doesnt_start_again",
 	"the_tape_measures_for_the_pull", "the_tape_forgets_the_pull_with_its_tool", "a_size_clicked_in_a_pull_doesnt_keep_the_tape",
 	"typing_changes_a_guide_only_while_its_last",
+	"a_number_typed_before_the_hinge_isnt_the_sides", "a_number_left_in_the_box_while_tilting_isnt_the_sides",
 ]
 
 
@@ -1441,4 +1442,70 @@ func typing_changes_a_guide_only_while_its_last() -> void:
 	await harness._type("100\n")
 	harness._ok("H889: with the guides undone, typing brings nothing back", m.doc.ops == was and ys.call().is_empty(), m.doc.ops)
 	await harness._wait_confirm()
+	await harness._tool("select")
+
+
+func a_number_typed_before_the_hinge_isnt_the_sides() -> void:
+	"""H890: Polygon, Tab, then 30 Return before the hinge was clicked made 30 sides."""
+	await _start(_plank())
+	await harness._view(Vector3(100, 50, 18), -30, -35, 1.0)
+	var plane = m.tool_ctx.draw_plane
+	await harness._tool("polygon")
+	var polygon = m.tools["polygon"]
+	await harness._type("8\n")
+	harness._ok("H890: a number typed before Tab is the sides", polygon.sides == 8, polygon.sides)
+	for t in ["polygon", "circle", "line"]:
+		await harness._tool(t)
+		if t != "polygon":                                  # just drawn, so a number typed now would change it
+			await harness._click(Vector3(40, 30, 18))
+			await harness._click(Vector3(80, 30, 18))
+			if t == "line": await harness._key(KEY_ESCAPE)
+			await harness._wait_confirm()
+		await harness._mouse_to(Vector3(100, 50, 18))
+		var before: Array = m.doc.ops.duplicate(true)
+		await harness._key(KEY_TAB)
+		m.status.label.text = ""
+		var label: String = m.measure.ui_label.text
+		await harness._type("30\n")
+		await harness._wait_confirm()
+		harness._ok("H890: %s: 30 typed before the hinge changes nothing, says to click the hinge, and the tilt goes on" % t,
+			polygon.sides == 8 and m.doc.ops == before and not m.tools[t].started() and plane.stage == plane.Stage.HINGE
+			and "hinge first" in m.status.label.text and label == "Angle",
+			[polygon.sides, m.doc.ops.size() - before.size(), plane.stage, m.status.label.text, label])
+		await harness._click(Vector3(100, 0, 18))
+		await harness._type("30\n")
+		harness._ok("H890: %s: after the hinge, 30 is the tilt" % t, plane.has_plane() and is_equal_approx(plane.angle, 30.0)
+			and polygon.sides == 8, [plane.stage, plane.angle, polygon.sides])
+		await harness._key(KEY_ESCAPE)                      # the tilt would stay for the next tool
+	await harness._tool("select")
+
+
+func a_number_left_in_the_box_while_tilting_isnt_the_sides() -> void:
+	"""H890: a number typed while tilting and not entered stayed in the box, and the centre click took it as the sides."""
+	await _start(_plank())
+	await harness._view(Vector3(100, 50, 18), -30, -35, 1.0)
+	var plane = m.tool_ctx.draw_plane
+	await harness._tool("polygon")
+	var polygon = m.tools["polygon"]
+	await harness._type("8\n")
+	var centre := Vector3(100, 50, 18)
+	var let_go := {"Tab": [KEY_TAB], "an arrow": [KEY_UP], "a click that sets the angle": []}
+	for how in let_go:
+		await harness._mouse_to(centre)
+		await harness._key(KEY_TAB)
+		if let_go[how].is_empty(): await harness._click(Vector3(100, 0, 18))
+		await harness._type("30")
+		for k in let_go[how]: await harness._key(k)
+		if let_go[how].is_empty(): await harness._click(Vector3(100, 40, 60))
+		var tilting: bool = plane.is_tilting()
+		await harness._click(centre)
+		harness._ok("H890: 30 typed while tilting, then %s: the next centre click keeps 8 sides" % how,
+			not tilting and polygon.started() and polygon.sides == 8, [tilting, polygon.started(), polygon.sides])
+		await harness._key(KEY_ESCAPE)
+		await harness._key(KEY_ESCAPE)
+	await harness._mouse_to(centre)
+	await harness._type("5")
+	await harness._key(KEY_TAB)
+	harness._ok("H890: 5 typed before Tab without Return is still the sides, and the box is empty for the angle",
+		polygon.sides == 5 and m.measure.vcb == "" and plane.stage == plane.Stage.HINGE, [polygon.sides, m.measure.vcb, plane.stage])
 	await harness._tool("select")

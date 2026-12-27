@@ -696,6 +696,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T627 | A drawing plane stays until you change it, and every drawing tool locks one the same wa... | Done |
 | T629 | A hole says how far it is from two edges, and a guide starts on the edge you pressed (f... | Done |
 | T631 | Cut boards off level with the ground, for splayed legs (from the builds, William 2026-1... | Done |
+| T633 | Six bugs from the survey of hidden modes: stuck saving, a mirrored hole's board, a stuc... | Done |
 
 ## Details
 

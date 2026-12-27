@@ -63,9 +63,7 @@ func shape_click(screen: Vector2) -> void:
 	if ctx.selection.edit_blocked(p["body"]): return
 	var on: String = p["body"]
 	if p["rect"] != "": on = ctx.model.profile(p["rect"]).get("on", "")
-	# A side count typed before the centre click and not entered yet still counts: the box said Sides (I73).
-	var pending := ctx.ui.typed_text().strip_edges().to_lower().trim_suffix("s").strip_edges()
-	if pending.is_valid_int(): set_sides(pending)
+	_take_typed_sides()
 	var xdir: Vector3 = draw_plane.xdir if tilted else Vector3.ZERO
 	if tilted: ctx.view.clear_preview()
 	forget_last()
@@ -98,6 +96,16 @@ func retype_op(txt: String, op: Dictionary) -> Dictionary:
 	if not size_ok(radius, NEEDS): return {}
 	op.radius = radius
 	return {"profile": Profiles.polygon_profile(op)}
+
+
+## A side count typed before the centre click and not entered yet still counts: the box said Sides (I73).
+func _take_typed_sides() -> void:
+	var pending := ctx.ui.typed_text().strip_edges().to_lower().trim_suffix("s").strip_edges()
+	if pending.is_valid_int(): set_sides(pending)
+
+
+func shape_keep_typed() -> void:
+	if not retypable() or ctx.ui.typed_text().strip_edges().to_lower().ends_with("s"): _take_typed_sides()      # else it was a radius
 
 
 func set_sides(txt: String) -> void:

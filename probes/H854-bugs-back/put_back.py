@@ -16,6 +16,10 @@ ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "scratch" / f"bug-back-{os.getpid()}"      # its own, so several can run side by side
 
 BACK = {
+    "a_number_typed_before_the_hinge_isnt_the_sides": ("viewport/draw_plane.gd", "	if stage == Stage.HINGE:\n		ctx.ui.show_status(", "	if false:\n		ctx.ui.show_status("),
+    "a_number_left_in_the_box_while_tilting_isnt_the_sides": [("viewport/draw_plane.gd", "		if was_tilting: ctx.ui.clear_typed()\n", ""),
+                                                              ("viewport/draw_plane.gd", "	stage = Stage.SET\n	ctx.ui.clear_typed()\n", "	stage = Stage.SET\n"),
+                                                              ("viewport/tools/drawing.gd", "			shape_keep_typed()\n			ctx.ui.clear_typed()\n", "			pass\n")],
     "typing_changes_a_guide_only_while_its_last": [("viewport/tools/guide_tool.gd", "return _drawing() or retypable()", "return _drawing() or not last_action.is_empty()"),
                                                     ("viewport/tools/guide_tool.gd", "	if not retypable(): return ", "	if last_action.is_empty(): return ")],
     "the_tape_measures_for_the_pull": ("viewport/main.gd", """	tools["guide"].tape_for = {"who": "pull"}\n""",
