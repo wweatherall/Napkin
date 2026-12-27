@@ -6,7 +6,8 @@
 cd "$(dirname "$0")/.."
 . tools/gate.sh || exit 1
 set_test_tmpdir || exit 1
-GD=/Applications/Godot.app/Contents/MacOS/Godot
+if [ -f tools/find_programs.sh ]; then . tools/find_programs.sh
+else FC=${NAPKIN_FREECAD:-/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd}; GD=${NAPKIN_GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}; fi   # a copy without it
 OUT=$(make_test_output parse) || exit 1
 # Keep engine logs in this run's output folder, away from the app's rotating log.
 mkdir "$OUT/engine" || exit 1

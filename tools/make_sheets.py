@@ -15,8 +15,10 @@ import subprocess
 import sys
 import tempfile
 
+from find_programs import freecad
+
 REPO = Path(__file__).resolve().parent.parent
-FREECAD_CMD = os.environ.get("FREECAD", "/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd")
+FREECAD_CMD = os.environ.get("FREECAD") or freecad()
 INSIDE = "NAPKIN_SHEETS_IN"          # set for the copy of this script freecadcmd runs: {"tmp", "model"}
 
 

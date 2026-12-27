@@ -12,8 +12,8 @@
 # When every scenario model runs, the scenario is split into
 # SCENARIO_FULL_LANES processes (default twice FEATURE_JOBS) and they start first, the longest work (T-gate probe,
 # 2026-12-17: one deep scenario process was 707 s of a 736 s feature run; in lanes the run is about 290 s on 4 cores).
-FC=/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd
-GD=/Applications/Godot.app/Contents/MacOS/Godot
+if [ -f "$(dirname "${BASH_SOURCE[0]}")/find_programs.sh" ]; then . "$(dirname "${BASH_SOURCE[0]}")/find_programs.sh"
+else FC=${NAPKIN_FREECAD:-/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd}; GD=${NAPKIN_GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}; fi   # a copy without it
 TAG='^[A-Z][A-Z _-]* TESTS: [0-9]+ passed, [0-9]+ failed'
 if [ -f "$(dirname "${BASH_SOURCE[0]}")/lanes.sh" ]; then . "$(dirname "${BASH_SOURCE[0]}")/lanes.sh"
 else in_lane() { if [ "$1" = --started ]; then touch "$2"; shift 2; fi; [ "$1" = -- ] && shift; "$@"; }; fi   # a copy without lanes
@@ -45,8 +45,18 @@ idle_env() {
   export NAPKIN_IDLE_LIMIT
 }
 
+# On Linux FreeCAD's progress meter ("(4 %)" with no line end) lands in the log between a test's own lines, so a line
+# no longer starts with FAIL or its summary. A big C output buffer holds the meter back until FreeCAD exits; Python's
+# lines go straight out. Set in the environment, so a FreeCAD that a test starts has it too.
+hold_progress_meter() {
+  [ "$(uname)" = Linux ] && command -v stdbuf >/dev/null || return 0
+  local setting
+  while IFS= read -r setting; do export "${setting?}"; done < <(stdbuf -o64M env | grep -E '^(LD_PRELOAD|_STDBUF_O)=')
+}
+
 run_test_command() {
   idle_env
+  [ "$1" = "$GD" ] || hold_progress_meter
   if [ "$1" = "$FC" ]; then
     shift
     in_lane -- "$FC" -u "$TESTDIR/user.cfg" -s "$TESTDIR/system.cfg" "$@"

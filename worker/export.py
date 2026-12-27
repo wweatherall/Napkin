@@ -171,6 +171,11 @@ def fillets_of(model, obj):
     return out
 
 
+def _corner(*xyz):
+    """A cut's corner in mm without the last bits, which differ between processors and between two reads of a file."""
+    return [round(x, 9) for x in xyz]
+
+
 def cuts_of(model, obj):
     """Each cut-out / added piece on a board, one entry per solid (an array gives one per copy)."""
     dfn = model.definition(obj)
@@ -225,7 +230,7 @@ def cuts_of(model, obj):
                         if bb.intersect(board_bb):
                             bb = bb.intersected(board_bb)
                         out.append({"op": op_id, "kind": "cut",
-                                    "lo": [bb.XMin, bb.YMin, bb.ZMin], "hi": [bb.XMax, bb.YMax, bb.ZMax]})
+                                    "lo": _corner(bb.XMin, bb.YMin, bb.ZMin), "hi": _corner(bb.XMax, bb.YMax, bb.ZMax)})
                 continue
             for w in sk.Shape.Wires:
                 if not w.isClosed():
@@ -241,7 +246,7 @@ def cuts_of(model, obj):
                     if bb.intersect(board_bb):
                         bb = bb.intersected(board_bb)
                     out.append({"op": f.SSOp, "kind": "cut",
-                                "lo": [bb.XMin, bb.YMin, bb.ZMin], "hi": [bb.XMax, bb.YMax, bb.ZMax]})
+                                "lo": _corner(bb.XMin, bb.YMin, bb.ZMin), "hi": _corner(bb.XMax, bb.YMax, bb.ZMax)})
             continue
     return out
 

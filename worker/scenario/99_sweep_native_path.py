@@ -5,10 +5,11 @@ import subprocess
 import tempfile
 
 from session import Session
+from find_programs import freecad
 
 requires = ()
 
-FREECADCMD = "/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd"
+FREECADCMD = freecad()
 # The arc starts 0.0001 past the first line's end, and the last line 0.0002 off the arc's plane.
 OPS = [
     {"id": "sn_r", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [20, 20]},

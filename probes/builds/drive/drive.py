@@ -4,7 +4,9 @@ import json, os, shlex, shutil, signal, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
-GODOT = os.environ.get("NAPKIN_GODOT", "/Applications/Godot.app/Contents/MacOS/Godot")
+sys.path.insert(0, os.path.join(REPO, "tools"))
+from find_programs import godot
+GODOT = godot()
 DIR = os.path.abspath(os.environ.get("DRIVE_DIR", os.path.join(REPO, "scratch", "drive")))
 STATE = os.path.join(DIR, "state.json")
 SUITE = os.path.join(REPO, "viewport", "tests", "suites", "drive.gd")

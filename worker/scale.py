@@ -175,7 +175,9 @@ def _clusters(sk):
     n = len(sk.Geometry)
     try:
         import json
-        ranges = sorted(json.loads(getattr(sk, "SSOpRanges", "") or "{}").values())
+        held = json.loads(getattr(sk, "SSOpRanges", "") or "{}")
+        # A copied hole's `<op>:copies` holds one range for each copy, every other key a single range.
+        ranges = sorted(r for key, v in held.items() for r in (v if key.endswith(":copies") else [v]))
     except ValueError:
         ranges = []
     ranges = [r for r in ranges if 0 <= r[0] < r[1] <= n]

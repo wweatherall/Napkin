@@ -14,8 +14,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-FREECAD_CMD = "/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd"
-FREECAD_GUI = "/Applications/FreeCAD.app/Contents/Resources/bin/freecad"
+from find_programs import freecad
+
+FREECAD_CMD = freecad()
+FREECAD_GUI = str(Path(FREECAD_CMD).with_name("freecad"))
 
 
 def extract_first_traceback(text):
@@ -241,7 +243,12 @@ def main(argv=None):
                         help="Open FreeCAD GUI, run script, save activeView().saveImage to IMAGE_PATH, and quit")
     parser.add_argument("--width", type=int, default=1280, help="Image width for --gui (default: 1280)")
     parser.add_argument("--height", type=int, default=800, help="Image height for --gui (default: 800)")
-    parser.add_argument("--timeout", type=int, default=120, help="Timeout in seconds (default: 120)")
+    try:
+        from load_slack import computer_factor
+    except ImportError:         # a copy of this file alone
+        computer_factor = lambda: 1.0
+    parser.add_argument("--timeout", type=int, default=round(120 * computer_factor()),
+                        help="Timeout in seconds (default: 120, times NAPKIN_TEST_SLACK on a slower computer)")
     parser.add_argument("--progress", action="store_true", help="Keep FreeCAD's 'Recompute ... %%' progress lines "
                         "(dropped by default, H420)")
     parser.add_argument("--quiet", action="store_true", help=argparse.SUPPRESS)  # the default now; still accepted

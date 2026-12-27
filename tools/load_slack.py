@@ -9,8 +9,16 @@ import sys
 import time
 
 
+def computer_factor():
+    """NAPKIN_TEST_SLACK: how many times longer than the M1 Mac this computer may take (1 to 4, default 1)."""
+    try:
+        return min(4.0, max(1.0, float(os.environ.get("NAPKIN_TEST_SLACK", "") or 1)))
+    except ValueError:
+        return 1.0
+
+
 def factor_for_load(load, cores):
-    return min(4.0, max(1.0, load / cores))
+    return min(4.0, max(computer_factor(), load / cores))
 
 
 def sample():

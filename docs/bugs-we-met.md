@@ -40,6 +40,8 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H852 | A centred pocket grew in the draft and snapped back on confirmation | `scale_cut_stays_together` (window) |
 | H852 | The tip ran off the right edge, hiding the new thickness | `scale_tip_fits` (window) |
 | H852 | Typing 0 right after scaling said nothing | `scale_again_at_zero` (window) |
+| H852 | A sweep along a single line or curve lost the path's position and made an empty solid | `sweep_along_one_piece` |
+| H852 | Saving a board crashed once a hole of a run had been copied into a row | `copied_hole_in_a_run_exports` |
 | H858 | An edge profile on one copy was lost when its row changed (from H847) | `one_copys_profile_stays_with_its_row` |
 | H858 | A board joined to another scaled to the wrong size without a word | `joined_board_scales_whole` |
 | H858 | A board whose outline was edited (H864) couldn't be scaled: "FreeCAD's drawing wouldn't follow" | `edited_outline_scales` |

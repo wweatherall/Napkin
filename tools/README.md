@@ -21,6 +21,7 @@ when to use a tool. Each script is a thin wrapper around a library module in thi
 - `TEST_BEFORE_MERGING.sh` — the merge gate (`gate.sh`, whose header says more): by day the quick test: parse check, the bugs we've met, the tests the change added or changed; `GATE_FULL=1` runs everything.
 - `RUN_THE_NIGHT_TESTS.sh` — night batch on a fresh `origin/main`: `GATE_FULL=1 GATE_DEEP_ALL=1` gate (the only place every deep save check runs), then `mutate.py` (and `--gd`) for `NIGHT_BUDGET_MINUTES` (240); logs to `.git/napkin-night.jsonl`.
 - `night_tests.plist` — `launchd` agent running the night tests at 01:30. Install: `cp tools/night_tests.plist ~/Library/LaunchAgents/com.napkin.night-tests.plist && launchctl load ~/Library/LaunchAgents/com.napkin.night-tests.plist`.
+- `find_programs.py`, `find_programs.sh` — where FreeCAD and Godot are, on a Mac and on Linux.
 - `CHECK_THE_SCRIPTS_PARSE.sh` — check all viewport GDScript files parse (`parsecheck.sh`).
 - `COMPARE_TEST_SUITES.py` — compare viewport suite runs with `tests/reference/` (`compare_suites.py`). (`--help`)
 - `lanes.py` — machine-wide test lanes: `run -- <command>` takes one, `status` shows which are busy. (`--help`)

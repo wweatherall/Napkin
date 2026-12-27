@@ -107,6 +107,13 @@ def _add_stops(m, op):
               stop_end_face={"body": hi, "normal": [-1, 0, 0], "point": [80, 50, 25]})
 
 
+def _make_assembly(m, tag):
+    """A group of one board, away from the others, for a new piece to join (H850)."""
+    aid = _next_tag(tag + "_a")
+    m.apply({"id": _next_tag("as"), "type": "make_assembly", "targets": [_make_board(m, tag + "_in", origin_z=400.0)], "new_id": aid})
+    return aid
+
+
 def _prepare_op(m, op_id, contract, include_optional, shared):
     try:
         return _prepare_op_inner(m, op_id, contract, include_optional, shared)
@@ -325,6 +332,7 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
             op["apex"] = [20.0, 20.0, 50.0]
             op["cut"] = False
             op["body"] = _next_tag("lf_b")
+            op["assembly"] = _make_assembly(m, "lf")
         else:
             r2 = _next_tag("lf_r2")
             m.apply({"id": r1, "type": "rect", "plane": {"origin": [0.0, 0.0, 0.0], "normal": [0.0, 0.0, 1.0]}, "size": [40.0, 40.0]})
@@ -339,6 +347,8 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         op["profile"] = {"rect": r1}
         op["path"] = [l1]
         op["body"] = _next_tag("sw_b")
+        if include_optional:
+            op["assembly"] = _make_assembly(m, "sw")
     elif op_type == "edit_drawing":       # H864: a board's rectangle 10 mm longer
         from edit_drawing import drawing_at
         bid = _make_board(m, "redrawn")
@@ -362,6 +372,7 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         op["diameter"] = 100.0
         op["body"] = _next_tag("rv_b")
         if include_optional:
+            op["assembly"] = _make_assembly(m, "rv")
             op["angle"] = 270.0
             op["normal"] = [0.0, 0.0, 1.0]
             op["profile"] = None

@@ -111,7 +111,8 @@ def main():
         print(__doc__)
         return
     if "FreeCAD" not in sys.modules:
-        freecad = os.environ.get("FREECAD", "/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd")
+        import find_programs
+        freecad = os.environ.get("FREECAD") or find_programs.freecad()
         scratch = os.path.join(ROOT, "scratch")
         os.makedirs(scratch, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="length-cases-", dir=scratch) as folder:

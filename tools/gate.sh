@@ -434,7 +434,7 @@ rerun_window_checks() {
 # the 4x test slack can absorb) runs once more: the viewport lanes again, after everything else. It passes only if
 # it passes then (as T218 does for feature tests). On a calm machine nothing is rerun, so a real flake still fails.
 # (2026-12-05: H299's gate failed on the save indicator at load 150 with slack sampled at 2.)
-NCPU=$(sysctl -n hw.ncpu 2>/dev/null || echo 4)
+NCPU=$(sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 OVERLOADED=$(grep -hE "^QUICK FAIL" "$OUT/quick.log" | awk -v lim=$((NCPU * 2)) \
   'match($0, /load_1m=[0-9.]+/) { if (substr($0, RSTART + 8, RLENGTH - 8) + 0 > lim) print }')
 if [ "$TEST_SCOPE" != "tools" ] && rerun_window_checks; then

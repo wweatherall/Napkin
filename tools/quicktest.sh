@@ -37,7 +37,8 @@ START=$SECONDS
 . tools/gate.sh || exit 1
 set_test_tmpdir || exit 1
 usage() { sed -n '/^#   tools\/quicktest.sh/,/^# If anything/p' tools/quicktest.sh | sed '$d; s/^#  \{0,1\}//'; }
-GD=${NAPKIN_GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}
+if [ -f tools/find_programs.sh ]; then . tools/find_programs.sh
+else FC=${NAPKIN_FREECAD:-/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd}; GD=${NAPKIN_GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}; fi   # a copy without it
 # After --, Cocoa reads -ApplePersistenceIgnoreState for this launch only.
 # Skip the hidden restore-windows prompt after a killed test (T277).
 LANES=${QUICKTEST_LANES:-6}
@@ -130,17 +131,18 @@ fi
 # No windows while .git/napkin-no-windows holds a later time (seconds since 1970): William's screen can't be trusted
 # (locked, or someone else at the Mac, 2026-12-08). Parse and every feature test still run; the viewport lanes don't,
 # and the summary says so. Run them on main once the time has passed.
+clock_time() { date -r "$1" +%H:%M 2>/dev/null || date -d "@$1" +%H:%M; }   # the Mac's date, or GNU's
 NO_WIN_FILE="$(git rev-parse --git-common-dir 2>/dev/null)/napkin-no-windows"
 NO_WIN_UNTIL=$(cat "$NO_WIN_FILE" 2>/dev/null | tr -dc 0-9)
 if [ -n "$SECTION" ] && [ -n "$NO_WIN_UNTIL" ] && [ "$(date +%s)" -lt "$NO_WIN_UNTIL" ]; then
-  echo "quick: --section $SECTION not run: no windows until $(date -r "$NO_WIN_UNTIL" +%H:%M)"; exit 1
+  echo "quick: --section $SECTION not run: no windows until $(clock_time "$NO_WIN_UNTIL")"; exit 1
 fi
 if [ "$VIEWPORT_ONLY" -eq 0 ] && [ -n "$NO_WIN_UNTIL" ] && [ "$(date +%s)" -lt "$NO_WIN_UNTIL" ]; then
   run_stage "quick: parse" tools/parsecheck.sh || { echo "quick test not run: a viewport script doesn't parse"; exit 1; }
   run_stage "quick: feature tests" run_features "$OUT" "${FEATURE_ARGS[@]}"
   FT=$?
   grep -vE "^features:" "$OUT/feature.log"
-  echo "$(grep -E "^features:" "$OUT/feature.log" | sed 's/  (logs:.*//') | viewport: skipped (no windows until $(date -r "$NO_WIN_UNTIL" +%H:%M))  (logs: $OUT)"
+  echo "$(grep -E "^features:" "$OUT/feature.log" | sed 's/  (logs:.*//') | viewport: skipped (no windows until $(clock_time "$NO_WIN_UNTIL"))  (logs: $OUT)"
   if [ $FT -eq 0 ] && [ -n "$QUICK_HEAD" ]; then
     [ -z "$ORG_JOB" ] || python3 "$ORG_JOB" record-test --commit "$QUICK_HEAD" --clean "$QUICK_CLEAN" --scope "$TEST_SCOPE" >/dev/null 2>&1 || true
   fi

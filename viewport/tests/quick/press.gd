@@ -12,13 +12,16 @@ func run() -> void:
 	# Press and drag, or click and click, in Rectangle, Push/Pull and Move (I43); no hold-ups at the start (I44, I45)
 	await harness._fresh("press", harness._plank(1, Vector3.ZERO, Vector3(300, 200, 18)) + harness._plank(2, Vector3(400, 0, 0), Vector3(100, 50, 18)))
 	await harness._view(Vector3(150, 100, 20), -30, -40, 1.0)
+	var before_rect := m.doc.ops.size()
 	m.set_tool("rect")
 	await harness._drag_to(Vector3(0, 0, 18), 4); await harness._button(true)
 	await _nudge(Vector3(60, 60, 18), 12)
 	var st: Dictionary = m.tools["rect"].state
 	harness._ok("a rectangle started on a corner grows at once, not held at its own corner (I44)", st.get("du", 0.0) != 0.0 or st.get("dv", 0.0) != 0.0, [st.get("du"), st.get("dv")])
 	await harness._button(false); await harness._key(KEY_ESCAPE)
-	m.undo(); await harness._wait_confirm()   # H763: the drawn rect splits the face; remove it before testing resize_stock
+	# H763: a drawn rect splits the face; remove it before testing resize_stock. The corner belongs to three faces: picked
+	# as a side's, the rect is refused and there is nothing to undo.
+	if m.doc.ops.size() > before_rect: m.undo(); await harness._wait_confirm()
 
 	var n := m.doc.ops.size()
 	m.set_tool("push")

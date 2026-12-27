@@ -58,6 +58,8 @@ FULL_FILES = [
     "tools/fulltest.sh",
     "tools/featuretest.sh",
     "tools/parsecheck.sh",
+    "tools/find_programs.py",
+    "tools/find_programs.sh",
     "tools/build_app.sh",
     "tools/compare_suites.py",
     "tools/length_cases.py",

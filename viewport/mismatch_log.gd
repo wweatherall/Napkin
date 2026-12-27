@@ -151,8 +151,10 @@ func _append() -> void:
 	var log := ProjectSettings.globalize_path(LOG_PATH if test_path.is_empty() else test_path)
 	var source_root := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
 	var plist := OS.get_executable_path().get_base_dir().path_join("../Info.plist").simplify_path()
-	var args := PackedStringArray(["-ks", "-t", "5", log + ".lock", "/bin/sh", "-c", APPEND,
-		"napkin-mismatch", source_root, plist, log])
+	# Wait up to 5 s for the lock: the Mac has lockf, Linux flock.
+	var locker := "/usr/bin/lockf" if OS.get_name() == "macOS" else "/usr/bin/flock"
+	var args := PackedStringArray(["-ks", "-t", "5"] if OS.get_name() == "macOS" else ["-w", "5"])
+	args.append_array(PackedStringArray([log + ".lock", "/bin/sh", "-c", APPEND, "napkin-mismatch", source_root, plist, log]))
 	args.append_array(_rows)
 	_rows.clear()
-	_writers.append(OS.create_process("/usr/bin/lockf", args))
+	_writers.append(OS.create_process(locker, args))

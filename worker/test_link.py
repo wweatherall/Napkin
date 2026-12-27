@@ -25,11 +25,12 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "tools"))
+from find_programs import freecad
 from load_slack import Deadline, run_load, run_with_timeout
 
 # A test launched directly takes its start sample on import.
 run_load()
-FC = os.environ.get("FREECAD", "/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd")
+FC = os.environ.get("FREECAD") or freecad()
 
 
 def freecad_command(folder, script):

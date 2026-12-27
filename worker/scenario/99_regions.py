@@ -5,6 +5,7 @@ from common import V
 from scenario.context import face, ok, only, snap
 from session import Session
 from test_link import run_with_timeout
+from find_programs import godot
 
 requires = ("99_lines.py",)
 
@@ -12,7 +13,7 @@ requires = ("99_lines.py",)
 def run(ctx):
     viewport = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "viewport"))
     output = os.path.abspath(os.path.join(ctx.TESTDIR, "region-predictions.json"))  # Godot runs in viewport/ (H069)
-    result = run_with_timeout(["/Applications/Godot.app/Contents/MacOS/Godot", "--headless", "--path", viewport,
+    result = run_with_timeout([godot(), "--headless", "--path", viewport,
                              "--script", "res://test_regions.gd", "--", "--regions-output=" + output],
                             capture_output=True, text=True, timeout=30)
     ctx.check("regions: viewport prediction tests pass before native comparisons", result.returncode == 0,

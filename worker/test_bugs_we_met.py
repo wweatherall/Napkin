@@ -974,6 +974,31 @@ def turn_sweep_path(folder):
     see("the bend turns from red to green", not refused(s) and b[0] == -10 and b[3] == 10 and b[4] == 120, (refused(s), b))
 
 
+@bug("H852", "a sweep along a single line or curve lost the path's position and made an empty solid")
+def sweep_along_one_piece(folder):
+    s = Session(None)
+    s.sync([dict(id="r", type="rect", plane=dict(origin=[0, 0, 0], normal=Z), size=[20, 20]),
+            dict(id="l", type="line", plane=dict(origin=[10, 10, 0], normal=[0, 1, 0]), end=[10, 10, 50]),
+            dict(id="n", type="sweep", profile=dict(rect="r"), path=["l"], body="a"),
+            dict(id="t", type="rotate", targets=["a"], centre=[0, 0, 0], axis=Z, angle=90)])
+    see("a 20 x 20 x 50 bar, turned with its board", not refused(s) and abs(volume(s, "a") - 20000) < .01
+        and all(abs(p - q) < 1e-6 for p, q in zip(box(s, "a"), [-20, 0, 0, 0, 20, 50])), (refused(s), box(s, "a")))
+
+
+@bug("H852", "saving a board crashed once a hole of a run had been copied into a row")
+def copied_hole_in_a_run_exports(folder):
+    from scenario.later_steps import hole
+    s = Session(None)
+    top = lambda x, y: dict(on=dict(body="a", normal=Z, point=[x, y, 20]))
+    s.sync(board("a", w=300, d=100) + [op for i, x in enumerate((40, 120)) for op in (
+        dict(id=f"q{i}", type="rect", plane=top(x, 20), size=[10, 10]),
+        dict(id=f"c{i}", type="push_pull", target=dict(rect=f"q{i}"), distance=-20))]
+        + [dict(id="m", type="move", targets=[], cut=dict(body="a", op="c1"), vector=[0, 25, 0], copy=True, count=2)])
+    listed = [c["op"] for c in s.export(folder)[0][0]["cuts"]]
+    see("four holes, three of them the second one's", not refused(s) and sorted(listed) == ["c0", "c1", "c1", "c1"],
+        (refused(s), listed))
+
+
 # ---------------- running them ----------------
 def run_in_freecad():
     """Run the checks named in BUGS_TO_RUN, one after another. Each says when it starts, so the other side knows which

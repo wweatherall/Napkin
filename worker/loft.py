@@ -430,7 +430,10 @@ class LoftActions:
         # Read the live drawings in the board's original frame. A relative binder would keep
         # the spine in the world when the board turns, bending the sweep (H852).
         sb.Relative = False
-        sb.Support = [(obj, ("Edge1",)) for obj in path_objs]
+        # FreeCAD drops the drawing's own position when such a binder holds a single shape, so a path of one
+        # piece brings its start point along as a second one.
+        parts = ("Edge1", "Vertex1") if len(path_objs) == 1 else ("Edge1",)
+        sb.Support = [(obj, parts) for obj in path_objs]
         sb.Placement = c.getGlobalPlacement().inverse()
         self.doc.recompute()
 
