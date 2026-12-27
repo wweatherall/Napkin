@@ -105,3 +105,14 @@ turns the one in Python's library into a comment, and `worker/*.py` must not hav
 engine (all on the Mac); phones and tablets aren't tried.
 
 GitHub Pages: no file over 100 MB, about 1 GB for the site, and no threads (it can't send the headers they need).
+
+## 6. Pips, a walker game on top (spike, branch claude/project-thread-8wb81e, 27 Dec 2026)
+
+`--pips` adds `viewport/pips/pips.gd`: little walkers march along +X and the player gets them to a door with Napkin's own
+tools, one tool per level (`viewport/pips/levels.gd`). The page passes `--pips` when its address has "pips" in it
+(`.../napkin/pips/` or `?pips`). Walkers stand on whatever shows as a board (drafts and FreeCAD's meshes both have physics
+shapes); the stone, hatch and door are the game's own, on physics layer 16, so no tool picks them. Without the flag nothing changes.
+
+Test: `probes/pips/freecad_web_in_node.cjs <port>` runs the slim FreeCAD web build's `worker.js` in Node as a TCP worker (folder
+beside it: `fc/` = the FreeCAD build, `worker/` = Napkin's worker files plus `files.json`), then
+`Godot --path viewport -- --pips --pipstest --port=<port> --shots=<dir>` plays six levels and checks the walkers get home.

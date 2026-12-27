@@ -65,12 +65,15 @@ function loading(now, all) {
   $("says").textContent = now < all ? `Loading: ${mb(now)} of ${mb(all)} MB` : "Starting…";
 }
 
+// The Pips walker game (a spike): any address with "pips" in it, such as .../napkin/pips/ or ...?pips
+const PIPS = /pips/i.test(location.pathname + location.search + location.hash);
+if (PIPS) document.title = "Pips: a Napkin game";
 // Napkin's own program downloads first and FreeCAD after it, so they don't share a slow connection.
 const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
 if (missing.length) stop("This browser can't run Napkin. It's missing: " + missing.join(", "));
 else {
   const engine = new Engine({ ...CONFIG, fileSizes: { ...CONFIG.fileSizes, ...SIZES },
-    args: ["--", "--play", "--model=/tmp/napkin/Untitled.FCStd", "--out=/tmp/napkin/out"], onProgress: loading });
+    args: ["--", "--play", "--model=/tmp/napkin/Untitled.FCStd", "--out=/tmp/napkin/out"].concat(PIPS ? ["--pips"] : []), onProgress: loading });
   // Napkin runs in "/", so the "../Resources" it looks in beside its program is /Resources here (ModelFiles._beside_project)
   Promise.all(Object.keys(FILES).map((name) => engine.preloadFile("resources/" + name, "/Resources/" + name)))
     .then(() => engine.init("index"))
