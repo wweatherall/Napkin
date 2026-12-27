@@ -401,7 +401,7 @@ class Scenario:
             try:
                 result = sync(sess, ops, *args, **kwargs)
                 with self.not_checking():
-                    self.check_step(sess, before_ops, ops, before, assertions)
+                    self.check_step(sess, before_ops, ops, before, assertions, kwargs.get("groups"))
                 return result
             finally:
                 assertions.clear()
@@ -446,7 +446,7 @@ class Scenario:
             print(flush=True)  # Keep FreeCAD's carriage-return progress off the failure line.
             self.check(f"{prefix}: {self.model_name}: {step_name}: {name}", False, detail)
 
-    def check_step(self, sess, before_ops, ops, before, result_assertions):
+    def check_step(self, sess, before_ops, ops, before, result_assertions, groups=None):
         self.model_steps += 1
         t = time.perf_counter()
         last = ops[-1].get("id") if ops else "no ops"
@@ -462,16 +462,18 @@ class Scenario:
         self.invariant_ms[0] += (time.perf_counter() - t) * 1000
         if self.deep:
             t = time.perf_counter()
-            self.check_deep(sess, step, ops, status, after)
+            self.check_deep(sess, step, ops, status, after, groups)
             self.invariant_ms[1] += (time.perf_counter() - t) * 1000
 
-    def check_deep(self, sess, name, ops, status, live):
+    def check_deep(self, sess, name, ops, status, live, groups=None):
         accepted = [e["key"] for e in sess.applied if e["status"] == "ok"]
         # A model often syncs back to a list it has already checked (undo, redo, back to the fixture): 509 of 1369
-        # deep checks, 2026-12-17. A fresh build depends only on the op list, so it is reused; a save/reload of
+        # deep checks, 2026-12-17. A fresh build depends only on the op list and its cuts' groups (H873), so it is reused; a save/reload of
         # the same op list with the same live state and accepted ops would write the same file, so it is reused
         # too. The live side is still compared every time.
-        key = json.dumps([ops, sess.units], sort_keys=True, default=str)       # a refusal gives its sizes in the model's units
+        cuts = {o["id"] for o in ops if o.get("type") == "solid"}
+        groups = {k: v for k, v in {**sess.tree.get("groups", {}), **(groups or {})}.items() if k in cuts}
+        key = json.dumps([ops, sess.units, groups], sort_keys=True, default=str)       # a refusal gives its sizes in the model's units
         # A step that only changes numbers in the same kinds of ops a model has already deep-checked (another fit
         # value, another move length) gets the step invariants but not a second save, reopen and fresh build:
         # 161 of 860 distinct deep checks, 2026-12-17 (docs/probes/2026-12-17-test-gate-probe.md).
@@ -496,7 +498,7 @@ class Scenario:
                 fresh = Session(None)
                 fresh.units = sess.units
                 try:
-                    fresh.sync(ops)
+                    fresh.sync(ops, groups=groups)
                     self.fresh_builds[key] = (snap(fresh), [(e["id"], e["status"], e.get("message")) for e in fresh.status()])
                 finally:
                     fresh.close()
