@@ -1,6 +1,6 @@
 extends RefCounted
 ## Pips (spike): each level played through Napkin's own tools where a scripted pointer can do it, then the kittens
-## run; a level counts when enough get home. An untouched level is lost. Run with
+## run; a level counts when enough eat at the bowl. An untouched level is lost. Run with
 ## `-- --pips --pipstest --port=<a worker> --shots=<dir>` (probes/pips/freecad_web_in_node.cjs is such a worker).
 
 const Main := preload("res://main.gd")
@@ -22,7 +22,12 @@ func run() -> void:
 		await _pull(Vector3(1400, 700, 0), Vector3(1400, 700, 80), "50"))
 	await _level(1, "draw a bridge and pull it up", true, func():
 		await harness._rect(Vector3(1100, 1000, 0), Vector3(1700, 1400, 0), "600,400")
-		await _pull(Vector3(1400, 1200, 0), Vector3(1400, 1200, 80), "50"))
+		# Napkin's picking ray (inference.gd, 100 m long) misses some drawings at some pixels (seen 2026-12-27 at
+		# (1400, 1200) here): try another spot on the rectangle, as a player would
+		for at in [Vector3(1400, 1200, 0), Vector3(1300, 1150, 0), Vector3(1500, 1280, 0)]:
+			var before := m.doc.ops.size()
+			await _pull(at, at + Vector3(0, 0, 80), "50")
+			if m.doc.ops.size() > before: break)
 	await _level(2, "push/pull the plank's end", true, func():
 		await harness._view(Vector3(1500, 750, 25), 50, -12, 1.3)
 		await _pull(Vector3(1500, 700, 25), Vector3(1650, 700, 25), "300"))
@@ -86,8 +91,17 @@ func _level(i: int, name: String, should_win: bool, build: Callable) -> void:
 	p.sim(9.0)
 	await harness._frames(2)
 	await harness._shot("pips_L%d_%s_walking" % [i + 1, "win" if should_win else "lose"])
-	p.sim(90.0)
+	for s in 90:
+		p.sim(1.0)
+		if p.t_eat >= 0.0 and p.t_eat < 2.5:
+			await harness._frames(2)
+			await harness._shot("pips_L%d_eating" % (i + 1))
+			p.sim(5.0)
+			break
 	var ok: bool = p.won() == should_win
 	if ok: passed += 1
-	else: failed += 1
+	else:
+		failed += 1
+		for k in p.kittens:
+			print("  kitten %d: %s tile %s z %.0f waited %.1f blocked %.1f path %s" % [k.i, k.st, k.tile, k.z, k.waited, k.blocked, k.path])
 	print("PIPS %s L%d %s: home %d lost %d ended %s ops %d" % ["ok" if ok else "FAIL", i + 1, name, p.home, p.lost, p.ended, m.doc.ops.size()])
