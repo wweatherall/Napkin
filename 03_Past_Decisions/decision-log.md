@@ -568,6 +568,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T628 | Select everything, group everything, make all of it unique (from the builds, William 20... | On the board (H878) |
 | T630 | Nine small leftovers from the bookshelf and the stool (from the builds, William 2026-12... | On the board (H880) |
 | T632 | What the workers asked for: a new action's missing places, and tests that run the right... | On the board (H882) |
+| T633 | Six bugs from the survey of hidden modes: stuck saving, a mirrored hole's board, a stuc... | Open |
 
 ## Tunables
 
