@@ -570,6 +570,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T632 | What the workers asked for: a new action's missing places, and tests that run the right... | On the board (H882) |
 | T633 | Six bugs from the survey of hidden modes: stuck saving, a mirrored hole's board, a stuc... | Open |
 | T634 | Move knows what it's moving and how as two named values, not five flags (William, 2026-... | Open |
+| T635 | Push/Pull's five ways are one named value, not four flags (William, 2026-12-27) | Open |
 
 ## Tunables
 
