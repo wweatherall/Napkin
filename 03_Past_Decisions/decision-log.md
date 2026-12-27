@@ -575,6 +575,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T636 | One shared set of steps for the drawing tools: first click, follow, type a size, retype... | Open |
 | T637 | A wedge drawn with arcs on a round top can be pulled (William's feedback, 2026-12-27 09... | Open |
 | T638 | Napkin finds and opens other programs on Linux, and names that keyboard's keys (William... | Open |
+| T639 | The speckle on the Linux box's screen is gone from every material (William's feedback, ... | Open |
 
 ## Tunables
 
