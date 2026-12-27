@@ -31,13 +31,15 @@ const GRAV := 5200.0        # mm/s²
 const SPAWN_EVERY := 1.4    # s
 const FIRST_DROP := 1.0     # s after a level opens
 const PATIENCE := 12.0      # s a kitten waits for a way home before it jumps
-const TIME_LIMIT := 75.0    # s after the last kitten drops in; then whoever isn't at the bowl is out
+const TIME_LIMIT := 180.0   # s after the last kitten drops in, a backstop: whoever isn't at the bowl by then is out
 const GIVE_UP := 8.0        # s a kitten that gave up waiting looks for any way at all before it's out
 const SIGHT := 3            # tiles a kitten sees round it
 const EAT_FOR := 3.0        # s everyone eats before the level is done
 const BOWL_R := 215.0       # mm from the bowl to a kitten's back legs as it eats
 const BOWL_SLOTS := 8
 const COST := {"step": 1.0, "scramble": 2.5, "hop": 2.0, "fall": 60.0}
+const SAMPLES := [Vector2.ZERO, Vector2(60, 0), Vector2(-60, 0), Vector2(0, 60), Vector2(0, -60), Vector2(60, 60),
+	Vector2(-60, 60), Vector2(60, -60), Vector2(-60, -60)]
 const SITTING := ["wait", "land", "splat", "blocked", "peek", "gather", "eat"]
 const SENSE_EVERY := 0.5    # s between feeling the yard's heights
 const KS := 0.2             # metres per kitten-model unit (about 160 mm tall)
@@ -67,6 +69,7 @@ var L: Dictionary
 var ground_ids: Array = []
 var heights := {}           # Vector2i tile -> mm (VOID for a hole)
 var heights_rev := 0
+var spots := {}             # Vector2i tile -> where on it a kitten stands, from its middle (mm)
 var kittens: Array = []
 var running := false
 var ended := false
@@ -79,6 +82,7 @@ var t_sense := 0.0
 var home := 0               # kittens at the bowl
 var t_eat := -1.0           # s of dinner left, or -1 before it
 var show_paths := true
+var lost_why: Array = []     # tests: how each kitten was lost
 var ui_paths: Button
 var lost := 0
 var ready_to_play := false
@@ -318,16 +322,26 @@ func surface(x: float, y: float, below := 4000.0) -> float:
 
 
 func sense() -> void:
-	"""Each tile's height: the highest top under its centre and four points around it, so a narrow board counts."""
+	"""Each tile's height: the highest top under nine points across it, so a narrow board counts; and its spot, the
+	point nearest its middle that's on that top, which is where a kitten stands on it (a bridge narrower than a tile,
+	off its middle, still carries kittens)."""
 	var changed := false
 	for c in L.cols:
 		for r in L.rows:
 			var t := Vector2i(c, r)
 			var o := centre(t)
 			var h := VOID
-			for d in [Vector2.ZERO, Vector2(55, 55), Vector2(-55, 55), Vector2(55, -55), Vector2(-55, -55)]:
-				h = maxf(h, surface(o.x + d.x, o.y + d.y))
+			var found: Array = []
+			for d in SAMPLES:
+				var at := surface(o.x + d.x, o.y + d.y)
+				found.append(at)
+				h = maxf(h, at)
 			if h > VOID and h < -500.0: h = VOID          # the bottom of a hole
+			var spot := Vector2.ZERO
+			if h > VOID:
+				for i in SAMPLES.size():                  # SAMPLES go out from the middle
+					if found[i] >= h - 45.0: spot = SAMPLES[i]; break
+			spots[t] = spot
 			if absf(heights.get(t, 1e9) - h) > 2.0:
 				heights[t] = h
 				changed = true
@@ -487,6 +501,8 @@ func _go(k: Dictionary, st: String) -> void:
 
 
 func _lose(k: Dictionary, st: String) -> void:
+	lost_why.append("kitten %d %s while %s (%s u %.2f blocked %.1f) on tile %s at %s z %.0f (fell from %.0f) after %.0f s, path %s" % [
+		k.i, st, k.st, k.kind, k.u, k.blocked, k.tile, Vector2(k.x, k.y).round(), k.z, k.top, t_run, k.path.slice(0, 4)])
 	_go(k, st)
 	lost += 1
 	k.path = []
@@ -527,7 +543,11 @@ func _kitten_step(k: Dictionary, dt: float) -> void:
 			if k.t > 1.5: _choose(k)
 		"blocked":                                   # bumped a wall: looks up at it, sits, paws it, has a good look round
 			if k.t > 1.7:
-				reveal(k, 2, true)
+				reveal(k, SIGHT, true)
+				for o in kittens:                      # the others watched: they know that wall now too
+					if o != k:
+						for t in k.known:
+							if absi(t.x - k.tile.x) <= SIGHT and absi(t.y - k.tile.y) <= SIGHT: o.known[t] = k.known[t]
 				_choose(k)
 		"peek":                                      # a drop it didn't expect: looks down, shakes its head, thinks again
 			if k.t > 1.2: _choose(k)
@@ -624,10 +644,12 @@ func _sidestep(k: Dictionary, o: Dictionary, now: Vector3) -> void:
 	var dir: Vector3 = (k.to - k.from).normalized()
 	var side := Vector3(-dir.y, dir.x, 0)
 	var rel: float = side.dot(Vector3(o.x, o.y, 0) - now)
-	k.off = -signf(rel if absf(rel) > 1.0 else 1.0) * 70.0
-	var tc := centre(k.next)
+	var off := -signf(rel if absf(rel) > 1.0 else 1.0) * 70.0
+	var target := stand(k.next) + side * off
+	if not supported(target, k.z1): return            # no room beside it: wait in line (then squeeze past)
+	k.off = off
 	k.from = now
-	k.to = Vector3(tc.x, tc.y, 0) + side * k.off
+	k.to = target
 	k.z0 = k.z
 	k.dur = maxf(0.2, k.from.distance_to(k.to) / SPEED)
 	k.u = 0.0
@@ -651,8 +673,10 @@ func _nudge(dt: float) -> void:
 				var kk: Dictionary = pair[0]
 				if kk.st in ["gather", "eat"]: continue      # its place at the bowl stays put
 				var tc := centre(kk.tile)
-				kk.x = clampf(kk.x + push.x * pair[1], tc.x - 80.0, tc.x + 80.0)
-				kk.y = clampf(kk.y + push.y * pair[1], tc.y - 80.0, tc.y + 80.0)
+				var nx := clampf(kk.x + push.x * pair[1], tc.x - 80.0, tc.x + 80.0)
+				var ny := clampf(kk.y + push.y * pair[1], tc.y - 80.0, tc.y + 80.0)
+				if supported(Vector3(nx, ny, 0), kk.z, 15.0):        # never shuffled off an edge
+					kk.x = nx; kk.y = ny
 
 
 func _choose(k: Dictionary) -> void:
@@ -696,6 +720,17 @@ func _choose(k: Dictionary) -> void:
 	_start_move(k)
 
 
+func stand(t: Vector2i) -> Vector3:
+	"""Where a kitten stands on a tile."""
+	var s: Vector2 = spots.get(t, Vector2.ZERO)
+	return centre(t) + Vector3(s.x, s.y, 0)
+
+
+func supported(p: Vector3, h: float, tol := 40.0) -> bool:
+	"""Whether a kitten standing at p would be on a top at about height h (not off an edge)."""
+	return absf(surface(p.x, p.y, h + SCRAMBLE) - h) <= tol
+
+
 func _start_move(k: Dictionary) -> void:
 	var n: Vector2i = k.next
 	var hb: float = heights.get(n, VOID)
@@ -703,7 +738,8 @@ func _start_move(k: Dictionary) -> void:
 	var d := Vector2(n - k.tile)
 	var side := Vector3(-d.y, d.x, 0)
 	k.from = Vector3(k.x, k.y, 0)
-	k.to = centre(n) + side * k.off
+	k.to = stand(n)
+	if hb > VOID and supported(k.to + side * k.off, hb): k.to += side * k.off      # its own lane, where there's room
 	k.to_bowl = n == goal()
 	k.sidestepped = false
 	if k.to_bowl:
@@ -714,6 +750,8 @@ func _start_move(k: Dictionary) -> void:
 	k.blocked = 0.0
 	k.yaw = atan2(k.to.y - k.from.y, k.to.x - k.from.x)
 	var len := Vector2(k.to.x - k.from.x, k.to.y - k.from.y).length()
+	var top := surface(k.to.x, k.to.y, hb + SCRAMBLE) if hb > VOID else VOID
+	if top > VOID and absf(top - hb) <= 45.0: hb = top         # the height right where it will stand (a ramp)
 	if hb <= VOID or -dh > HOP:
 		k.kind = "fall"; k.z1 = k.z; k.dur = maxf(0.3, len / SPEED)
 	elif dh > STEP:
@@ -734,9 +772,11 @@ func goal() -> Vector2i:
 
 
 func _slot_at(s: int) -> Vector3:
+	"""Places round the bowl: BOWL_SLOTS at BOWL_R, then as many closer in (for a bowl near an edge)."""
 	var c := centre(goal())
-	var a := s * TAU / BOWL_SLOTS
-	return Vector3(c.x + cos(a) * BOWL_R, c.y + sin(a) * BOWL_R, 0)
+	var a := (s % BOWL_SLOTS) * TAU / BOWL_SLOTS + (0.0 if s < BOWL_SLOTS else PI / BOWL_SLOTS)
+	var r := BOWL_R if s < BOWL_SLOTS else 150.0
+	return Vector3(c.x + cos(a) * r, c.y + sin(a) * r, 0)
 
 
 func _free_slot(k: Dictionary) -> int:
@@ -746,11 +786,13 @@ func _free_slot(k: Dictionary) -> int:
 		if o != k and o.slot >= 0 and not o.st in ["lost", "ouch", "poof"]: taken[o.slot] = true
 	var c := centre(goal())
 	var from_a := atan2(k.y - c.y, k.x - c.x)
+	var h: float = heights.get(goal(), 0.0)
 	var best := 0
 	var best_d := INF
-	for s in BOWL_SLOTS:
-		if taken.has(s): continue
-		var dd := absf(angle_difference(from_a, s * TAU / BOWL_SLOTS))
+	for s in BOWL_SLOTS * 2:
+		if taken.has(s) or not supported(_slot_at(s), h, 15.0): continue
+		var p := _slot_at(s)
+		var dd := absf(angle_difference(from_a, atan2(p.y - c.y, p.x - c.x))) + (0.0 if s < BOWL_SLOTS else 10.0)
 		if dd < best_d: best_d = dd; best = s
 	return best
 
@@ -968,7 +1010,7 @@ func _draw_path(k: Dictionary) -> void:
 			if h != null:
 				if h <= VOID: break
 				z = h
-			var c := centre(t)
+			var c := stand(t)
 			pts.append(Vector3(c.x, c.y, z))
 	var at: Array = []
 	for i in range(1, pts.size()):
@@ -1058,7 +1100,7 @@ func _reset_run() -> void:
 		k.rig.root.queue_free()
 		k.dots.queue_free()
 	kittens.clear()
-	running = false; ended = false; spawned = 0; t_spawn = 0.0; t_run = 0.0; home = 0; lost = 0; t_eat = -1.0
+	running = false; ended = false; spawned = 0; t_spawn = 0.0; t_run = 0.0; home = 0; lost = 0; t_eat = -1.0; lost_why = []
 	_status()
 
 

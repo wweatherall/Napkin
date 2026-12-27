@@ -52,8 +52,57 @@ func run() -> void:
 		await harness._type("200,0,50\n")
 		await harness._frames(3)
 		await harness._type("x5\n"))
+	# Right answers built straight from geometry, a few ways each: with a way there, every kitten must eat
+	# (William, 2026-12-27: his bridge was right and the kittens shoved each other off it).
+	if OS.get_environment("PIPS_TOOLS_ONLY") == "":
+		for sol in SOLUTIONS:
+			await _solved(sol[0], sol[1], sol[2])
 	print("PIPSTEST %d passed, %d failed" % [passed, failed])
 	harness.get_tree().quit(1 if failed else 0)
+
+
+# [level index, what's built, [[x0, x1, y0, y1, z0, z1] boards... or "ramp"]]
+const SOLUTIONS := [
+	[0, "the drawn rectangle, pulled up", [[1200, 1600, 400, 1000, 0, 50]]],
+	[0, "a bridge one tile wide", [[1200, 1600, 600, 800, 0, 50]]],
+	[0, "a narrow bridge off the tiles' middles", [[1180, 1620, 520, 680, 0, 50]]],
+	[0, "a bridge along the yard's edge", [[1150, 1650, 0, 400, 0, 50]]],
+	[0, "a bridge only 120 wide", [[1180, 1620, 640, 760, 0, 50]]],
+	[1, "a narrow bridge between rows", [[1150, 1650, 730, 880, 0, 50]]],
+	[1, "a wide bridge in the middle", [[1100, 1700, 1000, 1400, 0, 50]]],
+	[1, "a bridge one tile wide by the drop", [[1150, 1650, 200, 400, 0, 50]]],
+	[1, "a bridge along the far edge", [[1150, 1650, 1600, 1800, 0, 50]]],
+	[2, "the plank pulled out to the grass", [[1500, 1800, 500, 1000, 0, 50]]],
+	[2, "a narrow board beside the plank", [[1200, 1850, 300, 480, 0, 50]]],
+	[3, "the plank moved across the gap", [[1000, 1800, 800, 1200, 0, 50]]],
+	[3, "a plank across a corner of the gap", [[1100, 1900, 1400, 1800, 0, 50]]],
+	[4, "the board turned into a ramp", ["ramp"]],
+	[4, "steps up the terrace at the edge", [[1200, 1400, 0, 400, 0, 100], [1400, 1600, 0, 400, 0, 200]]],
+	[5, "a copy of the plank on the second gap", [[1800, 2200, 500, 1000, 0, 50]]],
+	[5, "a narrow board on the second gap away from the first", [[1750, 2250, 100, 300, 0, 50]]],
+	[6, "the array of treads", [[1200, 1400, 500, 1000, 50, 100], [1400, 1600, 500, 1000, 100, 150],
+		[1600, 1800, 500, 1000, 150, 200], [1800, 2000, 500, 1000, 200, 250], [2000, 2200, 500, 1000, 250, 300]]],
+	[6, "solid steps 100 high at the edge", [[1600, 1800, 0, 400, 0, 100], [1800, 2000, 0, 400, 0, 200],
+		[2000, 2200, 0, 400, 0, 300]]],
+	[7, "a bridge, then steps", [[950, 1450, 600, 1000, 0, 50], [1600, 1800, 1000, 1400, 0, 100],
+		[1800, 2000, 1000, 1400, 0, 200], [2000, 2200, 1000, 1400, 0, 300]]],
+	[7, "a narrow bridge by the drop, steps by the far edge", [[950, 1450, 0, 200, 0, 50],
+		[1600, 1800, 1400, 1800, 0, 100], [1800, 2000, 1400, 1800, 0, 200], [2000, 2200, 1400, 1800, 0, 300]]],
+]
+var _sol_n := 0
+
+
+func _solved(i: int, name: String, boards: Array) -> void:
+	await _level(i, "solved: " + name, true, func():
+		for b in boards:
+			if b is String:
+				m.doc.add_op("rotate", {"targets": [_board()], "centre": [1600, 750, 300], "axis": [0, 1, 0], "angle": -120.0})
+				continue
+			_sol_n += 1
+			var r: Dictionary = m.doc.add_op("rect", {"plane": {"normal": [0, 0, 1], "origin": [b[0], b[2], b[4]]}, "size": [b[1] - b[0], b[3] - b[2]]}, false)
+			m.doc.add_op("new_board", {"target": {"rect": r.id}, "distance": b[5] - b[4], "body": m.doc.next_id("b")}, false)
+		m.doc.sync()
+		await harness._wait_until(func(): return not m.doc.busy(), 20000, "the solution's boards are built", name), true)
 
 
 func _tool(id: String) -> void:
@@ -74,7 +123,7 @@ func _board() -> String:
 	return ""
 
 
-func _level(i: int, name: String, should_win: bool, build: Callable) -> void:
+func _level(i: int, name: String, should_win: bool, build: Callable, all := false) -> void:
 	p.load_level(i)
 	p.hold = true
 	for n in 600:
@@ -86,22 +135,23 @@ func _level(i: int, name: String, should_win: bool, build: Callable) -> void:
 	await harness._frames(8)
 	await harness.get_tree().physics_frame
 	p.sense()
-	await harness._shot("pips_L%d_%s_built" % [i + 1, "win" if should_win else "lose"])
+	await harness._shot("pips_L%d_%s_built" % [i + 1, ("all%d" % _sol_n) if all else ("win" if should_win else "lose")])
 	p.hold = false
 	p.sim(9.0)
 	await harness._frames(2)
-	await harness._shot("pips_L%d_%s_walking" % [i + 1, "win" if should_win else "lose"])
-	for s in 90:
+	if not all: await harness._shot("pips_L%d_%s_walking" % [i + 1, "win" if should_win else "lose"])
+	for s in 200:
 		p.sim(1.0)
 		if p.t_eat >= 0.0 and p.t_eat < 2.5:
 			await harness._frames(2)
-			await harness._shot("pips_L%d_eating" % (i + 1))
+			if not all: await harness._shot("pips_L%d_eating" % (i + 1))
 			p.sim(5.0)
 			break
-	var ok: bool = p.won() == should_win
+	var ok: bool = p.won() == should_win and (not should_win or p.home == int(p.L.count))     # a way there: every kitten eats
 	if ok: passed += 1
 	else:
 		failed += 1
+		for w in p.lost_why: print("  lost: ", w)
 		for k in p.kittens:
 			print("  kitten %d: %s tile %s z %.0f waited %.1f blocked %.1f path %s" % [k.i, k.st, k.tile, k.z, k.waited, k.blocked, k.path])
 	print("PIPS %s L%d %s: home %d lost %d ended %s ops %d" % ["ok" if ok else "FAIL", i + 1, name, p.home, p.lost, p.ended, m.doc.ops.size()])
