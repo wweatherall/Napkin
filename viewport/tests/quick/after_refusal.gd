@@ -116,6 +116,7 @@ func _screen() -> Dictionary:
 	var nodes := []
 	for mi in m.find_children("*", "MeshInstance3D", true, false):
 		if not mi.is_visible_in_tree() or mi.mesh == null: continue
+		if mi.get_viewport() != m.get_viewport(): continue      # Model history drawing a picture: its copies aren't on screen
 		var box: AABB = mi.global_transform * mi.get_aabb()
 		var name := _node_number.sub(_suffix.sub(String(mi.name), "", true), "@", true)
 		nodes.append("%s %s %s" % [name, _round(Geo.g2m(box.position)), _round(Geo.g2m(box.end))])
