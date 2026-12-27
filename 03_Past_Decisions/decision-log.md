@@ -562,7 +562,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T606 | Scale: make things bigger or smaller, evenly or along one axis; holes and roundings kee... | Open |
 | T607 | Revolve: pick a drawing, put a dotted centre line across it and spin one side, joining ... | Open |
 | T614 | Pulling a hole's floor up joins it while the chip says Separate piece (the stacking toy... | Open |
-| T625 | Double-click opens the outline of the face you clicked, on the copy you clicked, and de... | On the board (H875) |
 | T626 | Rotate turns the way you're pulling, shows its axis, and offers every copy (from the bu... | Open |
 | T627 | A drawing plane stays until you change it, and every drawing tool locks one the same wa... | Open |
 | T628 | Select everything, group everything, make all of it unique (from the builds, William 20... | Open |

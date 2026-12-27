@@ -692,6 +692,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T622 | Copying a row or a jointed piece copies what you see, and leaves the original alone (fr... | Done |
 | T623 | A refused Trim leaves nothing behind, and a board that only touches doesn't stop it (fr... | Done |
 | T624 | Revolve spins every outline it shows filled, and picks it by its middle (from the build... | Done |
+| T625 | Double-click opens the outline of the face you clicked, on the copy you clicked, and de... | Done |
 | T631 | Cut boards off level with the ground, for splayed legs (from the builds, William 2026-1... | Done |
 
 ## Details

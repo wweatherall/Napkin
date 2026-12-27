@@ -127,6 +127,8 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H872 | Copying a row of 3 shelves left 9 in the FreeCAD file; one made unique brought strays into the window | `copied_row_is_the_same_in_freecad` |
 | H872 | A file saved with those extra shelves kept them | `extra_shelves_go_when_the_file_opens` |
 | H872 | Copying a bookshelf stopped its joints and the copy's following their shelves | `copied_joints_follow_their_own_shelf` |
+| H875 | Double-clicking a turned leg's cove opened the leg's outline, not the cove's: the centre line runs in front | `a_cove_on_the_centre_line_opens_its_own_outline` |
+| H875 | A turned leg's taper or ring said "made on this copy alone", or opened another step's outline | `a_picked_curved_face_opens_its_own_outline` |
 
 ## In, not checked yet
 

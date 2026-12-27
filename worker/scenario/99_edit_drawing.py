@@ -1,5 +1,6 @@
 """Scenario: Edit the outline again (T615, H864): which drawing made a face; a turned leg with a bead, a cove and a hole
-taken a fatter bead, a longer foot and a bored middle; three linked legs; refusals; pulled boards, mortises and tenons."""
+taken a fatter bead, a longer foot and a bored middle; three linked legs; refusals; pulled boards, mortises and tenons;
+every face of a row, a mirrored and a turned leg opens its own drawing (H875)."""
 import copy
 import math
 import os
@@ -9,7 +10,7 @@ import FreeCAD as App
 import Part
 import Sketcher
 
-from common import V
+from common import V, mesh_sag
 from curve import bspline
 from edit_drawing import drawing_at
 from session import Session
@@ -90,9 +91,9 @@ def run(ctx):
     check("a hole answers its step, not a drawing", hole["drawing"] is None and hole["step"]["kind"] == "sized", hole)
     check("with no face, the board's first step", drawing_at(s.model, "leg")["drawing"] == d)
     import export
-    line = export.centre_line_of(s.model, s.model.body("leg"))
-    check("the leg has its centre line, a little past both ends", line["object"] == d["object"] and abs(line["a"][0]) < 1e-6
-          and abs(line["a"][2] - line["b"][2]) > 124, line)
+    axle = export.centre_line_of(s.model, s.model.body("leg"))
+    check("the leg has its centre line, a little past both ends", axle["object"] == d["object"] and abs(axle["a"][0]) < 1e-6
+          and abs(axle["a"][2] - axle["b"][2]) > 124, axle)
     named = opened(s, "leg", name=d["object"])["drawing"]
     check("a step opens by its name", named == d, named)
 
@@ -383,3 +384,48 @@ def run(ctx):
     check("every copy takes the new outline, and the one hole stays in its copy", entry["status"] == "ok"
           and abs(size["b1"] - 120000) < 1 and abs(size["b3"] - 120000) < 1
           and abs(size["b2"] - (120000 - math.pi * 16 * 20)) < 1, (entry, size))
+
+    # ---------- every face, picked on the window's mesh, on every copy (H875) ----------
+    taper = [line("l1", (0, 0), (12, 0)), line("l2", (12, 0), (20, 50))] + leg_ops()[2:] + COVE
+    turn = dict(id="row", type="rotate", targets=["leg"], centre=[-80, 0, 0], axis=Z, angle=120, copy=True, count=2,
+                new_ids=["leg2", "leg3"])
+    nick = [dict(id="c2", type="circle", plane=dict(normal=FRONT, origin=[20, 0, 85]), radius=3),
+            dict(id="rv3", type="revolve", kind="profile", cut=True, into="leg", outside=True, axis=dict(point=[0, 0, 0], direction=Z),
+                 profile=dict(drawing=["c2"], normal=FRONT, areas=[[20, 0, 85]]))]
+    lean = dict(id="lean", type="rotate", targets=["leg", "leg2", "leg3"], centre=[-80, 0, 0], axis=[1, 0, 0], angle=35)
+    away = dict(id="away", type="move", targets=["leg", "leg2", "leg3"], vector=[30, -40, 15])
+    other_side = dict(id="mir", type="mirror", targets=["leg"], new_ids=["leg2"], group="g", plane=dict(point=[60, 0, 0], normal=[1, 0, 0]))
+
+    def wrong_faces(s, bids):
+        """The faces that open another drawing than their own: a cove its circle, any other the leg's outline."""
+        wrong = []
+        for bid in bids:
+            for f in s.model.board(bid).world_shape().Faces:
+                small = round(getattr(f.Surface, "MinorRadius", 0.0), 3)
+                want = ("circle", small) if small in (3.0, 4.0) else ("outline", 6)
+                points, triangles = f.tessellate(mesh_sag(f))
+                for a, b, c in triangles[::max(1, len(triangles) // 12)]:
+                    p, n = (points[a] + points[b] + points[c]) / 3, (points[b] - points[a]).cross(points[c] - points[a])
+                    if n.Length < 1e-9:
+                        continue
+                    n = n.normalize() * (1 if n.dot(f.normalAt(*f.Surface.parameter(p))) > 0 else -1)
+                    found = opened(s, bid, list(p), list(n))
+                    g = (found["drawing"] or {}).get("geometry", [])
+                    got = ("circle", round(g[0]["radius"], 3)) if len(g) == 1 and g[0]["kind"] == "circle" else ("outline", len(g))
+                    if got != want:
+                        wrong.append((bid, type(f.Surface).__name__, [round(v, 2) for v in p], want, got, found["reason"]))
+        return wrong
+    legs = ["leg", "leg2", "leg3"]
+    for name, ops, bids in (("a row of legs", taper + [turn], legs), ("a row turned and moved", taper + [turn, lean, away], legs),
+                            ("a cove on one leg only", taper + [turn] + nick, legs), ("a mirrored leg", taper + [other_side], legs[:2])):
+        s = model(name, ops)
+        wrong = wrong_faces(s, bids)
+        check(f"{name}: every face opens its own drawing", not wrong, (len(wrong), wrong[:4]))
+    s = model("a size from a formula", taper + [turn])
+    sk = s.model.doc.getObject(opened(s, "leg", [16, 0, 100], [1, 0, 0])["drawing"]["object"]).Profile[0]
+    sized = [i for i, c in enumerate(sk.Constraints) if c.Type in ("Radius", "Diameter")]
+    check("the cove's circle has a size to make a formula", len(sized) == 1, [c.Type for c in sk.Constraints])
+    sk.setExpression(f"Constraints[{sized[0]}]", "2 mm * 2" if sk.Constraints[sized[0]].Type == "Radius" else "4 mm * 2")
+    s.model.doc.recompute()
+    wrong = wrong_faces(s, legs)
+    check("a size from a formula: every face opens its own drawing", not wrong, (len(wrong), wrong[:4]))

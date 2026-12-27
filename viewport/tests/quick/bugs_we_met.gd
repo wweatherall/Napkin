@@ -33,6 +33,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"a_zero_typed_after_drawing_says_why", "a_balls_centre_can_be_caught", "a_corner_behind_a_ball_isnt_caught",
 	"revolve_centre_line", "revolve_nearest_drawing", "shorter_cut_stays_a_cut", "revolve_inside_group",
 	"a_pull_over_a_curved_face_measures_it_once", "a_refused_trim_cuts_nothing",
+	"a_cove_on_the_centre_line_opens_its_own_outline",
 ]
 
 
@@ -875,3 +876,38 @@ func a_pull_over_a_curved_face_measures_it_once() -> void:
 		and near < far, [first.near, near, first.far, far])
 	harness._ok("H870: and the next motion doesn't measure them again", is_same(first, again))
 	tool.state = {}
+
+
+func a_cove_on_the_centre_line_opens_its_own_outline() -> void:
+	"""H875: double-clicking the cove of a turned leg opened the leg's outline: the centre line runs in front of it."""
+	var front := [0, -1, 0]
+	var side := [Vector2(0, 0), Vector2(20, 0), Vector2(20, 120), Vector2(0, 120)]
+	var ops := range(3).map(func(i): return {"id": "l%d" % i, "type": "line", "plane": {"origin": [side[i].x, 0, side[i].y], "normal": front},
+		"end": [side[i + 1].x, 0, side[i + 1].y]})
+	var axis := {"point": [0, 0, 0], "direction": [0, 0, 1]}
+	ops += [{"id": "rv1", "type": "revolve", "kind": "profile", "body": "leg", "axis": axis,
+			"profile": {"drawing": ["l0", "l1", "l2"], "normal": front, "areas": [[10, 0, 30]]}},
+		{"id": "c1", "type": "circle", "plane": {"normal": front, "origin": [20, 0, 80]}, "radius": 6},
+		{"id": "rv2", "type": "revolve", "kind": "profile", "cut": true, "into": "leg", "axis": axis,
+			"profile": {"drawing": ["c1"], "normal": front, "areas": [[20, 0, 80]]}},
+		{"id": "row", "type": "rotate", "targets": ["leg"], "centre": [-80, 0, 0], "axis": [0, 0, 1], "angle": 120, "copy": true,
+			"count": 2, "new_ids": ["leg2", "leg3"]}]
+	await _start(ops)
+	await harness.get_tree().physics_frame
+	var opened := func(at: Vector3) -> Array:
+		m.set_tool("select")
+		m.sel.leave_levels(9)
+		m.sel.set_selection([])
+		await harness._mouse_to(at)
+		await harness._double_click_at(at)
+		await harness.until(func(): return m.tool == "edit_drawing", 3000)
+		return m.tools["edit_drawing"].outline.map(func(g): return g.kind) if m.tool == "edit_drawing" else []
+	for leg in [["leg", Vector2(0, 0), 0], ["leg2", Vector2(-120, 69.28), 180], ["leg3", Vector2(-120, -69.28), 0]]:
+		var middle := Vector3(leg[1].x, leg[1].y, 80)
+		await harness._view(middle, leg[2], 0, 0.3)
+		var kinds: Array = await opened.call(middle)
+		harness._ok("H875: the cove of %s opens its own circle" % leg[0], kinds == ["circle"] and m.tools["edit_drawing"].body == harness.id(leg[0]), [m.tool, kinds])
+	await harness._view(Vector3(0, 0, 80), 0, 0, 0.3)
+	var kinds: Array = await opened.call(Vector3(0, 0, 122))
+	harness._ok("H875: past the leg's end the centre line opens the leg's", kinds.size() == 4, [m.tool, kinds])
+	m.set_tool("select")

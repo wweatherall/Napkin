@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "scratch" / f"bug-back-{os.getpid()}"      # its own, so several can run side by side
 
 BACK = {
+    "a_cove_on_the_centre_line_opens_its_own_outline": ("viewport/tools/select_tool.gd", "if face.is_empty() else", "if true else"),
+    "a_picked_curved_face_opens_its_own_outline": ("worker/edit_drawing.py", "reach = PICK_TOL + sag if picked", "reach = PICK_TOL if picked"),
     "a_pull_over_a_curved_face_measures_it_once": ("viewport/tools/push_tool.gd", """if state.get("depth_memo", {}).get("key") != key:""",
                                                   "if true:"),
     "a_refused_trim_cuts_nothing": ("worker/session.py", """if op.get("type") == "solid" else None""", "if False else None"),

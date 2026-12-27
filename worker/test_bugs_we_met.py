@@ -1195,6 +1195,35 @@ def copied_joints_follow_their_own_shelf(folder):
     see("the copy undoes in one step", boards(s) == ["shelf", "side"] and volume(s, "side") == 20 * 100 * 300 - 10 * 100 * 20, boards(s))
 
 
+@bug("H875", "double-clicking the leg's taper or ring said it was made on that copy alone, or opened another step's outline")
+def a_picked_curved_face_opens_its_own_outline(folder):
+    from common import mesh_sag
+    from edit_drawing import drawing_at
+    front = [0, -1, 0]
+    side = [[0, 0], [12, 0], [20, 90], [20, 120], [0, 120]]
+    lines = [dict(id=f"l{i}", type="line", plane=dict(origin=[a[0], 0, a[1]], normal=front), end=[b[0], 0, b[1]])
+             for i, (a, b) in enumerate(zip(side, side[1:]))]
+    spin = dict(type="revolve", kind="profile", axis=dict(point=[0, 0, 0], direction=Z))
+    s = Session(None)
+    s.sync(lines + [dict(spin, id="rv", body="a", profile=dict(drawing=["l0", "l1", "l2", "l3"], normal=front, areas=[[5, 0, 30]])),
+                    dict(id="c", type="circle", plane=dict(normal=front, origin=[20, 0, 105]), radius=6),
+                    dict(spin, id="cv", cut=True, into="a", profile=dict(drawing=["c"], normal=front, areas=[[20, 0, 105]])),
+                    dict(id="row", type="rotate", targets=["a"], centre=[-80, 0, 0], axis=Z, angle=120, copy=True, count=2, new_ids=["b", "c3"])])
+    wrong = []
+    for bid in ("a", "b", "c3"):
+        for f in s.model.board(bid).world_shape().Faces:
+            kind = "circle" if type(f.Surface).__name__ == "Toroid" else "line"
+            points, triangles = f.tessellate(mesh_sag(f))
+            for a, b, c in triangles[::max(1, len(triangles) // 4)]:            # as the window picks: on the mesh, not the true face
+                p = (points[a] + points[b] + points[c]) / 3
+                found = drawing_at(s.model, bid, dict(point=list(p), normal=list(f.normalAt(*f.Surface.parameter(p)))))
+                kinds = {g["kind"] for g in (found["drawing"] or {}).get("geometry", [])}
+                if kind not in kinds:
+                    wrong.append((bid, type(f.Surface).__name__, [round(v, 1) for v in p], sorted(kinds), found["reason"]))
+    see("every face of the three legs opens the outline that made it", not refused(s) and not wrong, (refused(s), len(wrong), wrong[:3]))
+
+
+
 def run_in_freecad():
     """Run the checks named in BUGS_TO_RUN, one after another. Each says when it starts, so the other side knows which
     one FreeCAD stopped in."""

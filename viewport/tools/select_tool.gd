@@ -75,7 +75,10 @@ func _part_at(screen: Vector2, bid: String) -> Dictionary:
 	if body == "" or ctx.selection.is_hidden(body) or (bid != "" and bid != body): return {}
 	var edge := ctx.pick.board_edge(screen, body)
 	if not edge.is_empty(): return ctx.model.whole_edge(edge)     # a curve's piece means its whole edge (T282)
-	if bid == "": return {}
+	return _face_at(screen, body) if bid != "" else {}
+
+
+func _face_at(screen: Vector2, body: String) -> Dictionary:
 	var hit := ctx.pick.hit_board(screen)
 	return ctx.model.face_at(body, hit.normal, hit.point, hit.get("tri", -1)) if hit.get("body", "") == body else {}
 
@@ -139,7 +142,9 @@ func _click(screen: Vector2, native_double: bool) -> void:
 			and (bid == "" or ctx.selection.entered_board() != bid):
 		if native_double:
 			reset()
-			ctx.ui.open_drawing(line.body, {"object": line.object})
+			var face := _face_at(screen, line.body)       # the line runs in front of the board: the face there says which (H875)
+			ctx.ui.open_drawing(line.body, {"object": line.object} if face.is_empty() else
+				{"normal": face.normal, "point": face.point, "or_object": line.object})
 			return
 		bid = line.body
 	var part := {} if bid == line.get("body", "-") and ctx.selection.entered_board() == bid else _part_at(screen, bid)

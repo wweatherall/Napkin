@@ -17,7 +17,7 @@ import Part
 import Sketcher
 
 from board_kinds import BoardRef
-from common import Frame, NORMAL_TOL, OpError, PICK_TOL, TOL, V, board_label, exact_box, mesh_sag, rotation_from, unit, vec
+from common import Frame, NORMAL_TOL, OpError, PICK_TOL, TOL, V, board_label, exact_box, is_flat, mesh_sag, rotation_from, unit, vec
 from feature_stack import DRESSUP_TYPES, HOLE, board_shape_chain, walk
 from later_steps import _family, ride_ahead
 from scale_base import ELLIPSOID, oval_sizes, scale_step
@@ -67,33 +67,37 @@ def _centre_line(feat, sk):
     return bool(axis) and axis[0] == sk and list(axis[1]) == ["H_Axis"]
 
 
-def _on_face(shape, p, n, tol):
-    """The face of `shape` that p lies on, facing n."""
-    spot = Part.Vertex(p)
+def _on_face(shape, p, n, picked=False):
+    """The face of `shape` that p lies on, facing n: the nearest one. `picked`: p is on the window's mesh, which lies
+    inside a curved face by up to its sag, and n is its triangle's."""
+    spot, near = Part.Vertex(p), []
     for f in shape.Faces:
-        reach = tol + (mesh_sag(f) if tol > TOL * 10 else 0.0)
-        box = f.BoundBox
-        if any(c < lo - reach or c > hi + reach for c, lo, hi in ((p.x, box.XMin, box.XMax), (p.y, box.YMin, box.YMax),
+        sag = 0.0 if is_flat(f) else mesh_sag(f)
+        reach = PICK_TOL + sag if picked else TOL
+        box, slack = f.BoundBox, reach + sag            # FreeCAD measures the box by the face's mesh, inside a curve (H325)
+        if any(c < lo - slack or c > hi + slack for c, lo, hi in ((p.x, box.XMin, box.XMax), (p.y, box.YMin, box.YMax),
                                                                    (p.z, box.ZMin, box.ZMax))):
             continue
-        if f.distToShape(spot)[0] <= reach and f.normalAt(*f.Surface.parameter(p)).dot(n) >= (
-                0.9 if tol > TOL * 10 else NORMAL_TOL):
-            return f
-    return None
+        gap = f.distToShape(spot)[0]
+        if gap <= reach and f.normalAt(*f.Surface.parameter(p)).dot(n) >= (0.9 if picked else NORMAL_TOL):
+            if not picked:
+                return f
+            near.append((gap, f))
+    return min(near, key=lambda one: one[0])[1] if near else None
 
 
 def _maker(steps, p, n):
     """The step that made the face at p: the first of the run, back from the last, that has it."""
     if not steps or steps[-1].Shape.isNull():
         return None
-    face = _on_face(steps[-1].Shape, p, n, PICK_TOL)
+    face = _on_face(steps[-1].Shape, p, n, picked=True)
     if face is None:
         return None
     p = face.distToShape(Part.Vertex(p))[1][0][0]       # the window's point is on its mesh, not on the true surface
     n = face.normalAt(*face.Surface.parameter(p))
     made = steps[-1]
     for feat in reversed(steps[:-1]):
-        if feat.Shape.isNull() or _on_face(feat.Shape, p, n, TOL) is None:
+        if feat.Shape.isNull() or _on_face(feat.Shape, p, n) is None:
             break
         made = feat
     return made
