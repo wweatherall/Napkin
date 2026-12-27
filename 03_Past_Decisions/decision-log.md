@@ -560,7 +560,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T605 | Sphere: its own button beside Circle, built as a spun half circle so Revolve can follow... | Open |
 | T606 | Scale: make things bigger or smaller, evenly or along one axis; holes and roundings kee... | Open |
 | T607 | Revolve: pick a drawing, put a dotted centre line across it and spin one side, joining ... | Open |
-| T610 | Scale a whole door: rows, mirrored pairs and tied boards scale together (H846's follow-up) | Open |
 | T614 | Pulling a hole's floor up joins it while the chip says Separate piece (the stacking toy... | Open |
 | T622 | Copying a row or a jointed piece copies what you see, and leaves the original alone (fr... | On the board (H872) |
 | T623 | A refused Trim leaves nothing behind, and a board that only touches doesn't stop it (fr... | On the board (H873) |
