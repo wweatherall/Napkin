@@ -860,9 +860,15 @@ class Model(*action_mixins()):
         plane_face.transformShape(inv.multiply(where).toMatrix(), True)
         for wire in plane_face.Wires:
             # A drawn arc can end a hair short of the board's edge (the window's single precision): the face joins
-            # them within tolerance, the sketch wouldn't close. Straight sides snap onto the arcs' ends.
-            ends = [V(p.x, p.y, 0.0) for e in wire.Edges if isinstance(e.Curve, Part.Circle) and not e.isClosed()
-                    for p in (e.valueAt(e.FirstParameter), e.valueAt(e.LastParameter))]
+            # them within tolerance, the sketch wouldn't close. Every end goes onto the first arc's end there (then a
+            # curve's): a tangent arc or a curve isn't rounded as other arcs are, so those miss each other too (H874).
+            bent = sorted((e for e in wire.Edges if not is_line(e) and not e.isClosed()),
+                          key=lambda e: not isinstance(e.Curve, Part.Circle))
+            ends = []
+            for p in (e.valueAt(t) for e in bent for t in (e.FirstParameter, e.LastParameter)):
+                p = V(p.x, p.y, 0.0)
+                if all((p - q).Length > TOL for q in ends):
+                    ends.append(p)
             if not ends and all(is_line(e) for e in wire.Edges):
                 # Snap near-equal x/y across polygonal vertices so float32 ULP noise (~1e-5 mm) doesn't tilt faces
                 # past FreeCAD's Refine tolerance and leave seam lines on later face pulls.
@@ -881,6 +887,13 @@ class Model(*action_mixins()):
             def snapped(p):
                 near = min(ends, key=lambda q: (q - p).Length, default=None)
                 return near if near is not None and (near - p).Length <= TOL else p
+
+            def spline_met(spline):
+                """The clamped spline with its two ends on its neighbours'."""
+                for i in (1, spline.NbPoles):
+                    if not spline.isPeriodic() and (snapped(spline.getPole(i)) - spline.getPole(i)).Length > 1e-9:
+                        spline.setPole(i, snapped(spline.getPole(i)))
+                return spline
             for edge in wire.Edges:
                 curve = edge.Curve
                 if is_line(edge):
@@ -899,6 +912,10 @@ class Model(*action_mixins()):
                         pm = edge.valueAt(0.5 * (u0 + u1))
                         p1 = edge.valueAt(u1)
                         p0, pm, p1 = V(p0.x, p0.y, 0.0), V(pm.x, pm.y, 0.0), V(p1.x, p1.y, 0.0)
+                        q0, q1 = snapped(p0), snapped(p1)
+                        if max((q0 - p0).Length, (q1 - p1).Length) > 1e-9 and (q1 - q0).Length > TOL:
+                            met = Part.Arc(q0, pm, q1).toShape().Curve      # through its neighbours' ends and its own middle
+                            c, r, p0, p1 = V(met.Center.x, met.Center.y, 0.0), met.Radius, q0, q1
                         # Build a +Z-oriented arc passing through (p0, pm, p1).
                         a0 = math.atan2(p0.y - c.y, p0.x - c.x)
                         am = math.atan2(pm.y - c.y, pm.x - c.x)
@@ -915,12 +932,12 @@ class Model(*action_mixins()):
                         spline.segment(edge.FirstParameter, edge.LastParameter)
                     for i, p in enumerate(spline.getPoles(), 1):
                         spline.setPole(i, V(p.x, p.y, 0.0))
-                    sk.addGeometry(spline, False)
+                    sk.addGeometry(spline_met(spline), False)
                 elif isinstance(curve, Part.Ellipse):       # an oval board's end (scale_base.py), exactly
                     spline = curve.toBSpline(edge.FirstParameter, edge.LastParameter)
                     for i, p in enumerate(spline.getPoles(), 1):
                         spline.setPole(i, V(p.x, p.y, 0.0))
-                    sk.addGeometry(spline, False)
+                    sk.addGeometry(spline_met(spline), False)
                 else:
                     pts = edge.discretize(Deflection=0.1)
                     for a, b in zip(pts, pts[1:]):

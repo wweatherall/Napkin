@@ -214,6 +214,9 @@ Notes under the table:
   change; a refused op leaves it open and the next undo lands in it. Close both (`Session._close_transaction`).
 - A fillet's rounded corner has degenerated edges (`edge.Degenerated`: a point, no 3D curve); `discretize()` on one
   makes up points far from the solid. Skip them when sampling a solid's edges (`export._mesh_bytes`, H647).
+- `Part.sortEdges` remakes an edge that runs against the chain, without the corner it shared with its neighbour. Where a
+  line and an arc meet a hair apart, `Part.Wire` then stops there and isn't closed. Join a face's own edges by their shared
+  corners instead (`revolve._rings`, probes/H874-leg-outline).
 - In a Sketch, make an arc as a counter-clockwise `Part.ArcOfCircle`. One made with `Part.Arc` through clockwise
   points is twisted by the solver's Coincident constraints: a stopped fillet of radius 10 came out 13.93 (H725).
 - FreeCAD 1.1.4 is installed; don't work around bugs that 1.1.4 no longer has.

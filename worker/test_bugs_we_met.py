@@ -11,6 +11,7 @@ All run in one FreeCAD, each with its own Session. If one crashes FreeCAD, that 
 another. BUGS=<function name>,... runs only those (wildcards work).
 
   python3 worker/test_bugs_we_met.py        (TESTDIR=<folder> for its files)"""
+import math
 import os
 import queue
 import shutil
@@ -1007,6 +1008,50 @@ def a_size_keeps_the_cove(folder):
         s.sync(ops)
         see("the size is refused and the cove stays", s.applied[-1]["status"] != "ok" and
             abs(s.model.world_shape(s.model.body("leg")).Volume - before) < .01, (one, s.applied[-1]))
+
+
+@bug("H874", "Revolve refused a filled outline whose lines and arcs meet a hair apart: a leg, or an arc beside a tangent arc or a curve")
+def a_filled_outline_spins(folder):
+    def drawn(kind, oid, *points):
+        points = [list(p) for p in points]
+        end = dict(poles=points) if kind == "curve" else dict(end=points[-1], **(dict(mid=points[1]) if kind == "arc" else {}))
+        return dict(id=oid, type=kind, plane=dict(origin=points[0], normal=Z), snap_start=True, snap_end=True, **end)
+
+    def spun(what, ops, at, inside, size):
+        s = Session(None)
+        s.sync(ops + [dict(id="spin", type="revolve", kind="profile", body="leg", axis=dict(point=at, direction=[1, 0, 0]),
+                           profile=dict(drawing=[o["id"] for o in ops], normal=Z, areas=[inside]))])
+        see(f"{what} spins", not refused(s), refused(s))
+        see(f"{what} is one solid of its size", "leg" in s.model.bodies() and abs(volume(s, "leg") - size) < size * 1e-4,
+            (size, [volume(s, b) for b in s.model.bodies()]))
+        s.close()
+
+    # The stool's leg as the window recorded it: lines in single precision, arcs rounded, the first line drawn the
+    # other way round from the rest (probes/builds/three-legged-stool/leg-refused-2.FCStd).
+    foot, top = (457.20001220703125, -25.399999618530273, 0), (457.20001220703125, -12.699999809265137, 0)
+    line = [foot, (863.5999755859375, -25.399999618530273, 0), (863.5999755859375, -15.875, 0), (844.5499877929688, -15.875, 0),
+            (844.5499877929688, -3.1750001907348633, 0), (749.2999877929688, -3.1750001907348633, 0)]
+    leg = [drawn("line", "end", foot, top)] + [drawn("line", f"l{i}", a, b) for i, (a, b) in enumerate(zip(line, line[1:]))] + [
+        drawn("arc", "cove", (749.3, -3.175, 0), (730.25, -12.7, 0), (711.2, -3.175, 0)),
+        drawn("line", "fillet", (711.2000122070312, -3.174999952316284, 0), (704.8500366210938, -3.174999952316284, 0)),
+        drawn("arc", "bead", (704.85, -3.175, 0), (695.325, 6.35, 0), (685.8, -3.175, 0)),
+        drawn("line", "taper", (685.7999877929688, -3.174999952316284, 0), top)]
+    spun("the leg", leg, foot, (600, -20, 0), 470495.6)
+
+    # A plain arc is rounded to 0.001 mm; a tangent arc or a curve starting from its end isn't.
+    sides = [drawn("line", "l1", (0, 0, 0), (0, 20, 0)), drawn("line", "l2", (0, 0, 0), (40, 0, 0)),
+             drawn("line", "l3", (40, 0, 0), (40, 20, 0)), drawn("arc", "a1", (0, 20, 0), (10, 30, 0), (20, 20, 0))]
+    half = math.pi * 50
+    size = 2 * math.pi * (800 * 10 + half * (20 + 40 / (3 * math.pi)) - half * (20 - 40 / (3 * math.pi)))
+    spun("an arc into a tangent arc", sides + [drawn("arc", "a2", (20.0003, 20, 0), (30, 10, 0), (40, 20, 0))], (0, 0, 0), (20, 5, 0), size)
+    # The curve's hump, y = 20 + 60 t(1-t)(1-2t) over x = 20 to 40, evenly: as much above 20 as below.
+    third = 20 / 3
+    hump = 2 * math.pi * 0.5 * 20 * sum((20 + 60 * t * (1 - t) * (1 - 2 * t)) ** 2 for t in ((i + .5) / 2000 for i in range(2000))) / 2000
+    size = 2 * math.pi * (400 * 10 + half * (20 + 40 / (3 * math.pi))) + hump
+    spun("an arc into a curve", sides + [drawn("curve", "c", (20.0003, 20, 0), (20 + third, 40, 0), (20 + 2 * third, 0, 0), (40, 20, 0))],
+         (0, 0, 0), (20, 5, 0), size)
+
+
 @bug("H852", "an edge stretch of a group refused a turned board even though the stretch kept it square")
 def turned_board_in_scaled_group(folder):
     s = Session(None)

@@ -20,6 +20,8 @@ BACK = {
                                                   "if true:"),
     "a_refused_trim_cuts_nothing": ("worker/session.py", """if op.get("type") == "solid" else None""", "if False else None"),
     # FreeCAD
+    "a_filled_outline_spins": [("worker/revolve.py", "wires = RevolveActions._rings(rim)", "wires = [Part.Wire(es) for es in Part.sortEdges(rim)]"),
+                               ("worker/model.py", "if max((q0 - p0).Length, (q1 - p1).Length) > 1e-9 and", "if False and")],
     "copied_row_is_the_same_in_freecad": ("worker/move.py", """row = linear_row_of(shared) if shared.TypeId == "PartDesign::Body" else None""",
                                           "row = None"),
     "extra_shelves_go_when_the_file_opens": ("worker/session.py", "            model.refresh_row_copies() ", "            # "),

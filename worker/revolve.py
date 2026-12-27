@@ -333,7 +333,7 @@ class RevolveActions:
                 if e.Orientation in ("Forward", "Reversed"):
                     count.setdefault(e.hashCode(), []).append(e)
         rim = [es[0] for es in count.values() if len(es) == 1]
-        wires = [Part.Wire(es) for es in Part.sortEdges(rim)]
+        wires = RevolveActions._rings(rim)
         if not wires or not all(w.isClosed() for w in wires):
             raise OpError("the area to spin isn't closed")
         face = Part.makeFace(wires, "Part::FaceMakerBullseye")
@@ -343,6 +343,26 @@ class RevolveActions:
         if faces[0].normalAt(0, 0).dot(n) < 0:
             faces[0].reverse()
         return faces[0]
+
+    @staticmethod
+    def _rings(edges):
+        """A sliced area's edges as wires, joined by the corners they share. Lines and arcs meet a hair apart (single
+        precision), inside the corner's own tolerance; Part.sortEdges remakes an edge drawn the other way round without
+        that corner, and the wire then stops at the hair (H874)."""
+        ends = lambda e: (e.Vertexes[0].hashCode(), e.Vertexes[-1].hashCode())
+        left, wires = list(edges), []
+        while left:
+            ring = [left.pop(0)]
+            start, at = ends(ring[0])
+            while at != start:
+                i = next((i for i, e in enumerate(left) if at in ends(e)), None)
+                if i is None:
+                    break
+                ring.append(left.pop(i))
+                a, b = ends(ring[-1])
+                at = b if at == a else a
+            wires.append(Part.Wire(ring))
+        return wires
 
     # ---------------- made, joined or cut ----------------
 

@@ -23,6 +23,15 @@ def _sphere_op(oid="rv1", bid="sph1", center=(0, 0, 50), diameter=100.0, **extra
     return op
 
 
+def _coved_leg(length, r, half, depth):
+    """A cylinder's volume less a cove: an arc `depth` deep over a chord of 2 * `half`, spun (Pappus, the slice summed)."""
+    big = (half ** 2 + depth ** 2) / (2 * depth)
+    n = 20000
+    xs = (-half + 2 * half * (i + 0.5) / n for i in range(n))
+    left = sum((r - (math.sqrt(big ** 2 - x ** 2) - (big - depth))) ** 2 for x in xs) * 2 * half / n
+    return math.pi * (r ** 2 * (length - 2 * half) + left)
+
+
 def run(ctx):
     check = ctx.check
     tmp = tempfile.mkdtemp(prefix="napkin-revolve-")
@@ -317,6 +326,16 @@ def run(ctx):
         ("a drawing on a sloped plane", [rect("r", (0, 0, 0), (50, 40), (0, -0.6, 0.8)),
          spin(["r"], [(25, 16, 12)], (0, 0, 0), X, (0, -0.6, 0.8), body="n1")], {"n1": pi * 40 ** 2 * 50}),
     ]
+    # H874: a stool's leg as the window recorded it: lines in single precision, arcs rounded, one line drawn backwards.
+    leg = [(457.20001220703125, -25.399999618530273, 0), (863.5999755859375, -25.399999618530273, 0), (863.5999755859375, -15.875, 0),
+           (749.2999877929688, -15.875, 0)]
+    drawn.append(("lines and an arc that meet a hair apart, one line the other way round",
+                  [line("end", leg[0], (457.20001220703125, -15.875, 0)), *(line(f"l{i}", a, b) for i, (a, b) in enumerate(zip(leg, leg[1:]))),
+                   {"id": "cove", "type": "arc", "plane": {"origin": [749.3, -15.875, 0], "normal": list(Z)}, "mid": [739.775, -20.6375, 0],
+                    "end": [730.25, -15.875, 0]},
+                   line("rest", (730.2500366210938, -15.875, 0), (457.20001220703125, -15.875, 0)),
+                   spin(["end", "l0", "l1", "l2", "cove", "rest"], [(600, -20, 0)], leg[0], X, body="n1")],
+                  {"n1": _coved_leg(406.4, 9.525, 9.525, 4.7625)}))
     for size in (0.2, 5000):
         drawn.append((f"{size} mm cylinder", [rect("r", (0, 0, 0), (size, size)),
                       spin(["r"], [(size / 2, size / 2, 0)], (0, 0, 0), X, body="n1")], {"n1": pi * size ** 3}))
