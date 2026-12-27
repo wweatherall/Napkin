@@ -56,13 +56,36 @@ func hint() -> String:
 
 
 func variant() -> String:
-	if copy and mirror: return "mirror_copy"
-	return "copy" if copy else ("mirror" if mirror else "move")
+	return _variant_of(copy, mirror)
+
+
+static func _variant_of(copying: bool, mirroring: bool) -> String:
+	if copying and mirroring: return "mirror_copy"
+	return "copy" if copying else ("mirror" if mirroring else "move")
+
+
+func _toggle(copying: bool, mirroring: bool) -> void:
+	var next := _variant_of(copying, mirroring)
+	if not refuses_variant(next): set_variant(next)
 
 
 func mode_badge() -> String:
 	if copy and mirror: return "+ mirror"
 	return "+" if copy else ("mirror" if mirror else "")
+
+
+func refuses_variant(id: String) -> bool:
+	"""Say so when what's held can't be copied or mirrored: Move stays as it was."""
+	var why := _cant(id)
+	if why != "": ctx.ui.show_status(why)
+	return why != ""
+
+
+func _cant(id: String) -> String:
+	if id == "move" or not state.get("active", false): return ""
+	if not state.get("drawing_ids", []).is_empty(): return "Drawings can be moved. Copy and mirror require boards."
+	if not state.get("cut", {}).is_empty() and id != "copy": return "Holes can be moved and copied. Mirror requires boards."
+	return ""
 
 
 func set_variant(id: String) -> void:
@@ -114,17 +137,13 @@ func accepts(ch: String) -> bool:
 
 
 func mouse_moved(screen: Vector2) -> void:
-	if _pickup_pending:
-		_pick_up_selection(screen)
-		return
+	if _pickup_pending and _pick_up_selection(screen): return
 	press_moved(screen)
 	_move_move(screen)
 
 
 func click(screen: Vector2) -> void:
-	if _pickup_pending:
-		_pick_up_selection(screen)
-		return
+	if _pickup_pending and _pick_up_selection(screen): return
 	_move_click(screen)
 
 
@@ -139,13 +158,9 @@ func release(screen: Vector2) -> void:
 	# a long press in place would otherwise mirror the board where it stands.
 	var r := press_released()
 	if not r.get("drag", false) or not state.get("active", false): return
-	if mirror and state.get("cut", {}).is_empty() and not r["moved"]: return
+	if mirror and not r["moved"]: return
 	_move_move(screen)
 	_finish()
-
-
-func _moving_drawings() -> bool:
-	return state.get("active", false) and not state.get("drawing_ids", []).is_empty()
 
 
 func _refresh_mode() -> void:
@@ -159,9 +174,9 @@ func key(e: InputEventKey) -> bool:
 	if e.keycode == KEY_TAB and state.get("active", false) and not e.ctrl_pressed and not e.meta_pressed and not e.alt_pressed:
 		var dir := -1 if e.shift_pressed else 1
 		var cursor := ctx.pick.cursor()
-		if mirror and state.get("cut", {}).is_empty() and _next_middle(dir):
+		if mirror and _next_middle(dir):
 			pass                             # two middles are close: Tab takes the other one first (T524)
-		elif mirror and state.get("cut", {}).is_empty():
+		elif mirror:
 			var order := _mirror_snap_order()
 			var idx := order.find(mirror_snap)
 			if idx < 0: idx = 0
@@ -182,24 +197,15 @@ func key(e: InputEventKey) -> bool:
 		ctx.ui.refresh_tip(cursor)
 		return true
 	if e.keycode in [KEY_CTRL, KEY_ALT]:
-		if _moving_drawings():
-			ctx.ui.show_status("Drawings can be moved. Copy and mirror require boards.")
-			return true
-		copy = not copy                # SketchUp: tap Ctrl (Option on a Mac) to toggle copy
-		_refresh_mode()
+		_toggle(not copy, mirror)      # SketchUp: tap Ctrl (Option on a Mac) to toggle copy
 		return true
 	if e.keycode == KEY_M and not e.ctrl_pressed and not e.meta_pressed and not e.alt_pressed:
 		if not ctx.ui.typed_text().is_empty(): return false
-		if _moving_drawings():
-			ctx.ui.show_status("Drawings can be moved. Copy and mirror require boards.")
-			return true
-		var next := "mirror" if not mirror else "move"
-		if copy: next = "mirror_copy" if not mirror else "copy"
-		set_variant(next)
+		_toggle(copy, not mirror)
 		return true
-	if state.get("active", false) and ((not mirror or not state.get("cut", {}).is_empty()) \
+	if state.get("active", false) and (not mirror \
 			and perp_lock_key(e, state, state.get("face_normal", Vector3.ZERO)) or axis_lock_key(e, state)):
-		if mirror and state.get("cut", {}).is_empty() and state.get("lock_mode", "free") == "plane":
+		if mirror and state.get("lock_mode", "free") == "plane":
 			# A mirror's arrow lock is its plane's axis (red: the plane square to red). A plane lock would change
 			# nothing and draw its grid at the grab point, read as left over (T433, 203226): the arrows go axis, free.
 			state["lock"] = -1
@@ -768,7 +774,9 @@ func _update_hover_cursor(screen: Vector2) -> void:
 	ctx.ui.set_cursor("open" if _can_grab(screen, hp) else "arrow")
 
 
-func _pick_up_selection(screen: Vector2) -> void:
+func _pick_up_selection(screen: Vector2) -> bool:
+	"""False when nothing selected is there to hold (undone since M, or all behind the camera): Move is then free to grab."""
+	_pickup_pending = false
 	var anchor := {}
 	var nearest := INF
 	for id in ctx.selection.ids():
@@ -780,15 +788,15 @@ func _pick_up_selection(screen: Vector2) -> void:
 			if distance >= nearest: continue
 			nearest = distance
 			anchor = {"body": id, "point": point, "screen": p.screen, "normal": drawing.get("normal", Vector3.ZERO)}
-	if anchor.is_empty(): return
+	if anchor.is_empty(): return false
 	if anchor.normal == Vector3.ZERO:
 		anchor.normal = _pickup_normal(ctx.model.triangles(anchor.body), anchor.point, anchor.screen)
-	_pickup_pending = false
 	_begin_move(anchor)
 	state["from_shortcut"] = true
 	ctx.ui.refresh_hint()
 	_move_move(screen)
 	ctx.ui.refresh_tip(screen)
+	return true
 
 
 func _pickup_points(id: String, drawing: Dictionary) -> PackedVector3Array:
@@ -865,9 +873,6 @@ func _begin_move(p: Dictionary) -> void:
 		var profile := ctx.model.drawing(id)
 		tris.append_array(profile.tris)
 		segments.append_array(profile.segments)
-	if not drawing_ids.is_empty():
-		copy = false
-		mirror = false
 	if not cut.is_empty():                       # clicked a hole: move / copy the hole, not the board
 		cut_ref = {"body": p["body"], "op": cut["op"], "kind": cut["kind"]}
 		tris = ctx.model.cut_triangles(p["body"], cut["op"])
@@ -885,12 +890,16 @@ func _begin_move(p: Dictionary) -> void:
 				  "cut": cut_ref, "unit": unit, "drawing_ids": drawing_ids, "segments": segments,
 				  "mirror_targets": mirror_targets, "mirror_tris": ctx.model.unit_triangles({"bodies": mirror_targets}),
 				  "starts_mirror_group": starts_mirror_group}
+	if refuses_variant(variant()):               # Copy or Mirror was on before the grab
+		mirror = false
+		copy = copy and drawing_ids.is_empty()
+		ctx.ui.refresh_tip(ctx.pick.cursor())
 	ctx.ui.set_cursor("closed")
 
 
 func _finish() -> void:
 	"""The second click, or the release of a drag: the move (or mirror) is made."""
-	if mirror and state.get("cut", {}).is_empty():
+	if mirror:
 		if state.get("mir_face", "") != "": commit_mirror(state["mir_p"], state["mir_n"])
 		elif state.has("mir_ax"): commit_mirror_move(state["mir_ax"], state["mir_c"])
 	else:
@@ -1015,7 +1024,7 @@ func _move_move(screen: Vector2) -> void:
 			perp_lock_guides(state.get("hold", ref), state, -1)
 		return
 	var hold := ref
-	if not mirror or moving_cut:
+	if not mirror:
 		var ax: int = _snap_ax if (_snap_mode != "grab" and _snap_ax >= 0) else _snap_axis(dest)
 		hold = _hold_point_on_axis(_snap_mode, ax, dest[ax])
 	state["hold"] = hold
@@ -1025,7 +1034,7 @@ func _move_move(screen: Vector2) -> void:
 	state["point_snap"] = point_snap
 	ctx.ui.set_cursor("closed")
 	perp_lock_guides(hold, state, guide_axis)
-	if mirror and not moving_cut:
+	if mirror:
 		_preview_mirror_move()
 		return
 	ctx.view.marker({"hit": true, "point": marker_pt if marker_pt != null else dest, "snap": _hold_marker_snap(_snap_mode, kind)})

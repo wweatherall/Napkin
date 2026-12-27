@@ -18,7 +18,7 @@ A key the tool handles only while active stays in its `key(e)`; any other shortc
 Variants (T290, H354): a tool whose modes you pick before using it declares `const VARIANTS := [{"id", "label", "keys", "icon"}, ...]`
 beside `TOOL` (first = default; `{key}` in `keys` stands for the tool's key) and answers `variant()` and `set_variant(id)`. `tool_registry.gd` adds them to the TOOL dictionary
 (`t["variants"]`); `ui.gd` puts a down arrow after the tool's button (menu, current one ticked), `menus.gd` a "<Tool> Variants" Tools
-submenu (tags `variant:<tool>:<id>`), and the button wears the current variant's `icon` (`ui.sync_variant_faces`, run with the toolbar hint). Keys
+submenu (tags `variant:<tool>:<id>`; they ask `refuses_variant(id)` first, so what's held stays held when it can't work that way, H886), and the button wears the current variant's `icon` (`ui.sync_variant_faces`, run with the toolbar hint). Keys
 that toggle a mode call `set_variant` so the icon follows. Gesture keys (axis lock, Tab, the fit end) are not variants. Rectangle, Arc, Fillet and
 Push/Pull keep the last pick between tools; Move's Copy and Mirror last only while Move is active, as before. Variant icons are made by
 `icons/build_icons.py` like the rest.
@@ -249,6 +249,7 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   lock is the mirror plane's axis and a plane lock would change nothing, T433).
   After a copy: `5x` / `*5` for an array, `/5` to spread copies; a plain number right after a move changes its
   distance (its `amend_last`); an arrow first sends it along that axis, to the pointer's side (H788). Mirroring can use any face's plane (T27).
+  A held hole can be copied but not mirrored, a held drawing neither: `_cant` says why, and a mode chosen before the grab is dropped (H886).
 - `rotate_tool.gd` (Q, T297, H370), SketchUp's protractor: click the centre (Move's snaps; the protractor lies on the
   face under the cursor, else the ground; Tab before the first click cycles the axis face / red / green / blue, the
   ring takes the axis's colour, graphite for a sloped face's), click the start of the angle (a snapped point, or a

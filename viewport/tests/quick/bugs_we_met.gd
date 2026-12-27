@@ -38,6 +38,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"a_guide_too_far_to_draw_is_refused",
 	"an_arc_joins_the_ends_of_two_upright_lines", "a_line_locked_down_goes_into_the_wood", "a_stuck_plane_goes_when_its_face_moves",
 	"a_failed_sync_doesnt_hold_later_work", "a_lost_worker_doesnt_hold_later_work", "a_failed_keep_asks_again",
+	"a_held_hole_is_never_mirrored", "move_lets_go_of_an_undone_board",
 ]
 
 
@@ -1141,3 +1142,81 @@ func a_stuck_plane_goes_when_its_face_moves() -> void:
 	harness._ok("H884: a plane stuck to a face lets go once the face has moved, and says so",
 		stuck.begins_with("on top face") and not plane.held() and not "locked" in m.tools.rect.tip()
 		and "face" in m.status.label.text, [stuck, plane.lock, m.tools.rect.tip(), m.status.label.text])
+
+
+func a_held_hole_is_never_mirrored() -> void:
+	"""H886: M again with a hole held, then a typed distance, mirrored the whole board."""
+	await _start(_plank() + [{"id": "r2", "type": "rect", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [30, 30, 18]}}, "size": [20, 20]},
+		{"id": "pp2", "type": "push_pull", "target": {"rect": "r2"}, "distance": -18},
+		{"id": "r3", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [40, -90, 0]}, "size": [60, 40]}])
+	m.pres.board_view.rebuild_history_drawings()
+	await harness._view(Vector3(100, 50, 0), -20, -50, 0.8)
+	var wall := Vector3(40, 50, 9)
+	var move = m.tools["move"]
+	var said := func() -> bool: return "Holes" in m.status.label.text
+	var held := func() -> bool: return move.state.get("active", false) and not move.state.get("cut", {}).is_empty()
+	await harness._grab(wall)
+	await harness._key(KEY_M)
+	harness._ok("H886: M with a hole held says a hole can't be mirrored, and it is still held", said.call() and held.call()
+		and move.variant() == "move", [m.status.label.text, move.variant()])
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(Vector3(100, 50, 9), 6)
+	await harness._type("50\n")
+	await harness._wait_confirm()
+	var made: Dictionary = m.doc.ops.back()
+	harness._ok("H886: the typed distance moves the hole, and the board stays", made.type == "move" and made.has("cut")
+		and absf(made.vector[0] - 50) < 0.01 and harness._bbox("b1") == [0.0, 0.0, 0.0, 200.0, 100.0, 18.0], [made, harness._bbox("b1")])
+	await harness._grab(wall + Vector3(50, 0, 0))
+	m.status.label.text = ""
+	m.menus.pick_variant("move", "mirror")
+	harness._ok("H886: so does Mirror in the menu", said.call() and held.call() and move.variant() == "move", [m.status.label.text, move.variant(), held.call()])
+	await harness._tool("select")
+	m.menus.pick_variant("move", "mirror_copy")
+	m.status.label.text = ""
+	await harness._click_at(wall + Vector3(50, 0, 0))
+	harness._ok("H886: a hole grabbed with Mirror on drops Mirror, keeps Copy and says so", said.call() and held.call()
+		and move.variant() == "copy", [m.status.label.text, move.variant(), held.call()])
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(Vector3(120, 50, 9), 6)
+	await harness._type("x3\n")
+	harness._ok("H886: x3 with a hole held is still a count", held.call() and move.state.count == 3, move.state.get("count"))
+	await harness._tool("move")
+	m.menus.pick_variant("move", "mirror")
+	await harness._click_at(Vector3(200, 60, 9))
+	await harness._drag_to(Vector3(260, 60, 9), 6)
+	await harness._type("30\n")
+	await harness._wait_confirm()
+	harness._ok("H886: and a board still mirrors", m.doc.ops.back().type == "mirror", m.doc.ops.back())
+	await harness._tool("move")
+	m.menus.pick_variant("move", "mirror")
+	m.status.label.text = ""
+	await harness._view(Vector3(70, -70, 0), -20, -50, 0.8)
+	await harness._click_at(Vector3(70, -70, 0))
+	var dropped: String = m.status.label.text
+	m.status.label.text = ""
+	m.menus.pick_variant("move", "copy")
+	harness._ok("H886: a drawing drops Mirror too, and the menu's Copy leaves it held, saying why both times", "Drawings" in dropped
+		and "Drawings" in m.status.label.text and move.variant() == "move" and not move.state.get("drawing_ids", []).is_empty()
+		and move.state.active, [dropped, m.status.label.text, move.variant(), move.state.get("drawing_ids")])
+	await harness._tool("select")
+
+
+func move_lets_go_of_an_undone_board() -> void:
+	"""H886: M with the pointer off the view, then Undo of the selected board: every click was swallowed until Esc."""
+	await _start(_plank() + harness._plank(2, Vector3(0, 200, 0), Vector3(200, 100, 18)))
+	await harness._view(Vector3(100, 150, 0), -20, -50, 1.0)
+	await harness._tool("select")
+	m.sel.set_selection([harness.id("b2")])
+	var bar := Vector2(400, 5)
+	var ev := InputEventMouseMotion.new()
+	ev.position = bar; ev.global_position = bar
+	await harness._deliver([ev], bar, 1)
+	await harness._key(KEY_M)
+	var waiting: bool = m.tools["move"].in_gesture()
+	m.undo()
+	await harness._wait_confirm()
+	await harness._click_at(Vector3(100, 50, 18))
+	harness._ok("H886: with the selected board undone, a click grabs the board it is on", waiting
+		and m.tools["move"].state.get("active", false) and m.tools["move"].state.get("body", "") == harness.id("b1"),
+		[waiting, m.sel.selection, m.tools["move"].state.get("body", "")])
+	await harness._tool("select")

@@ -568,7 +568,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T628 | Select everything, group everything, make all of it unique (from the builds, William 20... | On the board (H878) |
 | T630 | Nine small leftovers from the bookshelf and the stool (from the builds, William 2026-12... | On the board (H880) |
 | T632 | What the workers asked for: a new action's missing places, and tests that run the right... | On the board (H882) |
-| T633 | Six bugs from the survey of hidden modes: stuck saving, a mirrored hole's board, a stuc... | On the board (H886, H887, H888, H889, H890) |
+| T633 | Six bugs from the survey of hidden modes: stuck saving, a mirrored hole's board, a stuc... | On the board (H887, H888, H889, H890) |
 | T634 | Move knows what it's moving and how as two named values, not five flags (William, 2026-... | On the board (H891) |
 | T635 | Push/Pull's five ways are one named value, not four flags (William, 2026-12-27) | On the board (H892) |
 | T636 | One shared set of steps for the drawing tools: first click, follow, type a size, retype... | Open |

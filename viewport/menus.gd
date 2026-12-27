@@ -381,6 +381,7 @@ func update_variant_checks() -> void:
 func pick_variant(tool_id: String, variant_id: String) -> void:
 	"""Choose a tool's variant from the toolbar arrow or the Tools menu: the tool is picked, set to the variant, and
 	its button wears that variant's icon (T290)."""
+	if m.tools[tool_id].refuses_variant(variant_id): return
 	m.set_tool(tool_id)
 	m.tools[tool_id].set_variant(variant_id)
 	m.ui.sync_variant_faces()

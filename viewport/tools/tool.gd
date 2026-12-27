@@ -158,6 +158,11 @@ func variant() -> String:
 	return ""
 
 
+func refuses_variant(_id: String) -> bool:
+	"""True, having said why, when what's held can't work that way: a menu asks before it picks the tool again."""
+	return false
+
+
 func set_variant(_id: String) -> void:
 	pass
 

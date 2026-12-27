@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "scratch" / f"bug-back-{os.getpid()}"      # its own, so several can run side by side
 
 BACK = {
+    "a_held_hole_is_never_mirrored": ("viewport/tools/move_tool.gd", """if not state.get("cut", {}).is_empty() and id != "copy": return""", "if false: return"),
+    "move_lets_go_of_an_undone_board": ("viewport/tools/move_tool.gd", "	if anchor.is_empty(): return false\n", "	if anchor.is_empty():\n		_pickup_pending = true\n		return true\n"),
     "a_guide_starts_on_the_edge_you_pressed": ("viewport/inference.gd", """if on == "" or on == p.get("body", ""): return p""", "if true: return p"),
     "a_guide_line_and_a_guide_point_are_both_drawn": ("viewport/guides.gd", "[], {}, pres.LINE_FORMAT)",
                                                       "[], {},\n\t\t\tMesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)"),
