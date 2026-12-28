@@ -580,7 +580,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T654 | The web pages draw at two dots to a point on a phone, not three (William, 2026-12-28) | On the board (H908) |
 | T655 | FreeCAD's side reads only the files with actions in them when it starts (William, 2026-... | On the board (H909) |
 | T656 | The web pages bring FreeCAD's Python compiled and the worker's answers about its own co... | On the board (H910) |
-| T657 | One command measures the pages' and the app's memory and start time on this Mac (Willia... | On the board (H911) |
 | T658 | Move slides on the plane you face, not always the ground, and lets go of axes and edges... | Open |
 | T659 | A copy in Move snaps to the board it was copied from, so stairs can be pointed (William... | Open |
 

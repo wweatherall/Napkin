@@ -358,6 +358,8 @@ func _ready() -> void:
 	measure.waiting_for_startup_units = true
 	client.send({"cmd": "hello"})
 	doc.send_open()
+	if DisplayServer.get_name() != "headless":
+		RenderingServer.frame_post_draw.connect(_on_first_frame, CONNECT_ONE_SHOT)
 	if pips: add_child(load("res://pips/pips.gd").new(self))
 	if test_mode:                     # scripted tests live in tests.gd (T4)
 		var t: Node = load("res://tests.gd").new()
@@ -1082,7 +1084,13 @@ func _on_link_up(first: bool) -> void:
 	measure.on_link_up()
 
 
+func _on_first_frame() -> void:
+	print("NAPKIN window ready (%d ms after launch)" % Time.get_ticks_msec())
+
+
 func _exit_tree() -> void:
+	if RenderingServer.frame_post_draw.is_connected(_on_first_frame):
+		RenderingServer.frame_post_draw.disconnect(_on_first_frame)
 	worker.shutdown_worker()
 
 

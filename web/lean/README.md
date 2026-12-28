@@ -23,8 +23,9 @@ grow, and `wasmcold` refuses a list longer than the program.
     web/lean/record_used.mjs http://127.0.0.1:8110/ phone phone
     web/lean/merge_used.py
 
-Measure with `measure.mjs <address> <name>` (what it counts is written at its top). `tab.mjs` finds Chromium
-(its path is this cloud computer's).
+Measure with `measure.mjs <address> <name>` (what it counts is written at its top), or run
+`node tools/MEASURE_THE_START.mjs` for `/napkin/`, `/napkin/tutorial/` and the desktop app together. `tab.mjs` finds
+Chrome or Chromium on macOS and Linux (including `@sparticuz/chromium` on the cloud computer).
 
 Leaving a cut out: without `--split` both programs stay whole (no `wasmcold` needed); Godot's own template zip in place of `$Z`
 gives the full Godot; the rest are lines of their own in `lean.js` and `export_lean.sh`.

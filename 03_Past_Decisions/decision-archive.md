@@ -715,6 +715,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T649 | In the kitten game, a pull that snaps to the ground is taken back, so you can't pull a ... | Done |
 | T651 | Trim skips a board that doesn't meet and says so, a part is called by its shape everywh... | Done |
 | T652 | Clicking in with Select opens the outline on the copy you're in, and it shows on the ot... | Done |
+| T657 | One command measures the pages' and the app's memory and start time on this Mac (Willia... | Done |
 
 ## Details
 

@@ -166,3 +166,60 @@ engines. After changing Godot or FreeCAD, record the used functions again.
 
 A quarter (142 MB) can't be had this way: an empty Godot project alone peaks at 286 MB in the same tab. Of what's left, stopping FreeCAD saves 55 MB
 while it's stopped; the kittens cost next to nothing in the tab. Not tried on an iPhone, whose browser counts differently.
+
+## 8. Measuring start time and memory (`tools/MEASURE_THE_START.mjs`)
+
+One command measures `/napkin/`, `/napkin/tutorial/` and `dist/Napkin.app` together, starting with an empty tab as the floor:
+
+    node tools/MEASURE_THE_START.mjs --save=before.json
+    node tools/MEASURE_THE_START.mjs --against=before.json --save=after.json
+    node tools/MEASURE_THE_START.mjs --compare before.json after.json
+    node tools/MEASURE_THE_START.mjs --phone --save=phone.json
+
+- **Shared browser helper (`web/lean/tab.mjs`, `web/lean/measure.mjs`):** `TRY_THE_WEB_PAGE.mjs`, `web/lean/measure.mjs`,
+  `web/lean/record_used.mjs` and `MEASURE_THE_START.mjs` all share `tab.mjs` to find Chrome/Chromium on macOS and Linux
+  (including `@sparticuz/chromium` on the cloud box) and drive it over the bare DevTools protocol with `Network` recording off
+  so the measurement itself doesn't hold copies of downloads. Stopping mid-run closes only the browser, app, FreeCAD worker and
+  temp folders it started.
+- **How memory is counted:** on macOS, `proc_pid_rusage` (`ri_phys_footprint` once settled and kernel-tracked
+  `ri_lifetime_max_phys_footprint` for peak, matching Activity Monitor without double-counting shared frameworks); on Linux,
+  `VmRSS` and `VmHWM`. Web pages show the page's tab renderer (excluding Chrome's internal `--top-chrome-webui` renderer),
+  the GPU process and the whole browser tree separately; the desktop app shows its window and FreeCAD worker separately.
+- **Computer busyness:** reports load average and idle CPU before and after the run, and warns when the computer was busy.
+
+### Baseline (2026-12-28)
+
+Measured 2026-12-28 on William's Mac: **Apple M1 (`Macmini9,1`), 16 GB RAM, 8 cores, macOS 15.8.3, Google Chrome 159.0.8154.113**
+(commit `5de39385`, desktop browser `1280×800 @ 1x`, 3 runs per target, median and min–max spread, computer `moderate`: 1m load 5.18/8, CPU 39% before / 37% after; memory = macOS physical footprint & lifetime max):
+
+| Target | Usable (s) | FreeCAD (s) | Peak (MB) | Settled (MB) |
+|---|---:|---:|---:|---:|
+| empty tab (tab) | – | – | 15 (15–17) | 15 (15–17) |
+| empty tab (GPU) | – | – | 43 (43–46) | 42 (42–45) |
+| empty tab (all) | – | – | 157 (154–159) | 156 (153–158) |
+| `/napkin/` (tab) | 2.45 (2.44–2.46) | 2.69 (2.61–2.69) | 443 (438–448) | 370 (366–371) |
+| `/napkin/` (GPU) | – | – | 196 (196–200) | 169 (168–169) |
+| `/napkin/` (all) | – | – | 754 (743–757) | 641 (640–641) |
+| `/napkin/tutorial/` (tab) | 2.65 (2.63–2.65) | 2.73 (2.72–2.73) | 512 (512–519) | 405 (405–407) |
+| `/napkin/tutorial/` (GPU) | – | – | 225 (224–225) | 210 (209–211) |
+| `/napkin/tutorial/` (all) | – | – | 859 (859–865) | 729 (724–730) |
+| desktop app (window) | 2.20 (2.20–2.47) | – | 226 (223–227) | 212 (209–212) |
+| desktop app (FreeCAD) | – | 2.31 (2.31–3.00) | 61 (58–63) | 59 (56–61) |
+| desktop app (both) | 2.20 (2.20–2.47) | 2.31 (2.31–3.00) | 286 (283–288) | 271 (268–271) |
+
+Tutorial level 1 stands in 2.95 (2.94–2.95) s. A second 3-run pass immediately afterward agreed within spread on 32 of 33 metrics
+(all memory figures within 0–4 MB; all start times within 0.02 s).
+
+Pretend phone (`--phone`, `390×844 @ 3x`, touch, same Mac & build, 3 runs; 1m load 6.34/8, busy):
+
+| Target | Usable (s) | FreeCAD (s) | Peak (MB) | Settled (MB) |
+|---|---:|---:|---:|---:|
+| empty tab (tab / GPU / all) | – | – | 15 / 42 / 153 | 15 / 41 / 152 |
+| `/napkin/` (tab) | 2.54 (2.46–2.55) | 2.71 (2.69–2.73) | 440 (437–440) | 372 (372–413) |
+| `/napkin/` (GPU) | – | – | 354 (350–356) | 316 (314–322) |
+| `/napkin/` (all) | – | – | 901 (900–903) | 790 (787–837) |
+| `/napkin/tutorial/` (tab) | 2.80 (2.68–2.81) | 2.89 (2.77–3.06) | 467 (459–502) | 411 (411–412) |
+| `/napkin/tutorial/` (GPU) | – | – | 328 (327–328) | 327 (325–328) |
+| `/napkin/tutorial/` (all) | – | – | 916 (909–949) | 847 (845–855) |
+
+Tutorial level 1 stands in 3.07 (2.94–3.22) s on the pretend phone.
