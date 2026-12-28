@@ -36,6 +36,11 @@ $GODOT_HEAD_INCLUDE
   <p><a href="about.html">What it's made of</a></p>
 </div>
 <div id="freecad" role="status" hidden><span></span><progress></progress></div>
+<script>
+// A phone with three dots to a point draws at two: each screen buffer takes ~5 MB in place of ~11 (docs/web-preview.md).
+// Must run before Godot's index.js; DisplayServer.screen_get_scale() and content_scale_factor read it, so panels stay the same size.
+if (matchMedia("(pointer: coarse)").matches && devicePixelRatio > 2) Object.defineProperty(window, "devicePixelRatio", { get: () => 2, configurable: true });
+</script>
 <script src="$GODOT_URL"></script>
 <script src="napkin_worker.js"></script>
 <script>

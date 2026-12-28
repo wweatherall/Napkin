@@ -1,6 +1,7 @@
 // Opens the page in a hidden Chrome with an empty profile, draws a rectangle, pulls it into a box, and waits for FreeCAD's
 // mesh of it. Then, when it has a tutorial/ folder, opens that, waits for the first level to stand (meshes and all), and
-// checks that its sound worklet receives sliced chunks instead of whole-buffer views.
+// checks that its sound worklet receives sliced chunks instead of whole-buffer views. Also checks a pretend phone (touch, 3x)
+// draws at 2 dots per point with working taps and rotation, while desktop and <=2x touch screens stay unchanged.
 // Exit 0 when all of it comes, 1 with the reason when it doesn't.
 //   node tools/TRY_THE_WEB_PAGE.mjs <dist/web or a link> [picture.png]
 import fs from 'node:fs';
@@ -11,13 +12,14 @@ import { serveWebDir } from '../web/lean/measure.mjs';
 const [what, picture] = process.argv.slice(2);
 const LIMIT_S = 480, FREECAD_S = 150;      // a FreeCAD that takes longer than this to start is no use to a visitor
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let tab, srv;
+const tabs = new Set();
+let srv;
 const tutorial = !/^https?:/.test(what) && fs.existsSync(path.join(what, 'tutorial', 'index.html'));
 
 async function end(why) {
-  try { await tab?.close(); } catch {}
+  for (const t of [...tabs]) { tabs.delete(t); try { await t.close(); } catch {} }
   try { srv?.close(); } catch {}
-  console.log(why ? 'FAILED: ' + why : 'PASSED: the page drew a box and FreeCAD confirmed it' + (tutorial ? '; the tutorial\'s first level stands' : ''));
+  console.log(why ? 'FAILED: ' + why : 'PASSED: the page drew a box and FreeCAD confirmed it' + (tutorial ? '; the tutorial\'s first level stands' : '') + '; phone draws at 2x');
   process.exit(why ? 1 : 0);
 }
 setTimeout(() => end(`nothing after ${LIMIT_S} s`), LIMIT_S * 1000).unref();
@@ -26,26 +28,11 @@ let url = what;
 if (!/^https?:/.test(what)) {
   srv = await serveWebDir(what);
   url = srv.url;
+} else if (!url.endsWith('/')) {
+  url += '/';
 }
 
-tab = await open({ width: 1500, height: 900, dpr: 1, mobile: false, autoAttach: false });
-const ask = (js) => tab.evaluate(js).catch(() => undefined);
-async function until(js, seconds, why) {
-  for (let i = 0; i < seconds * 5; i++) { if (await ask(js)) return; await sleep(200); }
-  await end(why + (tab.errors.length ? ' (' + tab.errors[0].slice(0, 300) + ')' : '') + `; the page says: ${await ask("document.body.innerText.trim().slice(0, 300)")}`);
-}
-const mouse = (type, x, y) => tab.send('Input.dispatchMouseEvent', {
-  type, x, y, button: type === 'mouseMoved' ? 'none' : 'left',
-  buttons: type === 'mousePressed' ? 1 : 0, clickCount: type === 'mouseMoved' ? 0 : 1,
-});
-async function click(x, y) {
-  await mouse('mouseMoved', x - 6, y + 4); await sleep(200);
-  await mouse('mouseMoved', x, y); await sleep(300);
-  await mouse('mousePressed', x, y); await sleep(80);
-  await mouse('mouseReleased', x, y); await sleep(500);
-}
-
-await tab.init(`
+const SPY_INIT = `
   window.heard = { meshes: 0, boxes: 0, chunks: 0, bigChunks: 0 };
   const Plain = Worker;
   window.Worker = class extends Plain { constructor(...a) { super(...a); this.addEventListener('message', ({ data }) => {
@@ -58,30 +45,129 @@ await tab.init(`
       if (msg.data.buffer.byteLength !== msg.data.byteLength) heard.bigChunks++;
     }
     return post.call(this, msg, ...rest);
-  };`);
-await tab.goto(url);
-await until("document.getElementById('loading')?.hidden", 60, 'Napkin never started');
-await until('napkinWorker.ready', FREECAD_S, 'FreeCAD never got ready');
+  };`;
+
+async function openTab(opts) {
+  const t = await open({ ...opts, autoAttach: false });
+  tabs.add(t);
+  return t;
+}
+async function closeTab(t) {
+  tabs.delete(t);
+  await t.close();
+}
+const ask = (t, js) => t.evaluate(js).catch(() => undefined);
+async function until(t, js, seconds, why) {
+  for (let i = 0; i < seconds * 5; i++) { if (await ask(t, js)) return; await sleep(200); }
+  await end(why + (t.errors.length ? ' (' + t.errors[0].slice(0, 300) + ')' : '') + `; the page says: ${await ask(t, "document.body.innerText.trim().slice(0, 300)")}`);
+}
+async function checkCanvas(t, w, h, dpr, label) {
+  await until(t, `(() => { const c = document.getElementById('canvas'); return c && c.width === ${Math.round(w * dpr)} && c.height === ${Math.round(h * dpr)} && window.devicePixelRatio === ${dpr}; })()`, 15,
+    `${label}: expected ${Math.round(w * dpr)}x${Math.round(h * dpr)} at dpr=${dpr}, got ${JSON.stringify(await ask(t, "(() => { const c = document.getElementById('canvas'); return { dpr: window.devicePixelRatio, w: c?.width, h: c?.height, coarse: matchMedia('(pointer: coarse)').matches }; })()"))}`);
+}
+const mouse = (t, type, x, y) => t.send('Input.dispatchMouseEvent', {
+  type, x, y, button: type === 'mouseMoved' ? 'none' : 'left',
+  buttons: type === 'mousePressed' ? 1 : 0, clickCount: type === 'mouseMoved' ? 0 : 1,
+});
+async function click(t, x, y) {
+  await mouse(t, 'mouseMoved', x - 6, y + 4); await sleep(200);
+  await mouse(t, 'mouseMoved', x, y); await sleep(300);
+  await mouse(t, 'mousePressed', x, y); await sleep(80);
+  await mouse(t, 'mouseReleased', x, y); await sleep(500);
+}
+async function tap(t, x, y) {
+  await t.touch('touchStart', [[x, y]]); await sleep(70);
+  await t.touch('touchEnd', []); await sleep(300);
+}
+
+// 1. Desktop (1500x900 @ 1x): draw & pull a box, check tutorial + sliced audio chunks
+const desk = await openTab({ width: 1500, height: 900, dpr: 1, mobile: false });
+await desk.init(SPY_INIT);
+await desk.goto(url);
+await until(desk, "document.getElementById('loading')?.hidden", 60, 'Napkin never started');
+await checkCanvas(desk, 1500, 900, 1, 'desktop 1x');
+await until(desk, 'napkinWorker.ready', FREECAD_S, 'FreeCAD never got ready');
 await sleep(2500);
-await click(600, 560); await click(850, 640); await sleep(1500);       // a rectangle: the tool the window starts with
-for (const type of ['keyDown', 'keyUp']) {
-  await tab.send('Input.dispatchKeyEvent', {
-    type, key: 'p', code: 'KeyP', text: type === 'keyDown' ? 'p' : undefined, windowsVirtualKeyCode: 80,
-  });
-}
+await click(desk, 600, 560); await click(desk, 850, 640); await sleep(1500);       // a rectangle: the tool the window starts with
+await desk.key('p');
 await sleep(500);
-await click(720, 610); await click(720, 480);
-await until('heard.boxes > 0', 30, "FreeCAD's mesh of the box never came");
+await click(desk, 720, 610); await click(desk, 720, 480);
+await until(desk, 'heard.boxes > 0', 30, "FreeCAD's mesh of the box never came");
 await sleep(1500);
-if (picture) await tab.shot(picture);
-if (tutorial && !tab.errors.length) {
-  await tab.goto(url + 'tutorial/');
-  await until("location.pathname.endsWith('/tutorial/') && document.getElementById('loading')?.hidden && window.pipsState", 90, 'The tutorial never started');
-  await until("(pipsState(), JSON.parse(pipsOut).level === 1 && JSON.parse(pipsOut).ops >= 5 && heard.boxes > 0)", FREECAD_S, "The tutorial's first level never stood");
-  await click(1480, 120);      // wake the page's AudioContext so the tutorial's sound worklet runs
-  await until('heard.chunks > 0', 15, 'The tutorial sound worklet got no chunks');
-  if (await ask('heard.bigChunks > 0')) await end('The tutorial sound worklet posted whole-buffer views instead of sliced chunks');
+if (picture) await desk.shot(picture);
+if (tutorial && !desk.errors.length) {
+  await desk.goto(url + 'tutorial/');
+  await until(desk, "location.pathname.endsWith('/tutorial/') && document.getElementById('loading')?.hidden && window.pipsState", 90, 'The tutorial never started');
+  await until(desk, "(pipsState(), JSON.parse(pipsOut).level === 1 && JSON.parse(pipsOut).ops >= 5 && heard.boxes > 0)", FREECAD_S, "The tutorial's first level never stood");
+  await checkCanvas(desk, 1500, 900, 1, 'desktop tutorial 1x');
+  await click(desk, 1480, 120);      // wake the page's AudioContext so the tutorial's sound worklet runs
+  await until(desk, 'heard.chunks > 0', 15, 'The tutorial sound worklet got no chunks');
+  if (await ask(desk, 'heard.bigChunks > 0')) await end('The tutorial sound worklet posted whole-buffer views instead of sliced chunks');
   await sleep(1500);
-  if (picture) await tab.shot(picture.replace(/(\.png)?$/, '-tutorial.png'));
+  if (picture) await desk.shot(picture.replace(/(\.png)?$/, '-tutorial.png'));
 }
-await end(tab.errors.length ? 'the page threw: ' + tab.errors[0].slice(0, 300) : '');
+if (desk.errors.length) await end('the page threw: ' + desk.errors[0].slice(0, 300));
+await closeTab(desk);
+
+// 2. Pretend phone (390x844 @ 3x, touch): draws at 2x, taps hit what's under them, and rotation keeps 2x
+const phone = await openTab({ width: 390, height: 844, dpr: 3, mobile: true });
+await phone.init(SPY_INIT);
+await phone.goto(url);
+await until(phone, "document.getElementById('loading')?.hidden", 60, 'Phone Napkin never started');
+await checkCanvas(phone, 390, 844, 2, 'phone 3x portrait');
+await until(phone, 'napkinWorker.ready', FREECAD_S, 'Phone FreeCAD never got ready');
+await sleep(2000);
+await tap(phone, 130, 570); await tap(phone, 270, 480); await sleep(800);
+await phone.key('p'); await sleep(400);
+await phone.touch('touchStart', [[200, 525]]); await sleep(120);
+for (let i = 1; i <= 8; i++) { await phone.touch('touchMove', [[200, 525 - i * 14]]); await sleep(40); }
+await phone.touch('touchEnd', []);
+await until(phone, 'heard.boxes > 0', 30, 'Phone tap/drag on /napkin/ never made a box');
+await phone.size(844, 390);
+await checkCanvas(phone, 844, 390, 2, 'phone 3x landscape');
+if (tutorial && !phone.errors.length) {
+  await phone.size(390, 844);
+  await phone.goto(url + 'tutorial/');
+  await until(phone, "location.pathname.endsWith('/tutorial/') && document.getElementById('loading')?.hidden && window.pipsState", 90, 'Phone tutorial never started');
+  await until(phone, "(pipsState(), JSON.parse(pipsOut).level === 1 && JSON.parse(pipsOut).ops >= 5 && heard.boxes > 0)", FREECAD_S, 'Phone tutorial level 1 never stood');
+  await checkCanvas(phone, 390, 844, 2, 'phone tutorial 3x portrait');
+  await ask(phone, 'window.pipsHold(true)');
+  await until(phone, "(pipsState(), JSON.parse(pipsOut).view === '(390.0, 844.0)')", 10, 'Phone tutorial logical view size changed');
+  const tapRect = async (name) => {
+    const r = await ask(phone, `(pipsRect(${JSON.stringify(name)}), JSON.parse(pipsOut))`);
+    if (!r || !(r[2] > 0 && r[3] > 0)) await end(`Phone tutorial control not found: ${name}`);
+    await tap(phone, r[0] + r[2] / 2, r[1] + r[3] / 2);
+  };
+  await tapRect('tool:rect');
+  await until(phone, "(pipsState(), JSON.parse(pipsOut).tool === 'rect')", 10, 'Phone tap on Rectangle tool button missed');
+  await tapRect('tool:push');
+  await until(phone, "(pipsState(), JSON.parse(pipsOut).tool === 'push')", 10, 'Phone tap on Push/Pull tool button missed');
+  const p = await ask(phone, '(pipsScreen(1400, 700, 0), JSON.parse(pipsOut))');
+  const q = await ask(phone, '(pipsScreen(1400, 700, 50), JSON.parse(pipsOut))');
+  await phone.touch('touchStart', [[p[0], p[1]]]); await sleep(300);
+  for (let i = 1; i <= 10; i++) { await phone.touch('touchMove', [[p[0], p[1] + (q[1] - p[1]) * i / 10]]); await sleep(50); }
+  await phone.touch('touchEnd', []);
+  await until(phone, '(pipsState(), JSON.parse(pipsOut).ops >= 6)', 15, 'Phone drag on tutorial level-1 rectangle missed');
+  await phone.size(844, 390);
+  await checkCanvas(phone, 844, 390, 2, 'phone tutorial 3x landscape');
+  await until(phone, "(pipsState(), JSON.parse(pipsOut).view === '(844.0, 390.0)')", 10, 'Phone tutorial landscape view size wrong');
+  await tapRect('keys');
+  await until(phone, "(pipsRect('pad:5'), JSON.parse(pipsOut)[2] > 0)", 10, 'Phone tap on Keys button missed after rotation');
+}
+if (phone.errors.length) await end('the phone page threw: ' + phone.errors[0].slice(0, 300));
+await closeTab(phone);
+
+// 3. Computer screen at 3x (non-touch) and touch screen at <= 2x (1.5x) stay unchanged
+for (const [label, opts] of [
+  ['desktop 3x (non-touch)', { width: 600, height: 400, dpr: 3, mobile: false }],
+  ['touch 1.5x (<=2 unchanged)', { width: 800, height: 600, dpr: 1.5, mobile: true }],
+]) {
+  const t = await openTab(opts);
+  await t.goto(url);
+  await until(t, "document.getElementById('loading')?.hidden", 60, `${label} never started`);
+  await checkCanvas(t, opts.width, opts.height, opts.dpr, label);
+  if (t.errors.length) await end(`${label} threw: ` + t.errors[0].slice(0, 300));
+  await closeTab(t);
+}
+
+await end('');

@@ -576,7 +576,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T646 | Your feedback from both computers lands in one place by itself (William, 2026-12-27) | Open |
 | T647 | The hopper, its watcher, the integrator and the night run move to the Linux box (Willia... | Open |
 | T650 | While placing a hole, show and type its distances from the two nearest edges, and chang... | Parked |
-| T654 | The web pages draw at two dots to a point on a phone, not three (William, 2026-12-28) | On the board (H908) |
 | T655 | FreeCAD's side reads only the files with actions in them when it starts (William, 2026-... | On the board (H909) |
 | T656 | The web pages bring FreeCAD's Python compiled and the worker's answers about its own co... | On the board (H910) |
 | T658 | Move slides on the plane you face, not always the ground, and lets go of axes and edges... | Open |

@@ -74,7 +74,11 @@ still save into its own memory; nothing shows it.
 
 `tools/BUILD_THE_WEB_PAGE.sh [FreeCAD folder]` makes `dist/web`, a folder to copy to a website.
 `viewport/page.html` is the page: a loading bar, then Napkin, with a small box saying how FreeCAD's own loading goes, so one can
-draw before FreeCAD is there. `web/about.html` has the licences. The build also makes two one-line edits to Godot's `index.js`
+draw before FreeCAD is there. Before Godot loads, `viewport/page.html` caps `window.devicePixelRatio` at 2 on coarse-pointer
+(touch) screens above 2x (`matchMedia("(pointer: coarse)").matches && devicePixelRatio > 2`), so phones with 3x screens draw both
+`/napkin/` and `/napkin/tutorial/` at 2 dots per point while Godot's `DisplayServer.screen_get_scale()`, `content_scale_factor`,
+and pointer coordinates keep panels, text, and taps at the same CSS point size (desktop screens and touch screens at 2x or less
+stay unchanged). `web/about.html` has the licences. The build also makes two one-line edits to Godot's `index.js`
 (shared by `/napkin/tutorial/`): `new Response(response.body,` instead of `response.clone().body` (Godot's loader only reads the
 `.wasm` response once, on both `instantiateStreaming` and its `arrayBuffer()` fallback, so cloning held a second copy in memory
 until `Engine.unload()`), and `wbuf.slice(0,tot_sent)` instead of `wbuf.subarray(0,tot_sent)` in `GodotAudioWorklet` (so each
@@ -162,7 +166,7 @@ keeps copies of downloads in the tab. Memory on the graphics chip is in neither:
   1 KB sound chunk sent to the browser no longer carries a 16 KB copy.
 - FreeCAD's Python is compiled when the page is built, in one pack. What the worker works out by reading its own source at each start
   (`op_contracts.ready_made()`) is made then too; without `NAPKIN_READY_MADE` the worker does as it always did.
-- A phone draws at 2x with edges smoothed twice (3x and four times before). Coats are stored lossy at 0.9. The floor's grid is
+- A phone draws at 2x (now in `viewport/page.html` for every page) with edges smoothed twice (3x and four times before). Coats are stored lossy at 0.9. The floor's grid is
   1 mm above the grass, too close for the depth buffer to be sure of: at 3x it hid, at 2x (before this branch too) its lines show.
 
 What it costs: after rarely used code or a wood's picture is asked for, the page needs its connection (it says so if that's gone), and
@@ -232,3 +236,9 @@ Tutorial level 1 stands in 3.07 (2.94–3.22) s on the pretend phone.
 With the two `index.js` swaps in `tools/BUILD_THE_WEB_PAGE.sh` (H907, same Mac, desktop browser `1280×800 @ 1x`, 3 runs):
 `/napkin/` tab peak dropped **439 (431–439) → 402 (402–404) MB (-37 MB)** and `/napkin/tutorial/` tab peak dropped
 **516 (514–517) → 465 (460–465) MB (-50 MB)**; settled memory, GPU memory and start times stayed within 0–4 MB and ±0.01 s.
+
+With the 2x phone cap in `viewport/page.html` (H908, same Mac, pretend phone `390×844 @ 3x`, touch, 3 runs):
+`/napkin/` GPU memory dropped **348 (347–349) → 215 (213–216) MB peak (-133 MB, -38%)** and **320 → 188 MB settled (-132 MB, -41%)**;
+`/napkin/tutorial/` GPU memory dropped **326 (325–327) → 211 (211–214) MB peak (-115 MB, -35%)** and **325 → 207 MB settled (-118 MB, -36%)**,
+with tutorial tab settled memory also dropping **419 → 397 MB (-22 MB)**. Total browser settled memory fell by **141 MB** on `/napkin/`
+and **137 MB** on `/napkin/tutorial/`.
