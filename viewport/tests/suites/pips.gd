@@ -22,18 +22,20 @@ func run() -> void:
 		print("PIPSTEST replayed")
 		harness.get_tree().quit(0)
 		return
-	var only := OS.get_environment("PIPS_MOVES_ONLY")       # "crowds" or "snaps": just those; "no": just the levels; else the moves
+	var only := OS.get_environment("PIPS_MOVES_ONLY")       # "crowds", "plays" or "snaps": just those (crowds brings the plays); "no": just the levels; else the moves
 	if only in ["", "snaps"]: await _snaps()
 	if only == "snaps":
 		print("PIPSTEST %d passed, %d failed" % [passed, failed])
 		harness.get_tree().quit(1 if failed else 0)
 		return
-	if not only in ["crowds", "no"]: await _moves()
+	if not only in ["crowds", "plays", "no"]: await _moves()
 	if not only in ["no", "1"]:
-		await _crowds()
+		p.set_physics_process(false)      # these step the game themselves; its own clock beside that ran away on a busy computer
+		if only != "plays": await _crowds()
 		for q in PLAYED:
 			await _replay(q[1])
 			_check(p.home == 6 and p.lost == 0, "everyone gets to the bowl: %s (home %d, lost %d)" % [q[0], p.home, p.lost])
+		p.set_physics_process(true)
 	if not only in ["", "no"]:
 		_solid_check()
 		print("PIPSTEST %d passed, %d failed" % [passed, failed])
@@ -247,6 +249,10 @@ func _moves() -> void:
 	var out := 0.0
 	var pitch: Array = []
 	var shots := {}
+	p.watch = func():      # on every step, playing or not: the sound runs in real time, and is over sooner than the fall on a busy computer
+		_touching()
+		for f in p.kittens:
+			if f.leapt and f.wail != null: pitch.append([f.t, f.wail.pitch_scale / f.base, f.wail.volume_db])
 	for n in 1500:
 		await harness.get_tree().physics_frame
 		if p.kittens.is_empty(): break
@@ -254,9 +260,9 @@ func _moves() -> void:
 		if k.st == "teeter" and k.t > 0.4 and not shots.has("w"): shots["w"] = true; await harness._shot("pips_leap_0")
 		if k.leapt:
 			high = maxf(high, k.z); out = maxf(out, k.x)
-			if k.wail != null and k.wail.playing: pitch.append([k.t, k.wail.pitch_scale / k.base, k.wail.volume_db])
 			for w in [0.12, 0.3, 0.5, 0.8]:
 				if k.t >= w and not shots.has(w): shots[w] = true; await harness._shot("pips_leap_%d" % (w * 100))
+	p.watch = _touching
 	# the level's strip never covers the on-screen keys, with Properties open or not
 	var keys: Control = m.ui.key_overlay
 	var read: Callable = keys.read
