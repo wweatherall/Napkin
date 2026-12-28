@@ -94,6 +94,7 @@ var _opening := ""          # the model file a level is waiting to open
 var _open_wait := 0.0
 var _home_model := ""       # the model Napkin had open before Pips: the one it should reopen next time
 var _level_dir := ""        # where the levels' scratch model files go
+var _kept_home := false
 
 var scenery: Node3D
 var kitten_root: Node3D
@@ -161,6 +162,7 @@ func load_level(i: int) -> void:
 			_level_dir = m.doc.out_dir.path_join("pips")    # user's own models (a test run: its own --out folder)
 			DirAccess.make_dir_recursive_absolute(_level_dir)
 	_opening = _level_dir.path_join("pips-%d.FCStd" % _load_seq)
+	_kept_home = false
 	_open_wait = 0.0
 	running = false
 	m.files.switch_model(_opening, true)
@@ -198,6 +200,10 @@ func _fill_level() -> void:
 	_status()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST: _keep_home()
+
+
 func _keep_home() -> void:
 	"""Napkin opens the user's own model next time, never a level's scratch file (opening a level remembers it)."""
 	if not m.test_mode and not OS.has_feature("web") and _home_model != "":
@@ -229,8 +235,11 @@ func _mentions(v, ids: Array) -> bool:
 func _process(dt: float) -> void:
 	if _opening != "":
 		_open_wait += dt
+		if m.doc.model_path == _opening and not _kept_home:
+			_kept_home = true
+			_keep_home()                                # the switch has happened (it waits for the last level's save)
 		if m.doc.opened and m.doc.model_path == _opening and not m.prompts.leaving(): _fill_level()
-		elif _open_wait > 30.0:                          # never the last level's model: its boards would double up
+		elif _open_wait > 30.0 and not m.prompts.leaving():     # not while a save is asked about; never fill the last level's model
 			_opening = ""
 			_keep_home()
 			ui_title.text = "Level %d didn't open. Reset level tries again." % (li + 1)
