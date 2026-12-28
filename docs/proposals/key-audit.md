@@ -25,7 +25,7 @@ As it was on 2026-12-13; keys have changed since, and the keys in use are read f
 | G | Cmd+Shift / Ctrl+Shift | keys.gd: press | All | idle, mid-gesture, typing | Ungroup selection |
 | G | Cmd / Ctrl | keys.gd: press | All | idle, mid-gesture, typing | Group selection |
 | O | Cmd / Ctrl | keys.gd: press | All | idle, mid-gesture, typing | Open model |
-| Esc | none | keys.gd: press | All | mid-gesture, typing, idle | Cancel gesture/VCB -> clear edge/face selection -> leave context -> clear selection -> reset tool |
+| Esc | none | keys.gd: press | All | mid-gesture, typing, idle | Cancel gesture/VCB -> clear edge/face selection -> leave context -> clear selection -> Select tool |
 | Up | none | keys.gd: press | All | idle (in group/component, VCB empty) | Leave current group/component context |
 | Enter / KP Enter | none | keys.gd: press | All | typing, mid-gesture | Apply measurements box value (or confirm tool) |
 | Delete / Backspace | none | keys.gd: press | All | typing | Delete last character in measurements box |

@@ -48,6 +48,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"an_unlinked_pair_isnt_named_by_its_id", "a_long_refusal_can_be_read_to_its_end", "zoom_to_fit_stays_between_the_bars", "zoom_to_fit_frames_a_round_board",
 	"zoom_to_fit_forgets_a_deleted_board", "an_edge_can_be_picked_from_just_outside_its_board", "undone_steps_never_move_the_boxes",
 	"a_dish_drawn_into_a_seat_cuts_with_revolve", "a_wedge_with_arcs_on_a_round_top_pulls",
+	"escape_leaves_every_tool", "escape_lets_a_locked_plane_go_first",
 ]
 
 
@@ -1506,6 +1507,7 @@ func a_number_left_in_the_box_while_tilting_isnt_the_sides() -> void:
 			not tilting and polygon.started() and polygon.sides == 8, [tilting, polygon.started(), polygon.sides])
 		await harness._key(KEY_ESCAPE)
 		await harness._key(KEY_ESCAPE)
+		await harness._tool("polygon")                      # the second Escape can leave it
 	await harness._mouse_to(centre)
 	await harness._type("5")
 	await harness._key(KEY_TAB)
@@ -1842,4 +1844,44 @@ func a_wedge_with_arcs_on_a_round_top_pulls() -> void:
 	var snapped_r := Vector2(snapped.point.x, snapped.point.y).length()
 	harness._ok("H893: a 12-sided polygon edge stays on its flat side, not its circumcircle",
 		absf(snapped_r - apothem) < 0.01, [snapped_r, apothem, snapped.get("snap", "")])
+	await harness._tool("select")
+
+
+func escape_leaves_every_tool() -> void:
+	"""William, 2026-12-27: stuck on Rotate, Escape four times didn't leave it. The first Escape cancels what's under way, the
+	next goes back to Select, in every tool."""
+	await _start(_plank())
+	await harness._view(Vector3(100, 50, 18), 20, -50, 0.6)
+	for id in m.tools:
+		if id == "select": continue
+		m.set_tool(id)
+		await harness._key(KEY_ESCAPE)
+		harness._ok("Escape leaves %s with nothing under way" % id, m.tool == "select", m.tool)
+		m.sel.set_selection([])
+		m.set_tool(id)
+		await harness._click(Vector3(0, 0, 18))
+		var going: bool = m.tools[id].in_gesture()
+		var presses := 0
+		while m.tool != "select" and presses < 6:
+			await harness._key(KEY_ESCAPE)
+			presses += 1
+		harness._ok("Escape cancels %s, then leaves it" % id, m.tool == "select" and presses <= (3 if going else 2),
+			"%d presses, under way: %s" % [presses, going])
+		m.sel.set_selection([])
+	await harness._tool("select")
+
+
+func escape_lets_a_locked_plane_go_first() -> void:
+	"""I166 with the Escape above: a locked drawing plane goes with one Escape and the tool stays; the next goes to Select."""
+	await _start()
+	for id in ["rect", "circle", "polygon", "line", "arc"]:
+		await harness._tool(id)
+		await harness._key(KEY_LEFT)
+		var plane = m.tool_ctx.draw_plane
+		var locked: bool = plane.held()
+		await harness._key(KEY_ESCAPE)
+		var let_go: bool = not plane.held() and m.tool == id
+		await harness._key(KEY_ESCAPE)
+		harness._ok("Escape lets %s's locked plane go, then leaves the tool" % id, locked and let_go and m.tool == "select",
+			[locked, let_go, m.tool])
 	await harness._tool("select")

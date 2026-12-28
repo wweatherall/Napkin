@@ -160,7 +160,7 @@ func press(e: InputEventKey) -> void:
 			elif not m.sel.edges.is_empty() or not m.sel.faces.is_empty(): m.sel.set_selection([])
 			elif m.sel.context != "": m.sel.leave_context()
 			elif not m.sel.selection.is_empty(): m.sel.set_selection([])
-			else: m.set_tool(m.tool)
+			else: m.set_tool("select")                       # nothing left to cancel: out of the tool (William, 2026-12-27)
 			return
 		KEY_UP:
 			if m.tool != "rotate" and m.sel.context != "" and box.vcb == "" and not m.tools[m.tool].in_gesture():
