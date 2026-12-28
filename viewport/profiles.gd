@@ -212,8 +212,8 @@ func sides_without(id: String, gone: Array) -> Array:
 	for i in range(0, sides.size(), 2):
 		if keys.has(Geo.edge_key(sides[i], sides[i + 1])): continue
 		var b := sides[i + 1]
-		var op := {"type": "line", "plane": Geo.plane_ref(sides[i], rects[id].n, rects[id].on, Vector3.ZERO, false),
-			"end": [b.x, b.y, b.z], "snap_start": true, "snap_end": true}
+		var op := {"type": "line", "plane": Geo.plane_ref(sides[i], rects[id].n, rects[id].on),
+			"end": Geo.point3(b), "snap_start": true, "snap_end": true}
 		out.append({"op": op, "prediction": line_prediction(op)})
 	return out
 

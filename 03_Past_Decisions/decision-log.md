@@ -579,7 +579,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T641 | Pulling a slice of a circle, rectangle or polygon takes away the lines only that slice ... | On the board (H897) |
 | T642 | After a Union, Properties lists the joined pieces under a heading of what they were (Wi... | On the board (H898) |
 | T643 | An arrow turns a circle or polygon already started, and the next shape starts fresh, Re... | On the board (H899) |
-| T644 | A dish drawn down into a seat can be cut with Revolve (found trying H884 on the Mac, 20... | On the board (H900) |
 
 ## Tunables
 

@@ -246,11 +246,11 @@ func _commit(single: bool) -> void:
 	var a: Vector3 = state.a; var b: Vector3 = state.b
 	var xdir: Vector3 = state["xdir"] if state.get("tilted", false) else Vector3.ZERO
 	stand_on(state, board_for(state, a, stroke_samples(PackedVector3Array([a, b]))))
-	var plane := Geo.on_touch(Geo.plane_ref(a, state.n, state.on, xdir, false), state.get("touch", {}))
-	var op := {"type": "line", "plane": plane, "end": [b.x, b.y, b.z], "snap_start": state.get("start_snap", false), "snap_end": state.get("snapped", false)}
+	var plane := Geo.on_touch(Geo.plane_ref(a, state.n, state.on, xdir), state.get("touch", {}))
+	var op := {"type": "line", "plane": plane, "end": Geo.point3(b), "snap_start": state.get("start_snap", false), "snap_end": state.get("snapped", false)}
 	var chain: Array = state.chain
 	var closed := chain.size() >= 3 and b.distance_to(chain[0]) < GEOMETRY_TOLERANCE_MM
-	if closed: op["outline"] = chain.map(func(v): return [v.x, v.y, v.z])
+	if closed: op["outline"] = chain.map(Geo.point3)
 	ctx.ui.clear_rejection()
 	var made := ctx.document.append(op, Profiles.line_prediction(op))
 	if single or closed:
@@ -286,7 +286,7 @@ func retype_op(txt: String, op: Dictionary) -> Dictionary:
 		if not size_ok(length, NEEDS): return {}
 		delta = delta.normalized() * length
 	var b := a + delta
-	op.end = [b.x, b.y, b.z]
+	op.end = Geo.point3(b)
 	op.snap_end = false
 	return Profiles.line_prediction(op)
 
@@ -416,8 +416,8 @@ func _curve_commit(close := false) -> void:
 	var a: Vector3 = state.poles[0]
 	var xdir: Vector3 = state["xdir"] if state.get("tilted", false) else Vector3.ZERO
 	stand_on(state, board_for(state, a, stroke_samples(PackedVector3Array(state.poles))))
-	var plane := Geo.on_touch(Geo.plane_ref(a, state.n, state.on, xdir, false), state.get("touch", {}))
-	var points := poles.map(func(v): return [v.x, v.y, v.z])
+	var plane := Geo.on_touch(Geo.plane_ref(a, state.n, state.on, xdir), state.get("touch", {}))
+	var points := poles.map(Geo.point3)
 	var op := {"type": "curve", "plane": plane, "poles": points}
 	if poles.size() == 2: op = {"type": "line", "plane": plane, "end": points[1]}
 	op["snap_start"] = state.get("start_snap", false)

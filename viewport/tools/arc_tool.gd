@@ -524,7 +524,7 @@ func _commit_fillet(points: PackedVector3Array) -> void:
 	if points.is_empty(): return
 	var corner: Dictionary = state.get("corner", {})
 	var radius := points[0].distance_to(corner.vertex) * tan(corner.half_angle) if not corner.is_empty() else 0.0
-	if _commit(points[0], points[1], points[2], true, true, true) and radius > 0.0:
+	if _commit(points[0], points[1], points[2], true, true) and radius > 0.0:
 		last_corner_radius = radius
 
 
@@ -542,19 +542,16 @@ func _commit_sweep(sweep: float, end_snap := false) -> void:
 		centre_point + radial.rotated(n, sweep), state.get("second_snap", false), end_snap)
 
 
-func _commit(a: Vector3, mid: Vector3, b: Vector3, snap_start: bool, snap_end: bool, tangent := false) -> bool:
+func _commit(a: Vector3, mid: Vector3, b: Vector3, snap_start: bool, snap_end: bool) -> bool:
 	var chord := b - a
 	if not (a.is_finite() and mid.is_finite() and b.is_finite()): return false
 	var minimum := minf(chord.length(), minf(a.distance_to(mid), b.distance_to(mid)))
 	if minimum < GEOMETRY_TOLERANCE_MM: return false
 	if absf((mid - a).cross(chord.normalized()).dot(state.n)) < GEOMETRY_TOLERANCE_MM: return false
-	# Rounding the midpoint to 0.001 mm changes the radius and the tangent directions.
-	var exact := tangent or Geo.dir3(state.n) != Geo.arr3(state.n)
 	stand_on(state, board_for(state, a, stroke_samples(Profiles.arc_points(a, mid, b))))
-	var coordinates := func(p: Vector3) -> Array: return [p.x, p.y, p.z] if exact else Geo.arr3(p)
-	var plane := Geo.on_touch(Geo.plane_ref(a, state.n, state.on, state.xdir, not exact), state.get("touch", {}))
-	var op := {"type": "arc", "plane": plane, "mid": coordinates.call(mid),
-		"end": coordinates.call(b), "snap_start": snap_start, "snap_end": snap_end}
+	var plane := Geo.on_touch(Geo.plane_ref(a, state.n, state.on, state.xdir), state.get("touch", {}))
+	var op := {"type": "arc", "plane": plane, "mid": Geo.point3(mid),
+		"end": Geo.point3(b), "snap_start": snap_start, "snap_end": snap_end}
 	ctx.ui.clear_rejection()
 	ctx.document.append(op, Profiles.arc_prediction(op))
 	reset()

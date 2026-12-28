@@ -40,7 +40,7 @@ var _wheel_at := Vector2(-1, -1)     # the position the last scroll event carrie
 var _moved_since_wheel := false
 
 
-var pres             # presenter.gd: the boards' corners (`body_verts`) and drawn profiles, for Zoom to fit
+var pres             # presenter.gd: the boards' surfaces (`body_tris`) and drawn profiles, for Zoom to fit
 var sel              # selection.gd: what's selected, and what's hidden (`is_hidden`)
 var fit_on_open := true      # a model opens fitted; main turns it off in test mode, where each test sets its view
 var _fit_pending := false
@@ -59,7 +59,7 @@ func zoom_to_fit(whole := false) -> String:
 	var ids: Array = [] if whole else sel.selection.filter(func(id): return _points_of(id).size() > 0)
 	var framed := "selection" if not ids.is_empty() else "model"
 	if ids.is_empty():
-		ids = pres.body_verts.keys() + pres.profiles.rects.keys() + pres.profiles.loose_lines.keys()
+		ids = pres.body_tris.keys() + pres.profiles.rects.keys() + pres.profiles.loose_lines.keys()
 		ids = ids.filter(func(id): return not sel.is_hidden(id))
 	var box := AABB()
 	var any := false
@@ -91,10 +91,10 @@ func zoom_to_fit(whole := false) -> String:
 
 
 func _points_of(id) -> PackedVector3Array:
-	"""A board's corners or a drawing's points, model mm (empty for anything else, and for a drawing used up by a pull: it
+	"""A board's surface or a drawing's points, model mm (empty for anything else, and for a drawing used up by a pull: it
 	is kept but not shown, H880)."""
 	var id_s := str(id)
-	if pres.body_verts.has(id_s): return pres.body_verts[id_s]
+	if pres.body_tris.has(id_s): return pres.body_tris[id_s]      # not its corners: a round board has two, on its seam
 	if pres.profiles.drawing_owner(id_s) == null: return PackedVector3Array()
 	if pres.profiles.rects.has(id_s): return pres.profiles.rects[id_s].get("pts", PackedVector3Array())
 	var line: Dictionary = pres.profiles.loose_lines.get(id_s, {})

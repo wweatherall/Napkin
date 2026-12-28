@@ -45,8 +45,9 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"the_tape_measures_for_the_pull", "the_tape_forgets_the_pull_with_its_tool", "a_size_clicked_in_a_pull_doesnt_keep_the_tape",
 	"typing_changes_a_guide_only_while_its_last",
 	"a_number_typed_before_the_hinge_isnt_the_sides", "a_number_left_in_the_box_while_tilting_isnt_the_sides",
-	"an_unlinked_pair_isnt_named_by_its_id", "a_long_refusal_can_be_read_to_its_end", "zoom_to_fit_stays_between_the_bars",
+	"an_unlinked_pair_isnt_named_by_its_id", "a_long_refusal_can_be_read_to_its_end", "zoom_to_fit_stays_between_the_bars", "zoom_to_fit_frames_a_round_board",
 	"zoom_to_fit_forgets_a_deleted_board", "an_edge_can_be_picked_from_just_outside_its_board", "undone_steps_never_move_the_boxes",
+	"a_dish_drawn_into_a_seat_cuts_with_revolve",
 ]
 
 
@@ -1562,6 +1563,22 @@ func zoom_to_fit_stays_between_the_bars() -> void:
 		area.encloses(seen) and seen.size.y > area.size.y * 0.7, [seen, area])
 
 
+func zoom_to_fit_frames_a_round_board() -> void:
+	"""H900: Shift+Z on a round seat went to the seam: a cylinder's only corners are the two there."""
+	await _start([
+		{"id": "r1", "type": "circle", "plane": {"origin": [300, 0, 0], "normal": [0, 0, 1]}, "radius": 120.0},
+		{"id": "nb1", "type": "new_board", "target": {"rect": "r1"}, "distance": 30.0, "body": "b1"},
+	])
+	await harness._view(Vector3(300, 0, 0), -38, -26, 0.1)
+	m.camera_rig.zoom_to_fit()
+	await harness._frames(2)
+	var area: Rect2 = m.ui.view_area()
+	var rim := range(8).map(func(i): return harness._screen_of(Vector3(300, 0, 15) + Vector3(120, 0, 0).rotated(Vector3(0, 0, 1), i * PI / 4.0), Vector2.ZERO))
+	harness._ok("H900: Shift+Z shows the whole of a round board", rim.all(func(p): return area.has_point(p)), [rim, area])
+	var middle: Vector3 = m.camera_rig.target
+	harness._ok("H900: and turns about its middle", middle.distance_to(Main.m2g(Vector3(300, 0, 15))) < 0.001, middle)
+
+
 func zoom_to_fit_forgets_a_deleted_board() -> void:
 	"""H880: after a floor board drawn in the window was deleted, Shift+Z still left room for its outline."""
 	await _start(harness._plank(1, Vector3.ZERO, Vector3(40, 40, 40)))
@@ -1646,3 +1663,95 @@ func undone_steps_never_move_the_boxes() -> void:
 	m.ui.model_history_panel.apply_menu.hide()
 	harness._ok("H880: and its right-click offers the step from there", asked == [[undone.id, [undone.id]]], asked)
 	panel.hide()
+
+
+func a_dish_drawn_into_a_seat_cuts_with_revolve() -> void:
+	"""H900: a dish drawn down into a round seat (line down, line along top, arc between ends) vanished in Revolve,
+	missed its top line, and failed in FreeCAD because Arc rounded its endpoints while Line didn't."""
+	var Shape := preload("res://revolve_shape.gd")
+	var cx := 357.384
+	var cy := 287.445
+	var seat := [
+		{"id": "r1", "type": "circle", "plane": {"origin": [cx, cy, 0.0], "normal": [0, 0, 1]}, "radius": 127.0},
+		{"id": "nb1", "type": "new_board", "target": {"rect": "r1"}, "distance": 38.0, "body": "b1"},
+	]
+	await _start(seat)
+	await harness._view(Vector3(cx + 30.0, cy, 33.0), 0, -35, 0.45)
+	var b1: String = harness.id("b1")
+	var centre := Vector3(cx, cy, 38.0)
+	# Draw the dish with the real tools: Line down 10, Line along red 80, Arc between their ends, bulge 3.
+	await harness._tool("line")
+	await harness._click(centre)
+	await harness._key(KEY_UP)
+	await harness._mouse_to(centre + Vector3(0, 0, -10))
+	await harness._type("10\n")
+	await harness._key(KEY_ESCAPE)
+	var down_op: Dictionary = m.doc.ops.back()
+	await harness._click(centre)
+	await harness._key(KEY_RIGHT)
+	await harness._mouse_to(centre + Vector3(80, 0, 0))
+	await harness._type("80\n")
+	await harness._key(KEY_ESCAPE)
+	var top_op: Dictionary = m.doc.ops.back()
+	await harness._tool("arc")
+	await harness._click(centre + Vector3(0, 0, -10))
+	await harness._click(centre + Vector3(80, 0, 0))
+	await harness._mouse_to(centre + Vector3(40, 0, -8))
+	await harness._type("3\n")
+	var arc_op: Dictionary = m.doc.ops.back()
+	await harness._wait_confirm()
+	# 1. Arc catching Line's ends uses those ends' own numbers (and Circle catching a Line's end does too).
+	var arc_start: Array = arc_op.plane.origin if arc_op.plane.has("origin") else arc_op.plane.on.point
+	harness._ok("H900: arc catching line ends keeps their exact coordinates",
+		arc_op.type == "arc" and arc_start == down_op.end and arc_op.end == top_op.end,
+		[arc_start, down_op.end, arc_op.end, top_op.end])
+	var plane_check := Geo.plane_ref(Vector3(cx, cy, 28.0), Vector3(0, 0, 1))
+	harness._ok("H900: Geo.plane_ref writes unrounded point3 coordinates for every drawing tool",
+		plane_check.origin == down_op.end, [plane_check.origin, down_op.end])
+	# 3. Switching to Revolve keeps drawings inside the wood visible and clickable through in_wood.
+	await harness._tool("revolve")
+	await harness._frames(2)
+	var wood = m.pres.in_wood
+	var rev = m.tools["revolve"]
+	harness._ok("H900: Revolve shows drawings inside the wood",
+		wood.showing and wood._saved.mesh != null and wood.board_of(down_op.id) == b1 and wood.board_of(arc_op.id) == b1,
+		[wood.showing, wood.board_of(down_op.id), wood.board_of(arc_op.id)])
+	# 4. Clicking the arc inside the wood picks all three strokes (including the top line on the seat).
+	await harness._click(centre + Vector3(40, 0, -7.9))
+	harness._ok("H900: clicking the arc inside the wood picks the whole dish including its top line",
+		rev.state.get("ids", []).size() == 3 and rev.state.ids.has(down_op.id) and rev.state.ids.has(top_op.id)
+		and rev.state.ids.has(arc_op.id), rev.state.get("ids", []))
+	# Clicking the upright line inside the wood sets the axis, already closed with no dashes asked for.
+	await harness._click(centre + Vector3(0, 0, -5))
+	harness._ok("H900: clicking the upright line inside the wood closes the dish without dashes",
+		rev.mode_now().step == "ready" and rev._targets.has(b1), [rev.mode_now(), rev._targets])
+	while rev.mode != "cut" and rev.mode_now().step == "ready":
+		await harness._key(KEY_ALT)
+	await harness._key(KEY_ENTER)
+	await harness._wait_confirm()
+	await harness._wait_wave()
+	var rev_op: Dictionary = m.doc.ops.back()
+	var cyl_vol := PI * 127.0 * 127.0 * 38.0
+	var dish_vol := cyl_vol - float(harness._bodies().get(b1, {}).get("volume_mm3", cyl_vol))
+	harness._ok("H900: Revolve cuts the dish into the seat cleanly",
+		rev_op.type == "revolve" and rev_op.get("cut", false) and rev_op.get("into", "") == b1
+		and m.rejections.reject_note == "" and dish_vol > 107000.0 and dish_vol < 108500.0,
+		[rev_op, m.rejections.reject_note, dish_vol])
+	# Undo and redo stay exact between the window and FreeCAD.
+	m.undo()
+	await harness._wait_confirm()
+	harness._ok("H900: undo restores the three strokes and the uncut seat",
+		m.pres.profiles.loose_lines.size() == 3 and absf(float(harness._bodies()[b1].volume_mm3) - cyl_vol) < 1.0,
+		[m.pres.profiles.loose_lines.size(), harness._bodies()[b1].volume_mm3])
+	m.redo()
+	await harness._wait_confirm()
+	harness._ok("H900: redo cuts the dish again",
+		m.pres.profiles.loose_lines.is_empty() and cyl_vol - float(harness._bodies()[b1].volume_mm3) > 107000.0,
+		[m.pres.profiles.loose_lines.size(), harness._bodies()[b1].volume_mm3])
+	# Guard: two drawings on two different boards that touch in one plane stay separate drawings.
+	var two := Shape.drawings([
+		{"id": "a", "on": "b1", "n": Vector3(0, 0, 1), "pts": PackedVector3Array([Vector3(0, 0, 18), Vector3(50, 0, 18), Vector3(50, 40, 18)])},
+		{"id": "b", "on": "b2", "n": Vector3(0, 0, 1), "pts": PackedVector3Array([Vector3(50, 0, 18), Vector3(100, 0, 18), Vector3(100, 40, 18)])},
+	])
+	harness._ok("H900: two touching drawings on two different boards stay separate", two.size() == 2, two)
+	await harness._tool("select")

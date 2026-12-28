@@ -31,6 +31,13 @@ static func arr3(v: Vector3) -> Array:
 	return [r3(v.x), r3(v.y), r3(v.z)]
 
 
+static func point3(v: Vector3) -> Array:
+	"""A drawing point for an op: exact, never rounded to 0.001 mm (H900).
+	Rounding moves an arc's midpoint off its radius and tangent, tilts points off a sloped plane,
+	and breaks a shape that caught another drawing's end."""
+	return [v.x, v.y, v.z]
+
+
 static func dir3(n: Vector3) -> Array:
 	"""A unit direction for an op: clean_normal's, unrounded to 0.001 (H473; arr3 tilts a face's normal by up to 0.018 mm)."""
 	var c := clean_normal(n)
@@ -42,7 +49,7 @@ static func project_on_plane(point: Vector3, origin: Vector3, normal: Vector3) -
 
 
 static func face_ref(body: String, normal: Vector3, point: Vector3, round_point := true) -> Dictionary:
-	var p := arr3(point) if round_point else [point.x, point.y, point.z]
+	var p := arr3(point) if round_point else point3(point)
 	var out := {"normal": dir3(normal), "point": p}
 	if body != "": out["body"] = body
 	return out
@@ -54,11 +61,10 @@ static func on_touch(plane: Dictionary, touch: Dictionary) -> Dictionary:
 	return plane
 
 
-static func plane_ref(origin: Vector3, normal: Vector3, on := "", xdir := Vector3.ZERO, round_origin := true) -> Dictionary:
+static func plane_ref(origin: Vector3, normal: Vector3, on := "", xdir := Vector3.ZERO) -> Dictionary:
 	if on != "":
-		return {"on": face_ref(on, normal, origin, round_origin)}
-	var p := arr3(origin) if round_origin else [origin.x, origin.y, origin.z]
-	var out := {"origin": p, "normal": dir3(normal)}
+		return {"on": face_ref(on, normal, origin, false)}
+	var out := {"origin": point3(origin), "normal": dir3(normal)}
 	if xdir != Vector3.ZERO:
 		var x := project_on_plane(xdir, Vector3.ZERO, clean_normal(normal))
 		if x.length_squared() > 1e-12:

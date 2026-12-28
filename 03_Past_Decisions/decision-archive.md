@@ -698,6 +698,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T630 | Nine small leftovers from the bookshelf and the stool (from the builds, William 2026-12... | Done |
 | T631 | Cut boards off level with the ground, for splayed legs (from the builds, William 2026-1... | Done |
 | T633 | Six bugs from the survey of hidden modes: stuck saving, a mirrored hole's board, a stuc... | Done |
+| T644 | A dish drawn down into a seat can be cut with Revolve (found trying H884 on the Mac, 20... | Done |
 
 ## Details
 

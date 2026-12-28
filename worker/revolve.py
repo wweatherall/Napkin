@@ -218,6 +218,8 @@ class RevolveActions:
             if min(reach) < -TOL and max(reach) > TOL:
                 raise OpError("the axis crosses the outline: put it along one side of the outline or beyond it",
                               about=about)
+        faces = [self._put_on_axis(face, App.Placement(axis_pt, rotation_from(axis_dir, side, axis_dir.cross(side))))
+                 for face in faces]
 
         into = op.get("into", "") or (on if cut else "")
         if cut and not into:
@@ -414,15 +416,24 @@ class RevolveActions:
         return any(shape.isInside(p, 1e-4, False) for p in within) or any(
             shape.BoundBox.intersect(s.BoundBox) and shape.common(s).Volume > 1e-3 for s in solids)
 
+    def _put_on_axis(self, face, pose):
+        """`face` as its sketch will have it, what comes within TOL of the axis (`pose`'s x) on it (H900)."""
+        wires = [Part.Wire(Part.sortEdges([c.toShape() for c in wire])[0]) for wire in self.outline_in_plane(face, pose, on_x=True)]
+        out = Part.makeFace(wires, "Part::FaceMakerBullseye").Faces[0]
+        out.transformShape(pose.toMatrix(), True)
+        if out.normalAt(0, 0).dot(face.normalAt(0, 0)) < 0:
+            out.reverse()
+        return out
+
     def _spin_feature(self, c, fr, spin, cut, oid, faces=None):
         """The outline sketched in Body `c` with the axis as its x, and the Revolution or Groove made from it."""
         every, axis_pt, axis_dir, side, angle = spin
         ex, ey = unit(fr.dir(axis_dir)), unit(fr.dir(side))
         pose = App.Placement(fr.pt(axis_pt), rotation_from(ex, ey, ex.cross(ey)))
         faces = faces or every
-        sk = self.pd_profile_sketch(c, fr.shape(faces[0]), "Revolve profile", pose=pose)
+        sk = self.pd_profile_sketch(c, fr.shape(faces[0]), "Revolve profile", pose=pose, on_x=True)
         for face in faces[1:]:
-            self._add_face_wires_to_sketch(sk, fr.shape(face))
+            self._add_face_wires_to_sketch(sk, fr.shape(face), on_x=True)
         self._keep_sizes(sk)
         feat = c.newObject("PartDesign::Groove" if cut else "PartDesign::Revolution", "Groove" if cut else "Revolution")
         set_label(feat, "Revolve cut" if cut else "Revolve")
@@ -632,9 +643,9 @@ class RevolveActions:
         ex, ey = unit(fr.dir(axis_dir)), unit(fr.dir(side))
         pose = App.Placement(fr.pt(axis_pt), rotation_from(ex, ey, ex.cross(ey)))
         title = "Revolve cut" if cut else "Revolve"
-        sk = self.pd_profile_sketch(None, fr.shape(faces[0]), "Revolve profile", pose=pose)
+        sk = self.pd_profile_sketch(None, fr.shape(faces[0]), "Revolve profile", pose=pose, on_x=True)
         for face in faces[1:]:
-            self._add_face_wires_to_sketch(sk, fr.shape(face))
+            self._add_face_wires_to_sketch(sk, fr.shape(face), on_x=True)
         self._keep_sizes(sk)
         self.follow_frame(sk, site, pose)
         tool = self.doc.addObject("Part::Revolution", "RevolveCutter")

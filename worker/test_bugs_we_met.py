@@ -1316,6 +1316,50 @@ def a_picked_curved_face_opens_its_own_outline(folder):
     see("every face of the three legs opens the outline that made it", not refused(s) and not wrong, (refused(s), len(wrong), wrong[:3]))
 
 
+@bug("H900", "a dish whose arc sat within tolerance across the revolve axis was refused by FreeCAD")
+def a_dish_with_a_rounded_arc_spins(folder):
+    # Exact coordinates from the stool's dish (05_Jobs/Napkin/feedback/2026-12-27-dish): Line stored float32
+    # 357.3840026855469 while Arc rounded to 357.384, leaving the arc's end a hair across the upright spin axis.
+    x, y = 357.3840026855469, 287.44500732421875
+    front = [0.0, -1.0, 0.0]
+    seat = [
+        dict(id="r1", type="circle", plane=dict(origin=[357.384, 287.445, 0.0], normal=Z), radius=127.0),
+        dict(id="nb1", type="new_board", target=dict(rect="r1"), distance=38.0, body="b1"),
+        dict(id="r2", type="line", plane=dict(origin=[x, y, 38.0], normal=front), end=[x, y, 28.0]),
+        dict(id="r3", type="line", plane=dict(on=dict(body="b1", normal=Z, point=[x, y, 38.0])), end=[x + 80.0, y, 38.0]),
+        dict(id="r4", type="arc", plane=dict(origin=[357.384, 287.445, 28.0], normal=front),
+             mid=[397.756, 287.445, 30.023], end=[437.384, 287.445, 38.0]),
+    ]
+    cyl_vol = math.pi * 127.0 ** 2 * 38.0
+    for label, profile in (
+        ("saved model closed with dashes", dict(drawing=["r2", "r4"], normal=front, areas=[[x + 30.0, y, 33.0]],
+                                                close=[[[437.3840026855469, y, 38.0], [x, y, 38.0]]])),
+        ("all three strokes including top line on seat", dict(drawing=["r2", "r3", "r4"], normal=front, areas=[[x + 30.0, y, 33.0]])),
+    ):
+        rev = dict(id="rv1", type="revolve", kind="profile", profile=profile,
+                   axis=dict(point=[x, y, 38.0], direction=Z), angle=360.0, into="b1", cut=True)
+        s = Session(None)
+        s.sync(seat + [rev])
+        cut_vol = cyl_vol - volume(s, "b1")
+        see(f"{label} cuts the dish", not refused(s) and 107000.0 < cut_vol < 108500.0, (refused(s), cut_vol))
+        s.sync(seat)
+        see(f"{label} undoes cleanly", not refused(s) and abs(volume(s, "b1") - cyl_vol) < 1.0, (refused(s), volume(s, "b1")))
+    # Worst-case 0.001 mm rounding (0.0005 mm across the axis) also spins; a genuine crossing (0.5 mm) is still refused.
+    shifted = list(seat[:-1]) + [
+        dict(id="r4", type="arc", plane=dict(origin=[x - 0.0005, y, 28.0], normal=front),
+             mid=[x + 40.3715, y, 30.023], end=[x + 79.9995, y, 38.0])]
+    s = Session(None)
+    s.sync(shifted + [dict(id="rv1", type="revolve", kind="profile",
+                           profile=dict(drawing=["r2", "r3", "r4"], normal=front, areas=[[x + 30.0, y, 33.0]]),
+                           axis=dict(point=[x, y, 38.0], direction=Z), angle=360.0, into="b1", cut=True)])
+    see("arc 0.0005 mm across axis spins", not refused(s) and cyl_vol - volume(s, "b1") > 107000.0, (refused(s), volume(s, "b1")))
+    s2 = Session(None)
+    s2.sync([dict(id="r1", type="rect", plane=dict(origin=[-0.5, 0.0, 0.0], normal=front), size=[20.0, 10.0]),
+             dict(id="rv1", type="revolve", kind="profile", profile=dict(rect="r1"),
+                  axis=dict(point=[0.0, 0.0, 0.0], direction=Z), angle=360.0, body="b1")])
+    see("genuine 0.5 mm axis crossing is still refused", bool(refused(s2)) and "crosses" in refused(s2)[0][1], refused(s2))
+
+
 
 def run_in_freecad():
     """Run the checks named in BUGS_TO_RUN, one after another. Each says when it starts, so the other side knows which

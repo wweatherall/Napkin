@@ -45,6 +45,15 @@ func reset() -> void:
 	forget_last()
 
 
+func chosen() -> void:
+	super.chosen()
+	ctx.view.drawings_in_wood(true)
+
+
+func document_changed(_idle: bool) -> void:
+	ctx.view.drawings_in_wood(true)
+
+
 func _drop() -> void:
 	state = {}
 	angle = 360.0
@@ -661,7 +670,7 @@ func _follow_own(screen: Vector2) -> void:
 func _finish_own() -> void:
 	var own: Dictionary = state.own
 	if not pointer_distance_ok(own.a.distance_to(own.b), state.get("snapped", false)) or own.a.distance_to(own.b) < GEOMETRY_TOLERANCE_MM: return
-	var op := {"type": "line", "plane": Geo.plane_ref(own.a, state.n, state.on, Vector3.ZERO, false), "end": [own.b.x, own.b.y, own.b.z],
+	var op := {"type": "line", "plane": Geo.plane_ref(own.a, state.n, state.on), "end": Geo.point3(own.b),
 		"snap_start": own.snap, "snap_end": state.get("snapped", false)}
 	var made := ctx.document.append(op, Profiles.line_prediction(op))
 	state.erase("own")
@@ -782,9 +791,9 @@ func commit() -> void:
 	var into := _target if mode != "new" else ""
 	if into != "" and ctx.selection.edit_blocked(into): return
 	var before := {"areas": areas, "groups": groups, "n": state.n, "axis": state.axis, "mode": mode, "into": into}
-	var profile := {"drawing": state.ids.duplicate(), "normal": Geo.arr3(state.n), "areas": areas.map(func(a): return Geo.arr3(a.inside))}
+	var profile := {"drawing": state.ids.duplicate(), "normal": Geo.dir3(state.n), "areas": areas.map(func(a): return Geo.point3(a.inside))}
 	var close: Array = state.get("close", [])
-	if not close.is_empty(): profile["close"] = close.map(func(c): return [Geo.arr3(c[0]), Geo.arr3(c[1])])
+	if not close.is_empty(): profile["close"] = close.map(func(c): return [Geo.point3(c[0]), Geo.point3(c[1])])
 	var op := {"type": "revolve", "kind": "profile", "profile": profile}
 	if into == "":
 		var made := groups.map(func(_group): return ctx.document.next_id("b"))
@@ -807,7 +816,7 @@ func commit() -> void:
 func _turn(op: Dictionary, made: Dictionary, degrees: float) -> void:
 	"""The op's axis and angle: FreeCAD's angle is positive, so the other way is the axis pointing the other way."""
 	var d: Vector3 = made.axis.dir * signf(degrees)
-	op["axis"] = {"point": [made.axis.point.x, made.axis.point.y, made.axis.point.z], "direction": [d.x, d.y, d.z]}
+	op["axis"] = {"point": Geo.point3(made.axis.point), "direction": [d.x, d.y, d.z]}
 	op["angle"] = absf(degrees)
 
 

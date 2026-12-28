@@ -183,9 +183,8 @@ func pick_point(screen: Vector2) -> Dictionary:
 	return p
 
 
-func plane_spec(pt: Vector3, round_origin := true) -> Dictionary:
-	var o := Geo.arr3(pt) if round_origin else [pt.x, pt.y, pt.z]
-	return {"origin": o, "normal": [normal.x, normal.y, normal.z], "xdir": [xdir.x, xdir.y, xdir.z]}
+func plane_spec(pt: Vector3) -> Dictionary:
+	return {"origin": Geo.point3(pt), "normal": [normal.x, normal.y, normal.z], "xdir": [xdir.x, xdir.y, xdir.z]}
 
 
 func hint(base_hint: String) -> String:

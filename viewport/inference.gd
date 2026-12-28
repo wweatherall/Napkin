@@ -166,13 +166,16 @@ static func _is_back(r: Dictionary, d: Vector3) -> bool:
 
 
 func drawing_hit(screen: Vector2, hit: Dictionary) -> Dictionary:
-	"""A profile face or a visible loose edge near the cursor."""
+	"""A profile face or a visible loose edge near the cursor, including drawings shown through wood (H900)."""
 	var best := {}
 	var distance := minf(snap_px, 6.0)
+	var in_wood: Variant = pres.get("in_wood")
+	var showing_wood: bool = in_wood != null and in_wood.showing
 	for id in pres.profiles.loose_lines:
 		if not sel.in_context(id) or sel.is_hidden(id): continue
 		var drawing: Dictionary = pres.profiles.drawing(id)
 		var segments: PackedVector3Array = drawing.segments
+		var through: String = in_wood.board_of(id) if showing_wood else ""
 		for i in range(0, segments.size(), 2):
 			var a := project(segments[i])
 			var b := project(segments[i + 1])
@@ -182,7 +185,7 @@ func drawing_hit(screen: Vector2, hit: Dictionary) -> Dictionary:
 			if d >= distance: continue
 			var ray_at_edge := ray(near)
 			var point := closest_on_segment_to_ray(segments[i], segments[i + 1], ray_at_edge.origin, ray_at_edge.direction)
-			if not _visible(point): continue
+			if not _visible(point, through): continue
 			distance = d
 			best = {"hit": true, "body": id, "rect": "", "point": point, "normal": drawing.normal}
 	if not best.is_empty(): return best
@@ -190,6 +193,31 @@ func drawing_hit(screen: Vector2, hit: Dictionary) -> Dictionary:
 	if id != "" and not pres.profiles.loose_lines.has(id) and sel.in_context(id) and not sel.is_hidden(id):
 		best = hit.duplicate()
 		best.body = id
+		return best
+	if showing_wood:
+		var pointer := ray(screen)
+		for rid in pres.profiles.rects:
+			if pres.profiles.loose_lines.has(rid) or not sel.in_context(rid) or sel.is_hidden(rid): continue
+			var through: String = in_wood.board_of(rid)
+			if through == "": continue
+			var profile: Dictionary = pres.profiles.rects[rid]
+			var tris: PackedVector3Array = profile.tris
+			for i in range(0, tris.size(), 3):
+				var pt: Variant = Geometry3D.ray_intersects_triangle(pointer.origin, pointer.direction, tris[i], tris[i + 1], tris[i + 2])
+				if pt != null and _visible(pt, through):
+					return {"hit": true, "body": rid, "rect": rid, "point": pt, "normal": profile.n}
+			var outline: PackedVector3Array = pres.profiles.outline(rid)
+			for i in range(0, outline.size(), 2):
+				var a := project(outline[i]); var b := project(outline[i + 1])
+				if a.behind or b.behind: continue
+				var near := Geometry2D.get_closest_point_to_segment(screen, a.screen, b.screen)
+				var d := near.distance_to(screen)
+				if d >= distance: continue
+				var ray_at_edge := ray(near)
+				var point := closest_on_segment_to_ray(outline[i], outline[i + 1], ray_at_edge.origin, ray_at_edge.direction)
+				if not _visible(point, through): continue
+				distance = d
+				best = {"hit": true, "body": rid, "rect": rid, "point": point, "normal": profile.n}
 	return best
 
 

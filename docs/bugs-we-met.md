@@ -158,10 +158,12 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H880 | Refusals named a step by FreeCAD's label, "Fillet 6.35 mm005", in mm in an inch model | `a_refusal_names_a_step_in_napkins_words` |
 | H880 | The status bar cut a long refusal off just before the part that says what to do | `a_long_refusal_can_be_read_to_its_end` |
 | H880 | Shift+Z put the top of a table leg behind the toolbar | `zoom_to_fit_stays_between_the_bars` |
+| H900 | Shift+Z zoomed in on the edge of a round board instead of showing all of it | `zoom_to_fit_frames_a_round_board` |
 | H880 | Shift+Z still left room for a board that had been deleted | `zoom_to_fit_forgets_a_deleted_board` |
 | H880 | A small hole was drawn as a triangle or a diamond | `a_small_hole_is_drawn_round` |
 | H880 | Fillet missed an edge clicked just outside its board, and a missed click said nothing | `an_edge_can_be_picked_from_just_outside_its_board` |
 | H880 | Undone steps in Properties pushed the boxes down, and for a row only on its first copy | `undone_steps_never_move_the_boxes` |
+| H900 | A dish drawn down into a round seat vanished in Revolve, missed its top line, and was refused by FreeCAD when Arc rounded its ends | `a_dish_with_a_rounded_arc_spins`, `a_dish_drawn_into_a_seat_cuts_with_revolve` (window) |
 
 ## In, not checked yet
 

@@ -1,8 +1,8 @@
 extends Node3D
-## Drawings inside a board, seen through its wood while a drawing tool is on (H884): `pres.in_wood`.
+## Drawings inside a board, seen through its wood while a tool turns `drawings_in_wood` on (H884, H900): `pres.in_wood`.
 ##
 ## The stroke being drawn shows faint through whatever is in front of it; a saved line, arc or outline only where it runs
-## inside a board, so what merely lies behind one stays hidden. What shows can be snapped to (inference.gd asks `board_of`).
+## inside a board, so what merely lies behind one stays hidden. What shows can be snapped to and clicked (inference.gd asks `board_of`).
 ## Entry points: show_saved, preview, board_of.
 const Geo := preload("res://tool_geometry.gd")
 const Palette := preload("res://palette.gd")
