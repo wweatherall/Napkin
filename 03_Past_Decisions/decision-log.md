@@ -582,6 +582,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T653 | The web pages stop holding the program twice while loading, and sounds stop carrying a ... | Open |
 | T654 | The web pages draw at two dots to a point on a phone, not three (William, 2026-12-28) | Open |
 | T655 | FreeCAD's side reads only the files with actions in them when it starts (William, 2026-... | Open |
+| T656 | The web pages bring FreeCAD's Python compiled and the worker's answers about its own co... | Open |
 
 ## Tunables
 
