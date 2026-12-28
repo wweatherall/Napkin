@@ -65,7 +65,7 @@ func show_board(node: MeshInstance3D) -> void:
 	var wave: Array = pres.waves.running(node)                     # [faces, edges] materials, or []
 	var faded: Material = pres.faded_material(node)
 	var mat: Material = null
-	if outside: mat = mat_sibling if sibling else mat_outside
+	if outside: mat = faded if faded != null else (mat_sibling if sibling else mat_outside)
 	elif hidden: mat = mat_hidden_shown
 	elif not wave.is_empty(): mat = wave[0]
 	else: mat = faded
@@ -810,13 +810,14 @@ class FaceRegions:
 
 func show_siblings(sib: Array) -> void:
 	"""Linked copies of the board you're pointing at, tinted (T12)."""
-	var key := ",".join(sib)
+	var shown := sib.filter(func(b): return not pres._faint_copies.has(b))
+	var key := ",".join(shown)
 	if key == _sibling_key: return
 	_sibling_key = key
 	if _sibling_overlay == null: _sibling_overlay = _overlay_node()
 	_sibling_overlay.mesh = null
 	var tris := PackedVector3Array()
-	for b in sib: tris.append_array(pres.body_tris.get(b, PackedVector3Array()))
+	for b in shown: tris.append_array(pres.body_tris.get(b, PackedVector3Array()))
 	if not tris.is_empty():
 		_sibling_overlay.mesh = pres.tri_mesh(tris, pres.m.mat_sibling)
 

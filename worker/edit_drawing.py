@@ -114,29 +114,32 @@ def _shown_steps(body):
 def _find(model, bid, ref=None, name=""):
     """(step, the world -> its own frame) for a face of a board, or a step by its FreeCAD name."""
     board = model.body(bid)
-    body, frame = BoardRef(model, board).definition_frame()
+    board_ref = BoardRef(model, board)
+    body, frame = board_ref.definition_frame()
     if getattr(body, "TypeId", "") != "PartDesign::Body":
         return None, frame
     steps = _shown_steps(body)
     whole = list(walk(body.Tip))[::-1] if body.Tip is not None else []
-    if len(whole) > len(steps):                         # made on one copy, after the row: in the row's own coordinates
+    own = None
+    if len(whole) > len(steps) and board_ref.is_pattern_station:  # made on one copy, after the row: in the row's own coordinates
         own = Frame()
         own.into(BoardRef(model, body).parent_placement.multiply(body.Placement))
-        places = [(whole, own), (steps, frame)]
-    else:
-        places = [(steps, frame)]
-    for chain, fr in places:
-        if name:
-            feat = next((f for f in chain if f.Name == name), None)
-        elif ref is None:
-            feat = steps[0] if steps else None
-        else:
-            feat = _maker(chain, fr.pt(vec(ref["point"])), unit(fr.dir(vec(ref["normal"]))))
-            if feat is not None and feat not in steps and feat.TypeId in ("PartDesign::LinearPattern", "PartDesign::PolarPattern"):
-                feat = None
+    if name:
+        feat = next((f for f in steps if f.Name == name), None)
         if feat is not None:
-            return feat, fr
-    return None, frame
+            return feat, frame
+        if own is not None:
+            feat = next((f for f in whole if f not in steps and f.Name == name), None)
+            if feat is not None:
+                return feat, own
+        return None, frame
+    if ref is None:
+        return (steps[0] if steps else None), frame
+    if own is not None and whole[-1].TypeId not in ("PartDesign::LinearPattern", "PartDesign::PolarPattern"):
+        feat = _maker(whole, own.pt(vec(ref["point"])), unit(own.dir(vec(ref["normal"]))))
+        if feat is not None and feat not in steps and feat.TypeId not in ("PartDesign::LinearPattern", "PartDesign::PolarPattern"):
+            return feat, own
+    return _maker(steps, frame.pt(vec(ref["point"])), unit(frame.dir(vec(ref["normal"])))), frame
 
 
 def _r(p):
@@ -166,6 +169,12 @@ def _read(sk, flat):
             one = dict(kind="kept", points=[_r(flat(p)) for p in edge.discretize(33)])
         out.append(dict(one, was=i))
     return out
+
+
+def _frame_at(frame, place, x, y, n):
+    back = frame.back()
+    world = lambda d: list(unit(back.dir(d)))
+    return dict(origin=list(back.pt(place.Base)), x=world(x), y=world(y), n=world(n))
 
 
 def drawing_at(model, bid, ref=None, name=""):
@@ -206,11 +215,12 @@ def drawing_at(model, bid, ref=None, name=""):
     turn = place.Rotation
     x, y, n = (turn.multVec(V(*a)) for a in ((1, 0, 0), (0, 1, 0), (0, 0, 1)))
     back = frame.back()
-    world = lambda d: list(unit(back.dir(d)))
+    copies = [dict(body=other, **_frame_at(BoardRef(model, model.body(other)).definition_frame()[1], place, x, y, n))
+              for other in (_family(model, body) if feat in chain else ()) if other != bid]
     drawing = dict(
         object=feat.Name, label=step_name(feat, size=False), geometry=_read(sk, lambda p: p), count=len(sk.Geometry),
         plane=dict(origin=list(place.Base), x=list(x), y=list(y)),
-        origin=list(back.pt(place.Base)), x=world(x), y=world(y), n=world(n),
+        **_frame_at(frame, place, x, y, n), copies=copies,
         cut=feat.TypeId in ("PartDesign::Pocket", "PartDesign::Groove"), whole=len(chain) == 1, base=bool(chain) and chain[0] == feat)
     if feat.TypeId in SPINS:
         if not _centre_line(feat, sk):

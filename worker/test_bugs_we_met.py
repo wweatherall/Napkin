@@ -2045,6 +2045,68 @@ def position_is_where_a_turned_leg_stands(folder):
     s.sync(ops + [type_position(s, "a2", 0, 90.0, "p")])
     see("typed X takes the copy exactly there", stands(s, "a2")[0] == 90 and position(s, "a2")[0][0] == 90 and not refused(s),
         (stands(s, "a2"), position(s, "a2")[0], refused(s)))
+@bug("H906", "opening a row copy's outline by step name or default put it on the first copy, and returned no copy frames")
+def outline_opens_on_the_asked_copy(folder):
+    from common import V
+    from edit_drawing import drawing_at
+    front = [0, -1, 0]
+    side = [[0, 0], [20, 0], [20, 120], [0, 120]]
+    lines = [dict(id=f"l{i}", type="line", plane=dict(origin=[a[0], 0, a[1]], normal=front), end=[b[0], 0, b[1]])
+             for i, (a, b) in enumerate(zip(side, side[1:]))]
+    leg = lines + [dict(id="rv", type="revolve", kind="profile", body="a", axis=dict(point=[0, 0, 0], direction=Z),
+                        profile=dict(drawing=["l0", "l1", "l2"], normal=front, areas=[[10, 0, 30]]))]
+    polar = leg + [dict(id="row", type="rotate", targets=["a"], centre=[-80, 0, 0], axis=Z, angle=120, copy=True,
+                        count=2, new_ids=["b", "c"])]
+    s = Session(None)
+    s.sync(polar)
+    obj = drawing_at(s.model, "a")["drawing"]["object"]
+    at_c = drawing_at(s.model, "c")["drawing"]
+    by_name = drawing_at(s.model, "c", name=obj)["drawing"]
+    center_c = s.model.board("c").world_shape().BoundBox.Center
+    see("polar row's third leg opens on leg 3 by default and by step name",
+        not refused(s) and at_c and by_name
+        and math.hypot(at_c["origin"][0] - center_c.x, at_c["origin"][1] - center_c.y) < 1e-3
+        and math.hypot(by_name["origin"][0] - center_c.x, by_name["origin"][1] - center_c.y) < 1e-3,
+        (refused(s), center_c, at_c and at_c["origin"], by_name and by_name["origin"]))
+    copies = {cp["body"]: cp for cp in (by_name or {}).get("copies", [])}
+    see("its copies list the other two legs at their own places",
+        set(copies) == {"a", "b"} and all(
+            math.hypot(copies[k]["origin"][0] - s.model.board(k).world_shape().BoundBox.Center.x,
+                       copies[k]["origin"][1] - s.model.board(k).world_shape().BoundBox.Center.y) < 1e-3
+            for k in ("a", "b")), copies)
+    # Mirrored copy: outline opens on the mirrored side and lists the original with opposite handedness.
+    mir = leg + [dict(id="mi", type="mirror", targets=["a"], new_ids=["m"], group="gm",
+                      plane=dict(point=[60, 0, 0], normal=[1, 0, 0]))]
+    s.sync(mir)
+    dm = drawing_at(s.model, "m", name=obj)["drawing"]
+    see("mirrored leg opens on its own side and lists the original with reflected frame",
+        dm and abs(dm["origin"][0] - 120.0) < 1e-3 and len(dm["copies"]) == 1 and dm["copies"][0]["body"] == "a"
+        and abs(dm["copies"][0]["origin"][0]) < 1e-3
+        and (V(*dm["x"]).cross(V(*dm["y"])).dot(V(*dm["n"]))) * (
+            V(*dm["copies"][0]["x"]).cross(V(*dm["copies"][0]["y"])).dot(V(*dm["copies"][0]["n"]))) < 0, dm)
+    # Copy inside a group inside a row: only linked copies of that board are listed, not the other board in the group.
+    grp_row = (board("p", h=20) + board("q", 120, h=20)
+               + [dict(id="g1", type="make_assembly", targets=["p", "q"], new_id="ab"),
+                  dict(id="r", type="move", targets=["p", "q"], selection=True, vector=[0, 100, 0], copy=True, count=2,
+                       groups=dict(ab=["ab1", "ab2"]), new_ids=["p1", "p2", "q1", "q2"])])
+    s.sync(grp_row)
+    dp2 = drawing_at(s.model, "p2")["drawing"]
+    see("copy in a group in a row opens on that copy and lists only its linked copies",
+        not refused(s) and dp2 and abs(dp2["origin"][1] - 200.0) < 1e-3
+        and {cp["body"] for cp in dp2["copies"]} == {"p", "p1"}, (refused(s), dp2 and dp2["origin"], dp2 and dp2["copies"]))
+    # Unique copy isn't linked; detached copy stays shape-linked.
+    s.sync(polar + [dict(id="mu", type="make_unique", targets=["c"])])
+    uc = drawing_at(s.model, "c")["drawing"]
+    ub = drawing_at(s.model, "b")["drawing"]
+    see("a unique copy has no linked copies and drops from the row's list",
+        uc and uc["copies"] == [] and ub and [cp["body"] for cp in ub["copies"]] == ["a"],
+        (uc and uc["copies"], ub and ub["copies"]))
+    s.sync(polar + [dict(id="dt", type="detach", targets=["b"])])
+    db = drawing_at(s.model, "b")["drawing"]
+    see("a detached copy keeps its shape link and opens at its own place",
+        db and math.hypot(db["origin"][0] - s.model.board("b").world_shape().BoundBox.Center.x,
+                          db["origin"][1] - s.model.board("b").world_shape().BoundBox.Center.y) < 1e-3
+        and {cp["body"] for cp in db["copies"]} == {"a", "c"}, db)
 
 
 def run_in_freecad():

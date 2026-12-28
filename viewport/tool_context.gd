@@ -681,9 +681,9 @@ class ViewCapability extends _Capability:
 	func clear_reveal() -> void:
 		if _pres != null: _pres.clear_reveal()
 
-	func faint(body: String) -> void:
-		"""This board shows faintly, and stays so when FreeCAD's new shape arrives, until another is named ("": none)."""
-		if _pres != null: _pres.set_faint(body)
+	func faint(body: String, copies: Array = []) -> void:
+		"""This board (and its linked copies) shows faintly, and stays so when FreeCAD's new shape arrives, until another is named ("": none)."""
+		if _pres != null: _pres.set_faint(body, copies)
 
 	var _see_through: MeshInstance3D
 

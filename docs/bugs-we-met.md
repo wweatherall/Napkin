@@ -192,6 +192,7 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H876 | Rotate's tip said "centre" for a step, and a leg's end could only be caught face on | `rotate_catches_a_round_end_from_any_side_and_never_says_centre` (window) |
 | H876 | After its row turned in place, a leg's Position said 0 though it stood 50 mm out | `position_is_where_a_turned_leg_stands`, `a_position_typed_for_a_turned_leg_moves_it_there` (window) |
 | Pips | Making stairs from one step, a copy wouldn't snap to the step it was copied from (William, 2026-12-27) | `a_copy_snaps_to_the_board_it_was_copied_from` (window) |
+| H906 | Clicking in with Select on a copy drew the outline on the first copy, left the other copies solid teal, and showed no linked outlines | `outline_opens_on_the_asked_copy`, `outline_opens_on_the_clicked_copy` (window) |
 
 ## In, not checked yet
 

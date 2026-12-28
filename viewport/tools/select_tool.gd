@@ -166,6 +166,7 @@ func _click(screen: Vector2, native_double: bool) -> void:
 	additive = Input.is_key_pressed(KEY_SHIFT) or cmd
 	var bid := _picked_id(screen)
 	var line := ctx.pick.centre_line(screen)          # a spun board's dotted centre line: the way back to its outline (H864)
+	var picked_line := false
 	if not line.is_empty() and ctx.selection.in_context(line.body) and (bid == "" or bid == line.body) \
 			and (bid == "" or ctx.selection.entered_board() != bid):
 		if native_double:
@@ -175,7 +176,8 @@ func _click(screen: Vector2, native_double: bool) -> void:
 				{"normal": face.normal, "point": face.point, "or_object": line.object})
 			return
 		bid = line.body
-	var part := {} if bid == line.get("body", "-") and ctx.selection.entered_board() == bid else _part_at(screen, bid)
+		picked_line = true
+	var part := {} if picked_line else _part_at(screen, bid)
 	if not part.is_empty():
 		_select_part(part, cmd, native_double)
 		return

@@ -575,7 +575,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T647 | The hopper, its watcher, the integrator and the night run move to the Linux box (Willia... | Open |
 | T650 | While placing a hole, show and type its distances from the two nearest edges, and chang... | Parked |
 | T651 | Trim skips a board that doesn't meet and says so, a part is called by its shape everywh... | On the board (H905) |
-| T652 | Clicking in with Select opens the outline on the copy you're in, and it shows on the ot... | On the board (H906) |
 | T653 | The web pages stop holding the program twice while loading, and sounds stop carrying a ... | On the board (H907) |
 | T654 | The web pages draw at two dots to a point on a phone, not three (William, 2026-12-28) | On the board (H908) |
 | T655 | FreeCAD's side reads only the files with actions in them when it starts (William, 2026-... | On the board (H909) |

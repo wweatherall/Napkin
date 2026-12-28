@@ -92,6 +92,7 @@ const FADED_LAYER := 8      # a faded board's physics layer: picks (layers 1 and
 const REVEAL_HITS := 8      # at most this many surfaces along one line or in front of one point
 var _revealed := {}         # mesh instance id -> {"node", "faded" (its material), "bodies": {a drawing's StaticBody3D: layer}}
 var _faint_body := ""        # the board whose drawing is open, shown faintly (set_faint)
+var _faint_copies: Array = []
 var _faint: StandardMaterial3D
 var _reveal_args := []      # [points, lines, keep, facing] of the live reveal, run again when the camera moves
 var _reveal_camera := Transform3D()
@@ -792,21 +793,32 @@ func faded_material(node: MeshInstance3D) -> Material:
 	"""The see-through material of a board a gesture has faded, or null."""
 	var record = _revealed.get(node.get_instance_id())
 	if record != null: return record.faded
-	return _faint if _faint_body != "" and node.has_meta("body_mesh") and String(node.name) == _faint_body else null
+	if _faint_body == "" or not node.has_meta("body_mesh"): return null
+	var bid := String(node.name)
+	return _faint if bid == _faint_body or _faint_copies.has(bid) else null
 
 
-func set_faint(body: String) -> void:
-	"""One board faint until another is named, whatever mesh it gets meanwhile: show_board asks `faded_material`."""
-	if body == _faint_body: return
-	var was := _faint_body
+func set_faint(body: String, copies: Array = []) -> void:
+	"""One board (and its linked copies) faint until another is named, whatever mesh it gets meanwhile: show_board asks `faded_material`."""
+	var next_copies := [] if body == "" else copies.duplicate()
+	if body == _faint_body and next_copies == _faint_copies: return
+	var changed := {}
+	if _faint_body != "": changed[_faint_body] = true
+	if body != "": changed[body] = true
+	for b in _faint_copies: changed[b] = true
+	for b in next_copies: changed[b] = true
 	_faint_body = body
+	_faint_copies = next_copies
 	_faint = null
 	for node in m.bodies_root.get_children():
 		if String(node.name) == body and node.has_meta("body_mesh") and node.mesh != null:
 			var base := base_of(node)
 			_faint = SelectionView.see_through(Color(base, REVEAL_ALPHA))
+	if _faint == null and body != "":
+		_faint = SelectionView.see_through(Color(DEFAULT_BASE, REVEAL_ALPHA))
 	for node in m.bodies_root.get_children():
-		if String(node.name) in [was, body] and node.has_meta("body_mesh"): selection_view.show_board(node)
+		if changed.has(String(node.name)) and node.has_meta("body_mesh"): selection_view.show_board(node)
+	selection_view.forget_siblings()
 
 
 func _restore(record: Dictionary) -> void:
@@ -844,6 +856,9 @@ func clear_selection_box() -> void:
 func reset() -> void:
 	"""Another model: nothing of the old one stays on screen or in the caches."""
 	clear_reveal()
+	_faint_body = ""
+	_faint_copies = []
+	_faint = null
 	clear_face_highlight()
 	history_pictures.reset()
 	ties.reset()

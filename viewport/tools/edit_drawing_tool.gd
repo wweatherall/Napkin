@@ -38,7 +38,7 @@ func open(board: String, found: Dictionary) -> void:
 	picked = {}
 	_adopt(found)
 	_made[_at] = _state()
-	ctx.view.faint(body)
+	ctx.view.faint(body, _copy_ids())
 	_show()
 
 
@@ -113,6 +113,7 @@ func document_changed(idle: bool) -> void:
 		_at = last
 		picked = {}
 		if _made.has(last): _restore(_made[last])
+		ctx.view.faint(body, _copy_ids())
 		_show()
 		_refresh()
 	if idle: ctx.document.ask_drawing(body, drawing.object, _on_drawing.bind(body, _at))
@@ -126,6 +127,7 @@ func _on_drawing(resp: Dictionary, counts: bool, asked: String, at: String) -> v
 		return
 	_keep_picked(func(): _adopt(resp.drawing))
 	_made[_at] = _state()
+	ctx.view.faint(body, _copy_ids())
 	_show()
 
 
@@ -154,14 +156,28 @@ func _still_there(what: Dictionary) -> bool:
 static func _vec(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
 
 
+func _copies() -> Array:
+	return drawing.get("copies", []).filter(func(c): return not ctx.selection.is_hidden(c.body))
+
+
+func _copy_ids() -> Array:
+	return _copies().map(func(c): return String(c.body))
+
+
+static func _world_in(f: Dictionary, p: Array) -> Vector3:
+	return _vec(f.origin) + _vec(f.x) * float(p[0]) + _vec(f.y) * float(p[1])
+
+
 func world(p: Array) -> Vector3:
-	return _vec(drawing.origin) + _vec(drawing.x) * float(p[0]) + _vec(drawing.y) * float(p[1])
+	return _world_in(drawing, p)
+
+
+func _frame_of(f: Dictionary) -> Transform3D:
+	return Transform3D(_vec(f.x), _vec(f.y), _vec(f.n) * float(drawing.get("z", 1.0)), _vec(f.origin))
 
 
 func _frame() -> Transform3D:
-	var x := _vec(drawing.x)
-	var y := _vec(drawing.y)
-	return Transform3D(x, y, x.cross(y), _vec(drawing.origin))
+	return _frame_of(drawing)
 
 
 func middle() -> Vector3:
@@ -427,8 +443,12 @@ func _prediction(solid: Dictionary) -> Dictionary:
 		"style": "cut" if cut else "draft", "line_color": Palette.CUT_OUTLINE if cut else Palette.DRAFT_EDGE}
 	if drawing.whole: piece["volume_mm3"] = solid.volume
 	var pieces := [piece]
-	for copy in ctx.view.linked_push_geometry(body, tris):
-		pieces.append({"body_id": "", "tris": copy, "edges": PackedVector3Array(), "replace": false, "style": piece.style, "line_color": piece.line_color})
+	for copy in _copies():
+		var cf := _frame_of(copy)
+		var one := {"body_id": copy.body if drawing.base else "", "tris": cf * solid.tris, "edges": cf * solid.edges,
+			"replace": bool(drawing.base), "style": piece.style, "line_color": piece.line_color}
+		if drawing.whole: one["volume_mm3"] = solid.volume
+		pieces.append(one)
 	return {"pieces": pieces, "wave": {"origin": world(Outline.spots(outline)[0].at), "tris": tris if drawing.base else ctx.model.triangles(body),
 		"is_new": false, "bodies": [body], "attach": "drafts" if drawing.base else "confirmed"}}
 
@@ -593,15 +613,20 @@ func _refresh() -> void:
 # ---------------- what you see ----------------
 func _show() -> void:
 	if body == "": return
+	var linked := PackedVector3Array()
 	var plain := PackedVector3Array()
 	var lit := PackedVector3Array()
 	var close := PackedVector3Array()
+	var copies := _copies()
 	for i in outline.size():
 		if Outline.along_axis(outline[i], axis): continue          # the dotted centre line is drawn there
 		var on: bool = [picked, _over].any(func(w): return w.get("kind", "") == "side" and w.i == i)
 		var path := Outline.path(outline[i])
 		for k in range(1, path.size()):
-			(lit if on else plain).append_array([world([path[k - 1].x, path[k - 1].y]), world([path[k].x, path[k].y])])
+			var a := [path[k - 1].x, path[k - 1].y]
+			var b := [path[k].x, path[k].y]
+			(lit if on else plain).append_array([world(a), world(b)])
+			for copy in copies: linked.append_array([_world_in(copy, a), _world_in(copy, b)])
 	for spot in Outline.spots(outline):
 		if spot.fixed: continue
 		var on: bool = [picked, _over].any(func(w): return w.has("at") and w.kind == spot.kind and Outline.near(w.at, spot.at))
@@ -613,10 +638,19 @@ func _show() -> void:
 		var b := _on_screen(line[1])
 		var long := a.distance_to(b) if a.is_finite() and b.is_finite() else 600.0
 		(lit if on else plain).append_array(RevolveTool._dashes(world(line[0]), world(line[1]), clampi(int(long / RevolveTool.DASH_PX), 5, 199) | 1))
+		for copy in copies:
+			var wa := _world_in(copy, line[0])
+			var wb := _world_in(copy, line[1])
+			var ca: Dictionary = ctx.pick.project(wa)
+			var cb: Dictionary = ctx.pick.project(wb)
+			var clong: float = ca.screen.distance_to(cb.screen) if not ca.behind and not cb.behind else 600.0
+			linked.append_array(RevolveTool._dashes(wa, wb, clampi(int(clong / RevolveTool.DASH_PX), 5, 199) | 1))
 	if not _open_steps.is_empty():
-		for g in Outline.closers(outline, axis): close.append_array(RevolveTool._dashes(world(g.a), world(g.b)))
+		for g in Outline.closers(outline, axis):
+			close.append_array(RevolveTool._dashes(world(g.a), world(g.b)))
+			for copy in copies: linked.append_array(RevolveTool._dashes(_world_in(copy, g.a), _world_in(copy, g.b)))
 		for joint in Outline.open_ends(outline): close.append_array(_mark(joint.at, 7.0, true))
-	ctx.view.see_through_layers([[plain, Palette.DRAWING_LINE], [lit, Palette.SELECTED_LINE], [close, Palette.TILT_HINGE]])
+	ctx.view.see_through_layers([[linked, Palette.LINKED], [plain, Palette.DRAWING_LINE], [lit, Palette.SELECTED_LINE], [close, Palette.TILT_HINGE]])
 	if _drag.is_empty() or not _press.get("moved", false) or not Outline.open_ends(outline).is_empty():
 		ctx.view.clear_preview()
 		return
@@ -624,8 +658,13 @@ func _show() -> void:
 	if solid.is_empty():
 		ctx.view.clear_preview()
 		return
-	var frame := _frame()
-	ctx.view.preview(frame * solid.tris, "cut" if drawing.cut else "draft", frame * solid.edges, Palette.CUT_OUTLINE if drawing.cut else Palette.DRAFT_EDGE)
+	var tris := PackedVector3Array()
+	var edges := PackedVector3Array()
+	for f in [drawing] + copies:
+		var tf := _frame_of(f)
+		tris.append_array(tf * solid.tris)
+		edges.append_array(tf * solid.edges)
+	ctx.view.preview(tris, "cut" if drawing.cut else "draft", edges, Palette.CUT_OUTLINE if drawing.cut else Palette.DRAFT_EDGE)
 
 
 func _mark(p: Array, px: float, round_ := false) -> PackedVector3Array:

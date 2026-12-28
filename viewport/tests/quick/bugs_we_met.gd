@@ -67,6 +67,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"a_typed_angle_goes_the_way_the_turn_is_pulled", "a_new_rotate_starts_with_no_lock",
 	"rotate_catches_a_round_end_from_any_side_and_never_says_centre", "a_position_typed_for_a_turned_leg_moves_it_there",
 	"the_whole_bookshelf_stays_whole_in_the_file", "a_copy_snaps_to_the_board_it_was_copied_from",
+	"outline_opens_on_the_clicked_copy",
 ]
 
 
@@ -3239,3 +3240,210 @@ func a_copy_snaps_to_the_board_it_was_copied_from() -> void:
 	lows.sort()
 	var want := range(6).map(func(i): return Vector3i(1000 + 200 * i, 500, 50 * i))
 	harness._ok("and x5 then makes a flight of six stairs", lows == want, lows)
+
+
+func outline_opens_on_the_clicked_copy() -> void:
+	"""H906: clicking in with Select opens the outline on the copy you're in, every copy goes faint, and the outline
+	and live drag repeat on the others in Palette.LINKED."""
+	var Palette := preload("res://palette.gd")
+	var Outline := preload("res://outline_edit.gd")
+	var front := [0, -1, 0]
+	var leg_ops := [
+		{"id": "l1", "type": "line", "plane": {"origin": [0, 0, 0], "normal": front}, "end": [20, 0, 0]},
+		{"id": "l2", "type": "line", "plane": {"origin": [20, 0, 0], "normal": front}, "end": [20, 0, 50]},
+		{"id": "a1", "type": "arc", "plane": {"origin": [20, 0, 50], "normal": front}, "mid": [25, 0, 60], "end": [20, 0, 70]},
+		{"id": "l3", "type": "line", "plane": {"origin": [20, 0, 70], "normal": front}, "end": [20, 0, 120]},
+		{"id": "l4", "type": "line", "plane": {"origin": [20, 0, 120], "normal": front}, "end": [0, 0, 120]},
+		{"id": "rv1", "type": "revolve", "kind": "profile", "body": "leg", "axis": {"point": [0, 0, 0], "direction": [0, 0, 1]},
+			"profile": {"drawing": ["l1", "l2", "a1", "l3", "l4"], "normal": front, "areas": [[10, 0, 30]]}},
+	]
+	var polar := leg_ops + [
+		{"id": "row", "type": "rotate", "targets": ["leg"], "centre": [-80, 0, 0], "axis": [0, 0, 1], "angle": 120,
+			"copy": true, "count": 2, "new_ids": ["leg2", "leg3"]},
+	]
+	var pres = m.pres
+	var sel = m.sel
+	var doc = m.doc
+	var tool = m.tools["edit_drawing"]
+	var node_of := func(name: String) -> MeshInstance3D:
+		var bid := harness.id(name)
+		for n in m.bodies_root.get_children():
+			if String(n.name) == bid: return n
+		return null
+	var linked_pts := func() -> PackedVector3Array:
+		var st: MeshInstance3D = m.tool_ctx.view._see_through
+		var out := PackedVector3Array()
+		if st == null or st.mesh == null: return out
+		for si in st.mesh.get_surface_count():
+			var mat := st.mesh.surface_get_material(si) as ShaderMaterial
+			if mat == null or not (mat.get_shader_parameter("color") as Color).is_equal_approx(Palette.LINKED): continue
+			for v in st.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]: out.append(Geo.g2m(v))
+		return out
+	var overlay_pts := func() -> PackedVector3Array:
+		var out := PackedVector3Array()
+		if m.overlay.mesh == null: return out
+		for v in m.overlay.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: out.append(Geo.g2m(v))
+		return out
+	var max_r_near := func(pts: PackedVector3Array, xy: Vector2) -> float:
+		var best := -1.0
+		for p in pts:
+			var d := Vector2(p.x, p.y).distance_to(xy)
+			if d < 55.0: best = maxf(best, d)
+		return best
+	var drag := func(a: Vector3, b: Vector3, let_go: bool) -> void:
+		await harness._mouse_to(a)
+		for pressed in [true, false]:
+			if not pressed and not let_go:
+				await harness._mouse_to(b)
+				return
+			var s := await harness._mouse_to(a if pressed else b)
+			var ev := InputEventMouseButton.new()
+			ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = pressed
+			ev.position = s; ev.global_position = s
+			await harness._deliver([ev], s, 1)
+	var settled := func() -> void:
+		await harness._wait_confirm()
+		await harness._wait_wave()
+		await harness.until(func(): return not doc.busy() and not doc.requests.waiting("drawing_at"))
+
+	# 1. Third leg of a polar row: repeated double-click with Select enters leg3 and opens its outline there.
+	await _start(polar)
+	await harness.get_tree().physics_frame
+	var c1 := Vector2(0.0, 0.0)
+	var c2 := Vector2(-120.0, 69.282)
+	var c3 := Vector2(-120.0, -69.282)
+	await harness._view(Vector3(-80, 0, 60), 0, -15, 0.65)
+	m.set_tool("select")
+	await harness._frames(2)
+	var leg3_side := Vector3(c3.x + 10.0, c3.y - 16.0, 30.0)   # off the centre line
+	await harness._double_click_at(leg3_side)
+	harness._ok("H906: first double-click enters the third leg", sel.entered_board() == harness.id("leg3"), sel.context)
+	await harness._double_click_at(leg3_side)
+	await harness._double_click_at(leg3_side)
+	harness._ok("H906: next double-click opens the outline on the third leg",
+		await harness.until(func(): return m.tool == "edit_drawing" and tool.body == harness.id("leg3"), 3000)
+		and Vector2(tool.world(tool.outline[0].a).x, tool.world(tool.outline[0].a).y).distance_to(c3) < 26.0,
+		[m.tool, tool.body, tool.world(tool.outline[0].a) if not tool.outline.is_empty() else Vector3.ZERO])
+	var all_faint: bool = ["leg", "leg2", "leg3"].all(func(n): return node_of.call(n).material_override == pres._faint)
+	var no_sib_overlay: bool = pres.selection_view._sibling_overlay == null or pres.selection_view._sibling_overlay.mesh == null
+	harness._ok("H906: every copy goes faint with no opaque sibling overlay", all_faint and no_sib_overlay, [all_faint, no_sib_overlay])
+	var lp: PackedVector3Array = linked_pts.call()
+	harness._ok("H906: the other two legs show the outline in Palette.LINKED in the right places",
+		absf(max_r_near.call(lp, c1) - 25.0) < 1.5 and absf(max_r_near.call(lp, c2) - 25.0) < 1.5 and max_r_near.call(lp, c3) < 0.0,
+		[max_r_near.call(lp, c1), max_r_near.call(lp, c2), max_r_near.call(lp, c3)])
+	# Dragging the bead's middle outward moves the outline and live preview on all three legs.
+	var arc: Dictionary = tool.outline.filter(func(g): return g.kind == "arc")[0]
+	var mid_w: Vector3 = tool.world(Outline.arc_middle(arc))
+	var out_dir := Vector3(mid_w.x - c3.x, mid_w.y - c3.y, 0.0).normalized()
+	var drag_to := mid_w + out_dir * 7.0
+	await drag.call(mid_w, drag_to, false)
+	var lp_drag: PackedVector3Array = linked_pts.call()
+	var ov_drag: PackedVector3Array = overlay_pts.call()
+	harness._ok("H906: dragging moves the linked outline and live preview on all three legs",
+		max_r_near.call(lp_drag, c1) > 29.0 and max_r_near.call(lp_drag, c2) > 29.0
+		and max_r_near.call(ov_drag, c1) > 29.0 and max_r_near.call(ov_drag, c2) > 29.0 and max_r_near.call(ov_drag, c3) > 29.0,
+		[max_r_near.call(lp_drag, c1), max_r_near.call(lp_drag, c2), max_r_near.call(ov_drag, c1), max_r_near.call(ov_drag, c2), max_r_near.call(ov_drag, c3)])
+	var let_go_s := await harness._mouse_to(drag_to)
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT; up.pressed = false; up.position = let_go_s; up.global_position = let_go_s
+	await harness._deliver([up], let_go_s, 1)
+	await settled.call()
+	harness._ok("H906: after confirm the outline stays on leg 3",
+		m.tool == "edit_drawing" and tool.body == harness.id("leg3")
+		and Vector2(tool.world(tool.outline[0].a).x, tool.world(tool.outline[0].a).y).distance_to(c3) < 26.0,
+		[tool.body, tool.world(tool.outline[0].a)])
+	var vols := ["leg", "leg2", "leg3"].map(func(n): return snappedf(float(harness._bodies().get(harness.id(n), {}).get("volume_mm3", 0.0)), 0.1))
+	harness._ok("H906: all three legs get the bigger bead", vols[0] == vols[1] and vols[1] == vols[2] and vols[0] > 160000.0, vols)
+	# Undo while open brings all three outlines back and stays on leg 3.
+	m.undo()
+	var lp_undo: PackedVector3Array = linked_pts.call()
+	harness._ok("H906: undo while open snaps all outlines back on leg 3",
+		m.tool == "edit_drawing" and tool.body == harness.id("leg3")
+		and absf(max_r_near.call(lp_undo, c1) - 25.0) < 1.5 and absf(max_r_near.call(lp_undo, c2) - 25.0) < 1.5,
+		[tool.body, max_r_near.call(lp_undo, c1), max_r_near.call(lp_undo, c2)])
+	await settled.call()
+	# Double-clicking leg3's centre line past its end from outside opens on leg 3 too.
+	await harness._key(KEY_ESCAPE)
+	sel.leave_levels(9)
+	await harness._view(Vector3(-80, 0, 60), 0, 0, 0.65)     # level view so z = 125 clears leg 2 behind it
+	await harness._mouse_to(Vector3(c3.x, c3.y - 18.0, 30.0))
+	await harness._mouse_to(Vector3(c3.x, c3.y, 125.0))
+	await harness._double_click_at(Vector3(c3.x, c3.y, 125.0))
+	harness._ok("H906: double-clicking leg 3's centre line opens on leg 3 with linked copies",
+		await harness.until(func(): return m.tool == "edit_drawing" and tool.body == harness.id("leg3"), 3000)
+		and Vector2(tool.world(tool.outline[0].a).x, tool.world(tool.outline[0].a).y).distance_to(c3) < 26.0
+		and max_r_near.call(linked_pts.call(), c1) > 20.0, [m.tool, tool.body])
+	await harness._key(KEY_ESCAPE)
+
+	# 2. Mirrored copy: clicking in opens on the mirrored leg, original shows in Palette.LINKED, drag mirrors live.
+	var mir := leg_ops + [
+		{"id": "mi1", "type": "mirror", "targets": ["leg"], "new_ids": ["legm"], "group": "gm",
+			"plane": {"point": [60, 0, 0], "normal": [1, 0, 0]}},
+	]
+	await _start(mir)
+	await harness.get_tree().physics_frame
+	await harness._view(Vector3(60, 0, 60), 0, -10, 0.55)
+	m.set_tool("select")
+	await harness._frames(2)
+	var legm_side := Vector3(130.0, -16.0, 30.0)
+	await harness._double_click_at(legm_side)
+	await harness._double_click_at(legm_side)
+	harness._ok("H906: repeated double-click enters the mirrored leg", sel.entered_board() == harness.id("legm"), sel.context)
+	await harness._double_click_at(legm_side)
+	await harness._double_click_at(legm_side)
+	harness._ok("H906: and opens the outline on the mirrored leg",
+		await harness.until(func(): return m.tool == "edit_drawing" and tool.body == harness.id("legm"), 3000)
+		and absf(tool.world(tool.outline[0].a).x - 120.0) < 26.0, [m.tool, tool.body])
+	harness._ok("H906: both mirrored legs go faint",
+		node_of.call("leg").material_override == pres._faint and node_of.call("legm").material_override == pres._faint)
+	var mlp: PackedVector3Array = linked_pts.call()
+	harness._ok("H906: original leg shows the mirrored outline in Palette.LINKED",
+		absf(max_r_near.call(mlp, Vector2(0, 0)) - 25.0) < 1.5 and max_r_near.call(mlp, Vector2(120, 0)) < 0.0,
+		[max_r_near.call(mlp, Vector2(0, 0)), max_r_near.call(mlp, Vector2(120, 0))])
+	var marc: Dictionary = tool.outline.filter(func(g): return g.kind == "arc")[0]
+	var mmid: Vector3 = tool.world(Outline.arc_middle(marc))
+	var mdir := Vector3(mmid.x - 120.0, mmid.y, 0.0).normalized()
+	await drag.call(mmid, mmid + mdir * 7.0, false)
+	var mlp_drag: PackedVector3Array = linked_pts.call()
+	var mov_drag: PackedVector3Array = overlay_pts.call()
+	harness._ok("H906: dragging on the mirrored leg moves the outline and preview on both sides",
+		max_r_near.call(mlp_drag, Vector2(0, 0)) > 29.0
+		and max_r_near.call(mov_drag, Vector2(0, 0)) > 29.0 and max_r_near.call(mov_drag, Vector2(120, 0)) > 29.0,
+		[max_r_near.call(mlp_drag, Vector2(0, 0)), max_r_near.call(mov_drag, Vector2(0, 0)), max_r_near.call(mov_drag, Vector2(120, 0))])
+	await harness._key(KEY_ESCAPE)
+	await harness._key(KEY_ESCAPE)
+
+	# 3. Copy inside a group inside a row + unique copy not linked.
+	var grp_row := harness._plank(1, Vector3(0, 0, 0), Vector3(60, 40, 20)) + harness._plank(2, Vector3(90, 0, 0), Vector3(40, 40, 20)) + [
+		{"id": "g1", "type": "make_assembly", "targets": ["b1", "b2"], "new_id": "g1"},
+		{"id": "mv", "type": "move", "targets": ["b1", "b2"], "selection": true, "vector": [0, 80, 0], "copy": true,
+			"count": 2, "groups": {"g1": ["g2", "g3"]}, "new_ids": ["b3", "b5", "b4", "b6"]},
+	]
+	await _start(grp_row)
+	await harness.get_tree().physics_frame
+	await harness._view(Vector3(60, 100, 10), 0, -85, 0.65)
+	m.set_tool("select")
+	await harness._frames(2)
+	var b5_top := Vector3(30, 180, 20)
+	for _i in 3: await harness._double_click_at(b5_top)   # row -> group g3 -> board b5
+	harness._ok("H906: repeated double-click enters a copy inside a group inside a row", sel.entered_board() == harness.id("b5"), sel.context)
+	await harness._double_click_at(b5_top)
+	await harness._double_click_at(b5_top)
+	harness._ok("H906: and opens its outline with only its linked copies faint",
+		await harness.until(func(): return m.tool == "edit_drawing" and tool.body == harness.id("b5"), 3000)
+		and node_of.call("b1").material_override == pres._faint and node_of.call("b3").material_override == pres._faint
+		and node_of.call("b5").material_override == pres._faint and node_of.call("b6").material_override != pres._faint
+		and not linked_pts.call().is_empty(), [m.tool, tool.body, sel.context])
+	await harness._key(KEY_ESCAPE)
+	# Unique copy isn't linked (still sits in the row, so double-clicking steps row -> board -> face -> outline).
+	await _start(polar + [{"id": "mu", "type": "make_unique", "targets": ["leg3"]}])
+	await harness.get_tree().physics_frame
+	await harness._view(Vector3(-80, 0, 60), 0, -15, 0.65)
+	m.set_tool("select")
+	await harness._frames(2)
+	for _i in 4: await harness._double_click_at(leg3_side)
+	harness._ok("H906: a unique copy opens alone, with no linked outlines and other legs not faint",
+		await harness.until(func(): return m.tool == "edit_drawing" and tool.body == harness.id("leg3"), 3000)
+		and linked_pts.call().is_empty() and node_of.call("leg").material_override != pres._faint
+		and node_of.call("leg3").material_override == pres._faint, [m.tool, tool.body, linked_pts.call().size()])
+	await harness._key(KEY_ESCAPE)
