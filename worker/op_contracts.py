@@ -1,5 +1,6 @@
 """Collect and validate the per-op CONTRACT dictionaries declared by the worker handlers (H189–H194)."""
 import ast
+import marshal
 import math
 import os
 import sys
@@ -471,11 +472,23 @@ def _extract_contracts(tree):
     return found
 
 
+def ready_made():
+    """What reading every module's source works out here and in model.action_mixins(), kept in a file by the page's build
+    (web/lean/pack_freecad.cjs): reading them took a page 1.5 s and 14 MB at each start. None anywhere else."""
+    path = os.environ.get("NAPKIN_READY_MADE")
+    if not path:
+        return None
+    with open(path, "rb") as f:
+        return marshal.load(f)
+
+
 def collect_contracts(worker_dir=WORKER_DIR):
     """Discover every *Actions module (and model.py) in worker_dir and return {op_type: contract}."""
     worker_dir = Path(worker_dir)
     if not worker_dir.is_dir():
         return {}
+    if worker_dir == WORKER_DIR and (ready := ready_made()):
+        return ready["contracts"]
     contracts = {}
     for name in sorted(os.listdir(worker_dir)):
         if not name.endswith(".py") or name.startswith("test_"):

@@ -21,7 +21,7 @@ import tempfile
 import time
 import save_check
 from common import HERE, OpError
-from op_contracts import contract_paths
+from op_contracts import contract_paths, ready_made
 from shared_facts import FACTS
 from hole import HOLE_PRESETS
 from profiles import PRESETS
@@ -76,6 +76,9 @@ def worker_files(folder=HERE):
 
 def _compute_worker_identity():
     """MD5 of the worker_files() one after another."""
+    ready = ready_made()
+    if ready:
+        return ready["identity"]
     h = hashlib.md5()
     for name in worker_files():
         with open(os.path.join(HERE, name), "rb") as f:
