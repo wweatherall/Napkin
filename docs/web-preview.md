@@ -156,7 +156,8 @@ keeps copies of downloads in the tab. Memory on the graphics chip is in neither:
   1 KB sound chunk sent to the browser no longer carries a 16 KB copy.
 - FreeCAD's Python is compiled when the page is built, in one pack. What the worker works out by reading its own source at each start
   (`op_contracts.ready_made()`) is made then too; without `NAPKIN_READY_MADE` the worker does as it always did.
-- A phone draws at 2x with edges smoothed twice (3x and four times before). Coats are stored lossy at 0.9.
+- A phone draws at 2x with edges smoothed twice (3x and four times before). Coats are stored lossy at 0.9. The floor's grid is
+  1 mm above the grass, too close for the depth buffer to be sure of: at 3x it hid, at 2x (before this branch too) its lines show.
 
 What it costs: after rarely used code or a wood's picture is asked for, the page needs its connection (it says so if that's gone), and
 from the same build: a page left open over a new publish may ask for a piece that isn't there any more. The folder is 97 MB and brings its own
