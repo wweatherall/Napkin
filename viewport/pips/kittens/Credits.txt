@@ -1,0 +1,26 @@
+Apricot · Little Bounds
+Original quadruped model, vertex colors, rig and animation.
+
+Visual inspiration
+Cato Berg — Chibi Kitten With Bell
+https://sketchfab.com/3d-models/chibi-kitten-with-bell-tripo-3d-vs-supavoxel-e75473f853184396ab630f4819b8350e
+a.tandt — Cute Baby Kitten 3D Model
+https://sketchfab.com/3d-models/cute-baby-kitten-3d-model-bf05d660fca14b03b42501810e03fe22
+Both references are offered under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+The skeleton and animation were built independently.
+
+The four movement clips are Walk, Look up, Bound and Idle. Walk is in place, with a stride of 0.86 model units per 1.04 seconds. The browser moves the ground to demonstrate travel. The camera tracking and sound run in the HTML preview. Select an action in Blender's Action Editor. The walk cycle is 31 frames.
+
+Portrait revision
+The seated reference is a render of Cato Berg's model with the bell removed and the collar restored. The revised Apricot is an original mesh with a shorter trunk and a fifth action called Portrait. The new Blender scene opens in the seated pose. Use the Action Editor to switch back to Walk. The guide is an image empty off to the side, hidden from renders.
+
+Profile study
+The seven original views show Cato Berg's kitten with the bell removed. Apricot's revised head uses measured cross-sections from these views and the reference model. The comparison cameras compensate for the head tilt. The seated view retains the pose.
+
+
+Simplified resculpt
+The mesh was rebuilt with far fewer triangles. The body is one continuous skin. The head surface was fitted to measurements of Cato Berg's model, and the head markings were sampled from its texture, so this version is an adaptation of that work under CC BY 4.0. Keep this credit when sharing it. Walk, Look up, Bound and Idle are unchanged. In Portrait, limb bones were re-aimed along the limbs and the eyes face forward.
+Rebuild: set KITTEN_TMP to a folder (with a trailing slash) holding scipy and scikit-image in site/, then run measure.py, assemble.py and portrait.py in Blender, and build.py in Python.
+
+Sound
+Kitten meows recorded by Walter Santi, split into separate calls. The wail_ files are four of them slowed down at the same pitch.

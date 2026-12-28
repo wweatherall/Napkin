@@ -105,3 +105,63 @@ turns the one in Python's library into a comment, and `worker/*.py` must not hav
 engine (all on the Mac); phones and tablets aren't tried.
 
 GitHub Pages: no file over 100 MB, about 1 GB for the site, and no threads (it can't send the headers they need).
+
+## 6. Pips, a kitten game on top (spike, branch claude/project-thread-8wb81e, 27 Dec 2026)
+
+`--pips` adds `viewport/pips/pips.gd`: kittens drop into a 3D yard as soon as a level opens and look for a way home; the
+player builds with Napkin's own tools (`viewport/pips/levels.gd`, eight levels). The page passes `--pips` when its address
+has "pips" or "tutorial" in it. Twice a second the game feels each grid tile's top with rays (Napkin's boards, drafts
+included, and the ground); each kitten plans on those heights (Dijkstra after the kitten-paths spike: step 1, scramble 2.5,
+hop 2, fall 60) and plans again when they change. The ground is a Napkin board per block, so tools snap to the grass; those
+boards draw on no render layer and an action that would change them is taken back. Each level start opens a fresh model file.
+Without the flag nothing changes.
+
+The kittens (`viewport/pips/kittens/`, branch pips-kittens) are William's own model, coats and clips, made in his Chibi Kitten
+folder; `Credits.txt` goes with them and the meows are Walter Santi's recordings. A kitten walks while its way has a gap,
+trots once it's whole and gallops near the bowl; it bounds up 60-130 mm, catches the top of 130-200 mm and scrambles up, and
+at anything taller sits, looks at the player and meows. At a gap with no way over it waits, then leaps short of the far side, and its meow drops
+(Doppler) as it falls away. Napkin keeps sound off, so Pips is started with `--audio-driver`:
+the page does it, and `./Play Pips.command` does on a Mac. Kittens are solid: a
+head ball and a rump ball each (`_balls`, `_crowd`). They go round, queue, shoulder sitting ones along, wait for room to land,
+and in a jam the one with the weaker claim backs off (`_claim`, `_give_way`). Round the bowl they shuffle up for whoever comes.
+The suite in parts, to run side by side: `PIPS_MOVES_ONLY=1` (one kitten's moves), `=crowds` (eight at once), `=no` (the levels)
+with `PIPS_TOOLS_ONLY=1` or `PIPS_SOLVED_ONLY=1`; `PIPS_SOLVE=8,8,8` repeats levels, `PIPS_TRACE=1` says who is slow and why.
+
+Test: `probes/pips/freecad_web_in_node.cjs <port>` runs the slim FreeCAD web build's `worker.js` in Node as a TCP worker (folder
+beside it: `fc/` = the FreeCAD build, `worker/` = Napkin's worker files plus `files.json`; start a fresh one per test run, as its
+files outlive the run), then `Godot --path viewport -- --pips --pipstest --port=<port> --shots=<dir>` plays the levels.
+`probes/pips/make_tutorial_folder.py dist/web <out>` makes the site's small napkin/tutorial/ folder.
+
+## 7. Pips in less memory (branch claude/pips-memory-w4zcp1, 28 Dec 2026)
+
+`web/lean/` makes another folder for `napkin/tutorial/` that uses less memory. `dist/web`, the `/napkin/` page and the desktop app
+stay as they are. How to build, measure and leave a part out: `web/lean/README.md`. Not published.
+
+The browser tab's own process on a made-up phone (390 x 844 at 3x, headless Chromium, no graphics chip), most it ever had, MB:
+
+| | whole tab | without an empty tab (90) |
+|---|---|---|
+| before | 511 | 421 |
+| FreeCAD's files packed, FreeCAD started after the game, smaller buffers | 480 | 390 |
+| and a Godot built for this page | 417 | 327 |
+| and both programs split | 360 | 270 |
+
+While playing it was 496 and is 324. `phone_touch_test.mjs` (section 6) said 569 before and says 437 now: Playwright, which it runs on,
+keeps copies of downloads in the tab. Memory on the graphics chip is in neither: 171 before, 57 now. The level stands after about 7.4 s, 6.4 before.
+
+- A browser keeps every byte of a WebAssembly program, and notes on each function, as long as it runs. `wasmcold` keeps the functions
+  the recorded runs used (6,553 of Godot's 49,794, 9,205 of FreeCAD's 52,791), drops those only starting up needed, and puts
+  the rest in pieces fetched when one is called. Nothing is removed. A game that never leaves what was recorded fetches none.
+- Godot without what Napkin never uses. Two fixes in `godot-4.6.1.patch`: a script that's only referred to isn't read in full, and a
+  1 KB sound chunk sent to the browser no longer carries a 16 KB copy.
+- FreeCAD's Python is compiled when the page is built, in one pack. What the worker works out by reading its own source at each start
+  (`op_contracts.ready_made()`) is made then too; without `NAPKIN_READY_MADE` the worker does as it always did.
+- A phone draws at 2x with edges smoothed twice (3x and four times before). Coats are stored lossy at 0.9. The floor's grid is
+  1 mm above the grass, too close for the depth buffer to be sure of: at 3x it hid, at 2x (before this branch too) its lines show.
+
+What it costs: after rarely used code or a wood's picture is asked for, the page needs its connection (it says so if that's gone), and
+from the same build: a page left open over a new publish may ask for a piece that isn't there any more. The folder is 97 MB and brings its own
+engines. After changing Godot or FreeCAD, record the used functions again.
+
+A quarter (142 MB) can't be had this way: an empty Godot project alone peaks at 286 MB in the same tab. Of what's left, stopping FreeCAD saves 55 MB
+while it's stopped; the kittens cost next to nothing in the tab. Not tried on an iPhone, whose browser counts differently.
