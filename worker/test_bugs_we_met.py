@@ -51,6 +51,7 @@ def see(what, cond, detail=""):
 if App is not None:
     from test_load import ball_on, bitten, half_turned_board, solids_freecad_shows      # test_load: FreeCAD's settings for a test
     import project_files
+    from object_properties import inspect
     import serve
     from session import Session
     from test_freecad_edits import body_of, cabinet, chamfer, edit_in_freecad, face_named, pad_length, thickness
@@ -1982,6 +1983,68 @@ def a_row_of_groups_goes_in_a_group(folder):
     s.sync(ops + [dict(id="u", type="ungroup", targets=[*six, "z"], apart=["grp"])])
     see("and gives it back", not refused(s) and levels(s, "b2") == ["row:a", "assembly:ab2"] and levels(s, "z") == [] and places(s) == before,
         [refused(s), levels(s, "b2"), places(s)])
+
+
+def position(s, bid):
+    """Properties' Position of a board: (what the three boxes say, the boxes)."""
+    fields = next(x for x in inspect(s.model, bid)["summary"]["values"] if x["key"] == "position")["fields"][:3]
+    return [round(f["value"], 3) for f in fields], fields
+
+
+def type_position(s, bid, axis, mm, oid):
+    """What the window sends for a number typed into a Position box that moves (property_panel.gd submit_value)."""
+    value, fields = position(s, bid)
+    edit = fields[axis]["edit"]
+    vector = [0.0, 0.0, 0.0]
+    vector[axis] = mm - fields[axis]["value"]
+    return dict(id=oid, type="move", targets=edit.get("targets", [edit["body"]]), vector=vector, detach="targets" not in edit)
+
+
+def stands(s, bid):
+    """Where a board's own origin is in the world."""
+    return [round(c, 3) for c in s.model.board(s.model.body(bid)).world_placement.Base]
+
+
+@bug("H876", "after turning every leg of a row in place, Properties said X, Y and Z were 0 for a leg standing 50 mm out")
+def position_is_where_a_turned_leg_stands(folder):
+    path = os.path.join(folder, "Legs.FCStd")
+    axis = dict(point=[50, 0, 0], direction=[1, 0, 0])
+    ops = [rect("rim", 50, 0, 400, 25), dict(id="spin", type="revolve", kind="profile", axis=axis, body="leg",
+           profile=dict(drawing=["rim"], normal=Z, areas=[[60, 15, 0]])),
+           dict(id="up", type="rotate", targets=["leg"], centre=[50, 0, 0], axis=[0, 1, 0], angle=-90),
+           dict(id="row", type="rotate", targets=["leg"], centre=[-50, 0, 0], axis=Z, angle=120, copy=True, count=2,
+                new_ids=["l2", "l3"]),
+           dict(id="splay", type="rotate", targets=["l2"], centre=[-100, 86.6, 0], axis=[-0.866, -0.5, 0], angle=10,
+                detach=True, each=True)]
+    s = Session(path, fresh=True)
+    s.sync(ops)
+    see("Position says where the leg stands", position(s, "leg")[0] == stands(s, "leg") and position(s, "leg")[0][0] == 50.0,
+        (position(s, "leg")[0], stands(s, "leg")))
+    typed = list(ops)
+    for i, mm in enumerate([120.0, -30.0, 15.0]):
+        typed.append(type_position(s, "leg", i, mm, f"p{i}"))
+        s.sync(typed)
+    see("typed X, Y and Z put the leg exactly there", stands(s, "leg") == [120, -30, 15] and position(s, "leg")[0] == [120, -30, 15]
+        and not refused(s), (stands(s, "leg"), position(s, "leg")[0], refused(s)))
+    s.sync(typed[:-1])
+    see("after undo it says where the leg is again", position(s, "leg")[0] == stands(s, "leg") == [120, -30, 0],
+        (position(s, "leg")[0], stands(s, "leg")))
+    s.sync(typed)
+    s.save()
+    s.close()
+    s = Session(path)
+    see("and the same after saving and reopening", position(s, "leg")[0] == stands(s, "leg") == [120, -30, 15],
+        (position(s, "leg")[0], stands(s, "leg")))
+    s.close()
+    s = Session(None)
+    ops = board("a", 50, 0, 40, 40, 200) + [row("a", ["a2", "a3"], 0, 100, 0),
+           dict(id="lean", type="rotate", targets=["a2"], centre=[50, 100, 0], axis=[1, 0, 0], angle=10, detach=True, each=True)]
+    s.sync(ops)
+    see("a copy in a row says where it stands", position(s, "a2")[0] == stands(s, "a2"), (position(s, "a2")[0], stands(s, "a2")))
+    see("so does the first board", position(s, "a")[0] == stands(s, "a"), (position(s, "a")[0], stands(s, "a")))
+    s.sync(ops + [type_position(s, "a2", 0, 90.0, "p")])
+    see("typed X takes the copy exactly there", stands(s, "a2")[0] == 90 and position(s, "a2")[0][0] == 90 and not refused(s),
+        (stands(s, "a2"), position(s, "a2")[0], refused(s)))
 
 
 def run_in_freecad():

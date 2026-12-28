@@ -704,7 +704,8 @@ func _update_tip(screen: Vector2) -> void:
 		ui_badge.text = word
 		ui_badge.position = screen + Vector2(14, -30)
 	var txt: String = tools[tool].tip()
-	if marker.visible and pres.marker_snap in ["on guide", "guide crossing", "centre", "top", "bottom"]:
+	if marker.visible and pres.marker_snap in ["on guide", "guide crossing", "centre", "top", "bottom"] \
+			and not (tool == "rotate" and pres.marker_snap == "centre"):     # its marker's colour says it (H876)
 		if not txt.ends_with(pres.marker_snap):
 			if txt != "": txt += "\n"
 			txt += pres.marker_snap

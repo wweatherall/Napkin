@@ -864,6 +864,14 @@ class PanelValues:
         return [self.field(f'{key}.{c}', c.upper(), float(holder.Placement.Base[i]), holder, f'Placement.Base.{c}')
                 for i, c in enumerate('xyz')]
 
+    def row_position_fields(self, holder, first):
+        """Where the first board of a row stands. The row's own placement says it while the two are in one place; a row
+        of parts holds its boards away from itself (H876), so there a typed number moves the row by the difference."""
+        at = self.model.board(first).world_placement.Base
+        if (holder.Placement.Base - at).Length <= TOL:
+            return self.holder_position(holder)
+        return self.move_position(at, [first.BodyId], '', [])['fields']
+
     def move_position(self, at, targets, note, affected, title='Position'):
         fields = [self.field(f'position.{axis}', axis.upper(), float(at[i]),
                              edit=dict(type='move', body=targets[0], targets=targets, axis=i))
@@ -902,7 +910,7 @@ class PanelValues:
             pos_holder = row_host(rows[0])
             return [dict(key='position', title='Position',
                          note=f'{obj.Label} sits at the start of the row. {ROW_ROTATION_NOTE}',
-                         fields=self.holder_position(pos_holder), affected=row_ids)]
+                         fields=self.row_position_fields(pos_holder, obj), affected=row_ids)]
         fields = [self.field(f'position.{c}', c.upper(), float(at[i]), obj, f'Placement.Base.{c}')
                   for i, c in enumerate('xyz')]
         section = dict(key='position', title='Position', fields=fields)
@@ -949,7 +957,7 @@ class PanelValues:
     def array_sections(self, arr, first, fields, note):
         return [dict(key='array', title='Array', note=note, fields=fields),
                 dict(key='position', title='Position', note=f'{first.Label} sits at its start',
-                     fields=self.holder_position(row_host(arr) or arr),
+                     fields=self.row_position_fields(row_host(arr) or arr, first),
                      buttons=[dict(label=f'Select {first.Label}', action='select_board', body=first.BodyId)])]
 
     def linear_array(self, arr, first):

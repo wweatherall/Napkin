@@ -509,12 +509,7 @@ func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictiona
 		var is_body: bool = pres.body_edges.has(bid); var is_arc := arc_midpoints.has(bid)
 		var runs: PackedInt32Array = pres.mesh_runs(bid)[1] if is_body else PackedInt32Array()
 		var is_circle_rect: bool = bid.begins_with("rect ") and pres.profiles.rects.get(bid.trim_prefix("rect "), {}).get("kind", "") == "circle"
-		var cached: Dictionary = _curved_cache.get(bid, {})
-		if cached.is_empty() or cached["segs"] != segs or cached["runs"] != runs or cached["circle_rect"] != is_circle_rect:
-			cached = {"segs": segs, "runs": runs, "circle_rect": is_circle_rect,
-				"curved": _curved_edge_segments(segs),
-				"circles": _circle_edges(segs, runs, is_circle_rect, is_arc)}
-			_curved_cache[bid] = cached
+		var cached := _curves_of(bid, segs, runs, is_circle_rect, is_arc)
 		var skip: Dictionary = cached["curved"]
 		var circles: Dictionary = cached["circles"]
 		for i in range(0, segs.size(), 2):
@@ -550,6 +545,17 @@ func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictiona
 			if not c.has("through") and (on.begins_with("line ") or on.begins_with("rect ")):
 				c["through"] = pres.in_wood.board_of(on.get_slice(" ", 1))
 	return cands
+
+
+func _curves_of(bid: String, segs: PackedVector3Array, runs: PackedInt32Array, is_circle_rect: bool, is_arc: bool) -> Dictionary:
+	"""A board's or drawing's curved segments and true circles, worked out once per shape of its edges."""
+	var cached: Dictionary = _curved_cache.get(bid, {})
+	if cached.is_empty() or cached["segs"] != segs or cached["runs"] != runs or cached["circle_rect"] != is_circle_rect:
+		cached = {"segs": segs, "runs": runs, "circle_rect": is_circle_rect,
+			"curved": _curved_edge_segments(segs),
+			"circles": _circle_edges(segs, runs, is_circle_rect, is_arc)}
+		_curved_cache[bid] = cached
+	return cached
 
 
 func _drop_far_boards(geom: Dictionary, screen: Vector2) -> void:
@@ -705,7 +711,7 @@ static func _fit_circle_run(segs: PackedVector3Array, start_seg: int, count: int
 	for p in pts:
 		if absf((p - center).dot(normal)) > 0.002 or absf((p - center).length() - radius) > 0.002:
 			return {}
-	return {"center": center, "radius": radius, "normal": normal}
+	return {"center": center, "radius": radius, "normal": normal, "closed": closed}
 
 
 static func _on_circle(q: Vector3, circ: Dictionary) -> Vector3:
@@ -797,6 +803,45 @@ func _caught_ball_point(screen: Vector2, seen_only: bool) -> Dictionary:
 	var won := _score_candidates(cands, screen, true)
 	if won.is_empty(): return {}
 	return {"hit": true, "point": won["point"], "normal": won.get("normal", Vector3(0, 0, 1)), "body": won["body"], "rect": "", "snap": won["kind"]}
+
+
+func round_end(screen: Vector2) -> Dictionary:
+	"""The middle of a whole round edge that ends its board (a leg's foot, a tenon's end, a round top), as `pick`
+	answers, or {}. It counts from any side: seen through its own board, as a ball's centre is (H876)."""
+	if snap_held.call(): return {}
+	var cands := []
+	for bid in pres.body_edges:
+		if sel.is_hidden(bid) or not sel.in_context(bid): continue
+		var segs: PackedVector3Array = pres.body_edges[bid]
+		var circles: Dictionary = _curves_of(bid, segs, pres.mesh_runs(bid)[1], false, false)["circles"]
+		var seen := {}
+		for circle in circles.values():
+			if seen.has(circle) or not circle.closed: continue
+			seen[circle] = true
+			var at: Variant = _screen_pos(circle.center)
+			if at == null or (at as Vector2).distance_to(screen) >= snap_px: continue
+			var out := _end_normal(segs, circle)
+			if out != Vector3.ZERO: cands.append({"point": circle.center, "kind": "centre", "body": bid, "through": bid, "normal": out})
+	var won := _score_candidates(cands, screen, true)
+	if won.is_empty(): return {}
+	return {"hit": true, "point": won["point"], "normal": won["normal"], "body": won["body"], "rect": "", "snap": "centre"}
+
+
+func _end_normal(segs: PackedVector3Array, circle: Dictionary) -> Vector3:
+	"""Out of the board, if this circle is one of its ends: nothing lies beyond its plane, and nothing in the plane lies
+	outside it (which rules out a hole in a wide face). Else zero. A flat disc's is the side that faces the camera."""
+	var above := false
+	var below := false
+	for p in segs:
+		var off: Vector3 = p - circle.center
+		var d: float = off.dot(circle.normal)
+		if d > 0.05: above = true
+		elif d < -0.05: below = true
+		elif off.length() > circle.radius + 0.05: return Vector3.ZERO
+		if above and below: return Vector3.ZERO
+	if above: return -circle.normal
+	if below: return circle.normal
+	return circle.normal * (1.0 if (Geo.g2m(cam.global_position) - circle.center).dot(circle.normal) >= 0.0 else -1.0)
 
 
 func snap_point(screen: Vector2) -> Dictionary:

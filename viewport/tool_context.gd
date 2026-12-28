@@ -116,6 +116,10 @@ class PickCapability extends _Capability:
 		"""A tool's first click that takes hold of a point: `snap(hit(screen))`, a ball's top, bottom and centre too (H861)."""
 		return _infer.snap_point(screen)
 
+	func round_end(screen: Vector2) -> Dictionary:
+		"""The middle of a round end under the pointer, seen from any side, as `snap_point` answers, or {} (H876)."""
+		return _infer.round_end(screen)
+
 	func edge_or_point(screen: Vector2) -> Dictionary:
 		"""`snap_point`, but a press just outside a board takes the edge or corner beside it, not the ground behind (H879)."""
 		return _infer.edge_or_point(screen)

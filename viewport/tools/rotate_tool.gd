@@ -2,7 +2,8 @@ extends "res://tools/tool.gd"
 ## Rotate (Q), SketchUp's protractor (T297, H370): click the centre, click the start of the angle, move to turn,
 ## click or type the angle (`40`, `40deg`, `-15`: a bare number is degrees).
 ## The protractor lies on the face under the cursor, else the ground; Tab cycles its axis red / green / blue before
-## the first click. Angles snap to 15 degrees; holding Shift frees them. Option makes one linked copy. Esc cancels.
+## the first click; a lock lasts for one turn (H876). Angles snap to 15 degrees; holding Shift frees them. Option makes
+## one linked copy. Esc cancels. A typed angle goes the way the preview is going, a minus the other way (H876).
 ## Inside a row, Q again switches what turns: the picked copy alone (it leaves the row, I32), every copy in its own
 ## place, and back. What turns outside a row: the selection, else the unit under the centre click (a board, its row, its assembly), as Move.
 ## A number typed right after a turn changes its angle (`amend_last`), as Move's distance does.
@@ -34,6 +35,7 @@ func reset() -> void:
 	state = {}
 	copy = false
 	each = false
+	axis_lock = -1
 	forget_last()                     # a typed angle amends only the turn just made, in this tool
 	ctx.view.clear_see_through()
 	ctx.view.clear_guides()
@@ -128,8 +130,8 @@ func tip() -> String:
 	if stage == Stage.CENTRE:
 		if retypable() and last_action.get("before", {}).get("copy", false):
 			return "type 5x or /5 for more copies"
-		return ("+ copy\n" if copy else "every copy\n" if each and _in_row() else "") + "centre"
-	if stage == Stage.START: return "start of the angle" + ("\n" + state.get("kind", "") if state.get("kind", "") != "" else "")
+		return "+ copy" if copy else "every copy" if each and _in_row() else ""
+	if stage == Stage.START: return "start of the angle" + ("\n" + state.kind if state.get("kind", "") not in ["", "centre"] else "")
 	var prefix := ""
 	if copy:
 		var cnt: int = state.get("count", 1)
@@ -203,6 +205,7 @@ func click(screen: Vector2) -> void:
 		Stage.TURN:
 			_turn(screen)
 			if absf(state.get("angle", 0.0)) > 1e-9:
+				state["way"] = _way()
 				commit_turn(state["angle"], state.get("count", 1), state.get("divide", false))
 
 
@@ -228,7 +231,13 @@ func typed(txt: String) -> void:
 		ctx.ui.show_status("Type an angle in degrees (40, 40deg, -15) or a copy count (5x, /5)")
 		return
 	if absf(degrees) > 1e-9:
-		commit_turn(degrees, state.get("count", 1), state.get("divide", false))
+		state["way"] = _way()
+		commit_turn(degrees * state.way, state.get("count", 1), state.get("divide", false))
+
+
+func _way() -> float:
+	"""The way the preview is going, which a typed angle follows: -1 clockwise about the axis, else 1."""
+	return -1.0 if state.get("angle", 0.0) < 0.0 else 1.0
 
 
 # ---------------------------------------------------------------- the protractor
@@ -240,7 +249,7 @@ func _axis_at(p: Dictionary) -> Vector3:
 
 
 func _hover(screen: Vector2) -> void:
-	var p := ctx.pick.snap_point(screen)
+	var p := _centre_at(screen)
 	if not p.get("hit", false):
 		ctx.view.clear_see_through()
 		ctx.view.hide_marker()
@@ -263,8 +272,17 @@ func _source_edges() -> PackedVector3Array:
 	return edges
 
 
-func _begin(screen: Vector2) -> void:
+func _centre_at(screen: Vector2) -> Dictionary:
+	"""Where the protractor would go: a corner or a middle as any tool catches it, else the middle of a round end, from
+	whichever side the board is seen (H876), else what `snap_point` found."""
 	var p := ctx.pick.snap_point(screen)
+	if p.get("snap", "") in ["endpoint", "midpoint", "centre"]: return p
+	var end := ctx.pick.round_end(screen)
+	return p if end.is_empty() else end
+
+
+func _begin(screen: Vector2) -> void:
+	var p := _centre_at(screen)
 	if not p.get("hit", false): return
 	var unit := _unit_for(p.get("body", ""))
 	if unit.is_empty():
@@ -578,6 +596,8 @@ func commit_turn(degrees: float, count := 1, divide := false, reuse_oid := "") -
 		"count": count, "divide": divide, "made": made_for})
 	stage = Stage.CENTRE
 	state = {}
+	axis_lock = -1                    # the next turn is a new one: no lock, as Move's ends with its move (H876)
+	ctx.ui.refresh_hint()
 	ctx.view.clear_see_through()
 	ctx.view.clear_guides()
 	ctx.view.clear_preview()
@@ -604,7 +624,7 @@ func amend_last(txt: String) -> void:
 		if new_deg == null or absf(new_deg) <= 1e-9:
 			ctx.ui.show_status("Type an angle in degrees (40, 40deg, -15) or a copy count (5x, /5)")
 			return
-		degrees = new_deg
+		degrees = new_deg * was.state.get("way", 1.0)          # as the first typing did: the preview's way, not the last number's
 	if not ctx.document.begin_amend(oid): return
 	state = was.state.duplicate(true)
 	state["made"] = was.made

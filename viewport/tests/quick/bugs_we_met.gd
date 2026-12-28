@@ -63,6 +63,9 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"select_all_takes_everything_here", "a_command_key_never_picks_a_tool", "select_all_in_a_text_box_selects_its_text",
 	"a_box_takes_a_linked_board_alone", "a_group_takes_the_pair_and_the_row", "a_click_on_a_shelf_selects_its_group",
 	"a_group_of_pairs_copies_and_comes_apart", "unique_takes_the_whole_selection", "copy_by_the_boxs_rounded_corner",
+	"the_whole_bookshelf_stays_whole_in_the_file",
+	"a_typed_angle_goes_the_way_the_turn_is_pulled", "a_new_rotate_starts_with_no_lock",
+	"rotate_catches_a_round_end_from_any_side_and_never_says_centre", "a_position_typed_for_a_turned_leg_moves_it_there",
 	"the_whole_bookshelf_stays_whole_in_the_file", "a_copy_snaps_to_the_board_it_was_copied_from",
 ]
 
@@ -3047,6 +3050,158 @@ func the_whole_bookshelf_stays_whole_in_the_file() -> void:
 	harness._ok("H878: and the same after saving and opening it again", seen.call() == want, seen.call())
 
 
+## A turn about the top face's blue axis at the plank's corner, started along red and pulled to `to`: the preview's angle.
+func _pull_turn(to: Vector3) -> float:
+	await harness._tool("rotate")
+	await harness._click_at(Vector3(1, 1, 18))
+	await harness._click_at(Vector3(100, 0, 18))
+	await harness._drag_to(to, 6)
+	return m.tools["rotate"].state.get("angle", 0.0)
+
+
+func _type_angle(txt: String) -> Array:
+	"""[the last turn's angle, how many turns there are] after typing `txt`."""
+	await harness._type(txt + "\n")
+	await harness._wait_wave()
+	var turns: Array = m.doc.ops.filter(func(o): return o.type == "rotate")
+	return [turns.back().angle if not turns.is_empty() else 0.0, turns.size()]
+
+
+func a_typed_angle_goes_the_way_the_turn_is_pulled() -> void:
+	"""H876: the preview stood at -90 and typing 90 turned it the other way, through the floor."""
+	await _start(_plank())
+	await harness._view(Vector3(50, 50, 0), -30, -50, 1.4)
+	var pulled := await _pull_turn(Vector3(0, -80, 18))
+	var said := [pulled]
+	for txt in ["90", "45", "-30", "270", "40deg"]:
+		said.append(await _type_angle(txt))
+	harness._ok("H876: pulled to -90, 90 goes that way, a minus the other, over 180 too, and retyping never flips it",
+		said == [-90.0, [-90.0, 1], [-45.0, 1], [30.0, 1], [-270.0, 1], [-40.0, 1]], said)
+
+	await _start(_plank())
+	pulled = await _pull_turn(Vector3(0, 80, 18))
+	said = [pulled]
+	for txt in ["90", "-90", "30"]:
+		said.append(await _type_angle(txt))
+	harness._ok("H876: pulled to 90, the same the other way about", said == [90.0, [90.0, 1], [-90.0, 1], [30.0, 1]], said)
+
+	# A turn started on a side face, its axis the face's.
+	await _start(_plank())
+	await harness._view(Vector3(50, 0, 9), 0, -25, 1.2)
+	await harness._tool("rotate")
+	await harness._click_at(Vector3(50, 0, 9))
+	await harness._click_at(Vector3(120, 0, 9))
+	await harness._drag_to(Vector3(50, 0, -60), 6)
+	var axis: Vector3 = m.tools["rotate"].state.axis
+	pulled = m.tools["rotate"].state.angle
+	var made := await _type_angle("20")
+	harness._ok("H876: on a side face 20 goes the way it was pulled",
+		absf(axis.y) > 0.99 and absf(pulled) >= 45.0 and made == [20.0 * signf(pulled), 1], [axis, pulled, made])
+
+	# Two boards, one fitted to the other, turned together.
+	await _start(harness._plank(1, Vector3.ZERO, Vector3(100, 60, 20)) + harness._plank(2, Vector3(200, -40, 0), Vector3(20, 140, 100)) \
+		+ [{"id": "f1", "type": "fit", "body": "b1", "target_body": "b2", "axis": 0, "face": {"normal": [-1, 0, 0], "point": [200, 30, 10]},
+			"fit_mode": 0, "reverse": false}])
+	await harness._view(Vector3(100, 30, 0), -30, -60, 1.6)
+	await harness._tool("select")
+	m.sel.set_selection([harness.id("b1"), harness.id("b2")])
+	await harness._tool("rotate")
+	await harness._click_at(Vector3(1, 1, 20))
+	await harness._click_at(Vector3(90, 1, 20))
+	await harness._drag_to(Vector3(1, -80, 20), 6)
+	pulled = m.tools["rotate"].state.get("angle", 0.0)
+	made = await _type_angle("30")
+	harness._ok("H876: fitted boards turned together go the way they were pulled, and stay fitted",
+		pulled < 0.0 and made == [-30.0, 1] and m.pres.ties.live_count() == 1 and m.rejections.reject_note == "",
+		[pulled, made, m.pres.ties.live_count(), m.rejections.reject_note])
+
+
+func a_new_rotate_starts_with_no_lock() -> void:
+	"""H876: Rotate kept the green lock from the turn before, so the same arrow switched it off and the leg leaned."""
+	await _start(_plank())
+	await harness._view(Vector3(50, 30, 0), -30, -40, 1.4)
+	var rot = m.tools["rotate"]
+	await harness._tool("rotate")
+	await harness._key(KEY_LEFT)
+	var locked := [rot.axis_lock, m.keys.now().lock_ax]
+	await harness._click_at(Vector3(1, 1, 18))
+	await harness._click_at(Vector3(100, 1, 18))
+	locked.append(rot.axis_lock)             # still locked between the turn's clicks
+	var made := await _type_angle("30")
+	var axis: Array = m.doc.ops.back().get("axis", [])
+	harness._ok("H876: a lock made before a turn holds for it", locked == [1, 1, 1] and axis == [0.0, 1.0, 0.0], [locked, axis, made])
+	var after := [rot.axis_lock, m.keys.now().lock_ax, rot.lock_now()]
+	await harness._key(KEY_LEFT)
+	after.append(rot.axis_lock)
+	harness._ok("H876: after it the next turn has no lock, and the same arrow locks again", after == [-1, -1, "free", 1], after)
+	await harness._tool("rotate")
+	harness._ok("H876: Q again starts with no lock", [rot.axis_lock, m.keys.now().lock_ax] == [-1, -1], rot.axis_lock)
+
+
+func rotate_catches_a_round_end_from_any_side_and_never_says_centre() -> void:
+	"""H876: "centre" named the step, not the point, and the middle of a leg's foot could only be caught face on."""
+	await _start([{"id": "c1", "type": "circle", "plane": {"normal": [0, 0, 1], "origin": [0, 0, 100]}, "radius": 40},
+		{"id": "n1", "type": "new_board", "target": {"rect": "c1"}, "distance": 200, "body": "b1"}])
+	var rot = m.tools["rotate"]
+	await harness._tool("rotate")
+	var got := []
+	for look in [[Vector3(0, 0, 100), -10.0, -5.0], [Vector3(0, 0, 100), 35.0, -35.0], [Vector3(0, 0, 100), 0.0, 0.0],
+			[Vector3(0, 0, 300), 20.0, -40.0], [Vector3(0, 0, 300), 0.0, 0.0]]:
+		await harness._view(Vector3(0, 0, 200), look[1], look[2], 1.4)
+		await harness._drag_to(look[0], 4)
+		var tip: String = m.ui_tip.text if m.ui_tip.visible else ""
+		var shown: String = m.pres.marker_snap
+		await harness._press()
+		var caught: Vector3 = rot.state.get("centre", Vector3.INF)
+		var axis: Vector3 = rot.state.get("axis", Vector3.ZERO)
+		got.append([caught.distance_to(look[0]) < 0.01, shown, tip.contains("centre"), absf(axis.z) > 0.999])
+		await harness._drag_to(look[0] + Vector3(0, 0, 0.01), 2)
+		got[-1].append((m.ui_tip.text if m.ui_tip.visible else "").contains("centre"))
+		await harness._key(KEY_ESCAPE)
+	harness._ok("H876: each end's middle is caught, from above, below and side on, lit light blue, and no tip says centre",
+		got == [[true, "centre", false, true, false]].reduce(func(a, x): return [x, x, x, x, x], []), got)
+
+	# A hole in a wide face is not an end: its middle isn't caught through the board.
+	await _start(_plank() + [{"id": "h1", "type": "circle", "plane": {"on": {"body": harness.id("b1"), "normal": [0, 0, 1], "point": [100, 50, 18]}}, "radius": 20},
+		{"id": "cut", "type": "push_pull", "target": {"rect": "h1"}, "distance": -18}])
+	await harness._view(Vector3(100, 50, 0), 0, -40, 1.0)
+	var low: Dictionary = rot.ctx.pick.round_end(harness._screen_of(Vector3(100, 50, 0), Vector2.ZERO))
+	harness._ok("H876: a hole's middle isn't caught as a round end", low.is_empty(), low)
+
+
+func a_position_typed_for_a_turned_leg_moves_it_there() -> void:
+	"""H876: after its row turned in place, a leg's Position said 0 though it stood 50 mm out."""
+	await _start([{"id": "r1", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [50, 0, 0]}, "size": [40, 40]},
+		{"id": "n1", "type": "new_board", "target": {"rect": "r1"}, "distance": 200, "body": "b1"},
+		{"id": "row", "type": "rotate", "targets": [harness.id("b1")], "centre": [-50, 0, 0], "axis": [0, 0, 1], "angle": 120,
+			"copy": true, "count": 2, "new_ids": [harness.id("b2"), harness.id("b3")]},
+		{"id": "lean", "type": "rotate", "targets": [harness.id("b2")], "centre": [-100, 86.6, 0], "axis": [-0.866, -0.5, 0],
+			"angle": 10, "detach": true, "each": true}])
+	await harness._tool("select")
+	m.properties_panel.show()
+	m.sel.set_selection([harness.id("b1")])
+	await harness._wait_properties()
+	var said := func() -> Array:
+		for section in m.properties_panel.data.get("summary", {}).get("values", []):
+			if section.key == "position": return section.fields.slice(0, 3).map(func(f): return snappedf(f.value, 0.01))
+		return []
+	harness._ok("H876: Position says where the turned leg stands", said.call() == [50.0, 0.0, 0.0], said.call())
+	var was := harness._bbox(harness.id("b1"))
+	var row = m.properties_panel.values_box.find_child("value_position_x", true, false)
+	if row == null:
+		harness._ok("H876: Position X can be typed into", false, m.properties_panel.data.get("summary", {}))
+		return
+	await harness._type_in_field(row.get_node("input"), "120 mm")
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	var now := harness._bbox(harness.id("b1"))
+	harness._ok("H876: a typed X moves the leg to exactly there",
+		said.call() == [120.0, 0.0, 0.0] and absf(now[0] - was[0] - 70.0) < 0.05 and absf(now[1] - was[1]) < 0.05, [said.call(), was, now])
+	m.undo()
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	harness._ok("H876: and after undo it says where the leg is again", said.call() == [50.0, 0.0, 0.0], said.call())
+	m.properties_panel.hide()
 func a_copy_snaps_to_the_board_it_was_copied_from() -> void:
 	"""Making stairs from one step (William, 2026-12-27): the copy wouldn't catch the step's own top far corner."""
 	await _start(harness._plank(1, Vector3(1000, 500, 0), Vector3(200, 500, 50)))
