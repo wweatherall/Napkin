@@ -40,6 +40,7 @@ FACTS = {
     "length_constants": ["pi", "e"],
     "polygon_sides": {"min": 3, "max": 64},
     "geometry_tolerance_mm": 0.001,
+    "region_snap_gap_mm": 0.101,
 }
 
 
@@ -56,9 +57,10 @@ def _validate(facts):
                 raise ValueError("invalid display_formats entry")
             if not isinstance(info["precisions"], list):
                 raise ValueError("invalid display_formats precisions")
-        tolerance = facts["geometry_tolerance_mm"]
-        if type(tolerance) not in (float, int) or not isfinite(tolerance) or tolerance <= 0:
-            raise ValueError("invalid geometry_tolerance_mm")
+        for key in ("geometry_tolerance_mm", "region_snap_gap_mm"):
+            value = facts[key]
+            if type(value) not in (float, int) or not isfinite(value) or value <= 0:
+                raise ValueError(f"invalid {key}")
         for bound in ("min", "max"):
             if type(facts["polygon_sides"][bound]) is not int:
                 raise ValueError(f"invalid polygon_sides.{bound}")

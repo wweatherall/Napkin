@@ -240,6 +240,44 @@ func _touching_and_many_circle_examples() -> void:
 			[ovl_all.size(), ovl_cell.get("area", 0.0)])
 
 
+func _round_wedge_examples() -> void:
+	# H893: two arcs on a round face (r=12.7) whose rim ends sit 0.092 mm inside the true circle.
+	var n := Vector3.BACK
+	var r := 12.7
+	var rim_poly := []
+	for i in 64: rim_poly.append([r * cos(TAU * i / 64.0), r * sin(TAU * i / 64.0)])
+	var disk := tris(points(rim_poly, n, Vector3(0, 0, 30)), n)
+	var disk_area := 64.0 * r * r * sin(TAU / 64.0) * 0.5
+	var c := Vector3(0.0, 0.0, 30.0)
+	var e1 := Vector3(5.851, 11.168, 30.0)
+	var m1 := Vector3(7.018, 3.44, 30.0)
+	var e2 := Vector3(10.409, -7.114, 30.0)
+	var m2 := Vector3(3.684, -5.781, 30.0)
+	var a1 := {"a": c, "b": e1, "pts": Profiles.arc_points(c, m1, e1), "snap_start": false, "snap_end": true}
+	var a2 := {"a": c, "b": e2, "pts": Profiles.arc_points(c, m2, e2), "snap_start": true, "snap_end": true}
+	var at := Vector3(7.913, -2.523, 30.0)
+	var wedge := Regions.find(disk, [a1, a2], n, at)
+	check("H893: snapped arcs within snap_gap split a round face into a wedge",
+		not wedge.is_empty() and wedge.area > 110.0 and wedge.area < 125.0, wedge.get("area", "empty"))
+	var unsnapped := Regions.find(disk, [a1.merged({"snap_end": false}, true), a2.merged({"snap_end": false}, true)], n, at)
+	check("H893: unsnapped arcs 0.092 mm short leave the round face unsplit",
+		absf(unsnapped.get("area", 0.0) - disk_area) < 0.2, [unsnapped.get("area", 0.0), disk_area])
+	var short_e1 := Vector3(5.851, 11.168, 30.0) * (12.45 / 12.608)
+	short_e1.z = 30.0
+	var short_a1 := {"a": c, "b": short_e1, "pts": Profiles.arc_points(c, m1, short_e1), "snap_start": false, "snap_end": true}
+	var too_short := Regions.find(disk, [short_a1, a2], n, at)
+	check("H893: snapped arc stopping > 0.1 mm short leaves the round face unsplit",
+		absf(too_short.get("area", 0.0) - disk_area) < 0.2, [too_short.get("area", 0.0), disk_area])
+	# Circle drawn over a round rim still isolates the overlap lens.
+	var over_pts := PackedVector3Array()
+	for i in 65:
+		var th := TAU * float(i % 64) / 64.0
+		over_pts.append(Vector3(r + 5.0 * cos(th), 5.0 * sin(th), 30.0))
+	var lens := Regions.find(disk, [{"a": over_pts[0], "b": over_pts[64], "pts": over_pts}], n, Vector3(10.0, 0.0, 30.0))
+	check("H893: circle drawn over a round rim isolates the lens",
+		lens.get("area", 0.0) > 30.0 and lens.get("area", 0.0) < 42.0, lens.get("area", "empty"))
+
+
 func _init() -> void:
 	example("unsplit face", [], [20, 20], 10000)
 	example("one crossing line left", [[[50, 0], [50, 100]]], [20, 20], 5000)
@@ -306,6 +344,7 @@ func _init() -> void:
 		Regions.find(sq, [divider], Vector3.BACK, Vector3(50, 30, 0), true).is_empty())
 	_mixed_loop_examples()
 	_touching_and_many_circle_examples()
+	_round_wedge_examples()
 	var arc_prediction := _arc_example()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--arc-output="):

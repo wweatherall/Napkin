@@ -859,7 +859,47 @@ class Model(*action_mixins()):
                 sk.addGeometry(curve, False)
 
     @staticmethod
-    def outline_in_plane(face, pose, on_x=False):
+    def _trimmed_spline(edge, *, flat_z=False):
+        """A copy of a B-spline or ellipse edge trimmed to its parameter range, optionally flattened to z=0."""
+        curve = edge.Curve
+        if isinstance(curve, Part.Ellipse):
+            spline = curve.toBSpline(edge.FirstParameter, edge.LastParameter)
+        else:
+            spline = curve.copy()
+            if abs(edge.FirstParameter - spline.FirstParameter) > 1e-9 or abs(edge.LastParameter - spline.LastParameter) > 1e-9:
+                spline.segment(edge.FirstParameter, edge.LastParameter)
+        if flat_z:
+            for i, p in enumerate(spline.getPoles(), 1):
+                spline.setPole(i, V(p.x, p.y, 0.0))
+        return spline
+
+    @classmethod
+    def re_end_edge(cls, edge, q0, q1):
+        """An open arc or curve with its ends moved to `q0`, `q1`: an arc through its middle, or a clamped B-spline."""
+        if edge.isClosed():
+            return edge
+        u0, u1 = edge.FirstParameter, edge.LastParameter
+        p0, p1 = edge.valueAt(u0), edge.valueAt(u1)
+        if (q0 - p0).Length <= 1e-9 and (q1 - p1).Length <= 1e-9:
+            return edge
+        curve = edge.Curve
+        if isinstance(curve, Part.Circle):
+            pm = edge.valueAt(0.5 * (u0 + u1))
+            if (q1 - q0).Length > TOL and (pm - q0).cross(q1 - q0).Length > TOL * (q1 - q0).Length:
+                return Part.Arc(q0, pm, q1).toShape()
+            return Part.makeLine(q0, q1) if (q1 - q0).Length > 1e-7 else edge
+        if isinstance(curve, (Part.BSplineCurve, Part.Ellipse)):
+            spline = cls._trimmed_spline(edge)
+            if not spline.isPeriodic():
+                if (q0 - p0).Length > 1e-9:
+                    spline.setPole(1, q0)
+                if (q1 - p1).Length > 1e-9:
+                    spline.setPole(spline.NbPoles, q1)
+                return spline.toShape()
+        return edge
+
+    @classmethod
+    def outline_in_plane(cls, face, pose, on_x=False):
         """A planar face's wires as lists of curves in the XY plane of `pose`, each end exactly on the next one's.
         `on_x`: what comes within TOL of the x axis is put on it. A Revolve spins about it, and FreeCAD can't spin an
         outline that crosses its axis by even a millionth of a millimetre (H900)."""
@@ -938,19 +978,9 @@ class Model(*action_mixins()):
                         if end_a <= start_a:
                             end_a += 2 * math.pi
                         curves.append(Part.ArcOfCircle(Part.Circle(c, V(0, 0, 1), r), start_a, end_a))
-                elif isinstance(curve, Part.BSplineCurve):
-                    # H363: a drawn curve stays one exact B-spline in the board's sketch, trimmed to the edge.
-                    spline = curve.copy()
-                    if abs(edge.FirstParameter - spline.FirstParameter) > 1e-9 or abs(edge.LastParameter - spline.LastParameter) > 1e-9:
-                        spline.segment(edge.FirstParameter, edge.LastParameter)
-                    for i, p in enumerate(spline.getPoles(), 1):
-                        spline.setPole(i, V(p.x, p.y, 0.0))
-                    curves.append(spline_met(spline))
-                elif isinstance(curve, Part.Ellipse):       # an oval board's end (scale_base.py), exactly
-                    spline = curve.toBSpline(edge.FirstParameter, edge.LastParameter)
-                    for i, p in enumerate(spline.getPoles(), 1):
-                        spline.setPole(i, V(p.x, p.y, 0.0))
-                    curves.append(spline_met(spline))
+                elif isinstance(curve, (Part.BSplineCurve, Part.Ellipse)):
+                    # H363: a drawn curve (or oval board's end, scale_base.py) stays one exact B-spline in the sketch.
+                    curves.append(spline_met(cls._trimmed_spline(edge, flat_z=True)))
                 else:
                     pts = edge.discretize(Deflection=0.1)
                     for a, b in zip(pts, pts[1:]):

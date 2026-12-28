@@ -407,3 +407,4 @@ One line per version, written by tools/number_protocol.py at merge (H643).
 - 129 (H873): `sync`: when one `solid` op of an undo group is refused, every `solid` op of that group is (H873)
 - 130 (H885): `reload` takes `oplog`: the window's actions, so a restarted worker or a failed sync loses none of them when FreeCAD's save is taken in (H885)
 - 131 (H887): `export_progress` carries the `seq` of the export or sync it reports on, so a late count never shows as another export's (H887)
+- 132 (H893): H893: `hello` `facts` adds `region_snap_gap_mm` (0.101 mm), the shared distance snapped drawing ends bridge onto a face's boundary.

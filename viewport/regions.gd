@@ -6,7 +6,12 @@ extends RefCounted
 ## `test_regions.gd` and `worker/scenario/99_regions.py` / `99_mixed_loops.py` against FreeCAD.
 ## Entry points: find, all_faces.
 const Geo := preload("res://tool_geometry.gd")
+const Units := preload("res://units.gd")
 const EPS := 0.001
+const SNAP_GAP := 0.101    # fallback when headless without hello; matches worker/shared_facts.py region_snap_gap_mm
+
+static func snap_gap() -> float:
+	return float(Units.shared_facts().get("region_snap_gap_mm", SNAP_GAP))
 
 static func _area(p: PackedVector2Array) -> float:
 	var a := 0.0
@@ -274,8 +279,9 @@ static func find(source: PackedVector3Array, lines: Array, normal: Vector3, poin
 		# Explicit geometry snaps may land on a different tessellation of the same native curved edge.
 		# Only drawing ends bridge the export's existing 0.1 mm deflection; internal facets keep EPS.
 		var last := projected.size() - 1
-		if line.get("snap_start", false): projected[0] = _snap_boundary(projected[0], boundary.values(), 0.101)
-		if line.get("snap_end", false): projected[last] = _snap_boundary(projected[last], boundary.values(), 0.101)
+		var gap := snap_gap()
+		if line.get("snap_start", false): projected[0] = _snap_boundary(projected[0], boundary.values(), gap)
+		if line.get("snap_end", false): projected[last] = _snap_boundary(projected[last], boundary.values(), gap)
 		for i in range(1, projected.size()):
 			if projected[i - 1].distance_to(projected[i]) >= EPS:
 				segments.append([projected[i - 1], projected[i]])

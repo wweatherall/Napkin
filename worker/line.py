@@ -9,7 +9,7 @@ import math
 import FreeCAD as App
 import Part
 import Sketcher
-from common import OpError, PICK_TOL, TOL, V, add_props, is_line, rotation_from, unit, vec
+from common import OpError, PICK_TOL, SNAP_GAP, TOL, V, add_props, is_line, rotation_from, unit, vec
 
 CURVED_PICK_TOL = 1.0   # mm: how far off a tangent plane a later point of a run may come
 
@@ -114,6 +114,19 @@ class LineActions:
             return face
         return Part.Face(Part.makePolygon(points + [points[0]]))
 
+    def _reaching(self, edge, source, drawings):
+        """A drawn arc or curve with each end that stops within SNAP_GAP of the face's edge, or else of another drawing,
+        put on it. The window has already found the area closed, on outlines made of short straight pieces; the true
+        curves can sit that far off (H893). A line needs none of this: native_region makes it longer."""
+        def met(point):
+            for near in (source.Edges, [e for e in drawings if e is not edge]):
+                if near:
+                    dist, found, _ = Part.Vertex(point).distToShape(Part.Compound(near))
+                    if dist < SNAP_GAP:
+                        return found[0][1]
+            return point
+        return self.re_end_edge(edge, met(edge.valueAt(edge.FirstParameter)), met(edge.valueAt(edge.LastParameter)))
+
     def native_region(self, source, predicted, spec, is_ground=False):
         """Refine the selected tessellated cell against native curved boundaries and drawings."""
         ids = set(spec.get("lines", []))
@@ -129,6 +142,8 @@ class LineActions:
         if 0 < abs(off) <= TOL:
             predicted = predicted.copy()
             predicted.translate(n * -off)
+        if not is_ground:
+            drawings = [e if is_line(e) or e.isClosed() else self._reaching(e, source, drawings) for e in drawings]
         predicted = self._onto_drawings(predicted, drawings)
         from BOPTools.SplitAPI import slice
         tools = []
@@ -143,17 +158,17 @@ class LineActions:
         pieces = slice(source, tools, "Split", TOL).Faces
         chosen = [f for f in pieces if f.common(predicted).Area > f.Area * 0.5]
         if not chosen:
-            raise OpError("region no longer matches the native curved face")
+            raise OpError("Couldn't close that area on this face: make sure each line, arc or curve reaches the edge or closes the loop")
         result = chosen[0]
         for f in chosen[1:]: result = result.fuse(f)
         result = result.removeSplitter()
         if is_ground and any(source.OuterWire.distToShape(e)[0] < TOL for e in result.Edges):
-            raise OpError("region drawings do not form a closed loop")
+            raise OpError("Those drawings don't form a closed loop: join the open ends before pulling")
         # The existing 0.1 mm export deflection and 64-segment circle preview bound the expected difference.
         discrepancy = result.cut(predicted).Area + predicted.cut(result).Area
         ref = predicted if is_ground else source
         if len(result.Faces) != 1 or discrepancy > max(TOL, ref.Length * 0.2, ref.Area * 0.005):
-            raise OpError("region differs from its native curved boundary")
+            raise OpError("That area doesn't match the curved edge: redraw any line, arc or curve whose ends stop short of the edge")
         face = result.Faces[0]
         if face.normalAt(0, 0).dot(vec(spec["normal"])) < 0: face.reverse()
         return face

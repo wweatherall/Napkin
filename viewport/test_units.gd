@@ -5,6 +5,7 @@ extends SceneTree
 const Units = preload("res://units.gd")
 const FakeClient := preload("res://tests/fake_client.gd")
 const WorkerData := preload("res://tests/worker_data.gd")
+const Regions = preload("res://regions.gd")
 const Tool = preload("res://tools/tool.gd")
 const Polygon = preload("res://tools/polygon_tool.gd")
 const MeasureBox = preload("res://measure_box.gd")
@@ -110,7 +111,8 @@ func _init() -> void:
 		and Units._FUNCS == facts.length_functions
 		and Units._WORDS == facts.length_units_mm.keys() + facts.length_functions + facts.length_constants
 		and Polygon.MIN_SIDES == int(facts.polygon_sides.min) and Polygon.MAX_SIDES == int(facts.polygon_sides.max)
-		and Tool.GEOMETRY_TOLERANCE_MM == facts.geometry_tolerance_mm)
+		and Tool.GEOMETRY_TOLERANCE_MM == facts.geometry_tolerance_mm
+		and Regions.snap_gap() == facts.region_snap_gap_mm)
 	var pair := Units.evaluate_pair("1' 6\", 3/4\"")
 	check("pair", pair.ok and is_equal_approx(pair.a_mm, 457.2) and is_equal_approx(pair.b_mm, 19.05))
 	for input in ["1", "1,2,3", ",2", "1,", "bad,2"]:

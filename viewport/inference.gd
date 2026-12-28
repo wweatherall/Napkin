@@ -506,10 +506,17 @@ func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictiona
 
 	for bid in edges:
 		var segs: PackedVector3Array = edges[bid]
-		var cached: Dictionary = _curved_cache.get(bid, {})
-		var skip: Dictionary = cached["curved"] if not cached.is_empty() and cached["segs"] == segs else _curved_edge_segments(segs)
-		if cached.is_empty() or cached["segs"] != segs: _curved_cache[bid] = {"segs": segs, "curved": skip}
 		var is_body: bool = pres.body_edges.has(bid); var is_arc := arc_midpoints.has(bid)
+		var runs: PackedInt32Array = pres.mesh_runs(bid)[1] if is_body else PackedInt32Array()
+		var is_circle_rect: bool = bid.begins_with("rect ") and pres.profiles.rects.get(bid.trim_prefix("rect "), {}).get("kind", "") == "circle"
+		var cached: Dictionary = _curved_cache.get(bid, {})
+		if cached.is_empty() or cached["segs"] != segs or cached["runs"] != runs or cached["circle_rect"] != is_circle_rect:
+			cached = {"segs": segs, "runs": runs, "circle_rect": is_circle_rect,
+				"curved": _curved_edge_segments(segs),
+				"circles": _circle_edges(segs, runs, is_circle_rect, is_arc)}
+			_curved_cache[bid] = cached
+		var skip: Dictionary = cached["curved"]
+		var circles: Dictionary = cached["circles"]
 		for i in range(0, segs.size(), 2):
 			var a := segs[i]; var b := segs[i + 1]; var is_curved := skip.has(i)
 			if not is_arc and not is_curved:
@@ -522,7 +529,7 @@ func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictiona
 			var curved_straight := curved_face and is_body and not is_curved and not on_pl
 			if not on_pl and not curved_straight: continue
 			var q := closest_on_segment_to_ray(a, b, o, d)
-			var g := q if is_arc or is_curved else _grid_along(q, a, b, step)
+			var g := _on_circle(q, circles[i]) if circles.has(i) else (q if is_arc or is_curved else _grid_along(q, a, b, step))
 			if _on_other(q, not_on) or _on_other(g, not_on): continue
 			var cand := {"point": g, "kind": "on edge", "body": bid, "edge_point": q}
 			if not is_curved: cand["edge_direction"] = (b - a).normalized()
@@ -646,6 +653,65 @@ static func _curved_edge_segments(segs: PackedVector3Array) -> Dictionary:
 			curved[inc[0][0]] = true
 			curved[inc[1][0]] = true
 	return curved
+
+
+static func _circle_edges(segs: PackedVector3Array, edge_runs: PackedInt32Array, is_circle_rect: bool, is_arc: bool) -> Dictionary:
+	"""Segment index (even) -> {center, radius, normal} for true circular edges (FreeCAD curved edge runs, circle
+	profiles, drawn arcs), so snapping onto a round rim lands on the true circle rather than its display chord (H893)."""
+	var circles := {}
+	var total := segs.size() / 2
+	if total < 2: return circles
+	if is_circle_rect or is_arc:
+		var circ := _fit_circle_run(segs, 0, total)
+		if not circ.is_empty():
+			for i in range(0, segs.size(), 2): circles[i] = circ
+		return circles
+	if edge_runs.is_empty(): return circles
+	var sum := 0
+	for count in edge_runs: sum += count
+	if sum != total: return circles
+	var offset := 0
+	for count in edge_runs:
+		if count >= 3:
+			var circ := _fit_circle_run(segs, offset, count)
+			if not circ.is_empty():
+				for k in count: circles[(offset + k) * 2] = circ
+		offset += count
+	return circles
+
+
+static func _fit_circle_run(segs: PackedVector3Array, start_seg: int, count: int) -> Dictionary:
+	var pts := PackedVector3Array()
+	pts.resize(count + 1)
+	pts[0] = segs[start_seg * 2]
+	for k in count:
+		var a := segs[(start_seg + k) * 2]
+		if a.distance_to(pts[k]) > 0.002: return {}
+		pts[k + 1] = segs[(start_seg + k) * 2 + 1]
+	var closed := pts[0].distance_to(pts[count]) < 0.002
+	var p0 := pts[0]
+	var p1 := pts[count / 3] if closed else pts[count / 2]
+	var p2 := pts[(2 * count) / 3] if closed else pts[count]
+	var u := p1 - p0
+	var v := p2 - p0
+	var cross := u.cross(v)
+	var denom := 2.0 * cross.length_squared()
+	if denom < 1e-10: return {}
+	var c_off := (v.cross(cross) * u.length_squared() + cross.cross(u) * v.length_squared()) / denom
+	var center := p0 + c_off
+	var radius := c_off.length()
+	if not is_finite(radius) or radius < 0.01: return {}
+	var normal := cross.normalized()
+	for p in pts:
+		if absf((p - center).dot(normal)) > 0.002 or absf((p - center).length() - radius) > 0.002:
+			return {}
+	return {"center": center, "radius": radius, "normal": normal}
+
+
+static func _on_circle(q: Vector3, circ: Dictionary) -> Vector3:
+	var radial: Vector3 = (q - circ.center).slide(circ.normal)
+	if radial.length_squared() < 1e-10: return q
+	return circ.center + radial.normalized() * float(circ.radius)
 
 
 func _is_curved_face(p: Dictionary, screen: Vector2) -> bool:

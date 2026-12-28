@@ -47,7 +47,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"a_number_typed_before_the_hinge_isnt_the_sides", "a_number_left_in_the_box_while_tilting_isnt_the_sides",
 	"an_unlinked_pair_isnt_named_by_its_id", "a_long_refusal_can_be_read_to_its_end", "zoom_to_fit_stays_between_the_bars", "zoom_to_fit_frames_a_round_board",
 	"zoom_to_fit_forgets_a_deleted_board", "an_edge_can_be_picked_from_just_outside_its_board", "undone_steps_never_move_the_boxes",
-	"a_dish_drawn_into_a_seat_cuts_with_revolve",
+	"a_dish_drawn_into_a_seat_cuts_with_revolve", "a_wedge_with_arcs_on_a_round_top_pulls",
 ]
 
 
@@ -1754,4 +1754,92 @@ func a_dish_drawn_into_a_seat_cuts_with_revolve() -> void:
 		{"id": "b", "on": "b2", "n": Vector3(0, 0, 1), "pts": PackedVector3Array([Vector3(50, 0, 18), Vector3(100, 0, 18), Vector3(100, 40, 18)])},
 	])
 	harness._ok("H900: two touching drawings on two different boards stay separate", two.size() == 2, two)
+	await harness._tool("select")
+
+
+func a_wedge_with_arcs_on_a_round_top_pulls() -> void:
+	"""H893: two arcs drawn from centre to rim on a round top landed on the 26-sided mesh chord (0.09 mm short of
+	the true circle), and FreeCAD refused the wedge pull with 'region no longer matches the native curved face'."""
+	var r := 12.7
+	var cyl := [
+		{"id": "r1", "type": "circle", "plane": {"origin": [0.0, 0.0, 0.0], "normal": [0, 0, 1]}, "radius": r},
+		{"id": "nb1", "type": "new_board", "target": {"rect": "r1"}, "distance": 30.0, "body": "b1"},
+	]
+	await _start(cyl)
+	await harness._view(Vector3(0, 0, 30), 0, -80, 0.09)
+	var b1: String = harness.id("b1")
+	var doc = m.doc
+	var rejections = m.rejections
+	var cyl_vol := PI * r * r * 30.0
+	# 1. William's steps with the real Arc and Push/Pull tools: draw two arcs from centre to chord midpoints on the rim.
+	await harness._tool("arc")
+	var centre := Vector3(0.0, 0.0, 30.0)
+	var rim1 := Vector3(5.851, 11.168, 30.0)
+	var rim2 := Vector3(10.409, -7.114, 30.0)
+	await harness._click(centre)
+	await harness._click(rim1)
+	await harness._click(Vector3(7.018, 3.44, 30.0))
+	var arc1_op: Dictionary = doc.ops.back()
+	await harness._click(centre)
+	await harness._click(rim2)
+	await harness._click(Vector3(3.684, -5.781, 30.0))
+	var arc2_op: Dictionary = doc.ops.back()
+	await harness._wait_confirm()
+	var r1_got := Vector2(arc1_op.end[0], arc1_op.end[1]).length()
+	var r2_got := Vector2(arc2_op.end[0], arc2_op.end[1]).length()
+	harness._ok("H893: arc rim ends snapped to a round face land on the true circle",
+		absf(r1_got - r) < 0.005 and absf(r2_got - r) < 0.005, [r1_got, r2_got])
+	await harness._tool("push")
+	await harness._click(Vector3(7.9, -2.5, 30.0))
+	await harness._mouse_to(Vector3(7.9, -2.5, 0.0))
+	await harness._type("30\n")
+	await harness._wait_confirm()
+	await harness._wait_wave()
+	var vol_after := float(harness._bodies().get(b1, {}).get("volume_mm3", cyl_vol))
+	harness._ok("H893: wedge drawn with arcs on a round top pulls cleanly",
+		rejections.reject_note == "" and vol_after < cyl_vol - 3000.0 and vol_after > cyl_vol - 4000.0,
+		[rejections.reject_note, vol_after])
+
+	# 2. Pre-saved short arcs (0.092 mm inside the true circle, as in William's 095445 model) also pull cleanly.
+	var on_top := {"on": {"body": "b1", "normal": [0, 0, 1], "point": [0.0, 0.0, 30.0]}}
+	await _start(cyl + [
+		{"id": "a1", "type": "arc", "plane": on_top, "mid": [7.018, 3.44, 30.0], "end": [5.851, 11.168, 30.0],
+			"snap_start": false, "snap_end": true},
+		{"id": "a2", "type": "arc", "plane": on_top, "mid": [3.684, -5.781, 30.0], "end": [10.409, -7.114, 30.0],
+			"snap_start": true, "snap_end": true},
+	])
+	var pres = m.pres
+	var board_view = pres.board_view
+	board_view.rebuild_history_drawings()
+	await harness._view(Vector3(0, 0, 30), 0, -80, 0.09)
+	var tree := m.get_tree()
+	await tree.physics_frame
+	b1 = harness.id("b1")
+	await harness._tool("push")
+	await harness._click(Vector3(7.9, -2.5, 30.0))
+	await harness._mouse_to(Vector3(7.9, -2.5, 0.0))
+	await harness._type("30\n")
+	await harness._wait_confirm()
+	await harness._wait_wave()
+	var saved_vol := float(harness._bodies().get(b1, {}).get("volume_mm3", cyl_vol))
+	harness._ok("H893: pre-saved arcs 0.092 mm short of a round rim pull cleanly",
+		rejections.reject_note == "" and saved_vol > 11650.0 and saved_vol < 11750.0,
+		[rejections.reject_note, saved_vol])
+
+	# 3. Guard: a 12-sided polygon prism's straight edges stay flat (never pushed outward onto a circumcircle).
+	await _start([
+		{"id": "p1", "type": "polygon", "plane": {"origin": [0.0, 0.0, 0.0], "normal": [0, 0, 1]}, "radius": r, "sides": 12},
+		{"id": "nbp", "type": "new_board", "target": {"rect": "p1"}, "distance": 30.0, "body": "bp"},
+	])
+	await harness._view(Vector3(0, 0, 30), 0, -80, 0.09)
+	await tree.physics_frame
+	var apothem := r * cos(PI / 12.0)
+	var side_mid := Vector3(apothem * cos(PI / 12.0), apothem * sin(PI / 12.0), 30.0)
+	var infer: Inference = m.infer
+	var cam: Camera3D = m.cam
+	var screen_pt: Vector2 = cam.unproject_position(Main.m2g(side_mid))
+	var snapped: Dictionary = infer.snap(infer.pick(screen_pt), screen_pt)
+	var snapped_r := Vector2(snapped.point.x, snapped.point.y).length()
+	harness._ok("H893: a 12-sided polygon edge stays on its flat side, not its circumcircle",
+		absf(snapped_r - apothem) < 0.01, [snapped_r, apothem, snapped.get("snap", "")])
 	await harness._tool("select")

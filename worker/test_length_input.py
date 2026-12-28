@@ -4,13 +4,14 @@ import os, sys
 from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from length_input import ALLOWED_WORDS, ANGLE_WORDS, DEFAULT_UNITS, UNIT_SYMBOLS, evaluate, handle
-from common import TOL
+from common import SNAP_GAP, TOL
 from op_contracts import collect_contracts
 from polygon import CONTRACT, MAX_SIDES, MIN_SIDES
 from serve import worker_files, worker_identity
 from session import UNIT_SPECS, parse_units
 from shared_facts import FACTS as facts
 assert TOL == facts["geometry_tolerance_mm"]
+assert SNAP_GAP == facts["region_snap_gap_mm"]
 limits = facts["polygon_sides"]
 assert (MIN_SIDES, MAX_SIDES) == (limits["min"], limits["max"])
 assert CONTRACT == collect_contracts()["polygon"]

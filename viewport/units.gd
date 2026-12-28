@@ -61,8 +61,10 @@ static func _valid_facts(facts: Variant) -> bool:
 		for key in ["id", "label", "unit", "default"]:
 			if not info.get(key) is String: return false
 		if not info.get("precisions") is Array: return false
-	var tolerance = facts.get("geometry_tolerance_mm")
-	return (tolerance is float or tolerance is int) and is_finite(tolerance) and tolerance > 0
+	for key in ["geometry_tolerance_mm", "region_snap_gap_mm"]:
+		var value = facts.get(key)
+		if not ((value is float or value is int) and is_finite(value) and value > 0): return false
+	return true
 
 
 static func shared_facts() -> Dictionary:

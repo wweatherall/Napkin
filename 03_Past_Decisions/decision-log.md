@@ -572,7 +572,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T634 | Move knows what it's moving and how as two named values, not five flags (William, 2026-... | On the board (H891) |
 | T635 | Push/Pull's five ways are one named value, not four flags (William, 2026-12-27) | On the board (H892) |
 | T636 | One shared set of steps for the drawing tools: first click, follow, type a size, retype... | Open |
-| T637 | A wedge drawn with arcs on a round top can be pulled (William's feedback, 2026-12-27 09... | On the board (H893) |
 | T638 | Napkin finds and opens other programs on Linux, and names that keyboard's keys (William... | On the board (H894) |
 | T639 | The speckle on the Linux box's screen is gone from every material (William's feedback, ... | On the board (H895) |
 | T640 | A size typed with nothing picked never starts another tool, and four small things (Will... | On the board (H896) |

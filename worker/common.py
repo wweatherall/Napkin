@@ -44,6 +44,7 @@ def material_card(key):
 
 V = App.Vector
 TOL = shared_fact("geometry_tolerance_mm")
+SNAP_GAP = shared_fact("region_snap_gap_mm")
 NORMAL_TOL = 0.999  # cosine
 PICK_TOL = 0.01  # mm: how far a window's picked point may sit from its face's exact plane (H350)
 

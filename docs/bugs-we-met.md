@@ -164,6 +164,7 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H880 | Fillet missed an edge clicked just outside its board, and a missed click said nothing | `an_edge_can_be_picked_from_just_outside_its_board` |
 | H880 | Undone steps in Properties pushed the boxes down, and for a row only on its first copy | `undone_steps_never_move_the_boxes` |
 | H900 | A dish drawn down into a round seat vanished in Revolve, missed its top line, and was refused by FreeCAD when Arc rounded its ends | `a_dish_with_a_rounded_arc_spins`, `a_dish_drawn_into_a_seat_cuts_with_revolve` (window) |
+| H893 | Two arcs drawn from centre to rim on a round top stopped 0.09 mm short of the true circle on the display chords, and FreeCAD refused the wedge pull | `a_wedge_with_arcs_on_a_round_top_pulls`, `a_wedge_with_arcs_on_a_round_top_pulls` (window) |
 
 ## In, not checked yet
 

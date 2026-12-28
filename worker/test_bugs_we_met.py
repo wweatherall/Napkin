@@ -1360,6 +1360,151 @@ def a_dish_with_a_rounded_arc_spins(folder):
     see("genuine 0.5 mm axis crossing is still refused", bool(refused(s2)) and "crosses" in refused(s2)[0][1], refused(s2))
 
 
+@bug("H893", "two arcs drawn from centre to rim on a round top stopped 0.09 mm short of the true circle and FreeCAD refused the pull")
+def a_wedge_with_arcs_on_a_round_top_pulls(folder):
+    # William's steps (05_Jobs/Napkin/feedback/2026-12-27/095445): circle r=12.7 pulled up 30, two arcs from centre to
+    # the 26-sided rim (r=12.608, 0.092 mm short of 12.7) with snap_end=True, then Push/Pull on the wedge through -30.
+    import json
+    from pathlib import Path
+    r = 12.7
+    cyl = [
+        dict(id="r1", type="circle", plane=dict(origin=[0.0, 0.0, 0.0], normal=Z), radius=r),
+        dict(id="nb1", type="new_board", target=dict(rect="r1"), distance=30.0, body="b1"),
+    ]
+    on_top = dict(on=dict(body="b1", normal=Z, point=[0.0, 0.0, 30.0]))
+    arc1 = dict(id="a1", type="arc", plane=on_top, mid=[7.018, 3.44, 30.0], end=[5.851, 11.168, 30.0],
+                snap_start=False, snap_end=True)
+    arc2 = dict(id="a2", type="arc", plane=on_top, mid=[3.684, -5.781, 30.0], end=[10.409, -7.114, 30.0],
+                snap_start=True, snap_end=True)
+    # Build the predicted wedge outline spanning the rim from a2's end CCW to a1's end, back via a1 and a2.
+    def arc_pts(a, mid, b, n=16):
+        import Part
+        e = Part.Arc(App.Vector(*a), App.Vector(*mid), App.Vector(*b)).toShape()
+        return [[p.x, p.y, p.z] for p in e.discretize(n)]
+    ang2 = math.atan2(-7.114, 10.409)
+    ang1 = math.atan2(11.168, 5.851)
+    rim = [[r * math.cos(ang2 + (ang1 - ang2) * k / 24), r * math.sin(ang2 + (ang1 - ang2) * k / 24), 30.0]
+           for k in range(25)]
+    outline = rim + arc_pts([5.851, 11.168, 30.0], [7.018, 3.44, 30.0], [0.0, 0.0, 30.0])[1:-1] + \
+        arc_pts([0.0, 0.0, 30.0], [3.684, -5.781, 30.0], [10.409, -7.114, 30.0])[:-1]
+    push_wedge = dict(
+        id="pp1", type="push_pull", distance=-30.0, through=True,
+        target=dict(face=dict(body="b1", normal=Z, point=[7.913, -2.523, 30.0]),
+                    region=dict(outline=outline, holes=[], normal=Z, lines=["a1", "a2"])),
+    )
+    cyl_vol = math.pi * r * r * 30.0
+    s = Session(None)
+    s.sync(cyl + [arc1, arc2, push_wedge])
+    see("snapped arcs 0.092 mm short of a round rim cut the wedge",
+        not refused(s) and 11650.0 < volume(s, "b1") < 11750.0, (refused(s), volume(s, "b1")))
+
+    # Same gap (0.092 mm) with clamped B-spline curves and with a straight line.
+    c1 = dict(id="c1", type="curve", plane=on_top,
+              poles=[[0.0, 0.0, 30.0], [4.0, 2.0, 30.0], [6.0, 6.0, 30.0], [5.851, 11.168, 30.0]],
+              snap_start=False, snap_end=True)
+    c2 = dict(id="c2", type="curve", plane=on_top,
+              poles=[[0.0, 0.0, 30.0], [3.0, -3.0, 30.0], [7.0, -6.0, 30.0], [10.409, -7.114, 30.0]],
+              snap_start=True, snap_end=True)
+    from curve import bspline
+    sc1 = [[p.x, p.y, p.z] for p in bspline([App.Vector(*pt) for pt in c1["poles"]]).toShape().discretize(16)]
+    sc2 = [[p.x, p.y, p.z] for p in bspline([App.Vector(*pt) for pt in c2["poles"]]).toShape().discretize(16)]
+    c_outline = rim + list(reversed(sc1))[1:-1] + sc2[:-1]
+    s_cur = Session(None)
+    s_cur.sync(cyl + [c1, c2, dict(push_wedge, target=dict(
+        face=push_wedge["target"]["face"], region=dict(outline=c_outline, holes=[], normal=Z, lines=["c1", "c2"])))])
+    see("snapped curves 0.092 mm short of a round rim cut the wedge",
+        not refused(s_cur) and 11200.0 < volume(s_cur, "b1") < 11700.0, (refused(s_cur), volume(s_cur, "b1")))
+
+    # A straight line as short cuts too, marked as snapped or not: models saved before the marks hold such lines.
+    chord_rim = [[r * math.cos(-math.pi / 2 + math.pi * k / 24), r * math.sin(-math.pi / 2 + math.pi * k / 24), 30.0]
+                 for k in range(25)]
+    line = dict(id="l1", type="line", plane=dict(on=dict(body="b1", normal=Z, point=[0.0, -12.608, 30.0])),
+                end=[0.0, 12.608, 30.0])
+    l_push = dict(id="lpp", type="push_pull", distance=-30.0, through=True,
+                  target=dict(face=dict(body="b1", normal=Z, point=[6.0, 0.0, 30.0]),
+                              region=dict(outline=chord_rim, holes=[], normal=Z, lines=["l1"])))
+    s_line = Session(None)
+    s_line.sync(cyl + [line, l_push])
+    see("a line 0.092 mm short of a round rim splits it, with no snap marks",
+        not refused(s_line) and abs(volume(s_line, "b1") - cyl_vol * 0.5) < 1.0, (refused(s_line), volume(s_line, "b1")))
+
+    # Two spokes ending on the flat sides a drawn circle is shown with, a hair off the true circle: lines, then arcs.
+    ring = chord_rim + [[5.0 * math.cos(math.pi / 2 - math.pi * k / 24), 5.0 * math.sin(math.pi / 2 - math.pi * k / 24), 30.0]
+                        for k in range(25)]
+    inner = dict(id="c", type="circle", plane=on_top, radius=5.0)
+    for kind, more in (("lines", {}), ("arcs", {"type": "arc"})):
+        spokes = []
+        for name, sign in (("s1", -1), ("s2", 1)):
+            spoke = dict(id=name, type="line", plane=dict(on=dict(body="b1", normal=Z, point=[0.0, sign * r, 30.0])),
+                         end=[0.0, sign * 5.05, 30.0])
+            if more:
+                spoke.update(more, mid=[0.02, sign * 9.0, 30.0])
+            spokes.append(spoke)
+        s_ring = Session(None)
+        s_ring.sync(cyl + [inner, *spokes, dict(l_push, target=dict(
+            face=dict(body="b1", normal=Z, point=[9.0, 0.0, 30.0]),
+            region=dict(outline=ring, holes=[], normal=Z, lines=["c", "s1", "s2"])))])
+        see(f"{kind} stopping 0.05 mm from a drawn circle still close the area",
+            not refused(s_ring) and abs(volume(s_ring, "b1") - (cyl_vol - math.pi * (r * r - 25.0) * 15.0)) < 10.0,
+            (refused(s_ring), volume(s_ring, "b1")))
+
+    # Arc that genuinely stops short (> 0.1 mm, here 0.25 mm) must still be refused with words saying what to do.
+    short_end = [5.851 * (12.45 / 12.608), 11.168 * (12.45 / 12.608), 30.0]
+    s_short = Session(None)
+    s_short.sync(cyl + [dict(arc1, end=short_end), arc2, push_wedge])
+    ref_short = refused(s_short)
+    see("arc stopping 0.25 mm short is refused with actionable guidance",
+        bool(ref_short) and "no longer matches" not in (ref_short[0][1] or "")
+        and any(w in (ref_short[0][1] or "").lower() for w in ("edge", "reaches", "redraw", "close")),
+        ref_short)
+
+    # Two arcs that meet each other just short of the rim both reach it.
+    tip = [12.608, 0.0, 30.0]
+    m1, m2 = [6.0, 8.0, 30.0], [6.0, -8.0, 30.0]
+    p1, p2 = [0.0, r, 30.0], [0.0, -r, 30.0]
+    def up_to(p, m, i):
+        return dict(id=i, type="arc", plane=dict(on=dict(body="b1", normal=Z, point=p)), mid=m, end=tip)
+    corner = [q for q in chord_rim if q[1] >= -1e-9] + arc_pts(p1, m1, tip)[1:-1]
+    s_tip = Session(None)
+    s_tip.sync(cyl + [up_to(p1, m1, "t1"), up_to(p2, m2, "t2"), dict(push_wedge, target=dict(
+        face=dict(body="b1", normal=Z, point=[8.8, 8.8, 30.0]),
+        region=dict(outline=corner, holes=[], normal=Z, lines=["t1", "t2"])))])
+    see("two arcs meeting just short of the rim both reach it",
+        not refused(s_tip) and cyl_vol * 0.7 < volume(s_tip, "b1") < cyl_vol * 0.97, (refused(s_tip), volume(s_tip, "b1")))
+
+    # Guards: a wedge on a flat board and a circle drawn over a rim stay working.
+    flat = board("fb", 0, 0, 40, 40, 20)
+    fa1 = dict(id="fa1", type="arc", plane=dict(on=dict(body="fb", normal=Z, point=[20.0, 20.0, 20.0])),
+               mid=[32.0, 28.0, 20.0], end=[40.0, 35.0, 20.0], snap_start=False, snap_end=True)
+    fa2 = dict(id="fa2", type="arc", plane=dict(on=dict(body="fb", normal=Z, point=[20.0, 20.0, 20.0])),
+               mid=[32.0, 12.0, 20.0], end=[40.0, 5.0, 20.0], snap_start=True, snap_end=True)
+    f_out = [[40.0, 5.0, 20.0], [40.0, 35.0, 20.0]] + arc_pts([40.0, 35.0, 20.0], [32.0, 28.0, 20.0], [20.0, 20.0, 20.0])[1:-1] + \
+        arc_pts([20.0, 20.0, 20.0], [32.0, 12.0, 20.0], [40.0, 5.0, 20.0])[:-1]
+    s_flat = Session(None)
+    s_flat.sync(flat + [fa1, fa2, dict(id="fpp", type="push_pull", distance=-10.0,
+                                       target=dict(face=dict(body="fb", normal=Z, point=[35.0, 20.0, 20.0]),
+                                                   region=dict(outline=f_out, holes=[], normal=Z, lines=["fa1", "fa2"])))])
+    see("wedge with arcs on a flat board still cuts", not refused(s_flat) and volume(s_flat, "fb") < 32000.0,
+        (refused(s_flat), volume(s_flat, "fb")))
+
+    over = dict(id="ov", type="circle", plane=dict(on=dict(body="b1", normal=Z, point=[r, 0.0, 30.0])), radius=5.0)
+    # Predicted overlap lens between circle(0,0,12.7) and circle(12.7,0,5.0)
+    lens = []
+    a_big = math.acos(1 - (25.0 / (2 * r * r)))
+    a_sml = math.acos(5.0 / (2 * r))
+    for k in range(16):
+        th = -a_big + 2 * a_big * k / 16
+        lens.append([r * math.cos(th), r * math.sin(th), 30.0])
+    for k in range(16):
+        th = (math.pi - a_sml) + 2 * a_sml * k / 16
+        lens.append([r + 5.0 * math.cos(th), 5.0 * math.sin(th), 30.0])
+    s_over = Session(None)
+    s_over.sync(cyl + [over, dict(id="opp", type="push_pull", distance=-30.0, through=True,
+                                  target=dict(face=dict(body="b1", normal=Z, point=[10.0, 0.0, 30.0]),
+                                              region=dict(outline=lens, holes=[], normal=Z, lines=["ov"])))])
+    see("circle drawn over a round rim still cuts", not refused(s_over) and volume(s_over, "b1") < cyl_vol - 900.0,
+        (refused(s_over), volume(s_over, "b1")))
+
 
 def run_in_freecad():
     """Run the checks named in BUGS_TO_RUN, one after another. Each says when it starts, so the other side knows which
