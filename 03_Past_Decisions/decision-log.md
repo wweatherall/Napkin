@@ -575,6 +575,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T646 | Your feedback from both computers lands in one place by itself (William, 2026-12-27) | Open |
 | T647 | The hopper, its watcher, the integrator and the night run move to the Linux box (Willia... | Open |
 | T648 | Ctrl+Z on Linux no longer turns Copy on or off in Move and Rotate (William, 2026-12-28) | Open |
+| T649 | In the kitten game, a pull that snaps to the ground is taken back, so you can't pull a ... | Open |
 
 ## Tunables
 
