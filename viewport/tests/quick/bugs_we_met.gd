@@ -14,6 +14,7 @@ const Units := preload("res://units.gd")
 const Inference := preload("res://inference.gd")
 const Geo := preload("res://tool_geometry.gd")
 const Computer := preload("res://computer.gd")
+const Commands := preload("res://commands.gd")
 var harness: Harness
 var m: Main:
 	get: return harness.m
@@ -57,6 +58,10 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"a_radius_typed_after_a_polygon_is_never_the_next_ones_sides",
 	"a_slicer_is_found_on_linux", "hints_name_this_keyboards_keys", "ctrl_click_adds_on_linux",
 	"nothing_lit_keeps_godots_shading",
+	"select_all_takes_everything_here", "a_command_key_never_picks_a_tool", "select_all_in_a_text_box_selects_its_text",
+	"a_box_takes_a_linked_board_alone", "a_group_takes_the_pair_and_the_row", "a_click_on_a_shelf_selects_its_group",
+	"a_group_of_pairs_copies_and_comes_apart", "unique_takes_the_whole_selection", "copy_by_the_boxs_rounded_corner",
+	"the_whole_bookshelf_stays_whole_in_the_file",
 ]
 
 
@@ -2309,3 +2314,326 @@ func nothing_lit_keeps_godots_shading() -> void:
 				if not ("SHADING_MODE_UNSHADED" in here or "DIFFUSE_LAMBERT" in here): unsaid.append("%s:%d" % [file, i + 1])
 	harness._ok("H895: no material is made with Godot's own shading (see_through in selection_view.gd makes the lit ones)",
 		made > 0 and unsaid.is_empty(), [made, unsaid])
+
+
+# ---------------- the whole bookshelf (H878) ----------------
+const SHELF := ["b1", "b2", "b3", "b4", "b5", "b6"]      # two sides (a mirrored pair), three shelves (a row), a back
+
+func _shelf() -> Array:
+	return harness._plank(1, Vector3.ZERO, Vector3(20, 200, 700)) + [
+		{"id": "f1", "type": "fillet", "targets": [{"body": "b1", "a": [0, 0, 0], "b": [0, 0, 700]}], "radius": 15},
+		{"id": "m1", "type": "mirror", "targets": ["b1"], "plane": {"normal": [1, 0, 0], "point": [300, 0, 0]}, "new_ids": ["b2"], "group": "a1"},
+		] + harness._plank(3, Vector3(20, 0, 60), Vector3(560, 200, 20)) + [
+		{"id": "mv1", "type": "move", "targets": ["b3"], "vector": [0, 0, 250], "copy": true, "count": 2, "new_ids": ["b4", "b5"]},
+		] + harness._plank(6, Vector3(0, 200, 0), Vector3(600, 6, 700))
+
+
+func _start_shelf(more := []) -> void:
+	m.sel.show_hidden = false
+	await _start(_shelf() + more)
+	await harness._view(Vector3(300, 100, 350), -25, -20, 2.4)
+	await harness._tool("select")
+
+
+func _named(names: Array) -> Array:
+	return _in_order(names.map(func(n): return harness.id(n)))
+
+
+func _in_order(ids: Array) -> Array:
+	var out := ids.duplicate()
+	out.sort()
+	return out
+
+
+func _picked() -> Array:
+	return _in_order(m.sel.selection)
+
+
+func _copy_of_shelf() -> Dictionary:
+	return {"id": "mv2", "type": "move", "targets": SHELF, "selection": true, "vector": [900, 0, 0], "copy": true, "count": 1,
+		"divide": false, "groups": {"a1": "a2"}, "new_ids": ["b11", "b12", "b13", "b14", "b15", "b16"]}
+
+
+func _levels_of(name: String) -> Array:
+	return m.sel._level_paths.get(harness.id(name), []).slice(1).map(func(l): return l.kind)
+
+
+func select_all_takes_everything_here() -> void:
+	"""H878: Cmd+A did nothing on the bookshelf, and the Edit menu had no Select All."""
+	await _start_shelf([_drawing_at("r9", 0, -300)])
+	m.pres.board_view.rebuild_history_drawings()
+	await harness._key_cmd(KEY_A)
+	harness._ok("H878: Cmd+A selects every board and drawing", _picked() == _named(SHELF + ["r9"]), m.sel.selection)
+	var entry := Commands.find("select_all")
+	harness._ok("H878: Edit has Select All, with its key", Commands.listed("Edit").has(entry) and not entry.is_empty()
+		and Commands.named(entry) == "Select All (⌘A)", entry)
+	m.sel.set_selection([harness.id("b6")])
+	m.menus.run("hide")
+	await harness._wait_confirm()
+	await harness._key_cmd(KEY_A)
+	harness._ok("H878: Select All leaves a hidden board alone", _picked() == _named(["b1", "b2", "b3", "b4", "b5", "r9"]), m.sel.selection)
+	m.sel.set_selection([])
+	m.sel.enter_context_of(harness.id("b1"))
+	await harness._key_cmd(KEY_A)
+	harness._ok("H878: inside a group Select All takes that group's boards alone", m.sel.context != "" and _picked() == _named(["b1", "b2"]),
+		[m.sel.context, m.sel.selection])
+	m.sel.leave_context()
+	m.sel.set_selection([harness.id("b3")])
+	await harness._tool("move")
+	await harness._click(Vector3(300, 0, 70))
+	await harness._key_cmd(KEY_A)
+	harness._ok("H878: with a board in hand Select All leaves it there and says why", m.tools["move"].in_gesture() and m.sel.selection == [harness.id("b3")]
+		and m.status.label.text.begins_with("Finish this first"), [m.sel.selection, m.status.label.text])
+	await harness._tool("select")
+	m.sel.set_selection([])
+	Computer.system = "Linux"
+	var ctrl_a := InputEventKey.new()
+	ctrl_a.keycode = KEY_A; ctrl_a.pressed = true; ctrl_a.ctrl_pressed = true
+	await harness._menu_settle()
+	m._unhandled_input(ctrl_a)
+	var said := Commands.named(entry) if not entry.is_empty() else ""
+	Computer.system = "macOS"
+	harness._ok("H878: on Linux it is Ctrl+A", _picked().size() == 6 and said == "Select All (Ctrl+A)", [m.sel.selection, said])
+
+
+func _drawing_at(id: String, x: float, y: float) -> Dictionary:
+	return {"id": id, "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [x, y, 0]}, "size": [40, 30]}
+
+
+func a_command_key_never_picks_a_tool() -> void:
+	"""H878: on the stool Cmd+A picked up the Arc tool: a command key no command has fell through to the tools' letters."""
+	await _start(_plank())
+	await harness._tool("select")
+	await harness._key_cmd(KEY_A)
+	var after_a: String = m.tool
+	await harness._key_cmd(KEY_R)
+	harness._ok("H878: Cmd+A isn't Arc, nor Cmd+R Rectangle", after_a == "select" and m.tool == "select", [after_a, m.tool])
+
+
+func select_all_in_a_text_box_selects_its_text() -> void:
+	"""H878: a menu bar's shortcut fires while you type, so Select All asks who has the keyboard."""
+	await _start(_plank())
+	await harness._tool("select")
+	m.sel.set_selection([])
+	var field := LineEdit.new()
+	field.text = "3/4 oak"
+	m.ui.root.add_child(field)
+	field.grab_focus()
+	m.menus.run("select_all")
+	harness._ok("H878: Select All in a text box selects its text, not the boards", field.get_selected_text() == "3/4 oak" and m.sel.selection.is_empty(),
+		[field.get_selected_text(), m.sel.selection])
+	field.queue_free()
+	await harness._frames(2)
+
+
+func _box_round(lo: Vector3, hi: Vector3) -> void:
+	"""Drag a box, left to right, just outside everything between two model corners."""
+	var on_screen := Rect2(harness._screen_of(lo, Vector2.ZERO), Vector2.ZERO)
+	for i in 8:
+		on_screen = on_screen.expand(harness._screen_of(Vector3(lo.x if i & 1 else hi.x, lo.y if i & 2 else hi.y, lo.z if i & 4 else hi.z), Vector2.ZERO))
+	on_screen = on_screen.grow(8)
+	m.tools["select"].click(on_screen.position)
+	m.tools["select"].mouse_moved(on_screen.end)
+	m.tools["select"].release(on_screen.end)
+	await harness._frames(2)
+
+
+func a_box_takes_a_linked_board_alone() -> void:
+	"""H878: a box round a copied bookshelf left out its back, which is linked to the first bookshelf's back."""
+	await _start_shelf([_copy_of_shelf()])
+	await harness._view(Vector3(750, 100, 350), 0, -12, 3.6)
+	await _box_round(Vector3(900, 0, 0), Vector3(1500, 206, 700))
+	harness._ok("H878: a box round the copy takes all six boards, the linked back too",
+		_picked() == _named(["b11", "b12", "b13", "b14", "b15", "b16"]), m.sel.selection)
+	await _box_round(Vector3(20, 0, 60), Vector3(580, 200, 330))
+	harness._ok("H878: a box round two shelves of a row still takes none of it: a row is taken whole", m.sel.selection.is_empty(), m.sel.selection)
+
+
+func a_group_takes_the_pair_and_the_row() -> void:
+	"""H878: Cmd+G on the bookshelf made a group of four: its sides, a mirrored pair, stayed out."""
+	await _start_shelf()
+	m.sel.set_selection(_named(SHELF))
+	await harness._key_cmd(KEY_G)
+	var said: String = m.status.label.text
+	await harness._wait_confirm()
+	harness._ok("H878: the group has all six boards, and says so", _in_order(m.sel.unit_of(harness.id("b6")).bodies) == _named(SHELF)
+		and said.begins_with("Group of 6 boards"), [m.sel.unit_of(harness.id("b6")), said])
+	harness._ok("H878: in it the sides are still a pair and the shelves a row", _levels_of("b1") == ["assembly", "assembly", "component"]
+		and _levels_of("b4") == ["assembly", "row", "component"] and m.sel.is_mirror_group(m.sel.body_assembly[harness.id("b2")]),
+		[_levels_of("b1"), _levels_of("b4")])
+	m.sel.set_selection(_named(SHELF))
+	harness._ok("H878: a group picked whole isn't grouped again", m.sel.group_block_reason() == "Selected boards are already in a group", m.sel.group_block_reason())
+	m.menus.run("ungroup")
+	await harness._wait_confirm()
+	harness._ok("H878: Ungroup gives back the pair and the row", _levels_of("b1") == ["assembly", "component"]
+		and _levels_of("b4") == ["row", "component"] and _levels_of("b6") == ["component"]
+		and m.sel.is_mirror_group(m.sel.body_assembly[harness.id("b2")]) and m.sel.unit_of(harness.id("b1")).bodies.size() == 2
+		and m.sel.unit_of(harness.id("b3")).bodies.size() == 3, [_levels_of("b1"), _levels_of("b4"), _levels_of("b6"), m.status.label.text])
+	m.undo()
+	await harness._wait_confirm()
+	harness._ok("H878: one Undo brings the group back whole", m.sel.unit_of(harness.id("b4")).bodies.size() == 6, m.sel.unit_of(harness.id("b4")))
+	m.undo()
+	await harness._wait_confirm()
+	harness._ok("H878: and one more takes the group away", m.sel.unit_of(harness.id("b1")).bodies.size() == 2, m.sel.unit_of(harness.id("b1")))
+	# one side of the pair is hidden: the pair still goes in whole
+	m.sel.set_selection(_named(["b2"]))
+	m.menus.run("hide")
+	await harness._wait_confirm()
+	m.sel.set_selection(_named(["b1", "b6"]))
+	await harness._key_cmd(KEY_G)
+	await harness._wait_confirm()
+	harness._ok("H878: a pair with a hidden side goes in whole, and the side stays hidden",
+		_in_order(m.sel.unit_of(harness.id("b6")).bodies) == _named(["b1", "b2", "b6"]) and m.sel.is_hidden(harness.id("b2")), m.sel.unit_of(harness.id("b6")))
+	m.sel.enter_context_of(harness.id("b6"))
+	m.sel.set_selection(_named(["b6"]))
+	harness._ok("H878: inside a group, Group says these are in one already", m.sel.group_block_reason() == "Selected boards are already in a group",
+		[m.sel.context, m.sel.group_block_reason()])
+	m.sel.leave_context()
+
+
+func a_click_on_a_shelf_selects_its_group() -> void:
+	"""H878: in a group of the shelves and the back, a click on a shelf selected the back alone."""
+	await _start_shelf([{"id": "g1", "type": "make_assembly", "targets": ["b3", "b4", "b5", "b6"], "new_id": "a3", "name": "Group 1"}])
+	for at in [["a shelf", Vector3(300, 0, 70)], ["the back", Vector3(300, 200, 450)]]:
+		m.sel.set_selection([])
+		await harness._click(at[1])
+		harness._ok("H878: a click on %s selects the whole group" % at[0], _picked() == _named(["b3", "b4", "b5", "b6"]), m.sel.selection)
+	m.sel.set_selection([])
+	m.sel.enter_context_of(harness.id("b4"))
+	harness._ok("H878: a double-click on a shelf goes into the group first", m.sel.context == "assembly:" + m.sel.body_assembly[harness.id("b6")], m.sel.context)
+	m.sel.enter_context_of(harness.id("b4"))
+	var inside: String = m.sel.context
+	m.sel.leave_context()
+	harness._ok("H878: then to the shelf, and Esc shows its row, one board to a click", inside == "component:" + harness.id("b4")
+		and m.sel.context == "row:" + harness.id("b3") and m.sel.unit_of(harness.id("b4")).bodies == [harness.id("b4")], [inside, m.sel.context])
+	m.sel.leave_context()
+	harness._ok("H878: and Esc again the group", m.sel.context.begins_with("assembly:"), m.sel.context)
+	m.sel.leave_context()
+
+
+func a_group_of_pairs_copies_and_comes_apart() -> void:
+	"""H878: a group made of nothing but pairs has no board of its own to say what it is: it was taken for a mirrored pair,
+	which can't be ungrouped, and a copy of it came out as loose pairs."""
+	await _start(harness._plank(1, Vector3.ZERO, Vector3(20, 200, 300)) + harness._plank(3, Vector3(0, 300, 0), Vector3(20, 200, 300)) + [
+		{"id": "m1", "type": "mirror", "targets": ["b1"], "plane": {"normal": [1, 0, 0], "point": [100, 0, 0]}, "new_ids": ["b2"], "group": "a1"},
+		{"id": "m2", "type": "mirror", "targets": ["b3"], "plane": {"normal": [1, 0, 0], "point": [100, 0, 0]}, "new_ids": ["b4"], "group": "a2"}])
+	await harness._view(Vector3(300, 200, 150), -25, -30, 2.4)
+	m.sel.set_selection(_named(["b1", "b2", "b3", "b4"]))
+	await harness._key_cmd(KEY_G)
+	await harness._wait_confirm()
+	harness._ok("H878: two pairs make one group", m.sel.unit_of(harness.id("b1")).bodies.size() == 4, m.sel.unit_of(harness.id("b1")))
+	m.sel.set_selection(_named(["b1", "b2", "b3", "b4"]))
+	var before: Array = m.pres.body_tris.keys()
+	await harness._tool("move")
+	m.tools["move"].set_variant("copy")
+	m.tools["move"]._begin_move({"hit": true, "body": harness.id("b1"), "point": Vector3(20, 0, 300), "normal": Vector3(0, 0, 1)})
+	m.tools["move"].commit_move(Vector3(500, 0, 0))
+	await harness._wait_confirm()
+	var made: Array = m.pres.body_tris.keys().filter(func(b): return not before.has(b))
+	harness._ok("H878: its copy is one group of two pairs too", made.size() == 4 and _in_order(m.sel.unit_of(made[0]).bodies) == _in_order(made)
+		and made.all(func(b): return m.sel.members_of(m.sel.body_assembly[b]).size() == 2), [made, m.sel.unit_of(made[0]) if not made.is_empty() else {}])
+	await harness._tool("select")
+	m.sel.set_selection(_named(["b1", "b2", "b3", "b4"]))
+	m.menus.run("ungroup")
+	await harness._wait_confirm()
+	harness._ok("H878: Ungroup gives back the two pairs", m.sel.unit_of(harness.id("b1")).bodies.size() == 2 and m.sel.unit_of(harness.id("b3")).bodies.size() == 2,
+		[m.sel.unit_of(harness.id("b1")), m.status.label.text])
+	m.sel.set_selection(_named(["b1", "b2"]))
+	harness._ok("H878: a mirrored pair itself still stays together", m.sel.ungroup_block_reason() == "A mirror group stays together: delete the mirror instead",
+		m.sel.ungroup_block_reason())
+
+
+func unique_takes_the_whole_selection() -> void:
+	"""H878: U on a copied bookshelf said "Select a single linked board": six goes, one board at a time."""
+	await _start_shelf([_copy_of_shelf()])
+	var copy := _named(["b11", "b12", "b13", "b14", "b15", "b16"])
+	m.sel.set_selection(copy)
+	harness._ok("H878: Make unique takes several boards", m.sel.make_unique_block_reason() == "", m.sel.make_unique_block_reason())
+	var steps: int = m.doc.ops.size()
+	await harness._key(KEY_U)
+	var said: String = m.status.label.text
+	await harness._wait_confirm()
+	var linked := copy.filter(func(b): return m.sel.body_family.get(b, "") != "")
+	harness._ok("H878: U makes the whole copy unique in one step, and says how many", linked.is_empty() and m.doc.ops.size() == steps + 1
+		and said == "6 boards are their own now", [linked, m.doc.ops.size() - steps, said])
+	harness._ok("H878: the first bookshelf keeps its own links", m.sel.body_family[harness.id("b1")] != "" and m.sel.body_row[harness.id("b5")] == harness.id("b3"),
+		[m.sel.body_family, m.sel.body_row])
+	m.undo()
+	await harness._wait_confirm()
+	harness._ok("H878: one Undo links them all again", copy.all(func(b): return m.sel.body_family.get(b, "") != ""), m.sel.body_family)
+	m.redo()
+	await harness._wait_confirm()
+	m.sel.set_selection(copy)
+	harness._ok("H878: with nothing linked in the selection it says so", m.sel.make_unique_block_reason() == "None of these boards has copies", m.sel.make_unique_block_reason())
+	# the back has no copy: the rest of a selection goes on without it
+	await _start_shelf()
+	m.sel.set_selection(_named(SHELF))
+	await harness._key(KEY_U)
+	await harness._wait_confirm()
+	harness._ok("H878: a board with no copies doesn't stop the others", _named(SHELF).all(func(b): return m.sel.body_family.get(b, "") == "")
+		and m.sel.body_row.values().all(func(r): return r == ""), [m.sel.body_family, m.sel.body_row, m.status.label.text])
+
+
+func copy_by_the_boxs_rounded_corner() -> void:
+	"""H878: Copy, pressed on the bookshelf's front corner where the wood is rounded away, did nothing and said nothing."""
+	await _start_shelf()
+	m.sel.set_selection(_named(SHELF))
+	await harness._tool("move")
+	m.tools["move"].set_variant("copy")
+	var at := Vector3.ZERO                              # the box's corner; the side's edge there has a 15 mm radius
+	m.tools["move"].mouse_moved(harness._screen_of(at, Vector2(-3, 2)))
+	harness._ok("H878: the box's corner shows it can be taken", m.marker.visible, m.marker.visible)
+	await harness._click(at)
+	var held: Dictionary = m.tools["move"].state
+	harness._ok("H878: a press on the rounded corner of the selection's box takes hold of it", held.get("active", false)
+		and held.get("ref", Vector3.INF).distance_to(at) < 0.01 and held.unit.bodies.size() == 6, held.get("ref"))
+	if not held.get("active", false): return
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(Vector3(400, 0, 0), 3)
+	await harness._type("900")
+	await harness._key(KEY_ENTER)
+	await harness._wait_confirm()
+	harness._ok("H878: and the copy is made 900 mm along", m.pres.body_tris.size() == 12 and m.doc.ops.back().get("vector", []) == [900.0, 0.0, 0.0], m.doc.ops.back())
+	# the box's far corner is behind the wood: a press there takes the wood in front
+	await harness._tool("select")
+	m.sel.set_selection(_named(SHELF))
+	await harness._tool("move")
+	await harness._click(Vector3(300, 0, 70))
+	harness._ok("H878: a press on the wood still takes the wood", m.tools["move"].state.get("active", false)
+		and m.tools["move"].state.ref.distance_to(Vector3(300, 0, 70)) < 40.0, m.tools["move"].state.get("ref"))
+	await harness._key(KEY_ESCAPE)
+
+
+func the_whole_bookshelf_stays_whole_in_the_file() -> void:
+	"""H878: the bookshelf selected, grouped, copied and made unique, then saved and opened again."""
+	await harness._fresh("bookshelf", _shelf(), true)
+	await harness._view(Vector3(300, 100, 350), -25, -20, 2.4)
+	await harness._tool("select")
+	await harness._key_cmd(KEY_A)
+	await harness._key_cmd(KEY_G)
+	await harness._wait_confirm()
+	await harness._key_cmd(KEY_A)
+	await harness._tool("move")
+	m.tools["move"].set_variant("copy")
+	m.tools["move"]._begin_move({"hit": true, "body": harness.id("b1"), "point": Vector3(20, 0, 700), "normal": Vector3(0, 0, 1)})
+	m.tools["move"].commit_move(Vector3(900, 0, 0))
+	await harness._wait_confirm()
+	var first := _named(SHELF)
+	var copy := _in_order(m.pres.body_tris.keys().filter(func(b): return not first.has(b)))
+	await harness._tool("select")
+	m.sel.set_selection(copy)
+	await harness._key(KEY_U)
+	await harness._wait_confirm()
+	var seen := func() -> Array:
+		return [m.pres.body_tris.size(), _in_order(m.sel.unit_of(harness.id("b4")).bodies) == first,
+			copy.size() == 6 and _in_order(m.sel.unit_of(copy[0]).bodies) == copy,
+			copy.filter(func(b): return m.sel.body_family.get(b, "") != "").size(), first.filter(func(b): return m.sel.body_family.get(b, "") != "").size()]
+	var want := [12, true, true, 0, 5]
+	harness._ok("H878: twelve boards, two groups of six, the copy's six all their own", seen.call() == want, seen.call())
+	var path: String = m.doc.model_path
+	m.files.switch_model(m.doc.out_dir.path_join("quick_shared.FCStd"), true)
+	await harness._wait_model()
+	m.files.switch_model(path)
+	await harness._wait_model(path)
+	await harness._wait_confirm()
+	harness._ok("H878: and the same after saving and opening it again", seen.call() == want, seen.call())

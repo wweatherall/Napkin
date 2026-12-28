@@ -207,6 +207,7 @@ func press(e: InputEventKey) -> void:
 			elif not m.tools[m.tool].level().is_empty(): m.tools[m.tool].delete_picked()
 			else: m.menus.run("delete")
 			return
+	if cmd and e.keycode >= KEY_A and e.keycode <= KEY_Z: return     # a ⌘ key no command has is never the plain letter (H878)
 	if e.keycode == KEY_T and m.taping_a_pull() and not cmd: return     # already measuring for the pull
 	if e.keycode == KEY_T and m.tool == "push" and box.vcb == "" and not cmd and not e.shift_pressed and not e.alt_pressed \
 			and t.can_tape():

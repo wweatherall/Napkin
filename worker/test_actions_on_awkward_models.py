@@ -390,6 +390,9 @@ RECIPES = [
     ("ungroup", "ungroup", lambda s: ground_board("x_p", s.beside()) + [
         dict(id="x_a", type="make_assembly", targets=[s.bid, "x_p"], new_id="x_asm"),
         dict(id="x", type="ungroup", targets=[s.bid])]),
+    ("ungroup", "ungroup a whole group", lambda s: ground_board("x_p", s.beside()) + [
+        dict(id="x_a", type="make_assembly", targets=[s.bid, "x_p"], new_id="x_asm"),
+        dict(id="x", type="ungroup", targets=[s.bid, "x_p"], apart=["x_asm"])]),
     ("make_component", "make_component", lambda s: [dict(id="x", type="make_component", body=s.bid, name="Part")]),
     ("solid", "union", lambda s: overlapping_piece(s, "x_p") + [dict(id="x", type="solid", kind="union",
                                                                      targets=[s.bid, "x_p"])]),

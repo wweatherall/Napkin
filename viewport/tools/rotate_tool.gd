@@ -527,7 +527,8 @@ func commit_turn(degrees: float, count := 1, divide := false, reuse_oid := "") -
 				var key := "%s#%d" % [b, k]
 				made.append(reused[key] if reused.has(key) else ctx.document.next_id("b"))
 		op["new_ids"] = made
-		var groups := _whole_assemblies(unit.boards, angles.size())
+		var groups := {}
+		for aid in ctx.selection.whole_groups(unit.boards): groups[aid] = angles.map(func(_a): return ctx.document.next_id("a"))
 		if not groups.is_empty(): op["groups"] = groups
 	if reuse_oid != "": op["id"] = reuse_oid
 	var pieces := []
@@ -578,21 +579,6 @@ func commit_turn(degrees: float, count := 1, divide := false, reuse_oid := "") -
 	ctx.view.clear_preview()
 	ctx.view.hide_marker()
 	ctx.ui.refresh_tip(ctx.pick.cursor())
-
-
-func _whole_assemblies(boards: Array, n_copies := 1) -> Dictionary:
-	"""Each assembly every member of which is copied comes out as a new one (I47), as with Move."""
-	var groups := {}
-	if ctx.selection.context().begins_with("assembly:"): return groups
-	for b in boards:
-		var aid: String = ctx.selection.assembly_of(b)
-		if aid == "" or groups.has(aid): continue
-		if ctx.selection.members_of(aid).all(func(member): return boards.has(member)):
-			var ids := []
-			for k in n_copies:
-				ids.append(ctx.document.next_id("a"))
-			groups[aid] = ids
-	return groups
 
 
 func amend_last(txt: String) -> void:

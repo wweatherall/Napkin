@@ -13,7 +13,7 @@ extends "res://tools/tool.gd"
 ## With the preference "Scale holes and roundings as well" (`scale_features`) everything scales evenly instead.
 ##
 ## Uses the tool context and pure geometry helpers. Entry points: TOOL, box_of, scaled_points, commit_scale. The op
-## is `scale` (worker/scale.py).
+## is `scale` (worker/scale.py). The box itself and its corners are tool.gd's: Move takes hold of them too (H878).
 
 const TOOL := {"id": "scale", "label": "Scale", "key": KEY_S, "order": 54, "show_links": true}   # tool_registry.gd
 
@@ -22,7 +22,6 @@ const MARK_PX := 5.0                  # a handle's half-size on screen
 const MIN_FACTOR := 0.01
 const AXIS_NAMES := ["red", "green", "blue"]
 const IN_KEEP_MM := 0.05              # a mesh's point this near a later cut or pull belongs to it
-const STICKS_OUT_MM := 0.6            # nearer than this, a mesh's end is the shape's own (a mesh lies up to 0.5 inside, H855)
 const STEP_NOTE := "After this stretch, edit the scale factor only"
 
 var state := {}                       # the gesture: unit, box, handle, anchor, factor
@@ -156,71 +155,8 @@ func _unit_at(body: String) -> Dictionary:
 	return {"targets": ids.duplicate(), "boards": boards, "shown": shown} if not boards.is_empty() else {}
 
 
-func _axes_of(boards: Array) -> Array:
-	"""One board's own axes (its stock frame), the same for several that turn alike, else red, green, blue."""
-	var world := [Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)]
-	var first: Array = []
-	for b in boards:
-		var frame := ctx.model.stock_frame(b)
-		var axes: Array = []
-		for a in frame.get("axes", []): axes.append(_v3(a).normalized())
-		if axes.size() != 3: return world
-		if first.is_empty(): first = axes
-		elif not axes.all(func(v): return first.any(func(w): return absf(absf(v.dot(w)) - 1.0) < 1e-6)): return world
-	if first.is_empty(): return world
-	# keep it right-handed and pointing the way of red, green and blue where it can
-	var out := []
-	for v in first: out.append(v if v.dot(Vector3.ONE) >= -1e-9 else -v)
-	if out[0].cross(out[1]).dot(out[2]) < 0: out[2] = -out[2]
-	return out
-
-
-func box_of(unit: Dictionary) -> Dictionary:
-	"""{unit, axes, lo, hi, each: {board: [lo, hi]}}: the box along `axes` round what scales, and each board's own."""
-	var axes := _axes_of(unit.boards)
-	var lo := [INF, INF, INF]
-	var hi := [-INF, -INF, -INF]
-	var each := {}
-	for b in unit.shown:
-		var blo := [INF, INF, INF]
-		var bhi := [-INF, -INF, -INF]
-		for p in ctx.model.triangles(b):
-			for i in 3:
-				var x: float = p.dot(axes[i])
-				blo[i] = minf(blo[i], x)
-				bhi[i] = maxf(bhi[i], x)
-		if blo[0] == INF: continue
-		var facts := _facts(b, ctx.model.triangles(b))
-		if not facts.is_empty():        # a mesh lies a little inside a curve; its ends are where the shape's are
-			for i in 3:
-				var j := _box_axis(facts, axes, i)
-				if j < 0: continue
-				var same: bool = _v3(facts.axes[i]).dot(axes[j]) > 0.0
-				blo[j] = facts.whole[0][i] if same else -facts.whole[1][i]
-				bhi[j] = facts.whole[1][i] if same else -facts.whole[0][i]
-		each[b] = [blo, bhi]
-		if not unit.boards.has(b): continue
-		for i in 3:
-			lo[i] = minf(lo[i], blo[i])
-			hi[i] = maxf(hi[i], bhi[i])
-	if lo[0] == INF: return {}
-	return {"unit": unit, "axes": axes, "lo": lo, "hi": hi, "each": each}
-
-
-static func _is_corner(h: Vector3i) -> bool:
-	return h.x != 0 and h.y != 0 and h.z != 0
-
-
 static func _is_edge(h: Vector3i) -> bool:
 	return _nonzero(h).size() == 2
-
-
-static func _nonzero(h: Vector3i) -> Array:
-	"""The axes a handle sits off the middle of: one for a side, two for an edge, three for a corner."""
-	var out := []
-	for i in 3:
-		if h[i] != 0: out.append(i)
-	return out
 
 
 static func _side_axis(h: Vector3i) -> int:
@@ -234,37 +170,6 @@ func _axis_word(box: Dictionary, i: int) -> String:
 	for k in 3:
 		if absf(absf(a[k]) - 1.0) < 1e-6: return AXIS_NAMES[k]
 	return ["its length", "its width", "its thickness"][i]
-
-
-static func point_of(box: Dictionary, h: Vector3i) -> Vector3:
-	"""A handle's place: per axis, the low end (-1), the middle (0) or the high end (1) of the box."""
-	var p := Vector3.ZERO
-	for i in 3:
-		var x: float = box.lo[i] if h[i] < 0 else box.hi[i] if h[i] > 0 else (box.lo[i] + box.hi[i]) * 0.5
-		p += box.axes[i] * x
-	return p
-
-
-static func handles() -> Array:
-	"""The eight corners, the twelve edges' middles and the six sides' middles."""
-	var out := []
-	for x in [-1, 1]:
-		for y in [-1, 1]:
-			for z in [-1, 1]: out.append(Vector3i(x, y, z))
-	for i in 3:
-		for j in range(i + 1, 3):
-			for s in [-1, 1]:
-				for t in [-1, 1]:
-					var h := Vector3i.ZERO
-					h[i] = s
-					h[j] = t
-					out.append(h)
-	for i in 3:
-		for s in [-1, 1]:
-			var h := Vector3i.ZERO
-			h[i] = s
-			out.append(h)
-	return out
 
 
 static func _factors(h: Vector3i, f: float) -> Array:
@@ -293,17 +198,6 @@ static func scaled_points(points: PackedVector3Array, axes: Array, anchor: Vecto
 		if not each.is_empty(): return _scaled_shape(points, anchor, each, facts, features)
 	var plain := {"box": own, "axes": axes.map(Geo.arr3), "keeps": [], "rectangular": true}
 	return _scaled_shape(points, anchor, factors, plain, features)
-
-
-static func _v3(a: Array) -> Vector3:
-	return Vector3(float(a[0]), float(a[1]), float(a[2]))
-
-
-static func _box_axis(facts: Dictionary, axes: Array, i: int) -> int:
-	"""Which of the box's axes a board's own axis `i` lies along, or -1."""
-	for j in 3:
-		if absf(absf(_v3(facts.axes[i]).dot(axes[j])) - 1.0) < 1e-6: return j
-	return -1
 
 
 static func _local_factors(facts: Dictionary, axes: Array, factors: Array) -> Array:
@@ -390,23 +284,6 @@ static func _scaled_shape(points: PackedVector3Array, anchor: Vector3, factors: 
 			p += axes[i] * (to - x[i])
 		out[n] = p
 	return out
-
-
-func _facts(b: String, tris: PackedVector3Array) -> Dictionary:
-	"""The worker’s dimensions and how far the finished board reaches along its own axes."""
-	var facts := ctx.model.scale_facts(b)
-	if facts.is_empty(): return {}
-	var whole := [[INF, INF, INF], [-INF, -INF, -INF]]
-	for i in 3:
-		var a := _v3(facts.axes[i])
-		for p in tris:
-			whole[0][i] = minf(whole[0][i], p.dot(a))
-			whole[1][i] = maxf(whole[1][i], p.dot(a))
-		# the mesh lies a little inside a curve: where nothing sticks out, the shape's exact box
-		for s in 2:
-			if absf(whole[s][i] - facts.box[s][i]) < STICKS_OUT_MM: whole[s][i] = facts.box[s][i]
-	facts["whole"] = whole
-	return facts
 
 
 func _board_edges(id: String, tris: PackedVector3Array) -> PackedVector3Array:
@@ -572,24 +449,6 @@ func _draw(box: Dictionary, hover: Vector3i, factors := [1.0, 1.0, 1.0], anchor 
 	ctx.view.see_through(lines, Palette.SELECTED_LINE)
 
 
-static func _rank(h: Vector3i) -> int:
-	"""Where two handles meet on screen, the one that wins: a corner, then an edge, then a side."""
-	return _nonzero(h).size()
-
-
-func _handle_at(box: Dictionary, screen: Vector2) -> Vector3i:
-	var best := Vector3i.ZERO
-	var best_d := HANDLE_PX
-	for h: Vector3i in handles():
-		var s := ctx.pick.project(point_of(box, h))
-		if s.behind: continue
-		var d: float = s.screen.distance_to(screen)
-		if d < best_d or (absf(d - best_d) < 1e-6 and _rank(h) > _rank(best)):
-			best_d = d
-			best = h
-	return best
-
-
 # ---------------------------------------------------------------- the gesture
 
 func mouse_moved(screen: Vector2) -> void:
@@ -600,14 +459,14 @@ func mouse_moved(screen: Vector2) -> void:
 	var hit := ctx.pick.hit(screen)
 	var unit := _unit_at(hit.get("body", "") if hit.get("hit", false) else "")
 	if unit.is_empty() and not _box.is_empty() and ctx.selection.ids().is_empty():
-		unit = _box.unit if _handle_at(_box, screen) != Vector3i.ZERO else {}
+		unit = _box.unit if handle_at(_box, screen, handles(), HANDLE_PX) != Vector3i.ZERO else {}
 	_box = box_of(unit) if not unit.is_empty() else {}
 	if _box.is_empty():
 		_hover = Vector3i.ZERO
 		ctx.view.clear_see_through()
 		ctx.view.hide_marker()
 		return
-	_hover = _handle_at(_box, screen)
+	_hover = handle_at(_box, screen, handles(), HANDLE_PX)
 	_draw(_box, _hover)
 	if _hover != Vector3i.ZERO: ctx.view.marker({"hit": true, "point": point_of(_box, _hover), "snap": "endpoint"})
 	else: ctx.view.hide_marker()

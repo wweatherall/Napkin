@@ -144,8 +144,11 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         op["new_id"] = _next_tag("asm")
     elif op_type == "ungroup":
         pair = [_make_board(m, "ug"), _make_board(m, "ug")]
-        m.apply({"id": _next_tag("as"), "type": "make_assembly", "targets": pair, "new_id": _next_tag("ug_asm")})
+        group = _next_tag("ug_asm")
+        m.apply({"id": _next_tag("as"), "type": "make_assembly", "targets": pair, "new_id": group})
         op["targets"] = pair[:1]
+        if include_optional:            # the whole group, taken apart one level (H878)
+            op.update(targets=pair, apart=[group])
     elif op_type == "detach":
         src = _make_board(m, "arr")
         c1, c2 = _next_tag("arr_c"), _next_tag("arr_c")

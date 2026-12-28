@@ -468,12 +468,14 @@ class ModelNames:
             if member is not None:
                 if (previous_row := self._slot_row(member)) is not None and previous_row != obj:
                     return previous_row
-                return self._native_parent(member)
+                # a row's boards aren't in FreeCAD's group themselves: the row is (H878)
+                return self._native_parent(member) or self.model.assembly_of(row_host(obj))
         if is_array_assembly(obj) or getattr(obj, "_part", None) is not None:
-            group = self.model.assembly_of(obj)             # a repeated group: the row, that copy, its inner groups, the board
-            while group is not None and group.one_board:
+            # a repeated group: the row, that copy, its inner groups, the board
+            group = obj.outer if is_array_assembly(obj) else self.model.assembly_of(obj)
+            while is_array_assembly(group) and group.one_board:
                 group = group.outer
-            return group if group is not None else obj.arr
+            return group if is_array_assembly(group) else obj.arr
         if is_board(obj) and (row := self._row_of(obj)) is not None:
             return row
         if getattr(obj, "SSLineId", "") or getattr(obj, "RectId", ""):
@@ -488,7 +490,8 @@ class ModelNames:
         if is_board(obj):
             return dict(kind="component", id=obj.BodyId, label=self.board_name(obj))
         if is_assembly(obj):
-            return dict(kind="assembly", id=obj.AssemblyId, label=self.assembly_name(obj))
+            level = dict(kind="assembly", id=obj.AssemblyId, label=self.assembly_name(obj))
+            return dict(level, mirror=True) if getattr(obj, "SSKind", "") == "mirror" else level
         if is_row(obj):
             return dict(kind="row", id=getattr(obj, "SSSource", obj.Name), label=self.row_name(obj))
         if rid := getattr(obj, "SSLineId", "") or getattr(obj, "RectId", ""):

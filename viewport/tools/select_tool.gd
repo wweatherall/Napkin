@@ -74,7 +74,7 @@ func _picked_id(screen: Vector2) -> String:
 	if not drawing.is_empty(): return drawing.body
 	if hit.get("rect", "") != "": hit = ctx.pick.hit_board(screen)
 	var body: String = hit.get("body", "")
-	return body if ctx.selection.in_context(body) and not ctx.selection.is_hidden(body) else ""
+	return body if ctx.selection.can_pick(body) else ""
 
 
 func _part_at(screen: Vector2, bid: String) -> Dictionary:
@@ -92,7 +92,7 @@ func _side_at(screen: Vector2) -> Dictionary:
 	var best := {}
 	var nearest := minf(ctx.pick.snap_radius(), SIDE_PX)
 	for id in ctx.model.drawing_ids():
-		if ctx.selection.is_hidden(id) or not ctx.selection.in_context(id): continue
+		if not ctx.selection.can_pick(id): continue
 		var whole := ctx.model.sides_of(id)
 		var lines: PackedVector3Array = whole if not whole.is_empty() else ctx.model.drawing(id).get("segments", PackedVector3Array())
 		for i in range(0, lines.size(), 2):
@@ -306,8 +306,8 @@ func box_ids(start: Vector2, finish: Vector2) -> Array:
 	var crossing := finish.x < start.x
 	var units := {}
 	for b in ctx.model.body_ids():
-		if not ctx.selection.in_context(b) or ctx.selection.is_hidden(b): continue
-		var unit := ctx.selection.unit_of(b)
+		if not ctx.selection.can_pick(b): continue
+		var unit := ctx.selection.whole_of(b)
 		var key: String = str(unit.kind) + ":" + str(unit.id)
 		units[key] = unit
 	var ids: Array = []
@@ -335,7 +335,7 @@ func box_ids(start: Vector2, finish: Vector2) -> Array:
 			for b in unit["bodies"]:
 				if not ctx.selection.is_hidden(b) and not ids.has(b): ids.append(b)
 	for id in ctx.model.drawing_ids():
-		if not ctx.selection.in_context(id) or ctx.selection.is_hidden(id): continue
+		if not ctx.selection.can_pick(id): continue
 		var drawing := ctx.model.drawing(id)
 		if drawing.is_empty(): continue
 		if _drawing_in_box(drawing, rect, crossing): ids.append(id)

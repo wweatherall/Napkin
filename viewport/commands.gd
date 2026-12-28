@@ -47,6 +47,7 @@ static var LIST: Array = [
 
 	{"id": "undo", "label": "Undo", "key": CMD | KEY_Z, "at": {"Edit": 10}, "run": func(menus): menus.m.undo()},
 	{"id": "redo", "label": "Redo", "key": CMD | SHIFT | KEY_Z, "at": {"Edit": 11}, "run": func(menus): menus.m.redo()},
+	{"id": "select_all", "label": "Select All", "key": CMD | KEY_A, "at": {"Edit": 12}, "run": func(menus): menus.select_all()},
 	{"id": "assemble", "label": "Group", "key": CMD | KEY_G, "icon": "group", "tip": "Group the selected boards",
 		"at": {"Edit": 20, "Group": 10, "right click": 20},
 		"run": func(menus): menus.m.sel.make_assembly(), "why_not": func(menus): return menus.m.sel.group_block_reason()},
@@ -57,7 +58,7 @@ static var LIST: Array = [
 		"run": func(menus): menus.m.open_drawing.open_picked(), "why_not": func(menus): return menus.m.open_drawing.why_not()},
 	{"id": "delete", "label": "Delete", "key": KEY_BACKSPACE, "at": {"Edit": 22, "right click": 11}, "run": func(menus): menus.delete_selection()},
 	{"id": "delete_guides", "label": "Delete Guides", "at": {"Edit": 23}, "run": func(menus): menus.delete_guides()},
-	{"id": "unique", "label": "Make unique", "key": KEY_U, "tip": "Make this board independent of its copies",
+	{"id": "unique", "label": "Make unique", "key": KEY_U, "tip": "Make the selected boards independent of their copies",
 		"at": {"Edit": 24, "Group": 12, "right click": 22},
 		"run": func(menus): menus.m.sel.linked_op("make_unique"), "why_not": func(menus): return menus.m.sel.make_unique_block_reason()},
 	{"id": "detach", "label": "Detach from array", "at": {"Edit": 25}, "run": func(menus): menus.m.sel.linked_op("detach")},

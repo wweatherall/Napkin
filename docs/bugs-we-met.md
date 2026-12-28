@@ -177,6 +177,14 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H894 | On Linux Ctrl-click in Select didn't add a board, and the key that did (⌘) is one the desktop keeps | `ctrl_click_adds_on_linux` (window) |
 | H894 | FreeCAD's Start page opened over the Plans page, and Napkin said FreeCAD could not show it | `plans_are_found_behind_the_start_page` |
 | H895 | On the Linux box, a drawing outside the piece you were editing speckled, and so did drafts, cuts and faded boards | `nothing_lit_keeps_godots_shading` (window) |
+| H878 | Cmd+A did nothing on a bookshelf, and Edit had no Select All | `select_all_takes_everything_here`, `select_all_in_a_text_box_selects_its_text` (window) |
+| H878 | On the stool Cmd+A picked the Arc tool: a ⌘ key no command had ran the plain letter's | `a_command_key_never_picks_a_tool` (window) |
+| H878 | A selection box round a copied bookshelf left out its back, which is linked to the first one's | `a_box_takes_a_linked_board_alone` (window) |
+| H878 | Cmd+G on a bookshelf left out its sides, a mirrored pair | `a_group_takes_the_pair_and_the_row` (window), `ungroup_gives_back_the_pair_and_the_row`, `ungroup_leaves_the_inner_group`, `a_row_of_groups_goes_in_a_group` |
+| H878 | In a group of a row and a back, a click on a shelf selected the back alone | `a_click_on_a_shelf_selects_its_group` (window), `a_row_in_a_group_says_so` |
+| H878 | A group made of mirrored pairs alone was taken for a pair | `a_group_of_pairs_copies_and_comes_apart` (window) |
+| H878 | U refused a whole selection: "Select a single linked board" | `unique_takes_the_whole_selection`, `the_whole_bookshelf_stays_whole_in_the_file` (window) |
+| H878 | Copy, pressed on the corner of the selection where the wood is rounded away, did nothing and said nothing | `copy_by_the_boxs_rounded_corner` (window) |
 
 ## In, not checked yet
 

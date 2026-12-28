@@ -190,6 +190,10 @@ class PickCapability extends _Capability:
 		"""{origin (mm), direction} of the camera ray through a screen point, in model space."""
 		return _infer.ray(screen)
 
+	func visible(p: Vector3) -> bool:
+		"""No board between the camera and this model point."""
+		return _infer._visible(p)
+
 	func project(p: Vector3) -> Dictionary:
 		"""{screen, behind} for a model point."""
 		return _infer.project(p)
@@ -324,7 +328,7 @@ class ModelCapability extends _Capability:
 		return _profiles.rects.get(id, {}).duplicate(true)
 
 	func drawing_ids() -> Array:
-		return _profiles.rects.keys() + _profiles.loose_lines.keys().filter(func(id): return not _profiles.rects.has(id))
+		return _profiles.drawing_ids()
 
 	func sides_of(id: String) -> PackedVector3Array:
 		"""The sides of a drawn rectangle or polygon, as pairs of ends (H884)."""
@@ -425,6 +429,18 @@ class SelectionCapability extends _Capability:
 
 	func unit_of(body: String, for_move := false) -> Dictionary:
 		return _sel.unit_of(body, for_move).duplicate(true)
+
+	func whole_of(body: String) -> Dictionary:
+		"""The group or row that goes whole with this board when many are taken at once, else the board (H878)."""
+		return _sel.whole_of(body).duplicate(true)
+
+	func whole_groups(boards: Array) -> Array:
+		"""The groups all of whose boards are among these: a copy of them all comes out as a new group (I47)."""
+		return _sel.whole_groups(boards)
+
+	func can_pick(id: String) -> bool:
+		"""A board or drawing at the level you're in and in sight."""
+		return _sel.can_pick(id)
 
 	func in_context(body: String) -> bool:
 		return _sel.in_context(body)

@@ -147,27 +147,42 @@ func _init() -> void:
 
 	# --- assembly, make unique, detach ---
 	r = make(); s = r[0]; d = r[1]; seen = r[2]
-	s.set_selection(["b1", "b6", "b3"])
+	s.set_selection(["b1", "b6", "b4"])
 	s.make_assembly()
-	check("Make assembly takes the selected boards not already in one",
-		d.ops[0]["type"] == "make_assembly" and d.ops[0]["targets"] == ["b6", "b3"] and d.ops[0]["new_id"].begins_with("a1_")
+	check("Group takes the pair and the row whole, with the loose board (H878)",
+		d.ops[0]["type"] == "make_assembly" and d.ops[0]["targets"] == ["b1", "b2", "b6", "b4", "b5"] and d.ops[0]["new_id"].begins_with("a1_")
 		and d.ops[0]["id"].begins_with("as1_") and s.selection.is_empty() and d.seq == 1)
 	s.make_assembly()
-	check("Make assembly with nothing selected says so", d.ops.size() == 1 and seen["say"].size() == 2)
+	check("Group with nothing selected says so", d.ops.size() == 1 and seen["say"].size() == 2)
+	s.set_selection(["b2"])
+	s.make_assembly()
+	check("one group alone isn't grouped again, and it says why", d.ops.size() == 1 and seen["say"].back() == "Selected boards are already in a group")
+	s.set_selection([])
 	s.hover_body = "b6"
 	s.linked_op("make_unique")
-	check("Make unique on an unlinked board says so", d.ops.size() == 1)
+	check("Make unique on an unlinked board says so", d.ops.size() == 1 and seen["say"].back().ends_with("has no copies"))
 	s.hover_body = "b4"
 	s.linked_op("make_unique")
-	check("Make unique on a linked board", d.ops.back().id.begins_with("mu1_") and d.ops.back().type == "make_unique" and d.ops.back().targets == ["b4"]
+	check("Make unique on the linked board pointed at", d.ops.back().id.begins_with("mu1_") and d.ops.back().type == "make_unique" and d.ops.back().targets == ["b4"]
 		and seen["links"] == 1)
+	d.ops.pop_back()
+	s.set_selection(["b3", "b6", "b5"])
+	s.linked_op("make_unique")
+	check("Make unique takes the selection before the board pointed at, its linked boards in one step (H878)",
+		d.ops.back().targets == ["b3", "b5"] and d.ops.size() == 2 and seen["say"].back() == "2 boards are their own now")
+	s.right_clicked = "b4"
+	s.linked_op("make_unique")
+	check("Make unique in the right-click menu is for the board that click picked (H697)", d.ops.back().targets == ["b4"] and d.ops.size() == 3)
+	d.ops.pop_back()
+	s.right_clicked = ""
+	s.set_selection([])
 	s.hover_body = "b3"
 	s.linked_op("detach")
 	check("Detach on a board that isn't a copy says so", d.ops.size() == 2)
 	s.hover_body = "b5"
 	s.linked_op("detach")
 	check("Detach a copy from its array", d.ops.back().id.begins_with("dt1_") and d.ops.back().type == "detach" and d.ops.back().targets == ["b5"]
-		and d.seq == 3)
+		and d.seq == 5)
 	s.hover_body = ""
 	s.linked_op("detach")
 	check("pointing at nothing says so", d.ops.size() == 3 and seen["say"].back() == "Point at a board first")

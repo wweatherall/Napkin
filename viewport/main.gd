@@ -252,6 +252,7 @@ func _ready() -> void:
 	feedback.bind_ui(ui.root, frames)
 	menus.bind_feedback(feedback.open)
 	menus.bind_zoom(camera_rig.zoom_to_fit)
+	menus.bind_unfinished(_unfinished)
 	camera_rig.view_area = ui.view_area
 	menus.make_menus()
 	files._set_title()
@@ -746,6 +747,7 @@ func _make_selection() -> void:
 	sel.name = "Selection"
 	sel.doc = doc
 	sel.has_board = func(b): return pres.body_tris.has(b)
+	sel.everything = func(): return pres.body_tris.keys() + pres.profiles.drawing_ids().filter(func(id): return pres.profiles.drawing_owner(id) != null)
 	sel.drawing_owner = pres.profiles.drawing_owner
 	sel.drawing_with = pres.profiles.touching
 	sel.sides_without = pres.profiles.sides_without
@@ -786,6 +788,13 @@ func _on_hidden_changed(by_op: bool) -> void:
 func _apply_context() -> void: pres.apply_context()
 
 
+func _unfinished() -> String:
+	"""What Select All would cut short, and how to end it; "" when nothing is."""
+	if tools[tool].in_gesture() or taping_a_pull(): return "Finish this first, or press Esc, to select everything"
+	if not tools[tool].level().is_empty(): return "Press Esc to leave this drawing before selecting everything"
+	return "Press Return to use the size typed, or Esc, before selecting everything" if measure.vcb != "" else ""
+
+
 func _on_selection_changed() -> void:
 	if menus != null and menus.solid_preview_active(): menus.cancel_solid_preview()
 	pres.show_selection()
@@ -796,8 +805,8 @@ func _on_selection_changed() -> void:
 
 # ---------------- linked boards (T12: A22c, I28, Q28, Q29) ----------------
 # Copies share one definition: editing one edits all. While a tool is over a linked board its copies get a soft
-# tint and the tooltip counts them; U (Edit > Make unique) frees the board under the cursor, Edit > Detach from
-# array frees its position.
+# tint and the tooltip counts them; U (Edit > Make unique) frees the selected boards, else the one under the cursor;
+# Edit > Detach from array frees its position.
 
 
 func _show_siblings(bid: String) -> void:

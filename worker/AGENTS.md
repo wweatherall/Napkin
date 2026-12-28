@@ -127,7 +127,9 @@ Notes under the table:
 - All Napkin state lives on those objects (`BodyId`, `SSRole`, `RectId`, `SSMaterial`, `SSOp`, `SSGrain`, `SSHidden`).
 - Assemblies (T20) are App::DocumentObjectGroup (`SSRole` = `assembly`, `AssemblyId`) until they're repeated, not App::Part: a group
   doesn't move its members' frames, so mirrors and links that reach in or out keep working (an App::Part
-  container breaks them: "out of the allowed scope"). Moving an assembly moves each member (and its arrays).
+  container breaks them: "out of the allowed scope"). Moving an assembly moves each member (and its arrays). A row in a group
+  is there by its host (`assembly_of(row_host(row))`), its boards aren't. `ungroup` takes boards out one by one, or with `apart`
+  a group one level, leaving a pair, row or group in it whole (H878).
 - Hidden boards (T28, I37): op `hide` sets `SSHidden`. FreeCAD's undo doesn't take `Visibility` back (it isn't in
   FreeCAD's transactions), so no op sets a board's Visibility: `show_as_hidden()` works it out after every sync.
 - Delete (T34/I46): one `delete` op for all selected BodyIds. A deleted board leaves the document with every object only it used (`remove_unneeded`: features, an unused definition, a mirror's placed input, an emptied array); one a surviving link, mirror or array still builds from stays as an invisible `SSRole=deleted` object (excluded by `bodies()`) until that goes too. Shared definitions keep editable native features; their BodyId follows a survivor. Deleting an array source promotes a surviving member, updating holders' SSSource without moving or redistributing the others. Selection moves use `move_members` to resolve shared array/mirror sources once per transaction; selected copies detach first inside an entered row.

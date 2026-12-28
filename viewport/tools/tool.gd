@@ -521,3 +521,144 @@ func perp_lock_guides(ref: Vector3, state: Dictionary, inferred_axis: int = -1) 
 func in_entered_group(op: Dictionary) -> void:
 	var group := ctx.selection.context_assembly()
 	if group != "": op["assembly"] = group
+
+
+# ---------------------------------------------------------------- a box round boards, and its corners (Scale, Move)
+
+const STICKS_OUT_MM := 0.6            # nearer than this, a mesh's end is the shape's own (a mesh lies up to 0.5 inside, H855)
+
+
+func _axes_of(boards: Array) -> Array:
+	"""One board's own axes (its stock frame), the same for several that turn alike, else red, green, blue."""
+	var world := [Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)]
+	var first: Array = []
+	for b in boards:
+		var frame := ctx.model.stock_frame(b)
+		var axes: Array = []
+		for a in frame.get("axes", []): axes.append(_v3(a).normalized())
+		if axes.size() != 3: return world
+		if first.is_empty(): first = axes
+		elif not axes.all(func(v): return first.any(func(w): return absf(absf(v.dot(w)) - 1.0) < 1e-6)): return world
+	if first.is_empty(): return world
+	# keep it right-handed and pointing the way of red, green and blue where it can
+	var out := []
+	for v in first: out.append(v if v.dot(Vector3.ONE) >= -1e-9 else -v)
+	if out[0].cross(out[1]).dot(out[2]) < 0: out[2] = -out[2]
+	return out
+
+
+func box_of(unit: Dictionary) -> Dictionary:
+	"""{unit, axes, lo, hi, each: {board: [lo, hi]}}: the box along `axes` round what scales, and each board's own."""
+	var axes := _axes_of(unit.boards)
+	var lo := [INF, INF, INF]
+	var hi := [-INF, -INF, -INF]
+	var each := {}
+	for b in unit.shown:
+		var blo := [INF, INF, INF]
+		var bhi := [-INF, -INF, -INF]
+		for p in ctx.model.triangles(b):
+			for i in 3:
+				var x: float = p.dot(axes[i])
+				blo[i] = minf(blo[i], x)
+				bhi[i] = maxf(bhi[i], x)
+		if blo[0] == INF: continue
+		var facts := _facts(b, ctx.model.triangles(b))
+		if not facts.is_empty():        # a mesh lies a little inside a curve; its ends are where the shape's are
+			for i in 3:
+				var j := _box_axis(facts, axes, i)
+				if j < 0: continue
+				var same: bool = _v3(facts.axes[i]).dot(axes[j]) > 0.0
+				blo[j] = facts.whole[0][i] if same else -facts.whole[1][i]
+				bhi[j] = facts.whole[1][i] if same else -facts.whole[0][i]
+		each[b] = [blo, bhi]
+		if not unit.boards.has(b): continue
+		for i in 3:
+			lo[i] = minf(lo[i], blo[i])
+			hi[i] = maxf(hi[i], bhi[i])
+	if lo[0] == INF: return {}
+	return {"unit": unit, "axes": axes, "lo": lo, "hi": hi, "each": each}
+
+
+static func _is_corner(h: Vector3i) -> bool:
+	return h.x != 0 and h.y != 0 and h.z != 0
+
+
+static func _nonzero(h: Vector3i) -> Array:
+	"""The axes a handle sits off the middle of: one for a side, two for an edge, three for a corner."""
+	var out := []
+	for i in 3:
+		if h[i] != 0: out.append(i)
+	return out
+
+
+static func point_of(box: Dictionary, h: Vector3i) -> Vector3:
+	"""A handle's place: per axis, the low end (-1), the middle (0) or the high end (1) of the box."""
+	var p := Vector3.ZERO
+	for i in 3:
+		var x: float = box.lo[i] if h[i] < 0 else box.hi[i] if h[i] > 0 else (box.lo[i] + box.hi[i]) * 0.5
+		p += box.axes[i] * x
+	return p
+
+
+static func handles() -> Array:
+	"""The eight corners, the twelve edges' middles and the six sides' middles."""
+	var out := []
+	for x in [-1, 1]:
+		for y in [-1, 1]:
+			for z in [-1, 1]: out.append(Vector3i(x, y, z))
+	for i in 3:
+		for j in range(i + 1, 3):
+			for s in [-1, 1]:
+				for t in [-1, 1]:
+					var h := Vector3i.ZERO
+					h[i] = s
+					h[j] = t
+					out.append(h)
+	for i in 3:
+		for s in [-1, 1]:
+			var h := Vector3i.ZERO
+			h[i] = s
+			out.append(h)
+	return out
+
+
+static func _v3(a: Array) -> Vector3:
+	return Vector3(float(a[0]), float(a[1]), float(a[2]))
+
+
+static func _box_axis(facts: Dictionary, axes: Array, i: int) -> int:
+	"""Which of the box's axes a board's own axis `i` lies along, or -1."""
+	for j in 3:
+		if absf(absf(_v3(facts.axes[i]).dot(axes[j])) - 1.0) < 1e-6: return j
+	return -1
+
+
+func _facts(b: String, tris: PackedVector3Array) -> Dictionary:
+	"""The worker’s dimensions and how far the finished board reaches along its own axes."""
+	var facts := ctx.model.scale_facts(b)
+	if facts.is_empty(): return {}
+	var whole := [[INF, INF, INF], [-INF, -INF, -INF]]
+	for i in 3:
+		var a := _v3(facts.axes[i])
+		for p in tris:
+			whole[0][i] = minf(whole[0][i], p.dot(a))
+			whole[1][i] = maxf(whole[1][i], p.dot(a))
+		# the mesh lies a little inside a curve: where nothing sticks out, the shape's exact box
+		for s in 2:
+			if absf(whole[s][i] - facts.box[s][i]) < STICKS_OUT_MM: whole[s][i] = facts.box[s][i]
+	facts["whole"] = whole
+	return facts
+
+
+func handle_at(box: Dictionary, screen: Vector2, among: Array, within_px: float) -> Vector3i:
+	"""The one of these handles nearest the pointer, zero when none is near; where two meet, the corner, then the edge."""
+	var best := Vector3i.ZERO
+	var best_d := within_px
+	for h: Vector3i in among:
+		var s := ctx.pick.project(point_of(box, h))
+		if s.behind: continue
+		var d: float = s.screen.distance_to(screen)
+		if d < best_d or (absf(d - best_d) < 1e-6 and _nonzero(h).size() > _nonzero(best).size()):
+			best_d = d
+			best = h
+	return best

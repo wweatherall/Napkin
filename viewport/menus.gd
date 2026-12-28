@@ -49,6 +49,8 @@ var _selection
 var _presenter
 var _open_feedback: Callable
 var _zoom_to_fit: Callable           # camera_rig.zoom_to_fit (View > Zoom to fit, H787)
+var _unfinished: Callable = func() -> String: return ""     # what is under way in the tool or the measurements box, or ""
+var _picked_by_menu := ""              # the board the right-click menu is open on, when that click selected it (H697)
 var _render                            # render_export.gd
 var _exports                           # exports.gd
 var _status                            # status.gd
@@ -71,6 +73,10 @@ func bind_feedback(fn: Callable) -> void:
 
 func bind_zoom(fn: Callable) -> void:
 	_zoom_to_fit = fn
+
+
+func bind_unfinished(fn: Callable) -> void:
+	_unfinished = fn
 
 
 func bind_exports(exports, render, status) -> void:
@@ -977,7 +983,8 @@ func view_right_button(e: InputEvent) -> void:
 
 
 func open_view_menu(screen: Vector2, body: String) -> void:
-	var picked_body := body if body != "" and _selection.in_context(body) and not _selection.is_hidden(body) else ""
+	var picked_body := body if body != "" and _selection.can_pick(body) else ""
+	_picked_by_menu = ""
 	if picked_body != "" and not _selection.selection.has(picked_body):
 		var ids: Array = _selection.unit_of(picked_body).get("bodies", [])
 		if not ids.is_empty():
@@ -985,12 +992,13 @@ func open_view_menu(screen: Vector2, body: String) -> void:
 			ids.erase(picked_body)
 			ids.push_front(picked_body)
 			_selection.set_selection(ids)
+			_picked_by_menu = picked_body
 	if view_menu == null:
 		view_menu = PopupMenu.new()
 		view_menu.name = "ViewMenu"
 		view_menu.id_pressed.connect(func(i: int):
 			if i >= VIEW_UNTIE_ID and i - VIEW_UNTIE_ID < view_unties.size(): untie(view_unties[i - VIEW_UNTIE_ID])
-			else: run(view_menu.get_item_metadata(view_menu.get_item_index(i))))
+			else: _for_picked(run.bind(view_menu.get_item_metadata(view_menu.get_item_index(i)))))
 		m.add_child(view_menu)
 	view_menu.clear()
 	var header := _row_header(picked_body)
@@ -1006,7 +1014,7 @@ func open_view_menu(screen: Vector2, body: String) -> void:
 		var id: String = entry["id"]
 		if id == "leave" and _selection.context == "": continue
 		var label := Commands.named(entry, "⇧")
-		var reason := block_reason(entry)
+		var reason: String = _for_picked(block_reason.bind(entry))
 		if reason != "": label = "%s — %s" % [label, reason]
 		view_menu.add_item(label, entry["at"]["right click"])
 		var at := view_menu.item_count - 1
@@ -1017,6 +1025,14 @@ func open_view_menu(screen: Vector2, body: String) -> void:
 			_add_untie_items(picked_body if picked_body != "" else (_selection.selection[0] if _selection.selection.size() == 1 else ""))
 	view_menu.reset_size()
 	view_menu.popup(Rect2i(Vector2i(screen), Vector2i.ZERO))
+
+
+func _for_picked(ask: Callable) -> Variant:
+	"""Ask or run something of the right-click menu: Make unique there is for the board clicked, not the row it selected."""
+	_selection.right_clicked = _picked_by_menu
+	var answer = ask.call()
+	_selection.right_clicked = ""
+	return answer
 
 
 func untie_items(body: String) -> Array:
@@ -1098,6 +1114,24 @@ func show_in_finder() -> void:
 
 func render_picture() -> void:
 	_render.start(Programs.find(BLENDER, app_folders))
+
+
+func select_all() -> void:
+	"""Edit > Select All: the text, when a text box has the keyboard (the menu bar's ⌘A comes here first); else the boards."""
+	var typing_in := _text_box()
+	var under_way: String = _unfinished.call()
+	if typing_in != null: typing_in.select_all()
+	elif under_way != "": _status.drawing(under_way)
+	else: _selection.select_all()
+
+
+func _text_box() -> Control:
+	"""The text box being typed in, in whichever window has the keyboard, or null."""
+	var front := Window.get_focused_window()
+	for window in [front, (Engine.get_main_loop() as SceneTree).root]:
+		var at: Control = window.gui_get_focus_owner() if window != null else null
+		if at is LineEdit or at is TextEdit: return at
+	return null
 
 
 func delete_selection() -> void:

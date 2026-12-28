@@ -1583,6 +1583,93 @@ def plans_are_found_behind_the_start_page(folder):
         (said, front[0].title))
 
 
+# ---------------- a whole bookshelf at once ----------------
+SHELF = ["side", "other", "s1", "s2", "s3", "back"]      # two sides, a mirrored pair; three shelves, a row; a back
+
+
+def shelf(*more):
+    return (board("side", 0, 0, 20, 200, 700)
+            + [dict(id="mir", type="mirror", targets=["side"], plane=dict(normal=[1, 0, 0], point=[300, 0, 0]), new_ids=["other"], group="pair")]
+            + board("s1", 20, 0, 560, 200, 20, z=60) + [row("s1", ["s2", "s3"], 0, 0, 300)] + board("back", 0, 200, 600, 6, 700) + list(more))
+
+
+GROUP = dict(id="g", type="make_assembly", targets=SHELF, new_id="grp", name="Group 1")
+
+
+def levels(s, bid):
+    return [level["kind"] + ":" + level["id"] for level in s.level_paths()[bid]][1:-1]
+
+
+def places(s):
+    return {bid: box(s, bid) for bid in boards(s)}
+
+
+@bug("H878", "in a group with a row in it, the row's boards said they were in no group, so a click on one selected the others")
+def a_row_in_a_group_says_so(folder):
+    s = saved(folder, shelf(GROUP))
+    want = {"side": ["assembly:grp", "assembly:pair"], "s1": ["assembly:grp", "row:s1"], "s3": ["assembly:grp", "row:s1"], "back": ["assembly:grp"]}
+    seen = {b: levels(s, b) for b in want}
+    see("each board says it's in the group, the pair and the row in between", seen == want, seen)
+    see("only the pair is marked as mirrored", [[level.get("mirror") for level in s.level_paths()[b]] for b in ("side", "s1")]
+        == [[None, None, True, None], [None] * 4], s.level_paths()["side"])
+    s.close()
+    again = Session(s.path)
+    seen = {b: levels(again, b) for b in want}
+    see("and so it does after opening the file again", seen == want, seen)
+    loose = Session(None)
+    loose.sync(shelf())
+    see("a row in no group is as it was", levels(loose, "s2") == ["row:s1"], levels(loose, "s2"))
+
+
+@bug("H878", "Ungroup on a group with a mirrored pair in it was refused, and would have taken the pair apart")
+def ungroup_gives_back_the_pair_and_the_row(folder):
+    apart = dict(id="u", type="ungroup", targets=SHELF, apart=["grp"])
+    s = saved(folder, shelf(GROUP, dict(move("m", "", 0, 500, 0, selection=True), targets=SHELF)))
+    before = places(s)
+    s.sync([e["op"] for e in s.applied] + [apart])
+    want = {"side": ["assembly:pair"], "other": ["assembly:pair"], "s2": ["row:s1"], "back": []}
+    seen = {b: levels(s, b) for b in want}
+    see("the group is gone, the pair and the row are left, and nothing moved", not refused(s) and seen == want and places(s) == before,
+        [refused(s), seen, places(s)])
+    s.sync([e["op"] for e in s.applied][:-1])
+    see("undo brings the group back", levels(s, "side") == ["assembly:grp", "assembly:pair"] and places(s) == before, levels(s, "side"))
+    s.sync([e["op"] for e in s.applied] + [apart, dict(move("m2", "", 0, 0, 40, selection=True), targets=["side", "other"])])
+    s.save()
+    s.close()
+    again = Session(s.path)
+    seen = {b: levels(again, b) for b in want}
+    see("saved and opened again it is the same, and the pair moves by itself", seen == want
+        and box(again, "side")[2] == 40 and box(again, "back") == before["back"], [seen, places(again)])
+
+
+@bug("H878", "a group in a group came apart with it")
+def ungroup_leaves_the_inner_group(folder):
+    s = Session(None)
+    outer = dict(id="o", type="make_assembly", targets=[*SHELF, "x"], new_id="outer")
+    s.sync(shelf(GROUP) + board("x", 900) + [outer, dict(id="u", type="ungroup", targets=[*SHELF, "x"], apart=["outer"])])
+    see("the bookshelf is still a group", not refused(s) and levels(s, "back") == ["assembly:grp"] and levels(s, "x") == []
+        and levels(s, "s2") == ["assembly:grp", "row:s1"], [refused(s), levels(s, "back"), levels(s, "x")])
+    s.sync(shelf(GROUP) + board("x", 900) + [outer, dict(id="u", type="ungroup", targets=SHELF, apart=["grp"])])
+    see("the inner one taken apart leaves its boards in the outer", not refused(s) and levels(s, "back") == ["assembly:outer"]
+        and levels(s, "side") == ["assembly:outer", "assembly:pair"], [refused(s), levels(s, "back"), levels(s, "side")])
+
+
+@bug("H878", "a row of groups couldn't go in a group")
+def a_row_of_groups_goes_in_a_group(folder):
+    six = ["a", "b", "a1", "a2", "b1", "b2"]
+    ops = (board("a", h=20) + board("b", 120) + [dict(id="g1", type="make_assembly", targets=["a", "b"], new_id="ab"),
+           dict(id="r", type="move", targets=["a", "b"], selection=True, vector=[0, 100, 0], copy=True, count=2, groups=dict(ab=["ab1", "ab2"]),
+                new_ids=["a1", "a2", "b1", "b2"])] + board("z", 400) + [dict(id="g", type="make_assembly", targets=[*six, "z"], new_id="grp")])
+    s = Session(None)
+    s.sync(ops)
+    see("it holds the row, and the row its groups", not refused(s) and levels(s, "b2") == ["assembly:grp", "row:a", "assembly:ab2"]
+        and levels(s, "z") == ["assembly:grp"], [refused(s), levels(s, "b2"), levels(s, "z")])
+    before = places(s)
+    s.sync(ops + [dict(id="u", type="ungroup", targets=[*six, "z"], apart=["grp"])])
+    see("and gives it back", not refused(s) and levels(s, "b2") == ["row:a", "assembly:ab2"] and levels(s, "z") == [] and places(s) == before,
+        [refused(s), levels(s, "b2"), places(s)])
+
+
 def run_in_freecad():
     """Run the checks named in BUGS_TO_RUN, one after another. Each says when it starts, so the other side knows which
     one FreeCAD stopped in."""

@@ -14,7 +14,8 @@ extends Node
 ## The worker reports the ancestry and display name of every board and drawing.
 ## Predicts deleted IDs from desired `delete` ops so presenter suppresses confirmed nodes and draft collisions at once.
 ## Entry points: set_boards, unit_of, in_context, is_context_sibling, edit_blocked, enter_context_of, leave_context,
-## set_selection, refresh_hidden, is_hidden, delete_selected, hide_selected, unhide, make_assembly, linked_op.
+## set_selection, select_all, whole_of, refresh_hidden, is_hidden, delete_selected, hide_selected, unhide, make_assembly,
+## linked_op.
 
 signal selection_changed            # board IDs or geometric parts were set
 signal context_changed              # entered or left an assembly / array
@@ -31,6 +32,7 @@ var drawing_owner: Callable = func(_id): return null
 var drawing_with: Callable = func(id): return [id]     # every line and outline of the drawing `id` is part of (profiles.gd `touching`)
 var sides_without: Callable = func(_id, _gone): return []     # a rectangle's or polygon's other sides, as line ops (profiles.gd)
 var has_board: Callable = func(_b): return true   # is this board in the model (confirmed or drafted)
+var everything: Callable = func(): return shown_boards.map(func(b): return b.id)     # every board and drawing on screen
 
 var selection: Array = []
 var edges: Array = []               # {body, a, b}: endpoints in model mm
@@ -45,6 +47,7 @@ var _context_parent := ""           # fallback for a board list without paths
 var assembly_kind := {}             # assembly id -> native kind
 var _assembly_members := {}         # assembly id -> board IDs, including descendants
 var _assembly_parents := {}         # nested assembly id -> its parent assembly
+var _mirror_assemblies := {}        # assembly id -> true for a mirrored pair, by its level (H878)
 var shown_boards: Array = []         # the export on screen, including a remembered undo state
 var body_assembly := {}             # board id -> assembly id, "" if none
 var body_row := {}                  # board id -> the original its array row was copied from, "" if none
@@ -56,6 +59,7 @@ var body_deleted := {}             # board ids removed by delete ops (immediate 
 var body_hidden := {}               # board id -> true while it's hidden (refresh_hidden() works it out from the ops)
 var show_hidden := false            # View > Hidden geometry: hidden boards shown pale and pickable
 var hover_body := ""                # the board under the cursor (Make unique / Detach / Hide act on it)
+var right_clicked := ""             # while its right-click menu acts: a board that click picked out of a whole row (H697)
 
 
 # ---------------- what FreeCAD says each board belongs to ----------------
@@ -117,6 +121,7 @@ func update_level_paths(paths: Dictionary) -> void:
 	_paths_by_context.clear()
 	_assembly_members.clear()
 	_assembly_parents.clear()
+	_mirror_assemblies.clear()
 	for bid in paths:
 		var path: Array = paths[bid]
 		for i in range(1, path.size()):
@@ -126,6 +131,7 @@ func update_level_paths(paths: Dictionary) -> void:
 			if level.kind != "assembly" or not body_assembly.has(bid): continue
 			if not _assembly_members.has(level.id): _assembly_members[level.id] = []
 			_assembly_members[level.id].append(bid)
+			if level.get("mirror", false): _mirror_assemblies[level.id] = true
 			if path[i - 1].kind == "assembly": _assembly_parents[level.id] = path[i - 1].id
 	var next := context
 	if next.begins_with("drawing:") and not _paths_by_context.has(next):      # the line entered by went; the rest of its drawing stays open
@@ -153,6 +159,7 @@ func reset_levels() -> void:
 	_paths_by_context.clear()
 	_assembly_members.clear()
 	_assembly_parents.clear()
+	_mirror_assemblies.clear()
 	context = ""
 	_context_parent = ""
 	context_changed.emit()
@@ -177,18 +184,19 @@ func go_to_level(index: int) -> void:
 func unit_of(bid: String, for_move := false) -> Dictionary:
 	"""What a tool acts on when you point at this board from where you are."""
 	if bid == "": return {}
+	var path: Array = _level_paths.get(bid, [])
+	var depth := context_path().size()
+	var group := {}
+	if body_assembly.has(bid) and path.size() > depth and path[depth].kind == "assembly": group = _assembly_unit(path[depth].id)
 	if context == "":
 		var assembly_row := _assembly_row(bid)
-		if not assembly_row.is_empty(): return _with_mirror_component(assembly_row, bid)
+		if not assembly_row.is_empty() and not _holds(group, assembly_row): return _with_mirror_component(assembly_row, bid)
 	if for_move and context.begins_with("row:") and body_row.get(bid, "") == bid:
 		var whole_row := _assembly_row(bid)
 		if not whole_row.is_empty(): return _with_mirror_component(whole_row, bid)
 		return {"id": bid, "kind": "row", "bodies": body_row.keys().filter(func(b): return body_row[b] == bid)}
-	var path: Array = _level_paths.get(bid, [])
-	var depth := context_path().size()
-	if body_assembly.has(bid) and path.size() > depth and path[depth].kind == "assembly":
-		return _with_mirror_component(_assembly_unit(path[depth].id), bid)
-	if context == "" or context.begins_with("row:"):
+	if not group.is_empty(): return _with_mirror_component(group, bid)
+	if context == "" or (context.begins_with("row:") and path.is_empty()):     # its path says a row in a group is entered
 		var a: String = body_assembly.get(bid, "")
 		if a != "":
 			return _with_mirror_component(_assembly_unit(a), bid)
@@ -203,6 +211,34 @@ func unit_of(bid: String, for_move := false) -> Dictionary:
 			if loose.size() > 1:
 				return {"id": loose[0], "kind": "component", "bodies": loose}
 	return {"id": bid, "kind": "board", "bodies": [bid]}
+
+
+static func _holds(group: Dictionary, unit: Dictionary) -> bool:
+	return not group.is_empty() and unit.bodies.all(func(b): return group.bodies.has(b))
+
+
+func whole_of(bid: String) -> Dictionary:
+	"""What has to go with this board when many are taken at once, by a box or Group: its group or row, as a click takes.
+	A loose copy's twins stand anywhere, so it goes alone."""
+	var unit := unit_of(bid)
+	return {"id": bid, "kind": "board", "bodies": [bid]} if unit.get("kind", "") == "component" else unit
+
+
+func groups_of(bid: String) -> Array:
+	"""Every group this board is in, the outermost first."""
+	var path: Array = _level_paths.get(bid, [])
+	if not path.is_empty(): return path.filter(func(level): return level.kind == "assembly").map(func(level): return level.id)
+	return [body_assembly[bid]] if body_assembly.get(bid, "") != "" else []
+
+
+func whole_groups(boards: Array) -> Array:
+	"""The groups all of whose boards are among these, from outside: a copy of them all is a new group (I47)."""
+	var out := []
+	if context.begins_with("assembly:"): return out
+	for b in boards:
+		for aid in groups_of(b):
+			if not out.has(aid) and members_of(aid).all(func(member): return boards.has(member)): out.append(aid)
+	return out
 
 
 func inspection_unit() -> Dictionary:
@@ -479,6 +515,11 @@ func is_hidden(bid: String) -> bool:
 	return owner != null and owner != "" and (body_deleted.has(owner) or (body_hidden.has(owner) and not show_hidden))
 
 
+func can_pick(id: String) -> bool:
+	"""A board or drawing you can pick from where you are: at this level, and in sight."""
+	return in_context(id) and not is_hidden(id)
+
+
 # ---------------- selection and context ----------------
 
 func set_selection(ids: Array, from_box := false) -> void:
@@ -487,6 +528,12 @@ func set_selection(ids: Array, from_box := false) -> void:
 	faces = []
 	selection_from_box = from_box
 	selection_changed.emit()
+
+
+func select_all() -> void:
+	"""Edit > Select All: every board and drawing you can pick at the level you're in."""
+	set_selection(everything.call().filter(can_pick))
+	if selection.is_empty(): say.emit("There is nothing to select here")
 
 
 func set_parts(edge_refs: Array, face_refs: Array) -> void:
@@ -520,9 +567,9 @@ func enter_context_of(bid: String) -> void:
 		var index := context_path().size()
 		if index >= path.size(): return
 		# A direct double-click on a linked copy isolates it (I69). Its row still appears in the trail.
-		if index == 1 and path.size() == 3 and path[1].kind == "row" and path[2].kind == "component" \
-				and path[1].id != bid and body_family.get(bid, "") != "":
-			index = 2
+		if path.size() == index + 2 and path[index].kind == "row" and path[index + 1].kind == "component" \
+				and path[index].id != bid and body_family.get(bid, "") != "":
+			index += 1
 		context = _level_key(path[index])
 		_drawing = drawing_with.call(bid) if context.begins_with("drawing:") else []
 		set_selection([])
@@ -652,18 +699,31 @@ func toggle_hidden_geometry() -> void:
 func group_block_reason() -> String:
 	if selection.is_empty():
 		return "Select boards to group first"
-	var ids := selection.filter(func(b): return body_assembly.get(b, "") == "" and drawing_owner.call(b) == null)
+	var ids := boards_to_group()
 	if ids.is_empty():
-		if selection.any(func(b): return body_assembly.get(b, "") != ""):
-			return "Selected boards are already in a group"
 		return "Select boards (not drawings) to group"
+	var inside := context != "" and ids.any(func(b): return body_assembly.get(b, "") != "")
+	var unit := whole_of(ids[0])
+	if inside or (unit.kind == "assembly" and ids.all(func(b): return unit.bodies.has(b))):
+		return "Selected boards are already in a group"
 	return ""
 
 
+func boards_to_group() -> Array:
+	"""The boards Group takes: all that are selected, a mirrored pair, a row or a group whole, its hidden boards too (H878)."""
+	var out := []
+	for id in selection:
+		if out.has(id) or drawing_owner.call(id) != null: continue
+		for b in whole_of(id).bodies:
+			if not out.has(b) and not body_deleted.has(b): out.append(b)
+	return out
+
+
 func make_assembly() -> void:
-	var ids := selection.filter(func(b): return body_assembly.get(b, "") == "" and drawing_owner.call(b) == null)
-	if ids.is_empty():
-		say.emit("Select the boards first (Select tool, Shift-click to add)" if selection.is_empty() else group_block_reason()); return
+	var reason := group_block_reason()
+	if reason != "":
+		say.emit(reason); return
+	var ids := boards_to_group()
 	var aid: String = doc.next_id("a")
 	var op := {"targets": ids, "new_id": aid, "name": "Group %d" % doc.counters["a"]}
 	if selection_from_box: op["box"] = true
@@ -695,22 +755,18 @@ func ungroup_targets() -> Array:
 func is_mirror_group(assembly: String) -> bool:
 	"""A mirror group contains mirror copies directly or in nested face-pull components."""
 	if assembly_kind.has(assembly): return assembly_kind[assembly] == "mirror"
+	if _assembly_members.has(assembly): return _mirror_assemblies.has(assembly)
 	if _assembly_parents.values().has(assembly): return true
 	return members_of(assembly).any(func(b): return body_mirror_plane.has(b))
-
-
-func _ungroup_hits_mirror(ids: Array) -> bool:
-	for b in ids:
-		var unit := unit_of(b)
-		var aid: String = unit.id if unit.kind == "assembly" else body_assembly[b]
-		if is_mirror_group(aid): return true
-	return false
 
 
 func ungroup_block_reason() -> String:
 	var ids := ungroup_targets()
 	if ids.is_empty(): return "Select a group first (or boards inside one)"
-	if _ungroup_hits_mirror(ids): return "A mirror group stays together: delete the mirror instead"
+	for b in ids:
+		var unit := unit_of(b)
+		if is_mirror_group(unit.id if unit.kind == "assembly" else body_assembly[b]):
+			return "A mirror group stays together: delete the mirror instead"
 	return ""
 
 
@@ -719,52 +775,63 @@ func can_ungroup() -> bool:
 
 
 func ungroup() -> void:
-	"""Edit > Ungroup (⇧⌘G): the boards leave their group where they are; one left alone leaves too."""
+	"""Edit > Ungroup (⇧⌘G): the boards leave their group where they are; one left alone leaves too. A group taken whole
+	comes apart one level: a pair, a row or a group in it stays one (H878)."""
+	var reason := ungroup_block_reason()
+	if reason != "":
+		say.emit(reason); return
 	var ids := ungroup_targets()
-	if ids.is_empty():
-		say.emit("Select a group first (or boards inside one)"); return
-	if _ungroup_hits_mirror(ids):
-		say.emit("A mirror group stays together: delete the mirror instead"); return
+	var apart := []
+	for b in ids:
+		var unit := unit_of(b)
+		if unit.kind == "assembly" and not apart.has(unit.id): apart.append(unit.id)
 	var inside := context_assembly()
 	var exits := inside != "" and ids.all(func(b): return body_assembly[b] == inside) and members_of(inside).size() - ids.size() <= 1
 	var whole := inside == "" or exits
-	doc.add_action("ungroup", {"targets": ids})
+	doc.add_action("ungroup", {"targets": ids, "apart": apart} if not apart.is_empty() else {"targets": ids})
 	if exits: leave_context()
 	set_selection(ids)
 	doc.flush_sync()
 	say.emit("%d board%s left the group" % [ids.size(), "" if ids.size() == 1 else "s"] if not whole
-			else "Ungrouped: %d loose board%s" % [ids.size(), "" if ids.size() == 1 else "s"])
+			else "Ungrouped: %s" % _boards_word(ids.size()))
 
 
-func _unique_target() -> String:
-	if hover_body != "": return hover_body
-	if selection.size() == 1 and drawing_owner.call(selection[0]) == null: return selection[0]
-	return ""
+func _boards_for_unique() -> Array:
+	"""The boards Make unique is about: the selected ones, else the one pointed at, as Hide's (G05)."""
+	if right_clicked != "": return [right_clicked]
+	var boards := selection.filter(func(b): return drawing_owner.call(b) == null)
+	return [hover_body] if boards.is_empty() and hover_body != "" else boards
+
+
+func _linked(boards: Array) -> Array:
+	return boards.filter(func(b): return body_family.get(b, "") != "")
 
 
 func make_unique_block_reason() -> String:
-	var bid := _unique_target()
-	if bid == "":
-		if selection.size() > 1: return "Select a single linked board (or point at one)"
-		return "Select or point at a linked board first"
-	if body_family.get(bid, "") == "":
-		return "%s has no copies" % doc.board_name(bid)
-	return ""
+	var boards := _boards_for_unique()
+	if boards.is_empty(): return "Select or point at a linked board first"
+	if not _linked(boards).is_empty(): return ""
+	return "%s has no copies" % doc.board_name(boards[0]) if boards.size() == 1 else "None of these boards has copies"
+
+
+func _detach_block_reason() -> String:
+	if hover_body == "": return "Point at a board first"
+	return "%s isn't a copy in an array" % doc.board_name(hover_body) if body_array.get(hover_body, "") == "" else ""
 
 
 func linked_op(kind: String) -> void:
-	"""Edit > Make unique (U) / Detach from array, on the board under the cursor (or single selected board for Make unique)."""
-	var bid := _unique_target() if kind == "make_unique" else hover_body
-	if bid == "":
-		say.emit("Point at a board first" if hover_body == "" and selection.is_empty() else make_unique_block_reason()); return
-	if kind == "make_unique" and body_family.get(bid, "") == "":
-		say.emit("%s isn't linked to anything" % doc.board_name(bid)); return
-	if kind == "detach" and body_array.get(bid, "") == "":
-		say.emit("%s isn't a copy in an array" % doc.board_name(bid)); return
-	doc.add_action(kind, {"targets": [bid]})
+	"""Edit > Make unique (U), on every linked board of the selection in one step (H878), or on the board under the cursor;
+	Edit > Detach from array, on the board under the cursor."""
+	var unique := kind == "make_unique"
+	var reason := make_unique_block_reason() if unique else _detach_block_reason()
+	if reason != "":
+		say.emit(reason); return
+	var boards := _linked(_boards_for_unique()) if unique else [hover_body]
+	doc.add_action(kind, {"targets": boards})
 	links_changed.emit()
 	doc.flush_sync()
-	say.emit(("%s is its own board now" if kind == "make_unique" else "%s no longer follows its array") % doc.board_name(bid))
+	if boards.size() > 1: say.emit("%d boards are their own now" % boards.size())
+	else: say.emit(("%s is its own board now" if unique else "%s no longer follows its array") % doc.board_name(boards[0]))
 
 
 func _delete_sides() -> void:

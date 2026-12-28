@@ -409,3 +409,4 @@ One line per version, written by tools/number_protocol.py at merge (H643).
 - 131 (H887): `export_progress` carries the `seq` of the export or sync it reports on, so a late count never shows as another export's (H887)
 - 132 (H893): H893: `hello` `facts` adds `region_snap_gap_mm` (0.101 mm), the shared distance snapped drawing ends bridge onto a face's boundary.
 - 133 (H898-joined-pieces): `summary.values` sections may carry `heading`, and a board gives the sections of the boards joined into it after its own, keys `piece<n>.…` (H898).
+- 134 (H878): `ungroup` takes `apart?: string[]`, groups taken apart one level with what is in them left whole; an EditLevel of a mirrored pair carries `mirror: true`, and the levels of a row in a group include the group.

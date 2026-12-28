@@ -51,6 +51,8 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
   Rotate and Push/Pull override `amend_last` and redo through their own commit from `before` (a fitted end changes kind,
   so a pull redone from a fit gets a new ID); Guide removes its guides and places them again. Move keeps its last action
   through `reset()` (main forgets every other tool's on a click, and switching models forgets them all).
+- The box round boards and its handles (`box_of`, `point_of`, `handles`, `handle_at`) are tool.gd's: Scale's box, and the corners Move
+  takes hold of (H878).
 - `busy()`: in the middle of an operation, so typed characters go to the measurements box; `accepts(ch)`: which
   characters it takes (digits and arithmetic; letters, spaces and quotes once something is typed, for units).
 - `takes()` (H820): what typed text means right now, as a list of forms (degrees, sides, count, share, length with
@@ -104,7 +106,8 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
 
 ## The tools
 - `select_tool.gd` (Space; context-only, H071): click selects boards or drawings (from outside, an assembly or array row whole), Shift-click adds or
-  removes, empty space clears; inside a drawing a click takes one line or side (`_side_at`, H884); drag right selects enclosed units, left selects crossing units, Shift adds.
+  removes, empty space clears; inside a drawing a click takes one line or side (`_side_at`, H884); drag right selects enclosed units, left selects crossing units, Shift adds
+  (a loose linked copy by itself, `whole_of`).
   Double-click enters an edit level or isolates the clicked linked instance (I69). Inside a board (I93), a click
   picks an edge within the edge snap radius or the face under the cursor. A second quick click on a face opens the drawing that
   made it (H864; `../open_drawing.gd`), as a double-click on a spun board's dotted centre line does from outside. Quick repeats on an edge pick
@@ -252,6 +255,7 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   lock is the mirror plane's axis and a plane lock would change nothing, T433).
   After a copy: `5x` / `*5` for an array, `/5` to spread copies; a plain number right after a move changes its
   distance (its `amend_last`); an arrow first sends it along that axis, to the pointer's side (H788). Mirroring can use any face's plane (T27).
+  A corner of the box round the selection can be grabbed too, where no wood hides it and no real corner is as near (`_box_corner`, H878).
   A held hole can be copied but not mirrored, a held drawing neither: `_cant` says why, and a mode chosen before the grab is dropped (H886).
 - `rotate_tool.gd` (Q, T297, H370), SketchUp's protractor: click the centre (Move's snaps; the protractor lies on the
   face under the cursor, else the ground; Tab before the first click cycles the axis face / red / green / blue, the

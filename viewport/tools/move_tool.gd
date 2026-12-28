@@ -1,6 +1,7 @@
 extends "res://tools/tool.gd"
 ## Move (M) picks up the selection or lets you grab a point on a board (or a hole's wall: the hole).
-## Move the cursor, then click or type a distance.
+## Move the cursor, then click or type a distance. The corners of the box round the selection can be taken hold of too,
+## where the wood there is rounded away (H878).
 ## Ctrl/Option toggles copy, M again toggles mirror (the board flips across the plane halfway to the cursor).
 ## Arrows cycle axis lock -> plane lock -> free (mirroring a board: axis lock -> free, T433). After a copy: 5x, x5, *5 or 5* for an array, /5 to spread copies.
 ##
@@ -26,6 +27,9 @@ var _pickup_pending := false
 var _amend_ax := -1     # an arrow pressed since that move ended: the axis a typed distance sends it along
 var _hover_key := []
 var _hover_tris := PackedVector3Array()
+var _box := {}                  # the box round the selection (tool.gd box_of), and what it was worked out from
+var _box_from := []
+var _corner_shown := false
 var _snap_mode := "grab"        # "grab" | "inside" | "middle" | "outside"
 var _snap_ax := -1              # axis held by _snap_mode (-1 = follow current move axis / grab)
 var _snap_cycle_axes: Array[int] = []  # axis order pinned on first Tab in free/plane move (H721)
@@ -45,7 +49,11 @@ func reset() -> void:
 	_snap_ax = -1
 	_snap_cycle_axes.clear()
 	mirror_snap = "mirror_plane"
+	_box = {}
+	_box_from = []
 	if ctx != null:
+		if _corner_shown: ctx.view.hide_marker()
+		_corner_shown = false
 		ctx.view.clear_dashed()
 		ctx.ui.set_cursor("arrow")
 
@@ -764,6 +772,45 @@ func _end_commit() -> void:
 	_update_hover_cursor(cursor)
 
 
+func _box_corner(screen: Vector2) -> Dictionary:
+	"""The corner of the box round the selection under the pointer, as something to take hold of, or {}. A real corner or
+	middle at least as near, or wood in front of it, comes first."""
+	var boards: Array = ctx.selection.ids().filter(func(id): return ctx.model.has_body(id))
+	if boards.is_empty(): return {}
+	var tris := ctx.model.unit_triangles({"bodies": boards})
+	if _box_from != [boards, tris]:
+		_box_from = [boards, tris]
+		_box = box_of({"boards": boards, "shown": boards})
+	if _box.is_empty(): return {}
+	var h := handle_at(_box, screen, handles().filter(_is_corner), ctx.pick.snap_radius())
+	if h == Vector3i.ZERO: return {}
+	var at := point_of(_box, h)
+	if not ctx.pick.visible(at): return {}
+	var real := ctx.pick.snap_point(screen)
+	if real.get("body", "") != "" and real.get("snap", "") in ["endpoint", "midpoint"] and screen.distance_to(
+			ctx.pick.project(real.point).screen) < screen.distance_to(ctx.pick.project(at).screen) + 0.5: return {}
+	var toward: Vector3 = ctx.pick.ray(screen).direction
+	var normal := Vector3.ZERO
+	for i in 3:                                  # the box's side there that faces you most, for Mirror
+		var side: Vector3 = _box.axes[i] * h[i]
+		if normal == Vector3.ZERO or side.dot(toward) < normal.dot(toward): normal = side
+	var body: String = boards[0]
+	for b in _box.each:
+		if _gap(b, at) < _gap(body, at) - GEOMETRY_TOLERANCE_MM: body = b
+	return {"hit": true, "body": body, "point": at, "normal": normal, "snap": "endpoint"}
+
+
+func _gap(board: String, at: Vector3) -> float:
+	"""How far this point is from a board's own box."""
+	var own: Array = _box.each.get(board, [])
+	if own.is_empty(): return INF
+	var off := Vector3.ZERO
+	for i in 3:
+		var x: float = at.dot(_box.axes[i])
+		off[i] = maxf(maxf(own[0][i] - x, x - own[1][i]), 0.0)
+	return off.length()
+
+
 func _can_grab(screen: Vector2, hp: Dictionary) -> bool:
 	if hp.get("hit", false) and ctx.model.has_body(hp["body"]):
 		return true
@@ -833,8 +880,9 @@ func _pickup_normal(tris: PackedVector3Array, corner: Vector3, screen: Vector2) 
 func _move_click(screen: Vector2) -> void:
 	if not state.get("active", false):
 		var hit := ctx.pick.hit(screen)
-		var drawing_hit := ctx.pick.drawing_hit(screen, hit)
-		var p := ctx.pick.snap_point(screen) if drawing_hit.is_empty() else drawing_hit
+		var p := _box_corner(screen)
+		if p.is_empty(): p = ctx.pick.drawing_hit(screen, hit)
+		if p.is_empty(): p = ctx.pick.snap_point(screen)
 		if not p.get("hit", false) or p["body"] == "": return
 		if ctx.model.drawing(p["body"]).is_empty() and not ctx.model.has_body(p["body"]): return
 		_begin_move(p)
@@ -911,7 +959,11 @@ func _finish() -> void:
 func _move_move(screen: Vector2) -> void:
 	if not state.get("active", false):
 		var hp := ctx.pick.hit(screen)
-		ctx.ui.set_cursor("open" if _can_grab(screen, hp) else "arrow")
+		var corner := _box_corner(screen)
+		if not corner.is_empty(): ctx.view.marker(corner)
+		elif _corner_shown: ctx.view.hide_marker()
+		_corner_shown = not corner.is_empty()
+		ctx.ui.set_cursor("open" if _corner_shown or _can_grab(screen, hp) else "arrow")
 		if hp.get("hit", false) and ctx.model.has_body(hp["body"]):
 			var bid: String = hp["body"]
 			var hc := ctx.model.cut_at(bid, hp["point"])
@@ -1200,7 +1252,7 @@ func commit_move(vec: Vector3, count := 1, divide := false, reuse_oid := "") -> 
 		ctx.ui.show_rejection(plan.rejection)
 		_end_commit()
 		return
-	var whole := _whole_assemblies(targets) if copy else []
+	var whole := ctx.selection.whole_groups(targets) if copy else []
 	var op := {"type": "move", "targets": targets, "selection": unit["kind"] in ["selection", "assembly"] or assembly_row,
 			   "vector": [vec.x, vec.y, vec.z], "copy": copy}
 	if not whole.is_empty():                     # each wholly copied assembly comes out as a new one (I47)
@@ -1292,18 +1344,6 @@ func _commit_cut_move(vec: Vector3, count: int, divide: bool, reuse_oid: String)
 	if added.is_empty(): return
 	remember_last(added.id, {"tris": src, "ref": state["ref"], "cut": cut})
 	_end_commit()
-
-
-func _whole_assemblies(targets: Array) -> Array:
-	"""The assemblies every member of which is being copied, from outside (I47)."""
-	var out := []
-	if ctx.selection.context().begins_with("assembly:"): return out
-	for b in targets:
-		var aid: String = ctx.selection.assembly_of(b)
-		if aid == "" or out.has(aid): continue
-		if ctx.selection.members_of(aid).all(func(member): return targets.has(member)):
-			out.append(aid)
-	return out
 
 
 func _amend_way(vec: Vector3) -> Vector3:

@@ -175,6 +175,10 @@ func draw_stroke(op: Dictionary, prediction: Dictionary, refresh := true) -> voi
 		if stroke.on == "": _refresh_loop_drafts()
 
 
+func drawing_ids() -> Array:
+	return rects.keys() + loose_lines.keys().filter(func(id): return not rects.has(id))
+
+
 func drawing_owner(id: String) -> Variant:
 	if loose_lines.has(id): return loose_lines[id].on
 	if rects.has(id) and pres.draft_layer.drafts.has(id): return rects[id].on

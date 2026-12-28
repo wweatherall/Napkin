@@ -31,8 +31,10 @@ CONTRACTS = [
         "fields": {
             "targets": {"required": True, "kind": "[string]",
                         "description": "Boards that leave their assembly; a board's row leaves with it."},
+            "apart": {"required": False, "kind": "[string]",
+                      "description": "Groups taken apart whole: a pair, row or group in one comes out as it is."},
         },
-        "refers_to": ["targets"],
+        "refers_to": ["targets", "apart"],
         "creates": ["id"],
         "tool": "viewport/selection.gd",
     },
@@ -220,16 +222,12 @@ class AssemblyActions:
         for obj in members:
             home = self.assembly_of(obj)
             if home is not None:
-                while (parent := self.assembly_of(home)) is not None and all(
-                        m.BodyId in selected for m in self.assembly_leaf_members(parent)):
-                    home = parent
-                if not all(m.BodyId in selected for m in self.assembly_leaf_members(home)):
+                node = self._outermost(home, selected)
+                if node is None:
                     raise OpError(f"'{obj.BodyId}' is already in an assembly", about=[obj.BodyId])
-                if self.assembly_of(home) is not None:
-                    raise OpError(f"'{obj.BodyId}' is already in an assembly", about=[obj.BodyId])
-                if home.Name not in seen_nodes:
-                    seen_nodes.add(home.Name)
-                    nodes.append(home)
+                if node.Name not in seen_nodes:
+                    seen_nodes.add(node.Name)
+                    nodes.append(node)
                 continue
             ref = self.board(obj)
             node = ref.row_host if ref.is_station else obj
@@ -253,13 +251,38 @@ class AssemblyActions:
             self.place_assembly(g, anchor.BodyId)
         return list(op["targets"])
 
+    def _outermost(self, group, selected):
+        """The outermost thing `group` is in, itself or the row that repeats it, when every board of it is `selected`;
+        None when one isn't."""
+        while group is not None:
+            node, boards = group, self.assembly_leaf_members(group)
+            if is_array_assembly(group) and group.outer is None:
+                node, boards = group.arr, self.draft_row_members(group.arr)
+            if not all(m.BodyId in selected for m in boards):
+                return None
+            group = self.assembly_of(node)
+        return node
+
     def op_ungroup(self, op):
         """T238: the target boards leave their assembly without moving; a row leaves whole (its holder stops following
         the assembly), an assembly left with one member or none goes, and a pulled piece that leaves starts at its
-        corner nearest the model's origin (A48)."""
+        corner nearest the model's origin (A48). A group named in `apart` comes apart one level: what is in it, a pair,
+        a row or another group, comes out as it is (H878)."""
         self.doc.recompute()
-        groups = {}
+        groups, inside = {}, set()
+        for aid in op.get("apart", ()):
+            g = self.assemblies().get(aid)
+            if g is None:
+                raise OpError(f"group '{aid}' no longer exists", about=[aid])
+            if is_array_assembly(g):                 # a copy in a row comes apart by its boards, below
+                continue
+            if getattr(g, "SSKind", "") == "mirror":
+                raise OpError(MIRROR_STAYS, about=[aid])
+            groups[g.Name] = (g, self.assembly_members(g))
+            inside |= {o.BodyId for o in self.assembly_leaf_members(g)}
         for bid in dict.fromkeys(op["targets"]):
+            if bid in inside:
+                continue
             obj = self.body(bid)
             g = self.assembly_of(obj)
             if g is None:
@@ -304,10 +327,18 @@ class AssemblyActions:
                     if getattr(link, "SSRole", "") == "mirror-placed-source":
                         self.bind_placed_mirror_link(link)
             if leaving == members:
+                inner = [o for o in g.Group if getattr(o, "SSRole", "") == "assembly"] if g.AssemblyId in op.get("apart", ()) else []
+                changed += [o.BodyId for sub in inner for o in self.assembly_leaf_members(sub)]
                 for other in self.doc.Objects:      # nothing else may keep following the pose that goes
                     if other is not pose and self.follows_motion(other, pose):
                         path = self.board(other).motion_path
                         self.clear_motion(other, path, pose)
+                for sub in inner:
+                    g.removeObject(sub)
+                    if parent is not None:
+                        parent.addObject(sub)
+                if inner and parent is not None:
+                    kept.append(parent)
                 if pose is not None:
                     self.doc.removeObject(pose.Name)
                 self.doc.removeObject(g.Name)

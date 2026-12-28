@@ -694,6 +694,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T624 | Revolve spins every outline it shows filled, and picks it by its middle (from the build... | Done |
 | T625 | Double-click opens the outline of the face you clicked, on the copy you clicked, and de... | Done |
 | T627 | A drawing plane stays until you change it, and every drawing tool locks one the same wa... | Done |
+| T628 | Select everything, group everything, make all of it unique (from the builds, William 20... | Done |
 | T629 | A hole says how far it is from two edges, and a guide starts on the edge you pressed (f... | Done |
 | T630 | Nine small leftovers from the bookshelf and the stool (from the builds, William 2026-12... | Done |
 | T631 | Cut boards off level with the ground, for splayed legs (from the builds, William 2026-1... | Done |

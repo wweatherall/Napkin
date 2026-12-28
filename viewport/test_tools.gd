@@ -75,7 +75,7 @@ func _go() -> void:
 
 func _check_commands(tools: Array) -> void:
 	"""Each command is found by its id and its key; the keys are typed out here so the table can't be wrong unseen."""
-	var keys := {"preferences": "⌘,", "newwindow": "⇧⌘N", "new": "⌘N", "open": "⌘O", "undo": "⌘Z", "redo": "⇧⌘Z", "assemble": "⌘G",
+	var keys := {"preferences": "⌘,", "newwindow": "⇧⌘N", "new": "⌘N", "open": "⌘O", "undo": "⌘Z", "redo": "⇧⌘Z", "select_all": "⌘A", "assemble": "⌘G",
 		"ungroup": "⇧⌘G", "unique": "U", "hide": "H", "unhide_all": "Shift+H", "grid": "G", "newboard": "B", "zoom_fit": "Shift+Z",
 		"turn_grain": "Shift+T", "drawing": "D", "feedback": "⇧⌘F", "delete": "⌫", "leave": "Esc"}
 	var got := {}
