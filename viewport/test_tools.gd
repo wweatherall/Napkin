@@ -5,6 +5,8 @@ extends SceneTree
 const Registry = preload("res://tool_registry.gd")
 const ToolContext = preload("res://tool_context.gd")
 const Commands = preload("res://commands.gd")
+const Computer = preload("res://computer.gd")
+const Programs = preload("res://programs.gd")
 var passed := 0
 var failed := 0
 
@@ -23,6 +25,7 @@ func _init() -> void:
 
 
 func _go() -> void:
+	Computer.system = "macOS"      # these checks read a Mac's words; test_computer.gd has Linux's
 	var found := Registry.found()
 	var got: Array = found.map(func(t): return [t["id"], t["label"], Commands.tip(t), t["key"], Commands.named(t), t.get("show_links", false)])
 	var want := [
@@ -59,7 +62,7 @@ func _go() -> void:
 	check("Cmd+Shift+F is taken by before_gui so it works over open popup menus",
 		keys.before_gui(fb) and menu_hit["name"] == "feedback", menu_hit)
 	_check_commands(found)
-	_check_export()
+	await _check_export()
 	_check_rect_plane_locks()
 	_check_face_and_plane_refs()
 	_check_push_followers()
@@ -110,20 +113,20 @@ func _check_export() -> void:
 	var b := root.path_join("b")
 	check("the slicer list starts with UltiMaker Cura, then PrusaSlicer, OrcaSlicer, Bambu Studio, Creality Print",
 		Menus.SLICERS.slice(0, 3) == ["UltiMaker Cura", "PrusaSlicer", "OrcaSlicer"] and Menus.SLICERS[-1] == "Creality Print", Menus.SLICERS)
-	check("Cura wins when several are installed, in any folder", Menus.find_app(Menus.SLICERS, [a, b]).get("name") == "UltiMaker Cura")
-	check("without Cura, the next one in the list", Menus.find_app(["PrusaSlicer", "Creality Print"], [a, b]).get("name") == "PrusaSlicer")
-	check("an empty app list finds nothing", Menus.find_app([], [a, b]).is_empty())
+	check("Cura wins when several are installed, in any folder", Programs.find(Menus.SLICERS, [a, b]).get("name") == "UltiMaker Cura")
+	check("without Cura, the next one in the list", Programs.find(["PrusaSlicer", "Creality Print"], [a, b]).get("name") == "PrusaSlicer")
+	check("an empty app list finds nothing", Programs.find([], [a, b]).is_empty())
 	var calls := []
-	var ok_open := func(app: String, file: String) -> int:
-		calls.append(app); return 0
-	var said: String = Menus.open_3mf("/x/m.3mf", Menus.SLICERS, [a, b], ok_open, func(_p): pass)
+	var ok_open := func(app: Dictionary, file: String) -> int:
+		calls.append(app.get("path", "")); return 0
+	var said: String = await Menus.open_3mf("/x/m.3mf", Menus.SLICERS, [a, b], ok_open, func(_p): pass)
 	check("it opens the file in the slicer it found and says which", said == "opened in UltiMaker Cura" and calls == [b.path_join("UltiMaker Cura.app")], [said, calls])
 	calls.clear()
 	var revealed := []
-	said = Menus.open_3mf("/x/m.3mf", [], [a, b], ok_open, func(p): revealed.append(p))
+	said = await Menus.open_3mf("/x/m.3mf", [], [a, b], ok_open, func(p): revealed.append(p))
 	check("no slicer: the Mac's default app for .3mf, saying so", said.begins_with("opened in the app your Mac uses") and calls == [""] and revealed.is_empty(), [said, calls])
-	var none_open := func(_app: String, _file: String) -> int: return 1
-	said = Menus.open_3mf("/x/m.3mf", [], [a, b], none_open, func(p): revealed.append(p))
+	var none_open := func(_app: Dictionary, _file: String) -> int: return 1
+	said = await Menus.open_3mf("/x/m.3mf", [], [a, b], none_open, func(p): revealed.append(p))
 	check("no slicer and no app for .3mf: shown in Finder, with the reason", revealed == ["/x/m.3mf"] and said.contains("shown in Finder"), [said, revealed])
 	var tags: Array = Commands.listed("Export").map(func(i): return i["id"])
 	check("Export lists Drawing and cut list, 3D print, Render and the browser model, Drawing first", tags == ["drawing", "plans", "print3d", "render", "webmodel"], tags)

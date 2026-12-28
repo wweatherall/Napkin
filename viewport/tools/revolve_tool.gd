@@ -6,6 +6,7 @@ extends "res://tools/tool.gd"
 ## closed is used, two are asked about, none shows the dashed lines that would close it. The solid shows as soon as the
 ## side is known; Return or a click makes it, one `revolve` op (worker/revolve.py).
 ## Entry points: TOOL, enter_pressed, commit.
+const Computer := preload("res://computer.gd")
 const Shape := preload("res://revolve_shape.gd")
 const PushTool := preload("res://tools/push_tool.gd")
 const Profiles := preload("res://profiles.gd")
@@ -125,7 +126,7 @@ func tip() -> String:
 			if mode != "new": what = "%s %s" % ["Join to" if mode == "join" else "Cut", ctx.model.board_name(_target)]
 			if _over == "in": what += "\nClick to leave this area out"
 			elif _over == "out": what += "\nClick to add this area"
-			if not _targets.is_empty(): return what + " · ⌥ " + MODE_WORDS[_next_mode()].to_lower()
+			if not _targets.is_empty(): return what + Computer.words(" · {alt_sign} ") + MODE_WORDS[_next_mode()].to_lower()
 			if _over == "": what += "\nReturn to finish · Type degrees, minus to reverse"
 			return what
 	return ""

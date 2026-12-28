@@ -22,6 +22,7 @@ extends "res://tools/tool.gd"
 ## an arrow and draws the profile's cross-section on the edge. The draft sweeps the profile along straight right-angle edges.
 ## Context-only (A40). Entry points: Tool event methods, rows (tests), remove_row, hover_row.
 
+const Computer := preload("res://computer.gd")
 const Library := preload("res://profile_library.gd")
 const TOOL := {"id": "fillet", "label": "Fillet", "key": KEY_F, "order": 42}   # the toolbar, the Tools menu and the key (tool_registry.gd)
 
@@ -86,11 +87,11 @@ func hint() -> String:
 	if chamfer:
 		if stop_mode:
 			return "Stopped chamfer: %s" % _stop_hint()
-		return "Chamfer: click edges or faces to list them (double-click: the whole board), type a distance (6), two (6,10) or a distance and angle (6,30°) and Return. For one edge, To a point uses the full face width. A click takes the %s; Option-click steps to the %s. First distance on the %s face; Tab for the %s. Esc clears the list" % [
+		return Computer.words("Chamfer: click edges or faces to list them (double-click: the whole board), type a distance (6), two (6,10) or a distance and angle (6,30°) and Return. For one edge, To a point uses the full face width. A click takes the %s; {alt}-click steps to the %s. First distance on the %s face; Tab for the %s. Esc clears the list") % [
 			RUN_NAMES[current_run()], RUN_NAMES[_next_run()], "lower" if flip else "upper", "upper" if flip else "lower"]
 	if stop_mode:
 		return "Stopped fillet: %s" % _stop_hint()
-	return "Fillet: click edges or faces to list them (double-click: the whole board), type a radius and Return. A click takes the %s; Option-click steps to the %s. Esc clears the list" % [
+	return Computer.words("Fillet: click edges or faces to list them (double-click: the whole board), type a radius and Return. A click takes the %s; {alt}-click steps to the %s. Esc clears the list") % [
 		RUN_NAMES[current_run()], RUN_NAMES[_next_run()]]
 
 
@@ -112,7 +113,7 @@ func tip() -> String:
 	"""Once edges are listed, the cursor says what to type (H622)."""
 	if rows.is_empty():
 		if profiling(): return ""
-		return "%s · %s · Option-click for %s" % [_title(), RUN_NAMES[current_run()], RUN_NAMES[_next_run()]]
+		return Computer.words("%s · %s · {alt}-click for %s") % [_title(), RUN_NAMES[current_run()], RUN_NAMES[_next_run()]]
 	if stop_mode: return _stop_hint()
 	return "%s: type a %s, or Return for %s" % [_title(), "size" if profiling() else ("distance" if chamfer else "radius"),
 		ctx.ui.format_length(_default_size())]

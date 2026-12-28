@@ -1,6 +1,8 @@
 extends SceneTree
 ## Export > Render (H509) with no window and a stand-in Blender (a shell script in a Blender.app folder): the view and
 ## size it is asked for, the picture opened when it's done, a second render replacing the first, failures said in words.
+const Computer := preload("res://computer.gd")
+const Programs := preload("res://programs.gd")
 const RenderExport := preload("res://render_export.gd")
 const Exports := preload("res://exports.gd")
 const Document := preload("res://document.gd")
@@ -31,15 +33,15 @@ func _init() -> void:
 	_go.call_deferred()
 
 
-func _blender(app: String, body: String) -> String:
-	"""A Blender.app whose program is `body`; $JOB is the job file."""
+func _blender(app: String, body: String) -> Dictionary:
+	"""What programs.gd finds for a Blender.app whose program is `body`; $JOB is the job file."""
 	var exe := app.path_join("Contents/MacOS/Blender")
 	DirAccess.make_dir_recursive_absolute(exe.get_base_dir())
 	var f := FileAccess.open(exe, FileAccess.WRITE)
 	f.store_string("#!/bin/bash\nfor JOB; do :; done\necho $$ >> \"$(dirname \"$JOB\")/started\"\n" + body)
 	f.close()
 	FileAccess.set_unix_permissions(exe, 0x1ED)        # rwxr-xr-x
-	return app
+	return Programs.find(["Blender"], [app.get_base_dir()])
 
 
 func _until(done: Callable, seconds := 10.0) -> bool:
@@ -58,6 +60,7 @@ func _alive(root: String) -> int:
 
 
 func _go() -> void:
+	Computer.system = "macOS"
 	var root := ProjectSettings.globalize_path("user://h509_%d" % OS.get_process_id())
 	DirAccess.make_dir_recursive_absolute(root)
 	var doc := Document.new()

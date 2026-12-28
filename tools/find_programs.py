@@ -6,8 +6,8 @@
 
 NAPKIN_FREECAD and NAPKIN_GODOT name a program outright. Otherwise the first that exists: the Mac's apps, a copy unpacked in
 ~/dev (freecad-<version>/usr/bin/freecadcmd, godot-<version>/godot; the newest version), then the system's own.
-With none installed the answer is the Mac's path, so the error names a program. viewport/worker_process.gd
-(find_freecad) looks in the same places for the app.
+With none installed the answer is the Mac's path, so the error names a program. viewport/programs.gd
+(freecadcmd) looks in the same places for the app.
 """
 import os
 from pathlib import Path

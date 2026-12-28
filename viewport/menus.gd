@@ -15,6 +15,8 @@ const TrimPanel := preload("res://trim_panel.gd")
 const Ties := preload("res://ties.gd")
 const Commands := preload("res://commands.gd")
 const LeftHand := preload("res://left_hand.gd")
+const Computer := preload("res://computer.gd")
+const Programs := preload("res://programs.gd")
 ## Paper for the drawing (T278): drawing.py's --paper names, Letter first. The choice sits under Export's items and is
 ## remembered in user://settings.cfg [drawing] paper.
 const DRAWING_PAPERS := [
@@ -23,16 +25,15 @@ const DRAWING_PAPERS := [
 	{"tag": "a4", "name": "A4 paper"},
 	{"tag": "a3", "name": "A3 paper"},
 ]
-## Slicers tried in this order, by app name in the Applications folders (D03: Cura first, so it feels automatic).
+## Slicers tried in this order, by app name (programs.gd finds them; D03: Cura first, so it feels automatic).
 const SLICERS: Array = Preferences.DEFAULTS["slicers"]   # the built-in order; preferences.json "slicers" replaces it (H546)
 const BLENDER := ["Blender"]
-const APP_FOLDERS := ["/Applications", "~/Applications"]
 var export_last := "drawing"       # the Export button's face: the last item picked
 var drawing_paper := "letter"      # DRAWING_PAPERS tag the drawing is made on
 var paper_settings := ""           # where the paper is remembered; "" in tests
 var launch_plans: Callable = _launch_plans
 var slicers: Array = SLICERS       # tests put their own list here
-var app_folders: Array = APP_FOLDERS
+var app_folders = null            # tests put their own here; null = where this computer keeps programs
 var solid_last := "Union"          # the toolbar Solid button's operation: the last one picked
 
 var _solid_menu := RID()
@@ -199,7 +200,7 @@ func _sync_paper_checks() -> void:
 
 
 func has_app(names: Array) -> bool:
-	return not find_app(names, app_folders).is_empty()
+	return not Programs.find(names, app_folders).is_empty()
 
 
 func block_reason(entry: Dictionary) -> String:
@@ -211,7 +212,7 @@ func _items(menu: String, form := "%s (%s)") -> Array:
 	"""What a toolbar arrow lists: {tag, label, icon, disabled, tooltip}, a greyed one's tooltip saying why (G10)."""
 	return Commands.listed(menu).map(func(entry):
 		var reason := block_reason(entry)
-		return {"tag": entry["id"], "label": Commands.with_key(entry["label"], LeftHand.key_of(entry), form), "icon": entry.get("icon", entry["id"]),
+		return {"tag": entry["id"], "label": Commands.with_key(Computer.words(entry["label"]), LeftHand.key_of(entry), form), "icon": entry.get("icon", entry["id"]),
 			"disabled": reason != "", "tooltip": reason if reason != "" else Commands.tip(entry)})
 
 
@@ -238,19 +239,23 @@ func open_plans() -> void:
 	if _exports.has(export): _exports.send(export, "export_plans", {}, _on_plans_reply)     # else it ended while it waited
 
 
-static func _launch_plans(app: String, macro: String) -> int:
-	return OS.create_process(app.path_join("Contents/MacOS/FreeCAD"), [macro])
+static func _launch_plans(app: Dictionary, macro: String) -> int:
+	return Programs.start(app, [macro])
 
 
 func _on_plans_reply(resp: Dictionary, export) -> void:
-	var app := find_app(["FreeCAD"], app_folders)
+	var app := Programs.find(["FreeCAD"], app_folders)
 	var reason := "FreeCAD could not start"
-	if not app.is_empty() and int(launch_plans.call(app.path, resp.macro)) > 0:
+	var pid := 0 if app.is_empty() else int(launch_plans.call(app, resp.macro))
+	if pid > 0:
 		reason = "FreeCAD did not confirm the page opened"
 		for attempt in 300:
 			if FileAccess.file_exists(resp.receipt):
 				reason = FileAccess.get_file_as_string(resp.receipt)
 				if not reason.is_empty(): break
+			elif Programs.stopped(pid):
+				reason = "FreeCAD stopped while it was opening"
+				break
 			await m.get_tree().create_timer(0.2).timeout
 	for file in [resp.receipt, resp.macro]:
 		if FileAccess.file_exists(file): DirAccess.remove_absolute(file)
@@ -288,7 +293,7 @@ func on_export_progress(resp: Dictionary) -> void:
 func _on_print_reply(resp: Dictionary, export) -> void:
 	var path := String(resp.get("path", ""))
 	var count := int(resp.get("objects", 0))
-	var said := open_3mf(path, slicers, app_folders, _open_with, OS.shell_show_in_file_manager)
+	var said := await open_3mf(path, slicers, app_folders, _open_with, OS.shell_show_in_file_manager)
 	_exports.done(export, "✓ 3MF of %d board%s: %s" % [count, "" if count == 1 else "s", said])
 
 
@@ -308,30 +313,20 @@ func _on_web_reply(resp: Dictionary, export) -> void:
 		" (opened in your browser)" if shown else " (couldn't open the page; it's in the folder)"])
 
 
-static func find_app(names: Array, folders: Array) -> Dictionary:
-	"""The first of `names` installed as <name>.app in `folders`: {name, path}, or {} when none is."""
-	for name in names:
-		for folder in folders:
-			var path := String(folder).replace("~", OS.get_environment("HOME")).path_join(String(name) + ".app")
-			if DirAccess.dir_exists_absolute(path):
-				return {"name": name, "path": path}
-	return {}
-
-
-static func open_3mf(path: String, names: Array, folders: Array, open_with: Callable, reveal: Callable) -> String:
-	"""Open the 3MF in the first slicer found, else the Mac's default app for .3mf, else show it in Finder. Returns
-	what happened, for the status line. open_with(app_path_or_empty, file) returns the exit code of `open`."""
-	var slicer := find_app(names, folders)
-	if not slicer.is_empty() and int(open_with.call(slicer["path"], path)) == 0:
+static func open_3mf(path: String, names: Array, folders, open_with: Callable, reveal: Callable) -> String:
+	"""Open the 3MF in the first slicer found, else the computer's default app for .3mf, else show it in Finder. Returns
+	what happened, for the status line. open_with(app, file) returns 0 when it opened; {} is the default app."""
+	var slicer := Programs.find(names, folders)
+	if not slicer.is_empty() and int(await open_with.call(slicer, path)) == 0:
 		return "opened in %s" % slicer["name"]
-	if int(open_with.call("", path)) == 0:
-		return "opened in the app your Mac uses for .3mf (no slicer found)"
+	if int(await open_with.call({}, path)) == 0:
+		return Computer.words("opened in the app your {computer} uses for .3mf (no slicer found)")
 	reveal.call(path)
-	return "no slicer or app for .3mf found, shown in Finder (%s)" % path.get_file()
+	return Computer.words("no slicer or app for .3mf found, shown in {files} (%s)") % path.get_file()
 
 
-static func _open_with(app: String, file: String) -> int:
-	return OS.execute("open", ["-a", app, file] if app != "" else [file])
+static func _open_with(app: Dictionary, file: String) -> int:
+	return await Programs.open_default(file) if app.is_empty() else await Programs.open(app, file)
 
 
 func _build_solid_menu() -> void:
@@ -1102,7 +1097,7 @@ func show_in_finder() -> void:
 
 
 func render_picture() -> void:
-	_render.start(find_app(BLENDER, app_folders)["path"])
+	_render.start(Programs.find(BLENDER, app_folders))
 
 
 func delete_selection() -> void:

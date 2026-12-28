@@ -153,12 +153,12 @@ func plans_branch() -> void:
 	var model := m.doc.model_path
 	var apps := m.doc.out_dir.path_join("fixture-apps")
 	DirAccess.make_dir_recursive_absolute(apps.path_join("FreeCAD.app"))
-	var old_folders: Array = m.menus.app_folders
+	var old_folders = m.menus.app_folders
 	var old_launch: Callable = m.menus.launch_plans
 	var launched := [false]
 	m.menus.app_folders = [apps]
-	m.menus.launch_plans = func(app: String, macro: String) -> int:
-		launched[0] = app == apps.path_join("FreeCAD.app") and FileAccess.get_file_as_string(macro).contains(model)
+	m.menus.launch_plans = func(app: Dictionary, macro: String) -> int:
+		launched[0] = app.path == apps.path_join("FreeCAD.app") and FileAccess.get_file_as_string(macro).contains(model)
 		var receipt := FileAccess.open(macro.get_base_dir().path_join("result"), FileAccess.WRITE)
 		receipt.store_string("ok")
 		receipt.close()

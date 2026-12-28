@@ -1675,10 +1675,14 @@ try:
     Gui.activeDocument().getObject(page.Name).show()
     Gui.updateGui()
     mdi = Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
-    canvas = mdi.activeSubWindow().findChild(QtWidgets.QGraphicsView)
-    if canvas is None:
+    # FreeCAD's Start page can open over it meanwhile: find the page's own window, and bring it back to the front.
+    window = next((w for w in mdi.subWindowList() if w.windowTitle().replace("[*]", "") == page.Label
+                   and w.findChild(QtWidgets.QGraphicsView)), None)
+    if window is None:
         raise RuntimeError("FreeCAD could not show the Plans page")
+    canvas = window.findChild(QtWidgets.QGraphicsView)
     def fit_page():
+        mdi.setActiveSubWindow(window)
         canvas.fitInView(canvas.scene().itemsBoundingRect(), QtCore.Qt.KeepAspectRatio)
     fit_page()
     QtCore.QTimer.singleShot(250, fit_page)

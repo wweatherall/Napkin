@@ -9,6 +9,7 @@ extends Node3D
 ## Entry points: _ready, _make_tools, _make_tool_context, undo, redo,
 ## restore_history.
 
+const Computer := preload("res://computer.gd")
 const Palette := preload("res://palette.gd")
 const Commands := preload("res://commands.gd")
 const Status := preload("res://status.gd")
@@ -201,7 +202,9 @@ func _ready() -> void:
 	if OS.has_feature("web"): ThemeDB.fallback_font.fallbacks = [load("res://fonts/symbols.ttf")]      # a page can't borrow the system's
 	# The app redraws only when something on screen changes (project.godot, William 2026-12-06: idle Napkin used half a
 	# core). Tests keep drawing every frame, as their timing and shots were tuned for.
-	if test_mode: OS.low_processor_usage_mode = false
+	if test_mode:
+		OS.low_processor_usage_mode = false
+		Computer.system = "macOS"      # the words a check reads are the same on every computer (computer.gd)
 	files.out_root = doc.out_dir if doc.out_dir != "" else ProjectSettings.globalize_path("user://out")
 	if doc.model_path == "":
 		doc.model_path = (files.out_root + "/model.FCStd") if test_mode else files._last_model()
@@ -1215,8 +1218,7 @@ func _sync_overlay_key(e: InputEventKey) -> void:
 	match e.keycode:
 		KEY_SHIFT: ui.key_overlay.set_special_pressed("shift", e.pressed)
 		KEY_ALT: ui.key_overlay.set_special_pressed("option", e.pressed)
-		KEY_CTRL: ui.key_overlay.set_special_pressed("ctrl", e.pressed)
-		KEY_META: ui.key_overlay.set_special_pressed("cmd", e.pressed)
+		KEY_CTRL, KEY_META: ui.key_overlay.set_special_pressed(Computer.key_id(e.keycode), e.pressed)
 		KEY_TAB: ui.key_overlay.set_special_pressed("tab", e.pressed)
 		KEY_SPACE: ui.key_overlay.set_special_pressed("space", e.pressed)
 

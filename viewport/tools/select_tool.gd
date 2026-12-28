@@ -6,6 +6,7 @@ extends "res://tools/tool.gd"
 ## Context-only: left-to-right box requires all projected triangles contained; right-to-left tests intersection.
 ## Entry points: Tool event methods, box_ids.
 
+const Computer := preload("res://computer.gd")
 const TOOL := {"id": "select", "label": "Select", "key": KEY_SPACE, "order": 10}   # the toolbar, the Tools menu and the key (tool_registry.gd)
 
 
@@ -21,7 +22,7 @@ var _hover_tris := PackedVector3Array()
 
 
 func hint() -> String:
-	return "Select: click or drag a box (right = enclosed, left = crossing), Shift adds. Double-click goes one level in: a group, a board, then the drawing that made the face; inside a drawing a click takes one line; click outside to leave. Cmd+G groups"
+	return Computer.words("Select: click or drag a box (right = enclosed, left = crossing), Shift adds. Double-click goes one level in: a group, a board, then the drawing that made the face; inside a drawing a click takes one line; click outside to leave. {cmd_word}G groups")
 
 
 func mouse_moved(screen: Vector2) -> void:
@@ -161,7 +162,7 @@ func _click(screen: Vector2, native_double: bool) -> void:
 	before = ctx.selection.ids()
 	before_edges = ctx.selection.edges()
 	before_faces = ctx.selection.faces()
-	var cmd := Input.is_key_pressed(KEY_META)
+	var cmd := Computer.command_held()
 	additive = Input.is_key_pressed(KEY_SHIFT) or cmd
 	var bid := _picked_id(screen)
 	var line := ctx.pick.centre_line(screen)          # a spun board's dotted centre line: the way back to its outline (H864)

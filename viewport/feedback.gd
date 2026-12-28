@@ -10,6 +10,7 @@ extends RefCounted
 ## and session_notes.json to ~/Documents/Napkin/Feedback/<YYYY-MM-DD HHMMSS>/.
 ## Entry points: bind_ui, record_input, record_rejection, open, cancel, send, is_open.
 
+const Computer := preload("res://computer.gd")
 const MAX_KEYS := 300
 const MAX_MOUSE := 2048
 const MAX_AGE_MS := 60000
@@ -512,7 +513,7 @@ func _ensure_dialog() -> void:
 	_info_label = Label.new()
 	_info_label.theme_type_variation = "Quiet"
 	_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_info_label.text = "Saves locally to ~/Documents/Napkin/Feedback/: your note, screenshot, recent keys, mouse and frame times, model state, the journal, logs, and any rejections or mismatches. Nothing leaves this Mac."
+	_info_label.text = Computer.words("Saves locally to ~/Documents/Napkin/Feedback/: your note, screenshot, recent keys, mouse and frame times, model state, the journal, logs, and any rejections or mismatches. Nothing leaves this {computer}.")
 	col.add_child(_info_label)
 
 	var actions := HBoxContainer.new()
@@ -528,7 +529,7 @@ func _ensure_dialog() -> void:
 
 	var send_btn := Button.new()
 	send_btn.name = "FeedbackSend"
-	send_btn.text = "Send (⌘↩)"
+	send_btn.text = Computer.words("Send ({cmd}↩)")
 	send_btn.pressed.connect(send)
 	actions.add_child(send_btn)
 

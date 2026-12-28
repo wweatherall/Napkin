@@ -18,6 +18,11 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 - `keys.gd` (T75): the keyboard, `m.keys`: shortcuts, tool keys (`m.tool_keys`, from each tool's `TOOL`), Esc, Enter, Delete / Backspace (I48), typed
   characters, Tab / ⌥ (to the tool before the GUI). main's `_input` / `_unhandled_input` stay the entry points (tests call
   `m._unhandled_input`) and hand it key presses.
+- `computer.gd` (H894): what this computer calls its keys and file browser. Write a hint as `Computer.words("{alt} = copy")`: Option on a Mac,
+  Alt elsewhere (`{alt_sign}` ⌥, `{cmd}` ⌘ or Ctrl+, `{files}` Finder or Files, `{computer}`); fill the words in before a name goes in with %.
+  A const may hold the {name} if what shows it asks. `test_computer.gd` fails on a Mac's word anywhere else. Tests read a Mac's words on every computer.
+- `programs.gd` (H894): finds another program (slicer, Blender, FreeCAD) and opens a file with it: an .app on a Mac; on Linux its command,
+  its desktop file (a Flatpak has one) or an AppImage. `find`, `open`, `open_default`, `start`; `freecadcmd` for the worker.
 - `left_hand.gd`, `key_overlay.gd` (T569, I151): the left-hand keys (off by default). `left_hand.gd` is the one table of places,
   the layout's labels, and `key_of(entry)`, the one answer to "which key runs this tool or command now?" (whatever names a key asks it); `keys.gd` routes
   the places, tracks held keys and answers `now()`; the overlay only draws that. Flying re-picks under the still pointer.

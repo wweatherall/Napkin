@@ -8,10 +8,12 @@ extends RefCounted
 ## its log (H521); the bar slides when no count is known. Entry points: start, stop, running, on_glb_progress.
 
 const Document := preload("res://document.gd")
+const Computer := preload("res://computer.gd")
+const Programs := preload("res://programs.gd")
 const LONG_SIDE_PX := 1920
 const POLL_S := 0.1
 const LOG_EVERY_S := 0.5
-const FIRST_NOTE := " (the first render on this Mac takes a few minutes)"
+const FIRST_NOTE := " (the first render on this {computer} takes a few minutes)"
 
 var open_file := func(path: String) -> bool: return OS.shell_open(path) == OK     # tests put their own here
 
@@ -20,7 +22,7 @@ var _exports
 var _camera: Camera3D
 var _script: String
 var _pids := {}             # model path -> its Blender
-var seen_file := "user://rendered_before"      # exists once a render has finished on this Mac (T353); tests put their own
+var seen_file := "user://rendered_before"      # exists once a render has finished on this computer (T353); tests put their own
 
 
 func _init(document: Document, exports, camera: Camera3D, script: String) -> void:
@@ -46,14 +48,14 @@ func stop() -> void:
 	_pids.clear()
 
 
-func start(blender_app: String) -> void:
-	"""Render the view as it is at this moment. `blender_app` is Blender.app's path."""
+func start(blender: Dictionary) -> void:
+	"""Render the view as it is at this moment. `blender` is programs.gd's find."""
 	if _document.model_path == "": return
 	var export = _exports.start("Render", "Getting the model ready for Blender…", 0.0, true)
 	if export == null: return
 	var stem := _document.out_dir.path_join(_document.model_path.get_file().get_basename() + "_render")
 	var job := {"png": stem + ".png", "log": stem + ".log", "camera": view_of(_camera), "size": picture_size(_camera)}
-	_exports.send(export, "export_glb", {}, _on_glb.bind(blender_app, stem + ".json", job))
+	_exports.send(export, "export_glb", {}, _on_glb.bind(blender, stem + ".json", job))
 
 
 func on_glb_progress(export, done: int, total: int) -> void:
@@ -61,7 +63,7 @@ func on_glb_progress(export, done: int, total: int) -> void:
 
 
 func _first_note() -> String:
-	return "" if FileAccess.file_exists(seen_file) else FIRST_NOTE
+	return "" if FileAccess.file_exists(seen_file) else Computer.words(FIRST_NOTE)
 
 
 static func samples_in(log_text: String) -> Vector2i:
@@ -95,7 +97,7 @@ static func picture_size(camera: Camera3D) -> Array:
 	return [maxi(2, roundi(seen.x * scale)), maxi(2, roundi(seen.y * scale))]
 
 
-func _on_glb(resp: Dictionary, export, blender_app: String, job_path: String, job: Dictionary) -> void:
+func _on_glb(resp: Dictionary, export, blender: Dictionary, job_path: String, job: Dictionary) -> void:
 	job["glb"] = resp["path"]
 	var model: String = export.model
 	if _runs_for(model): OS.kill(_pids[model])
@@ -109,7 +111,7 @@ func _on_glb(resp: Dictionary, export, blender_app: String, job_path: String, jo
 	file.store_string(JSON.stringify(job))
 	file.close()
 	var t0 := Time.get_ticks_msec()
-	var pid := OS.create_process(blender_app.path_join("Contents/MacOS/Blender"), ["--background", "--factory-startup",
+	var pid := Programs.start(blender, ["--background", "--factory-startup",
 		"--python-exit-code", "1", "--python", _script, "--", job_path])
 	if pid <= 0:
 		_exports.failed(export, "✗ Render: couldn't start Blender")

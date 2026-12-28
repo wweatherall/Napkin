@@ -17,9 +17,7 @@ const MIN_PROTOCOL := 44
 # ---------------- the FreeCAD worker (T6) ----------------
 # Napkin starts its own worker (freecadcmd worker/replay.py) on a free port, watches it, and starts it
 # again if it stops; the request that was lost with it is sent again. On quit the worker saves and stops.
-const FREECAD_CANDIDATES := ["/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd",
-	"/Applications/FreeCAD.app/Contents/Resources/bin/FreeCADCmd", "/Applications/FreeCAD.app/Contents/MacOS/freecadcmd",
-	"/Applications/FreeCAD.app/Contents/MacOS/FreeCADCmd", "/usr/bin/freecadcmd", "/usr/local/bin/freecadcmd"]
+const Programs := preload("res://programs.gd")
 const MessageCheck := preload("res://message_check.gd")
 const WORKER_MAX_RESTARTS := 5  # tunable: Worker restarts allowed in a minute before Napkin gives up and says so. (A27)
 var freecad_path := ""
@@ -82,21 +80,8 @@ var _down_since := -1.0
 var _gave_up := false
 
 
-static func find_freecad() -> String:
-	"""FreeCAD's command-line program, looked for in the places tools/find_programs.py does; "" if there is none."""
-	var places: Array = [OS.get_environment("NAPKIN_FREECAD")] + FREECAD_CANDIDATES.slice(0, 4)
-	var dev := OS.get_environment("HOME").path_join("dev")
-	if DirAccess.dir_exists_absolute(dev):
-		var unpacked := Array(DirAccess.get_directories_at(dev)).filter(func(n: String) -> bool: return n.begins_with("freecad-"))
-		unpacked.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) > 0)
-		places += unpacked.map(func(n: String) -> String: return dev.path_join(n).path_join("usr/bin/freecadcmd"))
-	for place: String in places + FREECAD_CANDIDATES.slice(4):
-		if place != "" and FileAccess.file_exists(place): return place
-	return ""
-
-
 func _worker_files() -> void:
-	if freecad_path == "": freecad_path = find_freecad()
+	if freecad_path == "": freecad_path = Programs.freecadcmd()
 	if worker_script == "":
 		worker_script = m._beside_project("worker/replay.py")
 
@@ -211,7 +196,7 @@ func _freecad_config_args(folder: String, source: String = "") -> PackedStringAr
 
 
 func _start_worker() -> void:
-	if freecad_path == "": freecad_path = find_freecad()
+	if freecad_path == "": freecad_path = Programs.freecadcmd()
 	if worker_script == "":
 		worker_script = m._beside_project("worker/replay.py")
 	if worker_log == "":

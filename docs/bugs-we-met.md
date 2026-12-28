@@ -172,6 +172,10 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H896 | A feedback bundle's `app_hash` asked git at send time instead of startup | `feedback_app_hash_stays_at_startup_commit` (window) |
 | H896 | A feedback bundle's `godot.log` copied a test run's shared log instead of this window's own | `feedback_godot_log_never_takes_another_runs_log` (window) |
 | H896 | After a polygon finished, an unentered radius became the next polygon's sides at its centre click | `a_radius_typed_after_a_polygon_is_never_the_next_ones_sides` (window) |
+| H894 | On Linux, Export looked for Mac apps alone, so 3D print never found Cura, and Plans and Render were always grey | `a_slicer_is_found_on_linux` (window) |
+| H894 | Rotate's hint said Option on a keyboard that has Alt; other hints and menus said ⌘, Finder and "your Mac" | `hints_name_this_keyboards_keys` (window) |
+| H894 | On Linux Ctrl-click in Select didn't add a board, and the key that did (⌘) is one the desktop keeps | `ctrl_click_adds_on_linux` (window) |
+| H894 | FreeCAD's Start page opened over the Plans page, and Napkin said FreeCAD could not show it | `plans_are_found_behind_the_start_page` |
 
 ## In, not checked yet
 

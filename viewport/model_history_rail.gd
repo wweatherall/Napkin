@@ -1,6 +1,7 @@
 extends Control
 ## Model history's resting view (U07). The gutter overlays the bench; the tooltip never handles input.
 
+const Computer := preload("res://computer.gd")
 const Palette := preload("res://palette.gd")
 const Document := preload("res://document.gd")
 const WIDTH := 12.0
@@ -218,7 +219,7 @@ func _update_tip() -> void:
 	if _tip == null: return
 	if _pointer.y >= _track_height():
 		_tip.visible = false
-		tooltip_text = "Open Model history (⌘Y)"
+		tooltip_text = Computer.words("Open Model history ({cmd}Y)")
 		return
 	tooltip_text = ""
 	var node = _clicked_node if _document.model_history_tree.nodes.has(_clicked_node) else _hit()

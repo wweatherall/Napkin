@@ -9,14 +9,15 @@ extends "res://tools/tool.gd"
 ## a plain number right after a move changes its distance; an arrow first sends the move along that axis (H788).
 
 const TOOL := {"id": "move", "label": "Move", "key": KEY_M, "order": 50, "show_links": true}   # the toolbar, the Tools menu and the key (tool_registry.gd)
+const Computer := preload("res://computer.gd")
 const Followers := preload("res://followers.gd")
 const Ties := preload("res://ties.gd")
 
 const VARIANTS := [
 	{"id": "move", "label": "Move", "keys": "{key}", "icon": "move"},
-	{"id": "copy", "label": "Copy", "keys": "⌥ tap", "icon": "move_copy"},
+	{"id": "copy", "label": "Copy", "keys": "{alt_sign} tap", "icon": "move_copy"},
 	{"id": "mirror", "label": "Mirror", "keys": "{key} again", "icon": "move_mirror"},
-	{"id": "mirror_copy", "label": "Mirror copy", "keys": "⌥ + {key} again", "icon": "move_mirror_copy"},
+	{"id": "mirror_copy", "label": "Mirror copy", "keys": "{alt_sign} + {key} again", "icon": "move_mirror_copy"},
 ]   # T290: the toolbar arrow and the Tools submenu
 var state := {}
 var copy := false
@@ -51,8 +52,8 @@ func reset() -> void:
 
 func hint() -> String:
 	if state.get("active", false) and state.get("from_shortcut", false):      # I84: M took the selection already
-		return "Move: you're holding the selection. Click where it goes or type a distance, %s, Esc puts it back. Tab = cycle snap, Ctrl/Option = copy, %s again = mirror" % [AXIS_LOCK_HINT, LeftHand.key_of(TOOL)]
-	return "Move: grab a point on a board, click or type a distance. Tab = cycle snap, Ctrl/Option = copy, %s again = mirror, %s. After a copy: 5x or /5" % [LeftHand.key_of(TOOL), AXIS_LOCK_HINT]
+		return Computer.words("Move: you're holding the selection. Click where it goes or type a distance, %s, Esc puts it back. Tab = cycle snap, Ctrl/{alt} = copy, %s again = mirror") % [AXIS_LOCK_HINT, LeftHand.key_of(TOOL)]
+	return Computer.words("Move: grab a point on a board, click or type a distance. Tab = cycle snap, Ctrl/{alt} = copy, %s again = mirror, %s. After a copy: 5x or /5") % [LeftHand.key_of(TOOL), AXIS_LOCK_HINT]
 
 
 func variant() -> String:
@@ -95,7 +96,7 @@ func set_variant(id: String) -> void:
 
 
 func toolbar_hint() -> String:
-	return "Option = %s (×N or /N)    %s = %s" % ["[Copy]" if copy else "copy", LeftHand.key_of(TOOL), "[Mirror]" if mirror else "mirror"]
+	return Computer.words("{alt} = %s (×N or /N)    %s = %s") % ["[Copy]" if copy else "copy", LeftHand.key_of(TOOL), "[Mirror]" if mirror else "mirror"]
 
 
 func shortcut_started(screen: Vector2, over_view: bool) -> void:

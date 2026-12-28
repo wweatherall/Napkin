@@ -699,6 +699,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T631 | Cut boards off level with the ground, for splayed legs (from the builds, William 2026-1... | Done |
 | T633 | Six bugs from the survey of hidden modes: stuck saving, a mirrored hole's board, a stuc... | Done |
 | T637 | A wedge drawn with arcs on a round top can be pulled (William's feedback, 2026-12-27 09... | Done |
+| T638 | Napkin finds and opens other programs on Linux, and names that keyboard's keys (William... | Done |
 | T640 | A size typed with nothing picked never starts another tool, and four small things (Will... | Done |
 | T642 | After a Union, Properties lists the joined pieces under a heading of what they were (Wi... | Done |
 | T643 | An arrow turns a circle or polygon already started, and the next shape starts fresh, Re... | Done |

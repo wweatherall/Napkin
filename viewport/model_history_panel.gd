@@ -7,6 +7,7 @@ signal row_hovered(id: String)
 signal redo_chosen(id: String)
 
 enum ViewSize { TICKS, SMALL, LARGE }
+const Computer := preload("res://computer.gd")
 const Palette := preload("res://palette.gd")
 const Document := preload("res://document.gd")
 const SMALL_WIDTH := 152
@@ -128,7 +129,7 @@ func configure(document: Document, restore: Callable, format_length: Callable, i
 	_head = HBoxContainer.new()
 	_head.add_theme_constant_override("separation", 3)
 	add_child(_head)
-	_mode = _button(_head, "Model history", "Change model history size (⌘Y)", cycle_size)
+	_mode = _button(_head, "Model history", Computer.words("Change model history size ({cmd}Y)"), cycle_size)
 	_dock = _button(_head, "⇥", "Dock Model history on the right", func(): set_dock(not dock_right))
 	_pictures = _button(_head, "Hide pictures", "Collapse model history pictures", _toggle_pictures)
 	_glass = _button(_head, "◐", "Toggle transparent Model history", func():
@@ -167,7 +168,7 @@ func configure(document: Document, restore: Callable, format_length: Callable, i
 	_choice_buttons.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	choices_scroll.add_child(_choice_buttons)
 	var hint := Label.new()
-	hint.text = "⇧⌘Z to continue · ↑↓ to choose"
+	hint.text = Computer.words("{shift_cmd}Z to continue · ↑↓ to choose")
 	hint.theme_type_variation = "Quiet"
 	hint.add_theme_font_size_override("font_size", 11)
 	body.add_child(hint)

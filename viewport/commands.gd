@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## An entry shares "id", "label", "key" and "tip" with a tool's TOOL (tool_registry.gd), so `named`, `tip` and
 ## left_hand.gd's `key_of` take either:
-##   id       what menus.run() calls it                 label    its name in a menu
+##   id       what menus.run() calls it                 label    its name in a menu (computer.gd fills in a {word})
 ##   key      optional: the key that runs it, with KEY_MASK_META / KEY_MASK_SHIFT. A ⌘ key is also the menu bar's shortcut
 ##   icon     optional: icons/<icon>.svg (the id when left out)
 ##   tip      optional: what its tooltip says before the key (the label when left out)
@@ -20,6 +20,7 @@ extends RefCounted
 static var play_only := false      # --play: draw and try things, with nothing to open, save or export (docs/web-preview.md)
 
 const LeftHand := preload("res://left_hand.gd")
+const Computer := preload("res://computer.gd")
 const CMD := KEY_MASK_META
 const SHIFT := KEY_MASK_SHIFT
 
@@ -29,18 +30,18 @@ static var LIST: Array = [
 	{"id": "newwindow", "files": true, "label": "New Window", "key": CMD | SHIFT | KEY_N, "at": {"File": 10}, "run": func(menus): menus.m.new_window()},
 	{"id": "new", "files": true, "label": "New…", "key": CMD | KEY_N, "at": {"File": 11}, "run": func(menus): menus._file_dialog(true)},
 	{"id": "open", "files": true, "label": "Open…", "key": CMD | KEY_O, "at": {"File": 12}, "run": func(menus): menus._file_dialog(false)},
-	{"id": "reveal", "files": true, "label": "Show in Finder", "at": {"File": 20}, "run": func(menus): menus.show_in_finder()},
+	{"id": "reveal", "files": true, "label": "Show in {files}", "at": {"File": 20}, "run": func(menus): menus.show_in_finder()},
 
 	# File > Export and the toolbar's Export button (H507, D03): the last pick is the button's face
 	{"id": "drawing", "files": true, "label": "Drawing and cut list", "key": KEY_D, "at": {"Export": 10}, "run": func(menus): menus.m.export_drawing()},
 	{"id": "plans", "files": true, "label": "Plans in FreeCAD", "at": {"Export": 11}, "run": func(menus): menus.open_plans(),
 		"tip": "Plans in FreeCAD: the model's plan page, opened in FreeCAD",
-		"why_not": func(menus): return "" if menus.has_app(["FreeCAD"]) else "Plans needs FreeCAD in your Applications folder"},
+		"why_not": func(menus): return "" if menus.has_app(["FreeCAD"]) else Computer.words("Plans needs FreeCAD {installed}")},
 	{"id": "print3d", "files": true, "label": "3D print", "at": {"Export": 12}, "run": func(menus): menus.print_3d(),
 		"tip": "3D print: a 3MF of the selected boards (the whole model if none), opened in your slicer"},
 	{"id": "render", "files": true, "label": "Render", "at": {"Export": 13}, "run": func(menus): menus.render_picture(),
 		"tip": "Render: a picture of the model as you see it now, its wood and soft light, made by Blender",
-		"why_not": func(menus): return "" if menus.has_app(menus.BLENDER) else "Render needs Blender in your Applications folder (free, from blender.org)"},
+		"why_not": func(menus): return "" if menus.has_app(menus.BLENDER) else Computer.words("Render needs Blender {installed} (free, from blender.org)")},
 	{"id": "webmodel", "files": true, "label": "3D model for a browser", "at": {"Export": 14}, "run": func(menus): menus.web_model(),
 		"tip": "3D model for a browser: a folder with the model and a page that shows it (orbit, zoom), opened in your browser"},
 
@@ -132,7 +133,7 @@ static func with_key(text: String, key: String, form := "%s (%s)") -> String:
 
 static func named(entry: Dictionary, shift := "Shift+") -> String:
 	"""A tool's or command's name with the key that runs it now: "Hide (H)"."""
-	return with_key(entry["label"], LeftHand.key_of(entry, shift))
+	return with_key(Computer.words(entry["label"]), LeftHand.key_of(entry, shift))
 
 
 static func tip(entry: Dictionary) -> String:
@@ -143,5 +144,5 @@ static func tip(entry: Dictionary) -> String:
 static func variant_named(tool: Dictionary, variant: Dictionary, form := "%s (%s)") -> String:
 	"""A tool's variant with how to get it: "Mirror (M again)"; its {key} is the tool's key now."""
 	var key := LeftHand.key_of(tool)
-	var how: String = variant["keys"]
+	var how := Computer.words(variant["keys"])
 	return with_key(variant["label"], "" if key == "" and "{key}" in how else how.replace("{key}", key), form)

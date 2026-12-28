@@ -22,6 +22,7 @@ signal hidden_changed(by_op: bool)  # the hidden set or View > Hidden geometry c
 signal links_changed                # a board left its family or array (the sibling highlight is out of date)
 signal say(txt: String)             # a status-bar message
 
+const Computer := preload("res://computer.gd")
 const Commands := preload("res://commands.gd")
 const LeftHand := preload("res://left_hand.gd")
 
@@ -783,7 +784,7 @@ func _delete_sides() -> void:
 	refresh_hidden()
 	hidden_changed.emit(true)
 	doc.flush_sync()
-	say.emit("Deleted %d side%s (Delete key). ⌘Z brings %s back" % [n, "" if n == 1 else "s", "it" if n == 1 else "them"])
+	say.emit(Computer.words("Deleted %d side%s (Delete key). {cmd}Z brings %s back") % [n, "" if n == 1 else "s", "it" if n == 1 else "them"])
 
 
 func delete_selected() -> void:
@@ -799,4 +800,4 @@ func delete_selected() -> void:
 	doc.flush_sync()
 	# Said, as Hide is: Delete / Backspace acts at once, so the status names what went and how to get it back (T433)
 	var n := ids.size()
-	say.emit("Deleted %d %s (Delete key). ⌘Z brings %s back" % [n, "piece" if n == 1 else "pieces", "it" if n == 1 else "them"])
+	say.emit(Computer.words("Deleted %d %s (Delete key). {cmd}Z brings %s back") % [n, "piece" if n == 1 else "pieces", "it" if n == 1 else "them"])

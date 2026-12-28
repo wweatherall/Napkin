@@ -2,6 +2,7 @@ extends RefCounted
 ## Coordinates Properties inspections, edits and Board history with the document, selection and worker.
 ## Inspections are the document's asks (requests.gd `ask`, `answer`): it numbers them and says which reply counts.
 
+const Computer := preload("res://computer.gd")
 const Document := preload("res://document.gd")
 const Selection := preload("res://selection.gd")
 const PropertyPanel := preload("res://property_panel.gd")
@@ -239,7 +240,7 @@ func _delete_step(step: int) -> void:
 	var prediction := _deletion.prediction(st, triangles)
 	_left_shown = _panel.drop_step(step)
 	_scrub_op = _document.add_action("delete_step", StepDeletion.fields(st), prediction)
-	_selection.say.emit("Deleted step %d, %s. ⌘Z brings it back" % [step, st.label])
+	_selection.say.emit(Computer.words("Deleted step %d, %s. {cmd}Z brings it back") % [step, st.label])
 
 
 func on_sync_applied(result: Dictionary) -> void:

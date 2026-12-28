@@ -8,6 +8,7 @@ extends RefCounted
 ## `layout()` lists every preference with its group and description for the Preferences window (H700).
 ## Entry points: load_from, changed_on_disk, write_defaults, values, layout, value_at, DEFAULTS, RANGES.
 
+const Computer := preload("res://computer.gd")
 const Units := preload("res://units.gd")
 const Palette := preload("res://palette.gd")
 
@@ -546,7 +547,7 @@ static func _source_notes() -> Dictionary:
 			continue
 		var m := marker_re.search(line)
 		if m:
-			out[m.get_string(1).strip_edges()] = {"group": group, "description": m.get_string(2)}
+			out[m.get_string(1).strip_edges()] = {"group": group, "description": Computer.words(m.get_string(2).replace("the Mac's", "the {computer}'s"))}
 	return out
 
 

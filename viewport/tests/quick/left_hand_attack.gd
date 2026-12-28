@@ -2,6 +2,7 @@ extends RefCounted
 ## Quick test section: the left-hand keys attacked as a person would hold them (T569, H801). Every step reaches its
 ## state through real key, click and motion events delivered to the window; none sets a tool's `state`. Dvorak, William's.
 
+const Computer := preload("res://computer.gd")
 const LeftHand := preload("res://left_hand.gd")
 const Harness := preload("res://tests/harness.gd")
 
@@ -467,7 +468,7 @@ func every_label_fits() -> void:
 	for kind in preload("res://commands.gd").listed("Solid Tools"): words.append(kind["label"])
 	for w in words: _ok("every_label_fits: %s" % w, ov.label_width(w) <= ov.KEY_SIZE, "%.1f" % ov.label_width(w))
 	for pair in [["tab", ["Next snap", "Tilt plane", "Drop tilt", "Next axis", "Other face", "Next fit", "Smooth"]], ["option", ["Separate", "Copy"]], ["cmd", ["Add/remove"]]]:
-		for row in ov.ROWS:
+		for row in ov.ROWS + [Computer.MAC_ROW, Computer.OTHER_ROW]:
 			for item in row:
 				if item is Array and item[0] == pair[0]:
 					for w in pair[1]: _ok("every_label_fits: %s on %s" % [w, pair[0]], ov.label_width(w) <= item[2], "%.1f" % ov.label_width(w))

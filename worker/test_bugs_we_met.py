@@ -1551,6 +1551,38 @@ def missing_drawing_in_region_names_the_deleted_drawing(folder):
         bool(ref4) and "Arc" in msg4 and "was deleted" in msg4 and "a1" not in msg4, ref4)
 
 
+@bug("H894", "FreeCAD's Start page opened over the Plans page, and Napkin said FreeCAD could not show it")
+def plans_are_found_behind_the_start_page(folder):
+    import types
+    from unittest import mock
+    from export import plans_macro
+
+    class Pane:                                 # one of FreeCAD's tabs; the page and a 3D view both hold a canvas
+        def __init__(self, title, canvas):
+            self.title, self.canvas = title, canvas
+
+        def windowTitle(self):
+            return self.title
+
+        def findChild(self, _kind):
+            return self.canvas
+
+    canvas = mock.MagicMock()
+    page = Pane("Plans[*]", canvas)
+    tabs = [Pane("Plans of a door : 1[*]", mock.MagicMock()), page, Pane("Start", None)]
+    front = [tabs[-1]]
+    mdi = types.SimpleNamespace(subWindowList=lambda: tabs, activeSubWindow=lambda: front[0], setActiveSubWindow=lambda w: front.__setitem__(0, w))
+    app, gui, pyside = mock.MagicMock(), mock.MagicMock(), mock.MagicMock()
+    app.openDocument.return_value.getObject.return_value = types.SimpleNamespace(Name="Page", Label="Plans", Views=[])
+    gui.getMainWindow.return_value.findChild.return_value = mdi
+    macro, receipt = plans_macro(folder, os.path.join(folder, "door.FCStd"), "Page")
+    with mock.patch.dict(sys.modules, {"FreeCAD": app, "FreeCADGui": gui, "PySide": pyside}):
+        exec(compile(open(macro, encoding="utf-8").read(), macro, "exec"), {})
+    said = open(receipt, encoding="utf-8").read()
+    see("the Plans page is found, fitted and brought to the front", said == "ok" and front[0] is page and canvas.fitInView.called,
+        (said, front[0].title))
+
+
 def run_in_freecad():
     """Run the checks named in BUGS_TO_RUN, one after another. Each says when it starts, so the other side knows which
     one FreeCAD stopped in."""

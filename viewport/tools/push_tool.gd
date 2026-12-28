@@ -15,6 +15,7 @@ extends "res://tools/tool.gd"
 
 const TOOL := {"id": "push", "label": "Push/Pull", "key": KEY_P, "order": 40, "show_links": true}   # the toolbar, the Tools menu and the key (tool_registry.gd)
 
+const Computer := preload("res://computer.gd")
 const Followers := preload("res://followers.gd")
 const Ties := preload("res://ties.gd")
 const Regions := preload("res://regions.gd")
@@ -25,7 +26,7 @@ const FIT_MODES := ["Touch", "Conform", "Keep shape"]   # I117
 const PULL_MODES := ["Join into one solid", "Separate piece"]
 const VARIANTS := [
 	{"id": "separate", "label": "Separate piece", "keys": "{key}", "icon": "push"},
-	{"id": "join", "label": "Join into one solid", "keys": "⌥ on a pull off a face", "icon": "push_join"},
+	{"id": "join", "label": "Join into one solid", "keys": "{alt_sign} on a pull off a face", "icon": "push_join"},
 	{"id": "connect", "label": "Connect", "keys": "Tab smooth / ruled", "icon": "connect"},
 	{"id": "sweep", "label": "Sweep along a path", "keys": "", "icon": "sweep"},
 	{"id": "to_point", "label": "To a point", "keys": "", "icon": "to_point"},
@@ -406,7 +407,7 @@ func toolbar_hint() -> String:
 	if to_point_mode:
 		return "To a point: click a drawing, then move apex · %s · type height + Return" % AXIS_LOCK_HINT
 	var apart := _separate_now()
-	return "Pull off a face: %s    ⌥ before or while pulling out = %s" % [PULL_MODES[1 if apart else 0], PULL_MODES[0 if apart else 1].to_lower()]
+	return Computer.words("Pull off a face: %s    {alt_sign} before or while pulling out = %s") % [PULL_MODES[1 if apart else 0], PULL_MODES[0 if apart else 1].to_lower()]
 
 
 func tip() -> String:
@@ -449,7 +450,7 @@ func tip() -> String:
 func _pull_words() -> String:
 	var filling: bool = state.get("active", false) and not _pulls_shape(state.dist)
 	return ("Fills the hole, past it: " if filling else "") + PULL_MODES[1 if _separate_now() else 0] \
-		+ " · ⌥ " + PULL_MODES[0 if _separate_now() else 1].to_lower()
+		+ Computer.words(" · {alt_sign} ") + PULL_MODES[0 if _separate_now() else 1].to_lower()
 
 
 func _pulling_off_face() -> bool:

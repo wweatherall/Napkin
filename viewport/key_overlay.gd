@@ -8,6 +8,7 @@ extends Control
 ## nothing to do now, white outline = active (picked tool, locked axis, held Shift, Copy on, or a key being pressed).
 ## Palette axis colours on W/A/D while they lock one. No gold or amber.
 
+const Computer := preload("res://computer.gd")
 const LeftHand := preload("res://left_hand.gd")
 const Palette := preload("res://palette.gd")
 
@@ -20,8 +21,7 @@ const ROWS := [
 	[["tab", "tab", 78.0], KEY_Q, KEY_W, KEY_E, KEY_R, KEY_T],
 	[["caps", "caps", 91.0], KEY_A, KEY_S, KEY_D, KEY_F, KEY_G],
 	[["shift", "shift", 117.0], KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B],
-	[["ctrl", "ctrl", 52.0], ["option", "option", 62.0], ["cmd", "⌘", 68.0], ["space", "space", 235.0]],
-]
+]                                       # rows() adds the bottom one, which differs from computer to computer
 const TOTAL_W := 432.0
 const TOTAL_H := 4.0 * KEY_SIZE + 3.0 * GAP
 
@@ -63,6 +63,10 @@ func _init() -> void:
 	f.font_weight = 700
 	_font = f
 	visible = false
+
+
+static func rows() -> Array:
+	return ROWS + [Computer.bottom_row()]
 
 
 func set_key_pressed(phys: int, down: bool) -> void:
@@ -215,7 +219,7 @@ func label_width(text: String) -> float:
 
 func _draw() -> void:
 	var y := 0.0
-	for row in ROWS:
+	for row in rows():
 		var x := 0.0
 		for item in row:
 			var w := KEY_SIZE

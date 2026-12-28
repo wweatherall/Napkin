@@ -7,6 +7,7 @@ extends RefCounted
 ## Layout labels come from `DisplayServer.keyboard_get_label_from_physical` (cross-platform in Godot 4.6),
 ## or from `layout_override` / `label_provider` in tests.
 
+const Computer := preload("res://computer.gd")
 static var keys_enabled := false
 static var overlay_mode := "full"        # "full" | "faint" | "off" (H800; `left_hand.overlay`)
 const HOLD_MS := 350                     # holding a place this long (T: every Boolean) is a hold, not a tap
@@ -166,13 +167,13 @@ static func is_punctuation(lbl: String) -> bool:
 
 
 static func key_of(entry: Dictionary, shift := "Shift+") -> String:
-	"""The key that runs this tool or command now, as the keyboard prints it: "H", "Shift+H", "⇧⌘G"; "" when none does.
+	"""The key that runs this tool or command now, as the keyboard prints it: "H", "Shift+H", "⇧⌘G" (Ctrl+Shift+G on Linux); "" when none does.
 	`entry` has an "id" and maybe a "key". In the left-hand mode that is its place's key ("Q" for Hide on Dvorak); a
 	letter that now belongs to a place no longer runs what it did (Arc's A flies), so then there's none. ⌘ goes by letter."""
 	var key: int = entry.get("key", KEY_NONE)
 	var code := key & KEY_CODE_MASK
 	var letter: String = _keycode_label(code)
-	if key & KEY_MASK_META: return ("⇧⌘" if key & KEY_MASK_SHIFT else "⌘") + letter
+	if key & KEY_MASK_META: return Computer.words("{shift_cmd}" if key & KEY_MASK_SHIFT else "{cmd}") + letter
 	if keys_enabled:
 		for p in PLACES:
 			if p["id"] == entry["id"]: return label_of(p["phys"])

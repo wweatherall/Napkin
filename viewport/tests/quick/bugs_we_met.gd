@@ -13,6 +13,7 @@ const LeftHand := preload("res://left_hand.gd")
 const Units := preload("res://units.gd")
 const Inference := preload("res://inference.gd")
 const Geo := preload("res://tool_geometry.gd")
+const Computer := preload("res://computer.gd")
 var harness: Harness
 var m: Main:
 	get: return harness.m
@@ -54,6 +55,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"feedback_app_hash_stays_at_startup_commit",
 	"feedback_godot_log_never_takes_another_runs_log",
 	"a_radius_typed_after_a_polygon_is_never_the_next_ones_sides",
+	"a_slicer_is_found_on_linux", "hints_name_this_keyboards_keys", "ctrl_click_adds_on_linux",
 ]
 
 
@@ -2194,3 +2196,76 @@ func a_radius_typed_after_a_polygon_is_never_the_next_ones_sides() -> void:
 		circle_vcb == "" and cop.get("type") == "circle" and is_equal_approx(float(cop.get("radius", 0.0)), 10.0),
 		[circle_vcb, cop])
 	await harness._tool("select")
+
+
+func a_slicer_is_found_on_linux() -> void:
+	"""H894: on Linux Export > 3D print said "no slicer or app for .3mf found, shown in Finder", with Cura installed."""
+	await _start(_plank())
+	var bin := m.doc.out_dir.path_join("a-linux-computer")
+	var note := bin.path_join("opened")
+	DirAccess.make_dir_recursive_absolute(bin)
+	DirAccess.remove_absolute(note)
+	var cura := FileAccess.open(bin.path_join("cura"), FileAccess.WRITE)
+	cura.store_string("#!/bin/sh\necho \"$1\" > '%s'\n" % note)
+	cura.close()
+	FileAccess.set_unix_permissions(bin.path_join("cura"), 0x1ED)      # rwxr-xr-x
+	var folders = m.menus.app_folders
+	m.menus.app_folders = {"commands": [bin], "menus": [], "appimages": []}
+	Computer.system = "Linux"
+	m.menus.run_export("print3d")
+	await harness.until(func(): return m.status.label.text.begins_with("✓ 3MF") or m.status.label.text.begins_with("✗"), 20000)
+	Computer.system = "macOS"
+	m.menus.app_folders = folders
+	var opened := FileAccess.get_file_as_string(note).strip_edges() if FileAccess.file_exists(note) else ""
+	harness._ok("H894: on Linux 3D print opens the 3MF in Cura, and says so", opened.ends_with(".3mf") and FileAccess.file_exists(opened)
+		and m.status.label.text == "✓ 3MF of 1 board: opened in UltiMaker Cura", [opened, m.status.label.text])
+
+
+func hints_name_this_keyboards_keys() -> void:
+	"""H894: Rotate's hint said Option on a keyboard that has Alt, so William turned the piece without copying it."""
+	await _start(_plank())
+	var said := {}
+	Computer.system = "Linux"
+	for id in m.tools:
+		if id == "edit_drawing": continue                    # opened by a double-click, never picked
+		m.set_tool(id)
+		await harness._frames(1)
+		said[id] = "%s | %s | %s" % [m.ui_hint.text, m.tools[id].toolbar_hint(), m.tools[id].tip()]
+	await harness._tool("move")
+	await harness._click_at(Vector3(0, 0, 18))
+	said["move, holding"] = "%s | %s" % [m.tools["move"].hint(), m.tools["move"].toolbar_hint()]
+	await harness._key(KEY_ESCAPE)
+	await harness._tool("select")
+	m.sel.set_selection([harness.id("b1")])
+	m.menus.run("delete")
+	said["deleted"] = m.status.label.text
+	for item in m.menus.export_menu_items() + m.menus.group_menu_items():
+		if not item.is_empty(): said["menu " + item["tag"]] = "%s | %s" % [item["label"], item["tooltip"]]
+	Computer.system = "macOS"
+	await harness._wait_confirm()
+	var wrong := said.keys().filter(func(k): return ["Option", "⌥", "⌘", "Cmd", "Finder", "{"].any(func(w): return w in said[k]))
+	harness._ok("H894: told it's Linux, no tool's hint, tip or menu names a Mac's key", said.size() > 20 and wrong.is_empty(),
+		wrong.map(func(k): return [k, said[k]]))
+	harness._ok("H894: Rotate says Alt copies, and Delete says what brings it back", "Alt = copy" in said["rotate"]
+		and "Ctrl+Z brings it back" in said["deleted"], [said["rotate"], said["deleted"]])
+
+
+func ctrl_click_adds_on_linux() -> void:
+	"""H894: the overlay's Add/remove key was ⌘, which a Linux desktop keeps for itself; Ctrl-click did nothing more than a click."""
+	await _start(_plank() + harness._plank(2, Vector3(300, 0, 0), Vector3(200, 100, 18)))
+	var first: String = harness.id("b1")
+	var second: String = harness.id("b2")
+	await harness._tool("select")
+	await harness._click_at(Vector3(100, 50, 18))
+	Computer.system = "Linux"
+	await harness._click_at(Vector3(400, 50, 18), [KEY_CTRL])
+	var both: Array = m.sel.selection.duplicate()
+	await harness._click_at(Vector3(400, 50, 18), [KEY_CTRL])
+	var one: Array = m.sel.selection.duplicate()
+	Computer.system = "macOS"
+	harness._ok("H894: Ctrl-click adds a board on Linux, and again takes it off", both.has(first) and both.has(second) and one == [first], [both, one])
+	await harness._key(KEY_ESCAPE)
+	await harness._click_at(Vector3(100, 50, 18))
+	await harness._click_at(Vector3(400, 50, 18), [KEY_CTRL])
+	harness._ok("H894: on a Mac Ctrl-click still picks that board alone", m.sel.selection == [second], m.sel.selection)
+	await harness._key(KEY_ESCAPE)

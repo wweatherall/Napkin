@@ -11,6 +11,7 @@ extends "res://tools/tool.gd"
 
 const TOOL := {"id": "rotate", "label": "Rotate", "key": KEY_Q, "order": 52, "show_links": true}   # tool_registry.gd
 
+const Computer := preload("res://computer.gd")
 const Profiles := preload("res://profiles.gd")
 
 const SNAP_DEG := 15.0                # the angle's snap step; Shift frees it (William, 2026-12-07)
@@ -50,12 +51,12 @@ func mode_badge() -> String:
 func hint() -> String:
 	var axis: String = "face" if axis_lock < 0 else AXIS_NAMES[axis_lock]
 	var row := "%s = turn %s, " % [LeftHand.key_of(TOOL), "only this one" if each else "every copy"] if _in_row() and not copy else ""
-	return "Rotate: click the centre, click the start, then click or type an angle. %sTab/arrows = axis (%s), Option = copy, Shift = no 15° snap" % [row, axis]
+	return Computer.words("Rotate: click the centre, click the start, then click or type an angle. %sTab/arrows = axis (%s), {alt} = copy, Shift = no 15° snap") % [row, axis]
 
 
 func toolbar_hint() -> String:
 	var row := "%s = %s    " % [LeftHand.key_of(TOOL), "[every copy]" if each else "every copy"] if _in_row() and not copy else ""
-	return row + "Option = %s    Tab/arrows = axis (%s)" % ["[Copy]" if copy else "copy", "face" if axis_lock < 0 else AXIS_NAMES[axis_lock]]
+	return row + Computer.words("{alt} = %s    Tab/arrows = axis (%s)") % ["[Copy]" if copy else "copy", "face" if axis_lock < 0 else AXIS_NAMES[axis_lock]]
 
 
 func _in_row() -> bool:
