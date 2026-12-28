@@ -16,6 +16,15 @@ var failed := 0
 func run() -> void:
 	p = m.get_node("Pips")
 	await harness._frames(5)
+	p.watch = _touching
+	var only := OS.get_environment("PIPS_MOVES_ONLY")       # "crowds": just those; "no": just the levels; else the moves
+	if not only in ["crowds", "no"]: await _moves()
+	if not only in ["no", "1"]: await _crowds()
+	if not only in ["", "no"]:
+		_solid_check()
+		print("PIPSTEST %d passed, %d failed" % [passed, failed])
+		harness.get_tree().quit(1 if failed else 0)
+		return
 	if OS.get_environment("PIPS_ONLY") == "":
 		await _level(0, "untouched level is lost", false, func(): pass)
 	await _level(0, "pull the drawn rectangle up", true, func():
@@ -55,8 +64,13 @@ func run() -> void:
 	# Right answers built straight from geometry, a few ways each: with a way there, every kitten must eat
 	# (William, 2026-12-27: his bridge was right and the kittens shoved each other off it).
 	if OS.get_environment("PIPS_TOOLS_ONLY") == "":
-		for sol in SOLUTIONS:
+		solving = true
+		var just := OS.get_environment("PIPS_SOLVE")         # some levels only, with repeats: "8,8,7"
+		var todo: Array = SOLUTIONS if just == "" else []
+		for n in just.split(",", false): todo += SOLUTIONS.filter(func(x): return x[0] == int(n) - 1)
+		for sol in todo:
 			await _solved(sol[0], sol[1], sol[2])
+	_solid_check()
 	print("PIPSTEST %d passed, %d failed" % [passed, failed])
 	harness.get_tree().quit(1 if failed else 0)
 
@@ -105,6 +119,184 @@ func _solved(i: int, name: String, boards: Array) -> void:
 		await harness._wait_until(func(): return not m.doc.busy(), 20000, "the solution's boards are built", name), true)
 
 
+func _check(ok: bool, what: String) -> void:
+	if ok: passed += 1
+	else: failed += 1
+	print("PIPS %s moves: %s" % ["ok" if ok else "FAIL", what])
+
+
+var deep := 0.0               # the most any two kittens have been inside each other (mm), and how long over 15 mm
+var deep_for := 0.0
+var solving := false
+var longest := 0.0
+var deep_what := ""
+
+
+func _touching() -> void:
+	"""Every step: how far inside each other any two kittens are."""
+	longest = maxf(longest, p.t_run)
+	for i in p.kittens.size():
+		var a: Dictionary = p.kittens[i]
+		if not p._solid(a): continue
+		for j in range(i + 1, p.kittens.size()):
+			var b: Dictionary = p.kittens[j]
+			if not p._solid(b) or absf(a.z - b.z) > 90.0: continue
+			for x in p._balls(a):
+				for y in p._balls(b):
+					var over: float = x[1] + y[1] - x[0].distance_to(y[0])
+					if over > 15.0: deep_for += 1.0 / 60.0
+					if over > deep: deep = over; deep_what = ", ".join([a, b].map(func(k): return "%d %s %s %.2f from %s to %s z %.0f-%.0f lined %.1f" % [k.i, k.st, k.kind, k.u, Vector2(k.from.x, k.from.y).round(), Vector2(k.to.x, k.to.y).round(), k.z0, k.z1, k.lined])) + " after %.0f s" % p.t_run
+
+
+func _solid_check() -> void:
+	print("   the longest run after the last kitten: %.0f s" % longest)
+	_check(deep < 40.0 and deep_for < 2.0, "kittens don't pass through each other: at most %.0f mm, %.1f s over 15 mm (%s)" % [deep, deep_for, deep_what])
+
+
+func _yard(ground: Array, cols: int, count := 1) -> void:
+	"""A yard of its own for the moves test, with one kitten."""
+	p.levels = p.levels.slice(0, 8)
+	p.levels.append({"name": "Moves", "cols": cols, "rows": 3, "count": count, "need": 1, "ent": [1, 1], "exit": [cols - 2, 1],
+		"ground": ground, "wood": [], "hint": ""})
+	p.load_level(8)
+	for n in 600:
+		if p._opening == "": break
+		await harness._frames(1)
+	await harness._frames(5)
+
+
+func _moves() -> void:
+	"""William, 2026-12-27: they walk while the way has a gap, trot once it's whole, gallop near the bowl; bound up a small
+	height, catch the top of a bigger one and scramble up; at one too big they sit, look at the player and meow."""
+	await _yard([[0, 0, 5, 3, 0], [5, 0, 8, 3, 100], [8, 0, 18, 3, 270]], 18)
+	await harness._view(Vector3(1350, 300, 200), -8, -10, 1.7)
+	var seen := {}
+	var clips := {}
+	var shot := {}
+	var lean := {"bound": 0.0, "climb": 0.0}      # how far the clip lifts the hips / tips the body up
+	for n in 1500:
+		await harness.get_tree().physics_frame
+		if p.kittens.is_empty(): continue
+		var k: Dictionary = p.kittens[0]
+		if k.st == "eat": break
+		if k.st == "move":
+			seen[k.kind] = true
+			var c: String = k.rig.kitten._clip
+			clips[c] = maxf(clips.get(c, 0.0), k.v)
+			var sk: Skeleton3D = k.rig.kitten._skel
+			var hips := sk.find_bone("Hips")
+			if k.kind == "bound": lean.bound = maxf(lean.bound, sk.get_bone_pose_position(hips).y - 0.66)
+			if k.kind == "climb": lean.climb = maxf(lean.climb, -rad_to_deg(sk.get_bone_pose_rotation(hips).get_euler().x))
+			for w in [["bound", 0.4], ["climb", 0.24], ["climb", 0.45], ["climb", 0.72]]:
+				if k.kind == w[0] and k.u >= w[1] and not shot.has(w): shot[w] = true; await harness._shot("pips_%s_%d" % [w[0], w[1] * 100])
+			if k.kind == "walk" and not shot.has(c) and k.v > 200.0: shot[c] = true; await harness._shot("pips_" + c.get_file())
+	_check(seen.has("bound"), "a 100 mm step is bounded up")
+	_check(lean.bound > 0.3, "it leaps (hips up %.2f)" % lean.bound)
+	_check(lean.climb > 50.0, "it hangs from the edge (tipped up %.0f degrees)" % lean.climb)
+	_check(seen.has("climb"), "a 170 mm step is caught and scrambled up")
+	_check(clips.has("moves/Trot") and clips.has("moves/Gallop"), "a whole way: trots, then gallops (%s)" % [clips])
+	for n in 900:
+		if p.home == 1: break
+		await harness.get_tree().physics_frame
+	_check(p.home == 1, "it got to the bowl")
+	await _yard([[0, 0, 6, 3, 0], [6, 0, 12, 3, 260]], 12)
+	await harness._view(Vector3(1000, 300, 100), -30, -20, 1.6)
+	var fastest := 0.0
+	var sat := false
+	for n in 900:
+		await harness.get_tree().physics_frame
+		if p.kittens.is_empty(): continue
+		var k: Dictionary = p.kittens[0]
+		if k.st == "move" and k.kind == "walk": fastest = maxf(fastest, k.v)
+		if k.st == "blocked" and k.t > 1.0:
+			sat = true
+			break
+	_check(fastest > 100.0 and fastest <= p.WALK + 1.0, "no whole way: it walks (%.0f mm/s)" % fastest)
+	_check(sat, "a 260 mm wall: it sits")
+	if sat:
+		await harness._shot("pips_too_tall")
+		var k: Dictionary = p.kittens[0]
+		var skel: Skeleton3D = k.rig.kitten._skel
+		var head: Transform3D = skel.global_transform * skel.get_bone_global_pose(skel.find_bone("Head"))
+		var facing := head.basis.z.normalized().dot((m.cam.global_position - head.origin).normalized())
+		_check(facing > 0.8, "it looks at the player (%.2f)" % facing)
+		_check(k.said, "it meows")
+	# a gap it can't get over: once it has waited, it leaps, and its meow falls away with it
+	await _yard([[0, 0, 5, 3, 0], [7, 0, 12, 3, 0]], 12)
+	await harness._view(Vector3(1150, 300, 0), -25, -18, 2.0)
+	p.sim(14.0)
+	var high := 0.0
+	var out := 0.0
+	var pitch: Array = []
+	var shots := {}
+	for n in 1500:
+		await harness.get_tree().physics_frame
+		if p.kittens.is_empty(): break
+		var k: Dictionary = p.kittens[0]
+		if k.st == "teeter" and k.t > 0.4 and not shots.has("w"): shots["w"] = true; await harness._shot("pips_leap_0")
+		if k.leapt:
+			high = maxf(high, k.z); out = maxf(out, k.x)
+			if k.wail != null and k.wail.playing: pitch.append([k.t, k.wail.pitch_scale / k.base, k.wail.volume_db])
+			for w in [0.12, 0.3, 0.5, 0.8]:
+				if k.t >= w and not shots.has(w): shots[w] = true; await harness._shot("pips_leap_%d" % (w * 100))
+	# the level's strip never covers the on-screen keys, with Properties open or not
+	var keys: Control = m.ui.key_overlay
+	var read: Callable = keys.read
+	keys.read = func(): return keys.IDLE
+	var were_on: bool = keys.LeftHand.keys_enabled
+	keys.LeftHand.keys_enabled = true
+	for open in [false, true]:
+		m.ui.properties_panel.visible = open
+		keys.refresh()
+		await harness._frames(6)
+		var strip: Rect2 = p.ui_panel.get_global_rect()
+		var clear: bool = not strip.intersects(keys.get_global_rect()) and not (open and strip.intersects(m.ui.properties_panel.get_global_rect()))
+		_check(keys.visible and clear and strip.size.y > 20.0, "the level strip is clear of the keys%s (%s, keys %s)" % [" and Properties" if open else "", strip, keys.get_global_rect()])
+		await harness._shot("pips_strip_%s" % ("props" if open else "keys"))
+	m.ui.properties_panel.visible = false
+	keys.read = read
+	keys.LeftHand.keys_enabled = were_on
+	keys.refresh()
+	_check(high > 100.0 and out > 1150.0 and out < 1400.0, "it leaps at a gap and falls short (up %.0f, out to %.0f of 1400)" % [high, out])
+	_check(p.lost == 1, "it's lost")
+	for i in range(0, pitch.size(), 8): print("   meow at %.2f s: pitch %.2f, %.1f dB" % pitch[i])
+	_check(pitch.size() > 20 and pitch[-1][1] < 0.6 and pitch[-1][2] < -3.0, "its meow drops and fades as it falls away")
+	p.levels = p.levels.slice(0, 8)
+
+
+func _crowds() -> void:
+	"""William, 2026-12-27: kittens don't phase through each other. Eight at once, watched on every step."""
+	for yard in [["corridor", [[0, 0, 4, 3, 0], [4, 1, 8, 2, 0], [8, 0, 13, 3, 0]], 13, Vector3(1700, 300, 0)],
+			["stairs", [[0, 0, 4, 3, 0], [4, 0, 6, 3, 100], [6, 0, 8, 3, 270], [8, 0, 13, 3, 270]], 13, Vector3(1500, 300, 150)],
+			["gap", [[0, 0, 5, 3, 0], [7, 0, 12, 3, 0]], 12, Vector3(800, 300, 0)]]:
+		await _yard(yard[1], yard[2], 8)
+		await harness._view(yard[3], -30, -38, 2.4)
+		var looked := 0
+		var leapt := {}
+		var t := 0.0
+		var shot := 0
+		while t < 75.0 and not p.ended:
+			for n in 5:
+				p.step(1.0 / 60.0)
+				t += 1.0 / 60.0
+			await harness._frames(1)
+			for k in p.kittens:
+				if k.leapt and not leapt.has(k.i): leapt[k.i] = true
+				if k.st == "teeter" and k.t > 1.1 and k.t < 1.45 and not leapt.has(-1 - k.i):
+					leapt[-1 - k.i] = true
+					var skel: Skeleton3D = k.rig.kitten._skel
+					var head: Transform3D = skel.global_transform * skel.get_bone_global_pose(skel.find_bone("Head"))
+					if head.basis.z.normalized().dot((m.cam.global_position - head.origin).normalized()) > 0.75: looked += 1
+					else: print("   kitten %d didn't look: turned %.2f, wants %.2f, player at %.2f, edge %.2f, at %s, inside %.0f" % [k.i, k.vyaw, k.yaw, p._yaw_to_player(k), k.face, Vector2(k.x, k.y), p._inside(k, Vector2(k.x, k.y), k.vyaw)]); await harness._shot("pips_crowd_nolook")
+					if looked == 1: await harness._shot("pips_crowd_plea")
+			if t > 6.0 + shot * 5.0 and shot < 8: await harness._shot("pips_crowd_%s_%d" % [yard[0], shot]); shot += 1
+		print("   %s: %.0f s, home %d lost %d; deepest %.0f mm, %.1f s over 15 mm (%s)" % [yard[0], t, p.home, p.lost, deep, deep_for, deep_what])
+		if yard[0] == "gap":
+			_check(p.lost == 8 and looked == 8, "each looks at the player before its last leap (%d of %d)" % [looked, p.lost])
+		else: _check(p.home == 8, "eight kittens all get to the bowl: %s" % yard[0])
+	p.levels = p.levels.slice(0, 8)
+
+
 func _tool(id: String) -> void:
 	m.set_tool(id)
 	await harness._frames(2)
@@ -124,6 +316,7 @@ func _board() -> String:
 
 
 func _level(i: int, name: String, should_win: bool, build: Callable, all := false) -> void:
+	if OS.get_environment("PIPS_SOLVED_ONLY") != "" and not solving: return      # the other half: PIPS_TOOLS_ONLY
 	p.load_level(i)
 	p.hold = true
 	for n in 600:
@@ -142,6 +335,8 @@ func _level(i: int, name: String, should_win: bool, build: Callable, all := fals
 	if not all: await harness._shot("pips_L%d_%s_walking" % [i + 1, "win" if should_win else "lose"])
 	for s in 200:
 		p.sim(1.0)
+		if OS.get_environment("PIPS_TRACE") != "" and p.t_run > 35.0 and s % 2 == 0:
+			for k in p.kittens: if not k.st in ["gather", "eat"]: print("   trace %.0f s: %d %s %s u %.2f stuck %.1f jam %d lined %.1f tile %s at %s path %s" % [p.t_run, k.i, k.st, k.kind, k.u, k.stuck, k.jam, k.lined, k.tile, Vector2(k.x, k.y).round(), k.path.slice(0, 5)])
 		if p.t_eat >= 0.0 and p.t_eat < 2.5:
 			await harness._frames(2)
 			if not all: await harness._shot("pips_L%d_eating" % (i + 1))
@@ -153,5 +348,5 @@ func _level(i: int, name: String, should_win: bool, build: Callable, all := fals
 		failed += 1
 		for w in p.lost_why: print("  lost: ", w)
 		for k in p.kittens:
-			print("  kitten %d: %s tile %s z %.0f waited %.1f blocked %.1f path %s" % [k.i, k.st, k.tile, k.z, k.waited, k.blocked, k.path])
-	print("PIPS %s L%d %s: home %d lost %d ended %s ops %d" % ["ok" if ok else "FAIL", i + 1, name, p.home, p.lost, p.ended, m.doc.ops.size()])
+			print("  kitten %d: %s tile %s z %.0f waited %.1f blocked %.1f path %s" % [k.i, k.st, k.tile, k.z, k.waited, k.stuck, k.path])
+	print("PIPS %s L%d %s: %.0f s home %d lost %d ended %s ops %d" % ["ok" if ok else "FAIL", i + 1, name, p.t_run, p.home, p.lost, p.ended, m.doc.ops.size()])

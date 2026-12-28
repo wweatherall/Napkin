@@ -116,6 +116,17 @@ hop 2, fall 60) and plans again when they change. The ground is a Napkin board p
 boards draw on no render layer and an action that would change them is taken back. Each level start opens a fresh model file.
 Without the flag nothing changes.
 
+The kittens (`viewport/pips/kittens/`, branch pips-kittens) are William's own model, coats and clips, made in his Chibi Kitten
+folder; `Credits.txt` goes with them and the meows are Walter Santi's recordings. A kitten walks while its way has a gap,
+trots once it's whole and gallops near the bowl; it bounds up 60-130 mm, catches the top of 130-200 mm and scrambles up, and
+at anything taller sits, looks at the player and meows. At a gap with no way over it waits, then leaps short of the far side, and its meow drops
+(Doppler) as it falls away. Napkin keeps sound off, so Pips is started with `--audio-driver`:
+the page does it, and `./Play Pips.command` does on a Mac. Kittens are solid: a
+head ball and a rump ball each (`_balls`, `_crowd`). They go round, queue, shoulder sitting ones along, wait for room to land,
+and in a jam the one with the weaker claim backs off (`_claim`, `_give_way`). Round the bowl they shuffle up for whoever comes.
+The suite in parts, to run side by side: `PIPS_MOVES_ONLY=1` (one kitten's moves), `=crowds` (eight at once), `=no` (the levels)
+with `PIPS_TOOLS_ONLY=1` or `PIPS_SOLVED_ONLY=1`; `PIPS_SOLVE=8,8,8` repeats levels, `PIPS_TRACE=1` says who is slow and why.
+
 Test: `probes/pips/freecad_web_in_node.cjs <port>` runs the slim FreeCAD web build's `worker.js` in Node as a TCP worker (folder
 beside it: `fc/` = the FreeCAD build, `worker/` = Napkin's worker files plus `files.json`; start a fresh one per test run, as its
 files outlive the run), then `Godot --path viewport -- --pips --pipstest --port=<port> --shots=<dir>` plays the levels.
