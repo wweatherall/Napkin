@@ -86,13 +86,23 @@ sound chunk copies only the chunk instead of the whole 16 KB ring buffer behind 
 Godot update changes either line.
 
 The FreeCAD folder must hold `worker.js`, started as `freecad/worker.js`, and `SOURCE.txt`, a link to the FreeCAD source it was
-built from. What it posts and receives is written at the top of `web/napkin_worker.js`. Napkin's own `worker/*.py` are not in
-it: they are beside it in `worker/`, listed in `worker/files.json`, and `worker.js` loads them, so Napkin changes without a
-FreeCAD build. The page's model is `/tmp/napkin/Untitled.FCStd` and its outdir is under `/tmp/napkin/out`.
+built from. What it posts and receives is written at the top of `web/napkin_worker.js`. Without a FreeCAD folder, the build makes
+a Godot-only page with plain `worker/*.py` and `worker/files.json` (no Node needed, useful for layout checks or `bridge.mjs`).
+With a FreeCAD folder, the build also needs Node on `PATH` (it exits early with a clear message if Node is missing): after
+patching `_theme` for Safari, `tools/BUILD_THE_WEB_PAGE.sh` runs `node web/lean/pack_freecad.cjs --compiled-only dist/web` to
+compile FreeCAD/stdlib Python and every `worker/*.py` with the page's own FreeCAD Python and build `op_contracts.ready_made()`
+(`/napkin/ready.marshal`). That writes two content-hashed eager packs — `freecad/pyc-<hash>.pack` (shared by `/napkin/` and
+`/napkin/tutorial/`) and `worker/compiled-<hash>.pack` (sourceless worker `.pyc` + `ready.marshal`, copied into the tutorial's
+`v-<ver>/worker/`) — removes loose `worker/*.py`, sets `worker/files.json` to `[]`, and stamps the pack names into
+`freecad/start.js` (loaded with `?v=<wHash>-<fcHash>` so a rebuild never mixes stale compiled files with a newer build). Because
+both packs load eagerly in `preRun` (no lazy files, no split programs), a visitor with an already-open page keeps working across
+a publish, and a cached old `start.js` hitting a 404 on a replaced pack shows a reload message. The page's model is
+`/tmp/napkin/Untitled.FCStd` and its outdir is under `/tmp/napkin/out`.
 
-To try a page: `node tools/TRY_THE_WEB_PAGE.mjs dist/web picture.png`. With the desktop FreeCAD in the page's place: start
-`worker/replay.py` in `freecadcmd` with `SERVE_PORT` set, then `node probes/web-preview/bridge.mjs dist/web <port>`, and give
-the tool `http://127.0.0.1:8974/`.
+To try a page: `node tools/TRY_THE_WEB_PAGE.mjs dist/web picture.png` (for a local compiled build, it also counts `.py` files
+compiled in FreeCAD's Python on both pages and fails if any `.py` compiles or `ready_made()` is skipped). With the desktop
+FreeCAD in the page's place: start `worker/replay.py` in `freecadcmd` with `SERVE_PORT` set, then `node probes/web-preview/bridge.mjs dist/web <port>`,
+and give the tool `http://127.0.0.1:8974/`.
 
 ## 5. Keeping the website's page up to date
 
@@ -242,3 +252,12 @@ With the 2x phone cap in `viewport/page.html` (H908, same Mac, pretend phone `39
 `/napkin/tutorial/` GPU memory dropped **326 (325–327) → 211 (211–214) MB peak (-115 MB, -35%)** and **325 → 207 MB settled (-118 MB, -36%)**,
 with tutorial tab settled memory also dropping **419 → 397 MB (-22 MB)**. Total browser settled memory fell by **141 MB** on `/napkin/`
 and **137 MB** on `/napkin/tutorial/`.
+
+With precompiled Python packs and `ready_made()` on the ordinary web pages (H910, same Mac, desktop browser `1280×800 @ 1x`, 5 runs):
+inside FreeCAD's Web Worker, boot time dropped **1,710 → 496 ms (-1,214 ms, -71%)** on `/napkin/` (482 ms on `/napkin/tutorial/`),
+with **0 `.py` files compiled** (down from 158+ post-site modules; 0 ms compile, 0 ms contract scan). On this multi-core M1 Mac,
+Godot's own `startGame()` now finishes after FreeCAD is already ready, so whole-page start improved **2.44 → 2.36 s** usable /
+**2.52 → 2.45 s** FreeCAD on `/napkin/` and **2.65 → 2.56 s** usable / **2.74 → 2.64 s** FreeCAD / **2.96 → 2.87 s** level 1 on
+`/napkin/tutorial/`, while `/napkin/` tab memory also fell **404 → 397 MB** peak and **362 → 353 MB** settled (**-13 MB** browser total).
+`web/lean/pack_freecad.cjs` shares the same compilation helper and now also keeps FreeCAD parent material cards inherited by
+`worker/materials.py` (`Appearance/Wood.FCMat`, `WOOD_PARENT`).

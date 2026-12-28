@@ -2,12 +2,18 @@
 # Builds dist/web: Napkin as a page (docs/web-preview.md), ready to copy to a website folder. With FreeCAD, dist/web/tutorial/
 # is Pips, the kitten game, which uses the engine and FreeCAD beside it.
 #   tools/BUILD_THE_WEB_PAGE.sh [folder with FreeCAD's worker.js and its files]
+# Without a FreeCAD folder, builds only Godot's page with plain worker/*.py (for layout checks or probes/web-preview/bridge.mjs).
+# With a FreeCAD folder, also needs Node on PATH to compile FreeCAD's Python and build ready.marshal (web/lean/pack_freecad.cjs).
 # That folder's SOURCE.txt holds the link to the FreeCAD source it was built from, for the licences page.
 # Needs Godot's web template, once: web_nothreads_release.zip from Godot's export templates, in
 # ~/Library/Application Support/Godot/export_templates/<version>/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 FREECAD="${1:-}"; SOURCE=""
+if [ -n "$FREECAD" ]; then
+  [ -f "$FREECAD/worker.js" ] || { echo "FreeCAD folder '$FREECAD' has no worker.js."; exit 1; }
+  command -v node >/dev/null 2>&1 || { echo "Need node on PATH to compile FreeCAD's Python and build ready.marshal (install Node, or run without a FreeCAD folder for a Godot-only page)."; exit 1; }
+fi
 [ -f "$FREECAD/SOURCE.txt" ] && SOURCE=$(head -1 "$FREECAD/SOURCE.txt")
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 OUT=dist/web
@@ -21,7 +27,8 @@ cp viewport/preferences.gd "$OUT/resources/"
 mkdir "$OUT/worker"        # Napkin's own side of FreeCAD: the page's worker.js loads it, so it changes without a FreeCAD build
 for f in worker/*.py; do case "$f" in worker/test_*) ;; *) cp "$f" "$OUT/worker/" ;; esac; done
 echo "${VERSION:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}" > "$OUT/version.txt"
-if [ -n "$FREECAD" ]; then cp -R "$FREECAD" "$OUT/freecad"; cp web/freecad_start.js "$OUT/freecad/start.js"
+if [ -n "$FREECAD" ]; then
+  cp -R "$FREECAD" "$OUT/freecad"; cp web/freecad_start.js "$OUT/freecad/start.js"
   # Safari's wasm compiler breaks CPython's compile() on a type note inside a module-level `if` ("compile returned NULL"): FreeCAD
   # couldn't start. Python's library has one, under `if False:`; it becomes a comment (same length: the files are packed by offset).
   LC_ALL=C sed -i.bak 's/^    _theme: Theme$/    #theme: Theme/' "$OUT/freecad/python.data" && rm "$OUT/freecad/python.data.bak"
@@ -43,6 +50,9 @@ put("index.js", "new Response(response.clone().body,", "new Response(response.bo
 put("index.js", 'port.postMessage({cmd:"chunk",data:wbuf.subarray(0,tot_sent)})', 'port.postMessage({cmd:"chunk",data:wbuf.slice(0,tot_sent)})')
 PY
 if [ -n "$FREECAD" ]; then
+  # Compile FreeCAD/stdlib + Napkin worker Python with this FreeCAD's own Python and make op_contracts.ready_made() (T656).
+  # Runs after the _theme patch above and before MAKE_THE_TUTORIAL_FOLDER.py so the tutorial copies the compiled worker pack.
+  node web/lean/pack_freecad.cjs --compiled-only "$OUT"
   GAME="$PWD/dist/tutorial.pck"
   LOG=$("$GODOT" --headless --path viewport --export-pack Tutorial "$GAME" 2>&1) || true
   [ -f "$GAME" ] || { echo "$LOG" | grep -iE "error" | head; echo "The tutorial wasn't built."; exit 1; }

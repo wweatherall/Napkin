@@ -13,7 +13,9 @@ window.napkinWorker = {
   deliver: null,
   start(url, tell) {      // tell({loaded, total} | {ready} | {error}): what the page shows
     this.worker = new Worker(url);
-    this.worker.onerror = (e) => { if (!this.ready) tell({ error: e.message || "its file didn't load" }); };
+    this.worker.onerror = (e) => {
+      if (!this.ready) tell({ error: e.message || "its file didn't load (if the page was just updated, reload)" });
+    };
     this.worker.onmessage = ({ data }) => {
       if (typeof data !== "string" && !data.path) {
         if (data.ready) this.ready = true;

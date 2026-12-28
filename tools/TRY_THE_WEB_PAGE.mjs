@@ -1,7 +1,9 @@
 // Opens the page in a hidden Chrome with an empty profile, draws a rectangle, pulls it into a box, and waits for FreeCAD's
 // mesh of it. Then, when it has a tutorial/ folder, opens that, waits for the first level to stand (meshes and all), and
-// checks that its sound worklet receives sliced chunks instead of whole-buffer views. Also checks a pretend phone (touch, 3x)
-// draws at 2 dots per point with working taps and rotation, while desktop and <=2x touch screens stay unchanged.
+// checks that its sound worklet receives sliced chunks instead of whole-buffer views. When testing a local compiled folder,
+// also counts .py files compiled in FreeCAD's Python on both pages and fails if any .py was compiled or ready_made() was
+// skipped. Also checks a pretend phone (touch, 3x) draws at 2 dots per point with working taps and rotation, while desktop
+// and <=2x touch screens stay unchanged.
 // Exit 0 when all of it comes, 1 with the reason when it doesn't.
 //   node tools/TRY_THE_WEB_PAGE.mjs <dist/web or a link> [picture.png]
 import fs from 'node:fs';
@@ -15,18 +17,59 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const tabs = new Set();
 let srv;
 const tutorial = !/^https?:/.test(what) && fs.existsSync(path.join(what, 'tutorial', 'index.html'));
+const checkCompiled = !/^https?:/.test(what) &&
+  fs.existsSync(path.join(what, 'freecad', 'start.js')) &&
+  /NAPKIN_PACKS\s*=\s*\{/.test(fs.readFileSync(path.join(what, 'freecad', 'start.js'), 'utf8'));
+
+const PY_AUDIT_SC = `
+import builtins, importlib._bootstrap_external as _ibe, importlib.util as _iu, os as _os, sys as _sys
+_pre = sorted(p for m in list(_sys.modules.values()) for p in [getattr(m, "__file__", None) or ""]
+              if p.endswith(".py") and not p.endswith("sitecustomize.py") and not _os.path.isfile(_iu.cache_from_source(p)))
+_compiled = []
+_orig = _ibe.SourceFileLoader.source_to_code
+def _count(self, data, path, *, _optimize=-1):
+    p = str(path)
+    if not p.endswith("sitecustomize.py"):
+        _compiled.append(p)
+    return _orig(self, data, path, _optimize=_optimize)
+_ibe.SourceFileLoader.source_to_code = _count
+builtins._NAPKIN_PY_AUDIT = lambda: {"readyMade": bool(_os.environ.get("NAPKIN_READY_MADE")), "preSite": _pre, "compiled": list(_compiled)}
+`;
+
+function instrumentWorkerForAudit(src) {
+  const dump = 'import builtins, json; open("/tmp/py_audit.json", "w").write(json.dumps(builtins._NAPKIN_PY_AUDIT()))';
+  let out = `const _try_sc = ${JSON.stringify(PY_AUDIT_SC)}; const _try_dump = ${JSON.stringify(dump)};\n` + src;
+  out = out.replace(
+    "M.ENV.HOME = '/home/web';",
+    "M.ENV.HOME = '/home/web'; try { M.FS.mkdir('/lib'); } catch (e) {} try { M.FS.mkdir('/lib/python3.14'); } catch (e) {} M.FS.writeFile('/lib/python3.14/sitecustomize.py', _try_sc);"
+  );
+  out = out.replace(
+    'ready = true;',
+    `run(_try_dump); console.log('NAPKIN_PY_AUDIT ' + mod.FS.readFile('/tmp/py_audit.json', { encoding: 'utf8' })); ready = true;`
+  );
+  out = out.replace(
+    '  drain();\n}',
+    `  if (line.includes('"sync"')) { run(_try_dump); console.log('NAPKIN_PY_AUDIT ' + M.FS.readFile('/tmp/py_audit.json', { encoding: 'utf8' })); }\n  drain();\n}`
+  );
+  return out;
+}
 
 async function end(why) {
   for (const t of [...tabs]) { tabs.delete(t); try { await t.close(); } catch {} }
   try { srv?.close(); } catch {}
-  console.log(why ? 'FAILED: ' + why : 'PASSED: the page drew a box and FreeCAD confirmed it' + (tutorial ? '; the tutorial\'s first level stands' : '') + '; phone draws at 2x');
+  console.log(why ? 'FAILED: ' + why : 'PASSED: the page drew a box and FreeCAD confirmed it' +
+    (tutorial ? "; the tutorial's first level stands" : '') +
+    (checkCompiled ? '; 0 .py compiled (ready_made used)' : '') +
+    '; phone draws at 2x');
   process.exit(why ? 1 : 0);
 }
 setTimeout(() => end(`nothing after ${LIMIT_S} s`), LIMIT_S * 1000).unref();
 
 let url = what;
 if (!/^https?:/.test(what)) {
-  srv = await serveWebDir(what);
+  srv = await serveWebDir(what, checkCompiled ? {
+    transform: (rel, file) => rel.endsWith('/freecad/worker.js') ? instrumentWorkerForAudit(fs.readFileSync(file, 'utf8')) : undefined,
+  } : {});
   url = srv.url;
 } else if (!url.endsWith('/')) {
   url += '/';
@@ -49,8 +92,27 @@ const SPY_INIT = `
 
 async function openTab(opts) {
   const t = await open({ ...opts, autoAttach: false });
+  t.pyAudit = null;
+  if (checkCompiled) {
+    t.on(async (m) => {
+      if (m.method === 'Target.attachedToTarget') {
+        try { await t.send('Runtime.enable', {}, m.params.sessionId); } catch {}
+      } else if (m.method === 'Runtime.consoleAPICalled') {
+        const txt = m.params.args.map((a) => a.value ?? a.description ?? '').join(' ');
+        if (txt.startsWith('NAPKIN_PY_AUDIT ')) t.pyAudit = JSON.parse(txt.slice('NAPKIN_PY_AUDIT '.length));
+      }
+    });
+    await t.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
+  }
   tabs.add(t);
   return t;
+}
+async function assertNoPyCompiled(t, label) {
+  if (!checkCompiled) return;
+  if (!t.pyAudit) await end(`${label}: never received Python compile audit from FreeCAD worker`);
+  if (!t.pyAudit.readyMade) await end(`${label}: NAPKIN_READY_MADE was not used`);
+  if (t.pyAudit.preSite.length) await end(`${label}: ${t.pyAudit.preSite.length} pre-site .py lacked .pyc (${t.pyAudit.preSite.slice(0, 5).join(', ')})`);
+  if (t.pyAudit.compiled.length) await end(`${label}: compiled ${t.pyAudit.compiled.length} .py file(s) (${t.pyAudit.compiled.slice(0, 5).join(', ')})`);
 }
 async function closeTab(t) {
   tabs.delete(t);
@@ -93,12 +155,15 @@ await desk.key('p');
 await sleep(500);
 await click(desk, 720, 610); await click(desk, 720, 480);
 await until(desk, 'heard.boxes > 0', 30, "FreeCAD's mesh of the box never came");
+await assertNoPyCompiled(desk, 'desktop /napkin/');
 await sleep(1500);
 if (picture) await desk.shot(picture);
 if (tutorial && !desk.errors.length) {
+  desk.pyAudit = null;
   await desk.goto(url + 'tutorial/');
   await until(desk, "location.pathname.endsWith('/tutorial/') && document.getElementById('loading')?.hidden && window.pipsState", 90, 'The tutorial never started');
   await until(desk, "(pipsState(), JSON.parse(pipsOut).level === 1 && JSON.parse(pipsOut).ops >= 5 && heard.boxes > 0)", FREECAD_S, "The tutorial's first level never stood");
+  await assertNoPyCompiled(desk, 'desktop /napkin/tutorial/');
   await checkCanvas(desk, 1500, 900, 1, 'desktop tutorial 1x');
   await click(desk, 1480, 120);      // wake the page's AudioContext so the tutorial's sound worklet runs
   await until(desk, 'heard.chunks > 0', 15, 'The tutorial sound worklet got no chunks');
@@ -148,6 +213,7 @@ if (tutorial && !phone.errors.length) {
   for (let i = 1; i <= 10; i++) { await phone.touch('touchMove', [[p[0], p[1] + (q[1] - p[1]) * i / 10]]); await sleep(50); }
   await phone.touch('touchEnd', []);
   await until(phone, '(pipsState(), JSON.parse(pipsOut).ops >= 6)', 15, 'Phone drag on tutorial level-1 rectangle missed');
+  await assertNoPyCompiled(phone, 'phone /napkin/tutorial/ after board pull');
   await phone.size(844, 390);
   await checkCanvas(phone, 844, 390, 2, 'phone tutorial 3x landscape');
   await until(phone, "(pipsState(), JSON.parse(pipsOut).view === '(844.0, 390.0)')", 10, 'Phone tutorial landscape view size wrong');

@@ -31,7 +31,7 @@ put(page, re.search(r'"index\.pck":\d+', open(page).read())[0], f'"{pck}":{os.pa
 put(page, '"index.wasm":', '"../index.wasm":')
 put(page, 'engine.init("index")', 'engine.init("../index")')
 put(page, 'preloadFile("resources/" + name', f'preloadFile("{own}/resources/" + name')
-put(page, 'napkinWorker.start("freecad/start.js"', f'napkinWorker.start("{own}/freecad/start.js"')
+put(page, 'napkinWorker.start("freecad/start.js', f'napkinWorker.start("{own}/freecad/start.js')
 # FreeCAD's worker.js finds its wasm beside itself and Napkin's files in ../worker/: this copy takes the wasm from the
 # live page's freecad/ and Napkin's files from this version's worker/.
 fc = os.path.join(src, "freecad")

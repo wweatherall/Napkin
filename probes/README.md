@@ -85,3 +85,4 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H901-merge-test-set | fresh timings, unique mutation kills and real-bug coverage across all 55 suites, 127 scenario models and 92 window sections for the <=25% time / >=80% catch merge sets | its README, H901's Response |
 | H894-linux | which installed programs Napkin finds on this computer, every hint that names a key, and the lines that name a Mac's | its README |
 | H895-speckle | how much each see-through or lit surface speckles on this graphics chip, with Godot's own shading and with Lambert, and pictures of each | its README |
+| H910-compiled-python | FreeCAD web worker Python compile & contract-scan breakdown after H909, 5-run before/after start times, zero-compile & lean Wood.FCMat checks | its README, docs/web-preview.md |

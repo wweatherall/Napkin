@@ -24,7 +24,7 @@ const MIME = {
   '.data': 'application/octet-stream',
 };
 
-export async function serveWebDir(dir) {
+export async function serveWebDir(dir, { transform } = {}) {
   const root = path.resolve(dir);
   const server = http.createServer((q, r) => {
     const clean = path.normalize(decodeURIComponent(q.url.split('?')[0]));
@@ -36,6 +36,11 @@ export async function serveWebDir(dir) {
       return;
     }
     r.setHeader('content-type', MIME[path.extname(file)] ?? 'application/octet-stream');
+    const replaced = transform?.(rel, file);
+    if (replaced !== undefined) {
+      r.end(replaced);
+      return;
+    }
     fs.createReadStream(file).pipe(r);
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));

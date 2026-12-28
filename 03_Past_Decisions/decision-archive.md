@@ -718,6 +718,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T653 | The web pages stop holding the program twice while loading, and sounds stop carrying a ... | Done |
 | T654 | The web pages draw at two dots to a point on a phone, not three (William, 2026-12-28) | Done |
 | T655 | FreeCAD's side reads only the files with actions in them when it starts (William, 2026-... | Done |
+| T656 | The web pages bring FreeCAD's Python compiled and the worker's answers about its own co... | Done |
 | T657 | One command measures the pages' and the app's memory and start time on this Mac (Willia... | Done |
 
 ## Details
