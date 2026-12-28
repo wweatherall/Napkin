@@ -1,18 +1,23 @@
 extends Node
 ## Pips on a phone (spike, William 2026-12-28). Only Pips adds this node (`--pips`), so desktop Napkin is untouched.
-## Touch: one finger is the pointer: a drag moves it, a tap (lift without moving, however slowly: a busy phone
-## hands Godot the lift late) clicks where it lifted. Two fingers:
-## pinch to zoom (spread = closer, as on any phone) and drag to orbit. Three fingers: drag to slide the view sideways.
-## Godot's own touch-to-mouse is turned off, or a pinch's first finger would click the tool.
-## A narrow screen gets the toolbar laid out as one wrapping flow, and a number pad for typed values (no keyboard).
+## Touch: one finger is the mouse's left button: down presses, a drag drags, up lets go, so press-drag-release pulls
+## a face in one go and a tap clicks (William, 2026-12-28). The press waits PRESS_WAIT (or until the finger moves) in
+## case a second finger lands: then it's a gesture and nothing is pressed. A second finger after the press calls the
+## tool's action off (Escape) before letting go, so a pinch mid-pull leaves no pull behind. Two fingers: pinch to zoom
+## (spread = closer, as on any phone) and drag to orbit. Three fingers: drag to slide the view sideways.
+## Godot's own touch-to-mouse is turned off: it would press for a pinch's first finger.
+## On a touch screen: the toolbar as one wrapping flow, Pips's panel folded into a small bar, a number pad for typing.
 
-const TAP_PX := 14.0            # a finger that moves less than this (in interface pixels) and lifts is a tap
+const TAP_PX := 14.0            # a finger that moves less than this (in interface pixels) hasn't dragged yet
+const PRESS_WAIT := 0.12        # s a finger waits for a second one before it presses
 
 var m                           # Main
 var pips                        # pips.gd
 var touches := {}               # finger index -> where it is (interface pixels)
 var _tap_at := Vector2.ZERO
-var _tap_ok := false
+var _down_t := 0.0
+var _waiting := false           # the first finger is down and hasn't pressed yet
+var _pressed := false           # the made-up left button is down
 var _multi := false             # more than one finger has been down since the last time none were
 var _mid := Vector2.ZERO
 var _span := 0.0
@@ -20,8 +25,9 @@ var touched := false            # a finger has touched the screen: phone mode is
 var flowed := false
 var pad: PanelContainer
 var pad_button: Button
-var hint_button: Button
-var _was_short := false
+var chip: PanelContainer         # the folded panel: level, kittens at the bowl, the full panel, Keys
+var chip_level: Button
+var chip_count: Label
 var _flow: HFlowContainer
 
 
@@ -45,16 +51,22 @@ func _input(e: InputEvent) -> void:
 		if e.pressed:
 			touches[e.index] = e.position
 			if touches.size() == 1:
-				_tap_at = e.position; _tap_ok = true; _multi = false
+				_tap_at = e.position; _down_t = _now(); _waiting = true; _multi = false
 				_pointer(e.position)
 			else:
-				_tap_ok = false; _multi = true
+				_multi = true
+				_waiting = false
+				if _pressed: _call_off(e.position)
 				_regrip()
 		else:
 			touches.erase(e.index)
 			if touches.is_empty():
-				if _tap_ok and not _multi and e.position.distance_to(_tap_at) < TAP_PX:
-					_click(e.position)
+				if not _multi:
+					if _waiting: _button(_tap_at, true)            # a quick tap: press now, let go below
+					if _pressed:
+						_pointer(e.position)
+						_button(e.position, false)
+				_waiting = false
 				_multi = false
 			else:
 				_regrip()
@@ -63,11 +75,25 @@ func _input(e: InputEvent) -> void:
 		touches[e.index] = e.position
 		var n := touches.size()
 		if n == 1 and not _multi:
-			if e.position.distance_to(_tap_at) >= TAP_PX: _tap_ok = false
-			_pointer(e.position)
+			if _waiting and e.position.distance_to(_tap_at) >= TAP_PX:
+				_waiting = false
+				_button(_tap_at, true)                              # it's a drag: press where it started
+			if not _waiting: _pointer(e.position)
 		elif n >= 2:
 			_gesture(n)
 		get_viewport().set_input_as_handled()
+
+
+func _now() -> float:
+	return Time.get_ticks_msec() * 0.001
+
+
+func _call_off(p: Vector2) -> void:
+	"""A second finger came after the press: Escape whatever the press started, then let the button go."""
+	var tool = m.tools.get(m.tool)
+	var st = tool.get("state") if tool != null else null
+	if st is Dictionary and not st.is_empty(): _key("Esc")
+	_button(p, false)
 
 
 func _centre() -> Vector2:
@@ -114,25 +140,27 @@ func _window(p: Vector2) -> Vector2:
 func _pointer(p: Vector2) -> void:
 	var ev := InputEventMouseMotion.new()
 	ev.position = _window(p); ev.global_position = ev.position
+	ev.button_mask = MOUSE_BUTTON_MASK_LEFT if _pressed else 0
 	Input.parse_input_event(ev)
 
 
-func _click(p: Vector2) -> void:
-	_pointer(p)
-	for down in [true, false]:
-		var ev := InputEventMouseButton.new()
-		ev.button_index = MOUSE_BUTTON_LEFT
-		ev.pressed = down
-		ev.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
-		ev.position = _window(p); ev.global_position = ev.position
-		Input.parse_input_event(ev)
+func _button(p: Vector2, down: bool) -> void:
+	_pressed = down
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = down
+	ev.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+	ev.position = _window(p); ev.global_position = ev.position
+	Input.parse_input_event(ev)
 
 
 # ---------------- a phone's screen ----------------
 func _phone_on() -> void:
 	if touched: return
 	touched = true
-	pad_button.visible = true
+	pips.ui_panel.visible = false        # it covered the yard on a phone (William, 2026-12-28): a small bar instead
+	pips.ui_panel.offset_bottom = -88.0  # opened from the bar, it sits above it
+	chip.visible = true
 	_flow_toolbar()
 	_fit()
 
@@ -170,24 +198,24 @@ func _fit() -> void:
 	if pips.ui_hint == null: return
 	var w: float = get_viewport().get_visible_rect().size.x
 	if not flowed and w < m.ui.toolbar_single_row_width() - 200.0: _flow_toolbar()
-	var h: float = get_viewport().get_visible_rect().size.y
 	var panel: Control = pips.ui_panel
-	var short := touched and h < 520.0              # a phone on its side: the hint waits behind a Hint button
-	var wide := minf(648.0, w - 24.0) if not short else minf(560.0, w * 0.62)
+	var wide := minf(648.0, w - 24.0)
 	panel.offset_right = 12.0 + wide
 	pips.ui_hint.custom_minimum_size.x = wide - 28.0
-	hint_button.visible = short
-	if short != _was_short:
-		pips.ui_hint.visible = not short
-		_was_short = short
 	panel.offset_top = panel.offset_bottom - 10.0         # the panel takes its contents' height again
 	var props: Control = m.ui.properties_panel
 	if props != null: props.offset_left = -minf(360.0, w - 20.0)
 
 
 func _process(_dt: float) -> void:
+	if _waiting and touches.size() == 1 and _now() - _down_t > PRESS_WAIT:
+		_waiting = false
+		_button(_tap_at, true)                                   # no second finger came: press
+	if chip != null and chip.visible and not pips.L.is_empty():
+		chip_level.text = ("Level %d: hide" if pips.ui_panel.visible else "Level %d") % (pips.li + 1)
+		chip_count.text = "%d of %d at the bowl" % [pips.home, pips.L.count]
 	if pad == null or not pad.visible: return
-	var panel: Control = pips.ui_panel
+	var panel: Control = pips.ui_panel if pips.ui_panel.visible else chip
 	var view: Vector2 = get_viewport().get_visible_rect().size
 	var x := view.x - pad.size.x - 12.0
 	var beside: bool = panel.get_global_rect().end.x + 12.0 <= x           # room beside the panel (a phone on its side)
@@ -198,15 +226,27 @@ func _process(_dt: float) -> void:
 # ---------------- the number pad ----------------
 func make_pad(layer: CanvasLayer, row: Container) -> void:
 	"""A Keys button in Pips's row, and the pad it opens: digits and what typed values use (, - x . Enter)."""
+	chip = PanelContainer.new()
+	var cs := StyleBoxFlat.new()
+	cs.bg_color = Color("1d2b36e6"); cs.set_corner_radius_all(10); cs.set_content_margin_all(6)
+	chip.add_theme_stylebox_override("panel", cs)
+	chip.anchor_top = 1.0; chip.anchor_bottom = 1.0
+	chip.offset_left = 8; chip.offset_bottom = -40; chip.offset_top = -40
+	chip.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	chip.visible = false
+	layer.add_child(chip)
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 6)
+	chip.add_child(bar)
+	chip_level = pips._button("Level 1", func(): pips.ui_panel.visible = not pips.ui_panel.visible)
+	chip_level.tooltip_text = "The level's hint and buttons"
+	bar.add_child(chip_level)
 	pad_button = pips._button("Keys", func(): pad.visible = not pad.visible)
 	pad_button.tooltip_text = "Type a length or a count"
-	pad_button.visible = false
-	row.add_child(pad_button)
-	row.move_child(pad_button, 0)
-	hint_button = pips._button("Hint", func(): pips.ui_hint.visible = not pips.ui_hint.visible)
-	hint_button.visible = false
-	row.add_child(hint_button)
-	row.move_child(hint_button, 1)
+	bar.add_child(pad_button)
+	chip_count = Label.new()
+	chip_count.add_theme_color_override("font_color", Color("eaf2f7"))
+	bar.add_child(chip_count)
 	pad = PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color("1d2b36e6"); sb.set_corner_radius_all(12); sb.set_content_margin_all(8)
@@ -230,6 +270,7 @@ func _key(k: String) -> void:
 	match k:
 		"Del": ev.keycode = KEY_BACKSPACE
 		"Enter": ev.keycode = KEY_ENTER
+		"Esc": ev.keycode = KEY_ESCAPE
 		_:
 			ev.unicode = k.unicode_at(0)
 			ev.keycode = OS.find_keycode_from_string(k.to_upper())

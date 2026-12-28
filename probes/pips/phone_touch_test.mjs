@@ -41,23 +41,32 @@ await drag([195, 420], [255, 420], 3); let s4 = await st(); console.log('3-finge
 await pg.evaluate(() => window.pipsLevel(1));
 for (let i = 0; i < 60; i++) { const s = await st(); if (s.level === 1 && s.ops >= 5) break; await pg.waitForTimeout(1000); }
 await pg.waitForTimeout(2500);
-// level 1 with fingers: tap the rectangle, drag a finger up, type 50 on the pad
+// a second finger landing mid-pull leaves no pull behind
 let p = await scr(1400, 700, 0); console.log('rect at', p, 'tool', (await st()).tool);
-await tap(p[0], p[1]);
-let q = await scr(1400, 700, 150);
-await touch('touchStart', [[p[0], p[1] + 40]]); for (let i = 1; i <= 8; i++) { await touch('touchMove', [[q[0], p[1] + 40 - (p[1] + 40 - q[1]) * i / 8]]); await pg.waitForTimeout(40); } await touch('touchEnd', []);
-await pg.waitForTimeout(400);
-await tapRect('keys'); await pg.waitForTimeout(300);
-await pg.screenshot({ path: '/tmp/ph_pad.png' });
-await tapRect('pad:5'); await tapRect('pad:0'); await tapRect('pad:Enter');
+await touch('touchStart', [[p[0], p[1]]]); await pg.waitForTimeout(400);
+await touch('touchMove', [[p[0], p[1] - 20]]); await pg.waitForTimeout(300);
+await touch('touchStart', [[p[0], p[1] - 20], [p[0] + 80, p[1]]]); await pg.waitForTimeout(100);
+for (let i = 1; i <= 6; i++) { await touch('touchMove', [[p[0] - 5 * i, p[1] - 20], [p[0] + 80 + 10 * i, p[1]]]); await pg.waitForTimeout(40); }
+await touch('touchEnd', []); await pg.waitForTimeout(1500);
+let sm = await st(); console.log('second finger mid-pull: ops', sm.ops, '(5 = nothing made) dist', sm.cam[0].toFixed(3));
+await pg.evaluate(() => window.pipsLevel(1));
+for (let i = 0; i < 60; i++) { const s = await st(); if (s.level === 1 && s.ops >= 5) break; await pg.waitForTimeout(1000); }
+await pg.waitForTimeout(2500);
+// level 1 in one gesture: press on the rectangle, drag up off it, let go
+p = await scr(1400, 700, 0);
+let q = await scr(1400, 700, 50);
+await touch('touchStart', [[p[0], p[1]]]); await pg.waitForTimeout(300);
+for (let i = 1; i <= 10; i++) { await touch('touchMove', [[p[0], p[1] + (q[1] - p[1]) * i / 10]]); await pg.waitForTimeout(60); }
+await pg.screenshot({ path: '/tmp/ph_pulling.png' });
+await touch('touchEnd', []);
 await pg.waitForTimeout(3000);
-console.log('after pad', JSON.stringify(await st()));
+console.log('after press-drag-release', JSON.stringify(await st()));
 await pg.evaluate(() => window.pipsHold(false)); await pg.evaluate(() => window.pipsGo());
 await pg.waitForTimeout(8000);
 await pg.screenshot({ path: '/tmp/ph_walking.png' });
 let s; for (let i = 0; i < 90; i++) { s = await st(); if (s.ended) break; await pg.waitForTimeout(1000); }
 console.log('L1', JSON.stringify(s));
-await pg.setViewportSize({ width: 844, height: 390 }); await pg.waitForTimeout(2500); await pg.evaluate(() => window.pipsLevel(2)); await pg.waitForTimeout(6000);
+await pg.setViewportSize({ width: 844, height: 390 }); await pg.waitForTimeout(2500); await pg.evaluate(() => window.pipsLevel(2)); await pg.waitForTimeout(6000); await tapRect('keys'); await pg.waitForTimeout(800);
 await pg.screenshot({ path: '/tmp/ph_landscape.png' });
 console.log('landscape', JSON.stringify(await st()));
 console.log('peak chromium RSS MB', Math.round(peak), JSON.stringify(Object.fromEntries(Object.entries(peaks).map(([k, v]) => [k, Math.round(v)]))));
