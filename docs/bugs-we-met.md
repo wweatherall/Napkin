@@ -185,6 +185,7 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H878 | A group made of mirrored pairs alone was taken for a pair | `a_group_of_pairs_copies_and_comes_apart` (window) |
 | H878 | U refused a whole selection: "Select a single linked board" | `unique_takes_the_whole_selection`, `the_whole_bookshelf_stays_whole_in_the_file` (window) |
 | H878 | Copy, pressed on the corner of the selection where the wood is rounded away, did nothing and said nothing | `copy_by_the_boxs_rounded_corner` (window) |
+| Pips | Making stairs from one step, a copy wouldn't snap to the step it was copied from (William, 2026-12-27) | `a_copy_snaps_to_the_board_it_was_copied_from` (window) |
 
 ## In, not checked yet
 

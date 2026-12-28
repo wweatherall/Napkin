@@ -972,7 +972,8 @@ func _finish() -> void:
 		if state.get("mir_face", "") != "": commit_mirror(state["mir_p"], state["mir_n"])
 		elif state.has("mir_ax"): commit_mirror_move(state["mir_ax"], state["mir_c"])
 	else:
-		if not pointer_distance_ok(state["vec"].length(), state.get("point_snap", false)): return
+		# A snap makes the smallest move count, but never a copy on top of its original.
+		if not pointer_distance_ok(state["vec"].length(), state.get("point_snap", false) and not copying()): return
 		commit_move(state["vec"], state.get("count", 1), state.get("divide", false))
 
 
@@ -1014,9 +1015,14 @@ func _move_move(screen: Vector2) -> void:
 	var kind := ""
 	var point_snap := false
 	var guide_axis := -1
+	# A move leaves out what it carries. A copy leaves the original where it is, to be snapped to like any other board
+	# (stairs: each step goes on the last one's far corner). A hole's own board never moves.
+	var original_stays := how == "copy" and not moving_cut
+	var left_out := "" if original_stays else body
+	var point_out := "" if moving_cut else left_out
+	var moving: Array = [] if original_stays else state.get("unit", {}).get("bodies", [body])
 	if mode == "axis":
-		var pt := ctx.pick.point(screen, "" if moving_cut else body)
-		var moving: Array = state.get("unit", {}).get("bodies", [body])
+		var pt := ctx.pick.point(screen, point_out)
 		var ax_v := Geo.axis_vector(lax)
 		# H790: an 'on edge' point counts only on a board (the world axes are edges with no body).
 		var board_edge: bool = pt.get("kind", "") == "on edge" and pt.get("body", "") != ""
@@ -1037,12 +1043,11 @@ func _move_move(screen: Vector2) -> void:
 				kind = "on face"
 				point_snap = true
 			else:
-				dest = ctx.pick.axis_dest(screen, ref, lax, body)
+				dest = ctx.pick.axis_dest(screen, ref, lax, left_out)
 				kind = axis_lock_label(state)
 	elif mode == "perp":
 		var pd: Vector3 = state.get("perp_dir", Vector3.ZERO)
-		var pt := ctx.pick.point(screen, "" if moving_cut else body)
-		var moving: Array = state.get("unit", {}).get("bodies", [body])
+		var pt := ctx.pick.point(screen, point_out)
 		if not pt.is_empty() and pt.get("kind", "") in Geo.POINT_SNAPS \
 				and (moving_cut or not moving.has(pt.get("body", ""))):
 			dest = ref + pd * (pt["point"] - ref).dot(pd)
@@ -1050,11 +1055,11 @@ func _move_move(screen: Vector2) -> void:
 			kind = pt["kind"]
 			point_snap = true
 		else:
-			dest = dir_dest(screen, ref, pd, body)
+			dest = dir_dest(screen, ref, pd, left_out)
 			kind = axis_lock_label(state)
 	else:
 		var plane_n := axis_lock_plane_normal(state)
-		var pt := ctx.pick.point(screen, "" if moving_cut else body)   # a hole can snap to its own board
+		var pt := ctx.pick.point(screen, point_out)   # a hole can snap to its own board
 		if not pt.is_empty():
 			dest = pt["point"]
 			if mode == "plane":                       # stay on the locked plane
@@ -1066,12 +1071,12 @@ func _move_move(screen: Vector2) -> void:
 			var inf := ctx.pick.axis(screen, ref, axes, state.get("inferred", -1))
 			state["inferred"] = inf
 			if inf >= 0:
-				dest = ctx.pick.axis_dest(screen, ref, inf, body)
+				dest = ctx.pick.axis_dest(screen, ref, inf, left_out)
 				kind = "on " + AXIS_LOCK_AXES[inf] + " axis"
 				guide_axis = inf
 			else:
 				var hit := ctx.pick.hit(screen)
-				if hit.get("hit", false) and hit["body"] != "" and hit["body"] != body and mode == "free":
+				if hit.get("hit", false) and hit["body"] != "" and hit["body"] != left_out and mode == "free":
 					dest = hit["point"]                   # on another board's face
 					var fn: Vector3 = hit["normal"]
 					if ctx.pick.grid_enabled():
