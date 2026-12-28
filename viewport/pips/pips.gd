@@ -45,7 +45,7 @@ const TIME_LIMIT := 180.0   # s after the last kitten drops in, a backstop: whoe
 const GIVE_UP := 8.0        # s a kitten that gave up waiting looks for any way at all before it's out
 const SIGHT := 3            # tiles a kitten sees round it
 const EAT_FOR := 3.0        # s everyone eats before the level is done
-const BOWL_R := 248.0       # mm from the bowl to a kitten's middle as it eats
+const BOWL_R := 265.0       # mm from the bowl to a kitten's middle as it eats
 const COST := {"step": 1.0, "bound": 2.5, "climb": 5.0, "hop": 2.0, "fall": 60.0}
 const SAMPLES := [Vector2.ZERO, Vector2(60, 0), Vector2(-60, 0), Vector2(0, 60), Vector2(0, -60), Vector2(60, 60),
 	Vector2(-60, 60), Vector2(60, -60), Vector2(-60, -60)]
@@ -54,10 +54,10 @@ const SENSE_EVERY := 0.5    # s between feeling the yard's heights
 const Kitten := preload("res://pips/kittens/kitten.tscn")
 const KS := 0.11            # metres per kitten-model unit (about 190 mm to the ear tips)
 # a kitten's body for bumping into: its head and its rump, two balls that turn with it (measured off the model, mm)
-const HEAD := 82.0
-const HEAD_R := 62.0
+const HEAD := 82.0            # its radius is head_r
 const RUMP := -42.0
 const RUMP_R := 48.0
+const TALL := 140.0         # mm: kittens nearer in height than this can bump (about 190 to the ear tips)
 const PUSH := 700.0         # mm/s at most two kittens are moved apart
 const SHOVE := 80.0         # mm/s a kitten shoulders its way past one that's in the way
 const PLEA := [1.5, 2.0, 2.8]       # s before a leap it can't make: looks at the player, turns back, winds up, goes
@@ -105,6 +105,7 @@ var running := false
 var ended := false
 var hold := false           # tests: the kittens wait while a test builds
 var fast := false
+var head_r := 78.0         # mm: cheeks and ears and all; a little less when eight share a bowl, or they wouldn't fit round it
 var watch: Callable        # tests: called on every step
 var spawned := 0
 var t_spawn := 0.0
@@ -184,6 +185,7 @@ func load_level(i: int) -> void:
 	li = posmod(i, levels.size())
 	L = levels[li]
 	_reset_run()
+	head_r = 78.0 if L.count <= 6 else 70.0
 	banner.visible = false
 	for c in scenery.get_children(): c.queue_free()
 	for g in L.ground: _block(g)
@@ -323,7 +325,7 @@ func _bowl() -> void:
 	var z := _ground_at(goal())
 	var mi := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.1; cyl.bottom_radius = 0.075; cyl.height = 0.04
+	cyl.top_radius = 0.115; cyl.bottom_radius = 0.088; cyl.height = 0.04
 	mi.mesh = cyl
 	mi.material_override = _mat(Color("d64545"))
 	mi.position = Geo.m2g(Vector3(c.x, c.y, z + 20))
@@ -383,6 +385,8 @@ func sense() -> void:
 					if found[i] >= h - 45.0: spot = SAMPLES[i]; break
 			spots[t] = spot
 			if absf(heights.get(t, 1e9) - h) > 2.0:
+				if heights.has(t):
+					for k in kittens: k.known[t] = h      # they see what the player builds or takes away, wherever they are
 				heights[t] = h
 				changed = true
 	if changed: heights_rev += 1
@@ -415,7 +419,7 @@ func _here(k: Dictionary) -> float:
 	"""The height of the tile a kitten is on, as the yard is felt: what it plans from. (Its own height is where it
 	stands, lower on a ramp's tile than the tile's top: planning from that sent kittens back and forth across a ramp.)"""
 	var h: float = heights.get(k.tile, k.z)
-	return k.z if h <= VOID else h
+	return k.z if h <= VOID or h > k.z + BOUND or h < k.z - STEP else h       # a board over it, or it stands on one that only reaches part of the tile
 
 
 func plan(k: Dictionary, desperate := false) -> Array:
@@ -490,7 +494,7 @@ func _spawn() -> void:
 	var ent := Vector2i(L.ent[0], L.ent[1])
 	var c := centre(ent)
 	var top := _ground_at(ent) + 380.0
-	var k := {"i": spawned, "tile": ent, "x": c.x, "y": c.y, "z": top, "vz": 0.0, "st": "drop", "t": 0.0, "len": 1.0, "lined": 0.0, "wedged": 0.0, "flee": Vector2.ZERO, "flee_for": 0.0, "top": top,
+	var k := {"i": spawned, "tile": ent, "x": c.x, "y": c.y, "z": top, "vz": 0.0, "st": "drop", "t": 0.0, "len": 1.0, "lined": 0.0, "wedged": 0.0, "edge": 0.0, "out": [], "flee": Vector2.ZERO, "flee_for": 0.0, "top": top,
 		"yaw": 0.0, "ph": rng.randf() * TAU, "from": c, "to": c, "kind": "", "dur": 1.0, "u": 0.0, "z0": 0.0, "z1": 0.0,
 		"waited": 0.0, "gaveup": 0.0, "rev": -1, "path": [], "known": {}, "next": ent, "aim": ent,
 		"off": (1.0 if spawned % 2 == 0 else -1.0) * rng.randf_range(6.0, 22.0), 
@@ -626,17 +630,19 @@ func _kitten_step(k: Dictionary, dt: float) -> void:
 			elif not _is_leap(k):
 				if k.t > 0.9: _start_move(k)
 			else:                                      # a last look at the player first
-				if k.t > 0.9 and k.t < PLEA[0] and k.wedged < 4.0 and absf(angle_difference(k.vyaw, _yaw_to_player(k))) > 0.95:
+				if k.t > 0.9 and k.t < PLEA[0] and k.wedged < 7.0 and absf(angle_difference(k.vyaw, _yaw_to_player(k))) > 0.95:
 					if k.wedged > 0.8:
 						for o in kittens:
-							if o.st == "wait" and Vector2(o.x - k.x, o.y - k.y).length() < 300.0: _give_way(o)
+							if (o.st == "wait" or o.st == "teeter" and o.i > k.i and o.t < PLEA[0]) and Vector2(o.x - k.x, o.y - k.y).length() < 320.0: _give_way(o)
 					k.t -= dt; k.wedged += dt              # boxed in: it keeps at it till it has turned far enough to look
 				if k.t > 0.45 and not k.said: k.said = true; _say(k, "sad")
 				if k.t > PLEA[2]: _leap(k)
 		"yield":
 			_back_off(k, dt)
+		"out":
+			_crawl(k, dt)
 		"line":                                      # someone's where it would land
-			if k.t > 0.25: _start_move(k)
+			if k.t > (0.1 if k.lined < 0.5 else 0.25): _start_move(k)
 		"wait":
 			k.waited += dt
 			if k.waited > PATIENCE: k.gaveup += dt
@@ -677,10 +683,12 @@ func _stroll(k: Dictionary, dt: float) -> void:
 	k.v = move_toward(k.v, steer.z, ACCEL * dt * (4.0 if steer.z < k.v else 1.0))
 	var go_by := way * minf(k.v * dt, maxf(left, 1.0))
 	var at := pos + go_by
-	if not k.rail and not _firm(at, k.z):
+	var over_gap: bool = k.rail and surface(at.x, at.y) < k.z + STEP + 15.0
+	if not over_gap and not _firm(at, k.z):
 		at = pos + Vector2(go_by.x, 0)
 		if absf(go_by.x) < 0.2 or not _firm(at, k.z): at = pos + Vector2(0, go_by.y)
 		if not _firm(at, k.z) or at.distance_to(pos) < 0.1: at = pos
+	k.edge = k.edge + dt if k.v > 8.0 and at.distance_to(pos) < 0.05 else 0.0      # stopped by the ground, not by a kitten
 	if at != pos and not _fits(k, at, k.vyaw): at = pos
 	k.x = at.x; k.y = at.y
 	if k.v > 8.0: k.yaw = way.angle()
@@ -696,7 +704,9 @@ func _stroll(k: Dictionary, dt: float) -> void:
 	# getting nowhere?
 	if left < k.best - 3.0: k.best = left; k.stuck = 0.0
 	else: k.stuck += dt
-	if k.stuck > 0.6 and not k.held: k.rail = true; k.stuck = 0.0      # an awkward corner: straight over it
+	if k.edge > 0.5 and _covered(k): k.edge = 0.0; k.tile = _tile_at(k); _choose(k); return
+	if k.edge > 0.5 or k.stuck > 0.6 and not k.held:   # an awkward corner, or a small gap: straight over it
+		k.rail = true; k.stuck = 0.0; k.edge = 0.0
 	elif k.stuck > 1.5:                                # a kitten: they compare notes, and it looks for a way round
 		k.jam += 1
 		_compare_notes(k)
@@ -726,7 +736,7 @@ func _claim(k: Dictionary) -> Array:
 
 func _outranked(k: Dictionary) -> bool:
 	for o in kittens:
-		if o.i == k.i or not o.st in ["line", "move"] or (absf(o.z - k.z) > 90.0 and not (k.st == "line" and absf(o.z - k.z1) < 90.0)) or Vector2(o.x - k.x, o.y - k.y).length() > 340.0: continue
+		if o.i == k.i or not o.st in ["line", "move"] or (absf(o.z - k.z) > TALL and not (k.st == "line" and absf(o.z - k.z1) < TALL)) or Vector2(o.x - k.x, o.y - k.y).length() > 340.0: continue
 		if _claim(o) < _claim(k): return true
 	return false
 
@@ -742,7 +752,7 @@ func _give_way(k: Dictionary) -> void:
 		var open := 0.0 if _firm(pos + d * 220.0, k.z) else -60.0
 		var near := 600.0
 		for o in kittens:
-			if o.i != k.i and _solid(o) and absf(o.z - k.z) < 90.0: near = minf(near, (pos + d * 170.0).distance_to(Vector2(o.x, o.y)))
+			if o.i != k.i and _solid(o) and absf(o.z - k.z) < TALL: near = minf(near, (pos + d * 170.0).distance_to(Vector2(o.x, o.y)))
 		if open + near > best: best = open + near; k.flee = d
 	k.tile = _tile_at(k)
 	k.flee_for = rng.randf_range(0.9, 1.9)
@@ -786,7 +796,7 @@ func _balls(k: Dictionary) -> Array:
 
 func _balls_at(p: Vector2, yaw: float) -> Array:
 	var d := Vector2.from_angle(yaw)
-	return [[p + d * HEAD, HEAD_R], [p + d * RUMP, RUMP_R]]
+	return [[p + d * HEAD, head_r], [p + d * RUMP, RUMP_R]]
 
 
 func _inside(k: Dictionary, p: Vector2, yaw: float) -> float:
@@ -794,7 +804,7 @@ func _inside(k: Dictionary, p: Vector2, yaw: float) -> float:
 	var mine := _balls_at(p - Vector2.from_angle(yaw) * k.back, yaw)
 	var deep := 0.0
 	for o in kittens:
-		if o.i == k.i or not _solid(o) or absf(o.z - k.z) > 90.0 or Vector2(o.x, o.y).distance_to(p) > 320.0: continue
+		if o.i == k.i or not _solid(o) or absf(o.z - k.z) > TALL or Vector2(o.x, o.y).distance_to(p) > 320.0: continue
 		for b in _balls(o):
 			for a in mine: deep = maxf(deep, a[1] + b[1] - a[0].distance_to(b[0]))
 	return deep
@@ -820,8 +830,8 @@ func _room_at(p: Vector3, yaw: float, z: float, me, spare := -6.0) -> bool:
 	for o in kittens:
 		if me != null and o.i == me.i: continue
 		var theirs: Array = []
-		if _solid(o) and (absf(o.z - z) < 90.0 or _jumping(o) and absf(o.z0 - z) < 90.0): theirs += _balls(o)
-		if _jumping(o) and absf(o.z1 - z) < 90.0: theirs += _balls_at(Vector2(o.to.x, o.to.y), o.yaw)
+		if _solid(o) and (absf(o.z - z) < TALL or _jumping(o) and absf(o.z0 - z) < TALL): theirs += _balls(o)
+		if _jumping(o) and absf(o.z1 - z) < TALL: theirs += _balls_at(Vector2(o.to.x, o.to.y), o.yaw)
 		for a in mine:
 			for b in theirs:
 				if a[0].distance_to(b[0]) < a[1] + b[1] + spare: return false
@@ -838,7 +848,7 @@ func _way_clear(k: Dictionary) -> bool:
 	for u in [0.3, 0.5, 0.7]:
 		var p: Vector3 = k.from.lerp(k.to, u)
 		for o in kittens:
-			if o.i == k.i or not _solid(o) or (absf(o.z - k.z0) > 90.0 and absf(o.z - k.z1) > 90.0): continue
+			if o.i == k.i or not _solid(o) or (absf(o.z - k.z0) > TALL and absf(o.z - k.z1) > TALL): continue
 			for a in _balls_at(Vector2(p.x, p.y), k.yaw):
 				for b in _balls(o):
 					if a[0].distance_to(b[0]) < a[1] + b[1] - 10.0 and (b[0] - Vector2(k.x, k.y)).dot(Vector2.from_angle(k.yaw)) > 0.0: return false
@@ -863,18 +873,18 @@ func _round(k: Dictionary, pos: Vector2, ahead: Vector2, want: float, dt: float)
 	var off := 0.0
 	for o in kittens:
 		var falls: bool = o.st == "drop" and o.top - k.z < 500.0      # one coming down from the hatch
-		if o.i == k.i or not falls and not (_solid(o) and absf(o.z - k.z) < 90.0) and not (_jumping(o) and absf(o.z1 - k.z) < 90.0): continue
+		if o.i == k.i or not falls and not (_solid(o) and absf(o.z - k.z) < TALL) and not (_jumping(o) and absf(o.z1 - k.z) < TALL): continue
 		if (k.to_bowl or k.path.size() <= 3) and o.st in ["gather", "eat"]:                # they shuffle up for it (_crowd)
 			if pos.distance_to(Vector2(o.x, o.y)) < 330.0: want = minf(want, 150.0); k.held = true
 			continue
 		var theirs := _balls(o)
-		if _jumping(o): theirs = (theirs if absf(o.z - k.z) < 90.0 else []) + (_balls_at(Vector2(o.to.x, o.to.y), o.yaw) if absf(o.z1 - k.z) < 90.0 else [])
+		if _jumping(o): theirs = (theirs if absf(o.z - k.z) < TALL else []) + (_balls_at(Vector2(o.to.x, o.to.y), o.yaw) if absf(o.z1 - k.z) < TALL else [])
 		for b in theirs:
 			var rel: Vector2 = b[0] - pos
 			var f := rel.dot(ahead)
 			var l := rel.dot(side)
-			if f < 0.0 or absf(l) > b[1] + HEAD_R + 3.0: continue
-			var g: float = f - HEAD - HEAD_R - b[1]
+			if f < 0.0 or absf(l) > b[1] + head_r + 3.0: continue
+			var g: float = f - HEAD - head_r - b[1]
 			if g < look and g < gap: gap = g; lead = o; off = l
 	if lead == null: return Vector3(ahead.x, ahead.y, want)
 	var their := Vector2.from_angle(lead.yaw)
@@ -883,7 +893,7 @@ func _round(k: Dictionary, pos: Vector2, ahead: Vector2, want: float, dt: float)
 		return Vector3(ahead.x, ahead.y, clampf(lead.v + (gap - 14.0) * 3.0, 0.0, want))
 	if k.side_t <= 0.0: k.side = -signf(off) if absf(off) > 20.0 else -1.0
 	for s in [k.side, -k.side]:
-		var q: Vector2 = Vector2(lead.x, lead.y) + side * s * (HEAD_R * 2.0 + 14.0)
+		var q: Vector2 = Vector2(lead.x, lead.y) + side * s * (head_r * 2.0 + 14.0)
 		if not (_firm(q, k.z) and _firm(q + ahead * 90.0, k.z) and _firm(q - ahead * 90.0, k.z)): continue
 		if not _room_at(Vector3(q.x, q.y, 0), ahead.angle(), k.z, k): 
 			if not _only_blocks(q, ahead.angle(), k, lead): continue
@@ -900,7 +910,7 @@ func _round(k: Dictionary, pos: Vector2, ahead: Vector2, want: float, dt: float)
 func _only_blocks(q: Vector2, yaw: float, k: Dictionary, lead: Dictionary) -> bool:
 	"""Whether the only one in that place is the one being passed (it's a bit long to clear exactly)."""
 	for o in kittens:
-		if o.i == k.i or o.i == lead.i or not _solid(o) or absf(o.z - k.z) > 90.0: continue
+		if o.i == k.i or o.i == lead.i or not _solid(o) or absf(o.z - k.z) > TALL: continue
 		for a in _balls_at(q, yaw):
 			for b in _balls(o):
 				if a[0].distance_to(b[0]) < a[1] + b[1]: return false
@@ -935,13 +945,13 @@ func _crowd(dt: float) -> void:
 				if j == i: continue
 				var b: Dictionary = kittens[j]
 				if not _solid(b): continue
-				if j > i and absf(a.z - b.z) < 90.0 and absf(a.x - b.x) < 300.0 and absf(a.y - b.y) < 300.0: _apart(a, b, _balls(a), _balls(b), _give(a), _give(b), PUSH * dt * 0.25)
-				if a.st == "line" and (b.st in SITTING or b.st == "yield") and absf(a.z - b.z) < 90.0 and (b.st != "line" or _before(a, b)):
-					for u in [0.3, 0.5, 0.7]:                 # out of its way over, too
+				if j > i and absf(a.z - b.z) < TALL and absf(a.x - b.x) < 300.0 and absf(a.y - b.y) < 300.0: _apart(a, b, _balls(a), _balls(b), _give(a), _give(b), PUSH * dt * 0.25)
+				if a.st == "line" and (b.st in SITTING or b.st == "yield") and absf(a.z - b.z) < TALL and (b.st != "line" or _before(a, b)):
+					for u in [0.0, 0.3, 0.5, 0.7]:            # out of its way as it turns, and over
 						var p: Vector3 = a.from.lerp(a.to, u)
 						_apart(a, b, _balls_at(Vector2(p.x, p.y), a.yaw), _balls(b), 0.0, 1.0, 140.0 * dt * 0.25)
-				if (_jumping(a) or a.st == "line") and absf(a.z1 - b.z) < 90.0 and (b.st in SITTING or b.st == "yield" or b.st == "move" and b.kind == "walk"):
-					_apart(a, b, _balls_at(Vector2(a.to.x, a.to.y), a.yaw), _balls(b), 0.0, 1.0, 140.0 * dt * 0.25)
+				if (_jumping(a) or a.st == "line") and absf(a.z1 - b.z) < TALL and (b.st in SITTING or b.st == "yield" or b.st == "move" and b.kind == "walk"):
+					_apart(a, b, _balls_at(Vector2(a.to.x, a.to.y), a.yaw).map(func(x): return [x[0], x[1] + 18.0]), _balls(b), 0.0, 1.0, 140.0 * dt * 0.25)      # and a bit to spare, as _room_at wants
 	for i in kittens.size():
 		var k: Dictionary = kittens[i]
 		if not _solid(k) or _jumping(k): continue
@@ -989,6 +999,12 @@ func _shift(k: Dictionary, d: Vector2) -> float:
 	if k.st in ["gather", "eat"]:                         # round the bowl
 		var c := Vector2(centre(goal()).x, centre(goal()).y)
 		var p := c + (pos + d - c).normalized() * BOWL_R
+		if p.distance_to(pos) < d.length() * 0.35:
+			var turn := signf((pos - c).cross(d))
+			if absf((pos - c).normalized().cross(d.normalized())) < 0.05: turn = 1.0 if k.i % 2 == 0 else -1.0
+			for s in [turn, -turn]:
+				p = c + (pos - c).normalized().rotated(s * d.length() / BOWL_R) * BOWL_R
+				if _ring_ok((p - c).angle(), k.z) and _fits(k, p, (c - p).angle()): break
 		if not _ring_ok((p - c).angle(), k.z): return 0.0
 		k.x = p.x; k.y = p.y
 		k.yaw = (c - p).angle()
@@ -1120,8 +1136,63 @@ func _pace(k: Dictionary) -> float:
 	return GALLOP
 
 
+func _covered(k: Dictionary) -> bool:
+	"""Whether there's something over it: a board put above it, or on it."""
+	return surface(k.x, k.y) > k.z + STEP + 15.0
+
+
+func _get_out(k: Dictionary) -> bool:
+	"""Something was built over it. With no headroom it wriggles up on top; otherwise it walks out from under."""
+	var top := surface(k.x, k.y)
+	var up := _ray(Vector3(k.x, k.y, k.z + 4.0), Vector3(k.x, k.y, k.z + 200.0))
+	if not up.is_empty() or surface(k.x, k.y, k.z + 190.0) < k.z - 75.0:
+		if top - k.z <= HOP:
+			k.from = Vector3(k.x, k.y, 0); k.to = k.from; k.to_bowl = false
+			k.z0 = k.z; k.z1 = top; k.u = 0.0; k.kind = "bound"; k.dur = BOUND_TIME; k.v = 0.0
+			_go(k, "move")
+			return true
+	var from := _tile_at(k)
+	var prev := {from: from}
+	var open: Array = [from]
+	while not open.is_empty():
+		var t: Vector2i = open.pop_front()
+		var c := centre(t)
+		if t != from and absf(surface(c.x, c.y) - k.z) < 75.0:
+			k.out = []
+			while t != from: k.out.push_front(Vector2(centre(t).x, centre(t).y)); t = prev[t]
+			k.path = []; _draw_path(k)
+			_go(k, "out")
+			return true
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = t + d
+			if n.x < 0 or n.y < 0 or n.x >= L.cols or n.y >= L.rows or prev.has(n): continue
+			var nc := centre(n)
+			if absf(surface(nc.x, nc.y, k.z + 170.0) - k.z) > 75.0 or not _open_between(c, nc, k.z): continue
+			prev[n] = t
+			open.append(n)
+	return false
+
+
+func _open_between(a: Vector3, b: Vector3, z: float) -> bool:
+	return _ray(Vector3(a.x, a.y, z + 80.0), Vector3(b.x, b.y, z + 80.0)).is_empty()
+
+
+func _crawl(k: Dictionary, dt: float) -> void:
+	"""Out from under what was built over it."""
+	if k.out.is_empty() or k.t > 12.0:
+		k.v = 0.0; k.tile = _tile_at(k); _go(k, "land"); return
+	var pos := Vector2(k.x, k.y)
+	var way: Vector2 = k.out[0] - pos
+	if way.length() < 12.0: k.out.pop_front(); return
+	var at := pos + way.normalized() * WALK * dt
+	k.yaw = way.angle()
+	k.v = WALK if _fits(k, at, k.vyaw) else 0.0
+	if k.v > 0.0: k.x = at.x; k.y = at.y
+
+
 func _choose(k: Dictionary) -> void:
 	"""At a tile: what it can see now, then the next tile of the cheapest way it knows, or sit and wait."""
+	if _covered(k) and _get_out(k): return
 	if k.tile == goal():                              # landed by the bowl
 		k.next = k.tile
 		_start_move(k)
@@ -1233,7 +1304,7 @@ func _start_move(k: Dictionary) -> void:
 	k.gaveup = 0.0
 	if k.kind != "walk":
 		k.v = 0.0
-		if k.kind != "fall" and not (_room_at(k.to, k.yaw, k.z1, k, 14.0) and _way_clear(k)):      # it waits till there's room to land
+		if k.kind != "fall" and not (absf(angle_difference(k.vyaw, k.yaw)) < 0.25 and _room_at(k.to, k.yaw, k.z1, k, 14.0) and _way_clear(k)):      # it waits till there's room to land
 			if k.st != "line": k.lined = 0.0; _go(k, "line")
 			k.lined += k.t; k.t = 0.0
 			if k.lined > 2.5:
@@ -1257,7 +1328,7 @@ func _ring_ok(a: float, z: float) -> bool:
 	"""Whether there's ground to stand on at that side of the bowl."""
 	var c := centre(goal())
 	var d := Vector2.from_angle(a)
-	for r in [BOWL_R - 60.0, BOWL_R, BOWL_R + 40.0]:
+	for r in [BOWL_R - 60.0, BOWL_R, BOWL_R + 30.0]:
 		if not _firm(Vector2(c.x, c.y) + d * r, z): return false
 	return true
 
@@ -1338,7 +1409,7 @@ func _pose(k: Dictionary, dt: float) -> void:
 			if absf(over) > 0.8 and t > 0.25: k.yaw = rotate_toward(k.yaw, _yaw_to_player(k) + signf(over) * 0.8, dt * 5.0)
 		"line":
 			kit.act("Idle", 1.0, 0.2)
-		"yield":
+		"yield", "out":
 			if k.v > 0.0: kit.act("moves/Kitten walk", 1.1, 0.15)
 			else: kit.act("Idle", 1.0, 0.2)
 		"peek":                                      # looks down over the edge, shakes its head

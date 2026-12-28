@@ -17,9 +17,18 @@ func run() -> void:
 	p = m.get_node("Pips")
 	await harness._frames(5)
 	p.watch = _touching
+	if OS.get_environment("PIPS_REPLAY") != "":
+		await _replay(JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("PIPS_REPLAY"))))
+		print("PIPSTEST replayed")
+		harness.get_tree().quit(0)
+		return
 	var only := OS.get_environment("PIPS_MOVES_ONLY")       # "crowds": just those; "no": just the levels; else the moves
 	if not only in ["crowds", "no"]: await _moves()
-	if not only in ["no", "1"]: await _crowds()
+	if not only in ["no", "1"]:
+		await _crowds()
+		for q in PLAYED:
+			await _replay(q[1])
+			_check(p.home == 6 and p.lost == 0, "everyone gets to the bowl: %s (home %d, lost %d)" % [q[0], p.home, p.lost])
 	if not only in ["", "no"]:
 		_solid_check()
 		print("PIPSTEST %d passed, %d failed" % [passed, failed])
@@ -132,6 +141,10 @@ var longest := 0.0
 var deep_what := ""
 
 
+func _drawn(radius: float) -> float:
+	return 78.0 if radius == p.head_r else radius
+
+
 func _touching() -> void:
 	"""Every step: how far inside each other any two kittens are."""
 	longest = maxf(longest, p.t_run)
@@ -140,17 +153,17 @@ func _touching() -> void:
 		if not p._solid(a): continue
 		for j in range(i + 1, p.kittens.size()):
 			var b: Dictionary = p.kittens[j]
-			if not p._solid(b) or absf(a.z - b.z) > 90.0: continue
+			if not p._solid(b) or absf(a.z - b.z) > p.TALL: continue
 			for x in p._balls(a):
 				for y in p._balls(b):
-					var over: float = x[1] + y[1] - x[0].distance_to(y[0])
-					if over > 15.0: deep_for += 1.0 / 60.0
+					var over: float = _drawn(x[1]) + _drawn(y[1]) - x[0].distance_to(y[0])      # as big as it's drawn, not as the game takes it
+					if over > 20.0: deep_for += 1.0 / 60.0
 					if over > deep: deep = over; deep_what = ", ".join([a, b].map(func(k): return "%d %s %s %.2f from %s to %s z %.0f-%.0f lined %.1f" % [k.i, k.st, k.kind, k.u, Vector2(k.from.x, k.from.y).round(), Vector2(k.to.x, k.to.y).round(), k.z0, k.z1, k.lined])) + " after %.0f s" % p.t_run
 
 
 func _solid_check() -> void:
 	print("   the longest run after the last kitten: %.0f s" % longest)
-	_check(deep < 40.0 and deep_for < 2.0, "kittens don't pass through each other: at most %.0f mm, %.1f s over 15 mm (%s)" % [deep, deep_for, deep_what])
+	_check(deep < 40.0 and deep_for < 2.0, "kittens don't pass through each other: at most %.0f mm, %.1f s over 20 mm (%s)" % [deep, deep_for, deep_what])
 
 
 func _yard(ground: Array, cols: int, count := 1) -> void:
@@ -264,6 +277,55 @@ func _moves() -> void:
 	p.levels = p.levels.slice(0, 8)
 
 
+## William's own play, 2026-12-27, from his feedback bundles.
+const PLAYED := [
+	["a plank that stops 97 mm short (\"glitch for the siamese cat\")", {"level": 2, "end": 48.0, "ops": [
+		[7.7, {"type": "resize_stock", "distance": 203.0, "target": {"face": {"body": "b3", "normal": [1.0, 0.0, 0.0], "point": [1500.0, 649.833, 28.135]}}}],
+		[30.9, {"type": "resize_stock", "distance": -28.0, "target": {"face": {"body": "b3", "normal": [1.0, 0.0, 0.0], "point": [1703.0, 601.61, 21.072]}}}],
+		[32.6, {"type": "resize_stock", "distance": 82.0, "target": {"face": {"body": "b3", "normal": [1.0, 0.0, 0.0], "point": [1675.0, 588.341, 28.037]}}}]]}],
+	["stairs put up over waiting kittens, higher than the terrace (\"cats seem stuck here\")", {"level": 6, "end": 85.0, "ops": [
+		[29.9, {"type": "move", "copy": true, "count": 8, "divide": false, "selection": false, "targets": ["b3"], "vector": [151.747314453125, 0.0, 51.9215698242188]}]]}]]
+
+
+func _replay(r: Dictionary) -> void:
+	"""What someone built in a level, at the times they built it ({level, end, ops: [[seconds, op]]}, out of a feedback
+	bundle), and what each kitten did meanwhile."""
+	p.load_level(int(r.level))
+	for n in 600:
+		if p._opening == "": break
+		await harness._frames(1)
+	await harness._frames(5)
+	await harness._view(Vector3(p.L.cols * 100.0, p.L.rows * 100.0, 0), -12, -30, maxf(p.L.cols, p.L.rows) * 0.16 + 0.7)
+	var ops: Array = r.ops.duplicate(true)
+	var t := 0.0
+	var said := {}
+	var still := {}
+	while t < r.end and not p.ended:
+		while not ops.is_empty() and ops[0][0] <= t:
+			var op: Dictionary = ops.pop_front()[1]
+			var type: String = op.type
+			for key in ["type", "id", "new_ids"]: op.erase(key)          # this window gives its own
+			if type == "delete": op["targets"] = m.pres.body_tris.keys().filter(func(b): return not b in p.ground_ids)
+			if m.doc.add_op(type, op).is_empty(): print("REPLAY refused: ", type); return
+			print("REPLAY %.1f %s" % [t, type])
+			await harness._wait_confirm()
+			await harness._frames(3)
+			await harness.get_tree().physics_frame
+			await harness._shot("pips_replay_%d" % int(t))
+		for n in 6: p.step(1.0 / 60.0)
+		t += 0.1
+		await harness._frames(1)
+		for k in p.kittens:
+			var now := "%s%s" % [k.st, " " + k.kind if k.st in ["move", "line"] else ""]
+			if said.get(k.i) != now: said[k.i] = now; print("REPLAY %.1f kitten %d %s: %s at %s z %.0f tile %s" % [t, k.i, k.coat.coat, now, Vector2(k.x, k.y).round(), k.z, k.tile])
+			var was: Array = still.get(k.i, [Vector2.INF, t])
+			if was[0].distance_to(Vector2(k.x, k.y)) > 25.0 or k.st in ["gather", "eat"]: still[k.i] = [Vector2(k.x, k.y), t]
+			elif int((t - was[1]) * 10.0) == 30:
+				print("REPLAY %.1f   STILL kitten %d %s %s u %.2f stuck %.1f jam %d held %s at %s z %.0f tile %s height %.0f to %s path %s" % [t, k.i, k.st, k.kind, k.u, k.stuck, k.jam, k.held, Vector2(k.x, k.y).round(), k.z, k.tile, p.heights.get(k.tile, -1), Vector2(k.to.x, k.to.y).round(), k.path.slice(0, 5)])
+				await harness._shot("pips_still_%d_%d" % [int(t), k.i])
+	print("REPLAY end home %d lost %d ended %s %s" % [p.home, p.lost, p.ended, p.lost_why])
+
+
 func _crowds() -> void:
 	"""William, 2026-12-27: kittens don't phase through each other. Eight at once, watched on every step."""
 	for yard in [["corridor", [[0, 0, 4, 3, 0], [4, 1, 8, 2, 0], [8, 0, 13, 3, 0]], 13, Vector3(1700, 300, 0)],
@@ -290,7 +352,7 @@ func _crowds() -> void:
 					else: print("   kitten %d didn't look: turned %.2f, wants %.2f, player at %.2f, edge %.2f, at %s, inside %.0f" % [k.i, k.vyaw, k.yaw, p._yaw_to_player(k), k.face, Vector2(k.x, k.y), p._inside(k, Vector2(k.x, k.y), k.vyaw)]); await harness._shot("pips_crowd_nolook")
 					if looked == 1: await harness._shot("pips_crowd_plea")
 			if t > 6.0 + shot * 5.0 and shot < 8: await harness._shot("pips_crowd_%s_%d" % [yard[0], shot]); shot += 1
-		print("   %s: %.0f s, home %d lost %d; deepest %.0f mm, %.1f s over 15 mm (%s)" % [yard[0], t, p.home, p.lost, deep, deep_for, deep_what])
+		print("   %s: %.0f s, home %d lost %d; deepest %.0f mm, %.1f s over 20 mm (%s)" % [yard[0], t, p.home, p.lost, deep, deep_for, deep_what])
 		if yard[0] == "gap":
 			_check(p.lost == 8 and looked == 8, "each looks at the player before its last leap (%d of %d)" % [looked, p.lost])
 		else: _check(p.home == 8, "eight kittens all get to the bowl: %s" % yard[0])
