@@ -56,6 +56,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"feedback_godot_log_never_takes_another_runs_log",
 	"a_radius_typed_after_a_polygon_is_never_the_next_ones_sides",
 	"a_slicer_is_found_on_linux", "hints_name_this_keyboards_keys", "ctrl_click_adds_on_linux",
+	"nothing_lit_keeps_godots_shading",
 ]
 
 
@@ -2269,3 +2270,42 @@ func ctrl_click_adds_on_linux() -> void:
 	await harness._click_at(Vector3(400, 50, 18), [KEY_CTRL])
 	harness._ok("H894: on a Mac Ctrl-click still picks that board alone", m.sel.selection == [second], m.sel.selection)
 	await harness._key(KEY_ESCAPE)
+
+
+func nothing_lit_keeps_godots_shading() -> void:
+	"""H895: on an Intel HD 3000 Godot's own shading (Burley) leaves pixels unlit. The boards were cured of it; the circle
+	outside the board William was editing speckled the next day, for its material was made somewhere else."""
+	await _start(_plank() + harness._plank(2, Vector3(300, 0, 0), Vector3(200, 100, 18))
+		+ [{"id": "c1", "type": "circle", "plane": {"normal": [0, 0, 1], "origin": [100, 300, 0]}, "radius": 40}])
+	m.pres.profiles.rebuild_rect_drafts(m.doc.ops, m.doc.consumed_rects())      # seeded ops have no drafts of their own
+	var board: MeshInstance3D = m.pres.bodies_root.get_node(harness.id("b1"))
+	var looks := {"draft": m.mat_draft, "cut": m.mat_cut, "hidden, shown": m.pres.selection_view.mat_hidden_shown}
+	m.sel.enter_context_of(harness.id("b1"))
+	m.pres.apply_context()
+	looks["the circle outside"] = m.pres.draft_layer.drafts["c1"].material_override
+	looks["the board outside"] = m.pres.bodies_root.get_node(harness.id("b2")).material_override
+	m.pres.fade_board(board)
+	looks["faded"] = board.material_override
+	m.pres.clear_reveal()
+	m.pres.set_faint(harness.id("b1"))
+	looks["faint"] = board.material_override
+	m.pres.set_faint("")
+	m.sel.leave_context()
+	var wrong := looks.keys().filter(func(k): return not looks[k] is StandardMaterial3D or looks[k].diffuse_mode != BaseMaterial3D.DIFFUSE_LAMBERT)
+	harness._ok("H895: everything see-through is shaded as the boards are", wrong.is_empty(), wrong)
+
+	# The next one can't miss it: wherever a material is made, the lines there make it unlit or Lambert.
+	var made := 0
+	var unsaid := []
+	for folder in ["res://", "res://tools/", "res://links/"]:
+		for file in DirAccess.get_files_at(folder):
+			if file.begins_with("test") or not file.get_extension() in ["gd", "gdshader", "gdshaderinc"]: continue
+			var lines := FileAccess.get_file_as_string(folder + file).split("\n")
+			for i in lines.size():
+				if lines[i].begins_with("render_mode") and "diffuse_burley" in lines[i]: unsaid.append("%s:%d" % [file, i + 1])
+				if not ("StandardMaterial3D.new()" in lines[i] or "ORMMaterial3D.new()" in lines[i]): continue
+				made += 1
+				var here := "\n".join(lines.slice(i, i + 6))
+				if not ("SHADING_MODE_UNSHADED" in here or "DIFFUSE_LAMBERT" in here): unsaid.append("%s:%d" % [file, i + 1])
+	harness._ok("H895: no material is made with Godot's own shading (see_through in selection_view.gd makes the lit ones)",
+		made > 0 and unsaid.is_empty(), [made, unsaid])

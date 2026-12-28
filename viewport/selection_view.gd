@@ -25,8 +25,8 @@ var _sibling_key := ""              # the siblings now tinted ("-": out of date,
 var mat_selected: ShaderMaterial
 var _lit := {}                      # what the selection's tint covers now, and what of it was just picked (T578)
 var _picked := {}
-var mat_outside := _see_through(Palette.OUTSIDE)            # boards outside the group you're in
-var mat_hidden_shown := _see_through(Palette.HIDDEN_SHOWN)   # hidden boards, with View > Hidden geometry on
+var mat_outside := see_through(Palette.OUTSIDE)            # boards outside the group you're in
+var mat_hidden_shown := see_through(Palette.HIDDEN_SHOWN)   # hidden boards, with View > Hidden geometry on
 var mat_sibling: ShaderMaterial                               # linked copies of the board you're in (main's)
 
 
@@ -34,8 +34,11 @@ func _init(p) -> void:
 	pres = p
 
 
-static func _see_through(colour: Color) -> StandardMaterial3D:
+static func see_through(colour: Color) -> StandardMaterial3D:
+	"""Every lit material that isn't a shader comes from here (H895): with Godot's own shading, Burley, an Intel HD 3000
+	leaves many pixels unlit, a speckle. The boards' shaders ask for Lambert too."""
 	var mat := StandardMaterial3D.new()
+	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
 	mat.albedo_color = colour
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return mat

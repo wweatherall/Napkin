@@ -176,6 +176,7 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H894 | Rotate's hint said Option on a keyboard that has Alt; other hints and menus said ⌘, Finder and "your Mac" | `hints_name_this_keyboards_keys` (window) |
 | H894 | On Linux Ctrl-click in Select didn't add a board, and the key that did (⌘) is one the desktop keeps | `ctrl_click_adds_on_linux` (window) |
 | H894 | FreeCAD's Start page opened over the Plans page, and Napkin said FreeCAD could not show it | `plans_are_found_behind_the_start_page` |
+| H895 | On the Linux box, a drawing outside the piece you were editing speckled, and so did drafts, cuts and faded boards | `nothing_lit_keeps_godots_shading` (window) |
 
 ## In, not checked yet
 

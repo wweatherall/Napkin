@@ -56,6 +56,7 @@ BACK = {
     "an_edge_can_be_picked_from_just_outside_its_board": ("viewport/tools/fillet_tool.gd", "	if edge.is_empty():\n		var beside", "	if false:\n		var beside"),
     "a_dish_drawn_into_a_seat_cuts_with_revolve": ("viewport/revolve_shape.gd", 'if oa != "" and ob != "" and oa != ob: continue', "if oa != ob: continue"),
     "undone_steps_never_move_the_boxes": ("viewport/properties_controller.gd", """if unit.get("kind", "") == "row" else [])""", "if false else [])"),
+    "nothing_lit_keeps_godots_shading": ("viewport/selection_view.gd", "	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT\n", ""),
     "a_slicer_is_found_on_linux": ("viewport/programs.gd", "	if Computer.is_mac(): return _find_on_mac(names, folders if folders != null else MAC_FOLDERS)\n",
                                    "	return _find_on_mac(names, MAC_FOLDERS)\n"),
     "hints_name_this_keyboards_keys": ("viewport/computer.gd", "text.format(MAC if is_mac() else OTHER)", "text.format(MAC)"),

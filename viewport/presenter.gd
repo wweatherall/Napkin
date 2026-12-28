@@ -775,9 +775,7 @@ static func _surfaces(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vecto
 func fade_board(node: MeshInstance3D) -> void:
 	"""Fade a board and let picks pass through it, and through what's drawn on it (H605); its look is show_board's."""
 	var base := base_of(node) if node.mesh != null else DEFAULT_BASE
-	var faded := StandardMaterial3D.new()                  # its own material: other boards are untouched
-	faded.albedo_color = Color(base.r, base.g, base.b, REVEAL_ALPHA)
-	faded.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var faded := SelectionView.see_through(Color(base, REVEAL_ALPHA))      # its own material: other boards are untouched
 	var record := {"node": node, "faded": faded, "bodies": {}}
 	_revealed[node.get_instance_id()] = record
 	var bid := selection_view.board_of(node)
@@ -806,9 +804,7 @@ func set_faint(body: String) -> void:
 	for node in m.bodies_root.get_children():
 		if String(node.name) == body and node.has_meta("body_mesh") and node.mesh != null:
 			var base := base_of(node)
-			_faint = StandardMaterial3D.new()
-			_faint.albedo_color = Color(base.r, base.g, base.b, REVEAL_ALPHA)
-			_faint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			_faint = SelectionView.see_through(Color(base, REVEAL_ALPHA))
 	for node in m.bodies_root.get_children():
 		if String(node.name) in [was, body] and node.has_meta("body_mesh"): selection_view.show_board(node)
 

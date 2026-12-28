@@ -408,9 +408,7 @@ func _overlay_mat(col: Color) -> ShaderMaterial:
 
 
 func _make_materials() -> void:
-	mat_draft = StandardMaterial3D.new()
-	mat_draft.albedo_color = Palette.DRAFT_FILL
-	mat_draft.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_draft = pres.selection_view.see_through(Palette.DRAFT_FILL)
 	mat_draft.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat_cut = mat_draft.duplicate()
 	mat_cut.albedo_color = Palette.CUT    # violet: red is kept for rejections

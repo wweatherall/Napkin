@@ -246,6 +246,8 @@ An ordinary on-edge snap wins over an on-guide snap. Guides stay in the model jo
 
 ## Rules
 - Colours come from `palette.gd` (one meaning each, G07): blue selected/hover/box (strong when selected, faint when hovered; edges and outlines `SELECTED_LINE`), teal linked, graphite drawings, violet cuts, green the step a board's Board history shows.
+- A lit material that isn't a shader comes from `SelectionView.see_through` (H895): it asks for Lambert, as the boards' shaders do.
+  Godot's default there, Burley, leaves pixels unlit on an Intel HD 3000. An unlit one sets `SHADING_MODE_UNSHADED` where it's made.
 - Overlays lying on faces use `overlay.gdshader` (depth bias in the shader). Never offset node transforms: that
   broke rectangle picking. Lines get the same bias in `line.gdshaderinc`; the grid has none and draws first.
   A tool preview lying on a face uses `cut_highlight`, not `cut` (`mat_cut` has no bias and z-fights).

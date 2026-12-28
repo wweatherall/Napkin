@@ -83,3 +83,4 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H872-copies | copied rows and jointed pieces: solids in the window against the saved file, and dados against the shelves they were cut for, about 40 cases | its README |
 | H874-leg-outline | how the edges of a filled outline join when lines, arcs and curves meet a hair apart, and what `Part.sortEdges` does to one drawn backwards | its README, worker/revolve.py `_rings` |
 | H894-linux | which installed programs Napkin finds on this computer, every hint that names a key, and the lines that name a Mac's | its README |
+| H895-speckle | how much each see-through or lit surface speckles on this graphics chip, with Godot's own shading and with Lambert, and pictures of each | its README |
