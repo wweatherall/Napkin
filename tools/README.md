@@ -12,9 +12,9 @@ when to use a tool. Each script is a thin wrapper around a library module in thi
 
 ## Tests
 - `front_sim.py` — protocol and latency simulator for replay diagnostics (P03, P05).
-- `TEST_YOUR_CODE_FAST.sh` — run the quick test (`quicktest.sh`): the bugs we've met and the tests your change added or changed; `--full` runs every section and feature test.
+- `TEST_YOUR_CODE_FAST.sh` — run the quick test (`quicktest.sh`): the bugs we've met and the tests your change added or changed; `--full` runs every section and feature test; `--viewport-only --merge-set` (or `windows.enabled` in `tests/merge_set.json`) runs the shorter windows merge set.
 - `TEST_YOUR_CODE_THOROUGHLY.sh` — run the full test (`fulltest.sh`; recorded suites + feature tests, run at night or when quick fails).
-- `TEST_WITHOUT_THE_APP.sh` — run the headless feature tests (`featuretest.sh`; background priority via `nice -n 10`, up to `FEATURE_JOBS` at once).
+- `TEST_WITHOUT_THE_APP.sh` — run the headless feature tests (`featuretest.sh`; background priority via `nice -n 10`, up to `FEATURE_JOBS` at once; runs the merge set in `tests/merge_set.json` plus H882 change-triggered tests by default, `--full` runs everything).
 - `RUN_ONE_TEST.sh` — run one feature test file the way `featuretest.sh` runs it and print its summary line.
 - `ALREADY_THERE_OR_YOURS.sh` — run a failing lane, section or test file on your branch's base commit and on your checkout, side by side, and say of each failing check "already there" or "yours". (`--help`)
 - `quick_section.py` — the quick section a function or a failed check's `[name]` is in, for `quicktest.sh --section` / `--lane-of`. (`--help`)

@@ -18,7 +18,8 @@
 #   tools/quicktest.sh --shots=<dir>     write viewport screenshots here
 #   tools/quicktest.sh --full     all feature tests and the viewport lanes
 #   tools/quicktest.sh --viewport-only  run the viewport lanes after the caller has checked parsing
-#                                       (with --day: the day's sections)
+#                                       (with --day: the day's sections; with --merge-set or windows.enabled in
+#                                       tests/merge_set.json: the shorter windows merge set; --full forces all)
 # If anything fails, run tools/fulltest.sh. The last line is PASSED or FAILED, whichever way the run ends; exit status
 # 0 = all passed.
 trap '[ $? -eq 0 ] && echo PASSED || echo FAILED' EXIT
@@ -47,6 +48,8 @@ SECTION=""
 APPEARANCE=""
 SHOTS_DIR=""
 VIEWPORT_ONLY=0
+MERGE_SET=0
+FORCE_FULL=0
 DAY=1                      # the day's tests (P118); a choice of lanes, or --full, turns it off
 FEATURE_ARGS=(--day)
 while [ $# -gt 0 ]; do
@@ -64,8 +67,9 @@ while [ $# -gt 0 ]; do
     --shots=*) SHOTS_DIR="${1#--shots=}" ;;
     --shots) shift; SHOTS_DIR="${1:-}" ;;
     --viewport-only) VIEWPORT_ONLY=1; DAY=0 ;;
+    --merge-set) MERGE_SET=1; DAY=0 ;;
     --day) DAY=1 ;;
-    --full|--full-features) FEATURE_ARGS=(); DAY=0 ;;
+    --full|--full-features) FEATURE_ARGS=(--full); DAY=0; FORCE_FULL=1 ;;
     -h|--help) usage; trap - EXIT; exit 0 ;;
     *) echo "quicktest: unknown option $1"; usage; exit 2 ;;
   esac
@@ -87,12 +91,30 @@ if [ "$LANE" -gt 0 ] 2>/dev/null; then
 elif [ "$LANE" != "0" ]; then
   echo "quicktest: --lane must be 1..$LANES (got $LANE)"; exit 1
 fi
-[ "${GATE_FULL:-0}" = 1 ] && { FEATURE_ARGS=(); DAY=0; }
+[ "${GATE_FULL:-0}" = 1 ] && { FEATURE_ARGS=(--full); DAY=0; FORCE_FULL=1; }
 DAY_SECTIONS=()
+MERGE_LANES=()
 if [ "$DAY" -eq 1 ] && [ -z "$SECTION" ]; then
   while IFS= read -r name; do DAY_SECTIONS+=("$name"); done \
     < <(PYTHONDONTWRITEBYTECODE=1 python3 tools/test_scope.py day | sed -n 's/^section //p')
   [ "${#DAY_SECTIONS[@]}" -gt 0 ] || { echo "quicktest: tools/test_scope.py named no section to run"; exit 1; }
+elif [ "$VIEWPORT_ONLY" -eq 1 ] && [ "$FORCE_FULL" -eq 0 ] && [ -z "$SECTION" ] && [ "$LANE" -eq 0 ] && [ "$LANES" -gt 0 ] && [ -f tests/merge_set.json ]; then
+  MERGE_ENV=()
+  [ "$MERGE_SET" -eq 1 ] && MERGE_ENV=(NAPKIN_WINDOWS_MERGE_SET=1)
+  WIN_PLAN=$(env "${MERGE_ENV[@]}" PYTHONDONTWRITEBYTECODE=1 python3 tools/test_scope.py merge) || exit 1
+  if grep -qx "windows_enabled 1" <<< "$WIN_PLAN"; then
+    while IFS= read -r csv; do
+      [ -n "$csv" ] && MERGE_LANES+=("$csv")
+    done < <(env "${MERGE_ENV[@]}" PYTHONDONTWRITEBYTECODE=1 python3 tools/test_scope.py merge-lanes "$LANES")
+    n_sec=$(grep -c '^section ' <<< "$WIN_PLAN" || true)
+    n_night=$(grep -c '^night_section ' <<< "$WIN_PLAN" || true)
+    echo "viewport mode: merge ($n_sec sections in ${#MERGE_LANES[@]} lanes; $n_night sections night-only; --full runs all)"
+    WIN_ADDED=$(sed -n 's/^added_section //p' <<< "$WIN_PLAN")
+    if grep -qx unsure <<< "$WIN_PLAN"; then
+      echo "viewport mode: can't tell what changed (a detached checkout: set GATE_BASE to the commit it started from), so everything runs"
+    elif [ -n "$WIN_ADDED" ]; then echo "added window sections from night-only for this change: $(paste -sd' ' <<< "$WIN_ADDED")"
+    fi
+  fi
 fi
 if [ "$VIEWPORT_ONLY" -eq 1 ] || [ -n "$SECTION" ]; then
   resolve_test_scope --full
@@ -185,6 +207,7 @@ viewport_tests() {
   PIDS=(); WATCHED=(); RCS=(); DIRS=(); SHOTS_DIRS=()
   if [ -n "$SECTION" ]; then RUNS=("--section=$SECTION")
   elif [ "${#DAY_SECTIONS[@]}" -gt 0 ]; then RUNS=("${DAY_SECTIONS[@]/#/--section=}")
+  elif [ "${#MERGE_LANES[@]}" -gt 0 ]; then RUNS=("${MERGE_LANES[@]/#/--sections=}")
   elif [ "$LANE" -gt 0 ]; then RUNS=("--quick-lane=$LANE"); elif [ $LANES -eq 0 ]; then RUNS=(""); else RUNS=(); for i in $(seq 1 $LANES); do RUNS+=("--quick-lane=$i"); done; fi
   EXTRA_GD_ARGS=()
   [ -n "$APPEARANCE" ] && EXTRA_GD_ARGS+=("--appearance=$APPEARANCE")

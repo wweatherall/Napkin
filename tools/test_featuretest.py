@@ -254,6 +254,27 @@ with tempfile.TemporaryDirectory(prefix="day-featuretest-", dir=os.environ.get("
     rc, out = run(script, "--list", env_extra={"SCENARIO_FULL_LANES": "1"})
     check("full feature suite: SCENARIO_FULL_LANES=1 keeps one scenario process",
           rc == 0 and "worker-scenario " in out and "--lane" not in out, out)
+    # H901 merge mode: respects tests/merge_set.json by default, --full and GATE_FULL=1 run everything.
+    (base / "tests/merge_set.json").write_text(json.dumps({
+        "version": 1,
+        "windowless": {"night_only_suites": ["worker/test_plain.py"], "night_only_models": []},
+        "windows": {"enabled": False, "night_only_sections": []},
+    }))
+    (base / "worker/test_plain.py").write_text('# runner: python3\nprint("PLAIN TESTS: 1 passed, 0 failed")\n')
+    for command in (("add", "."), ("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "merge_set")):
+        subprocess.run(["git", *command], cwd=base, check=True, capture_output=True)
+    rc, out = run(script, "--list", env_extra={"FEATURE_JOBS": "2"})
+    check("merge mode: skips night_only suites on a clean tree",
+          rc == 0 and "worker-plain" not in listed(out) and "worker-drawing_ids" in listed(out), out)
+    rc, out = run(script, "--full", "--list", env_extra={"FEATURE_JOBS": "2"})
+    check("merge mode: --full runs night_only suites too",
+          rc == 0 and "worker-plain" in listed(out) and "worker-drawing_ids" in listed(out), out)
+    rc, out = run(script, "--list", env_extra={"FEATURE_JOBS": "2", "GATE_FULL": "1"})
+    check("merge mode: GATE_FULL=1 runs night_only suites too",
+          rc == 0 and "worker-plain" in listed(out), out)
+    (base / "tests/merge_set.json").unlink()
+    for command in (("add", "-A"), ("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "unmerge")):
+        subprocess.run(["git", *command], cwd=base, check=True, capture_output=True)
     rc, out = run(script, str(base / "out"), env_extra={"SCENARIO_FULL_LANES": "2"})
     check("scenario lanes: a process without a summary fails by lane name",
           rc != 0 and "worker-scenario-2 did not finish" in out and "[worker-scenario-2] exited 7" in out, out)

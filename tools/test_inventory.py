@@ -152,20 +152,40 @@ done
     return tests, test_tmpdir
 
 
-def run_feature_tests(root: Path = ROOT, only: set[str] | None = None) -> tuple[list[dict], str]:
-    """Run feature tests side by side via featuretest.sh (only those files, when given); return file entries + tmpdir."""
+def run_feature_tests(root: Path = ROOT, only: set[str] | None = None, workers: int | None = None) -> tuple[list[dict], str]:
+    """Run feature tests side by side via featuretest.sh (only those files, when given); return file entries + tmpdir.
+
+    Caps concurrency at workers (default FEATURE_JOBS / TEST_LANES) so queued tests don't inflate their recorded time,
+    and shards worker/test_scenario.py across lanes (summing lane seconds) so a full inventory finishes in minutes.
+    """
     tests, test_tmpdir = discover_feature_tests(root)
     if only is not None:
         tests = [t for t in tests if t["file"] in only]
     out_dir = Path(tempfile.mkdtemp(prefix="napkin-inventory-", dir=test_tmpdir))
     env = os.environ.copy()
     env["TMPDIR"] = test_tmpdir
+    default_jobs = int(os.environ.get("FEATURE_JOBS") or max(1, (os.cpu_count() or 4) - 2))
+    lane_cap = int(os.environ.get("TEST_LANES") or 6)
+    max_workers = max(1, workers or (min(default_jobs, lane_cap) if lane_cap > 0 else default_jobs))
+
+    laned = [t for t in tests if t["file"] == LANED_TEST]
+    work_items = []
+    scen_lanes = max_workers
+    for t in laned:
+        for k in range(1, scen_lanes + 1):
+            work_items.append({**t, "name": f"{t['name']}-{k}", "lane": f"{k}/{scen_lanes}"})
+    work_items.extend(t for t in tests if t["file"] != LANED_TEST)
 
     def _run_one(t: dict[str, str]) -> dict:
         testdir = out_dir / t["name"]
         testdir.mkdir(parents=True, exist_ok=True)
         log_path = out_dir / f"{t['name']}.log"
-        extra_args = " -v" if (t["suite"] == "tools" and t["file"].endswith(".py")) else ""
+        if "lane" in t:
+            extra_args = f" -- --lane {t['lane']}"
+        elif t["suite"] == "tools" and t["file"].endswith(".py"):
+            extra_args = " -v"
+        else:
+            extra_args = ""
         cmd = [
             "bash",
             "-c",
@@ -190,18 +210,30 @@ def run_feature_tests(root: Path = ROOT, only: set[str] | None = None) -> tuple[
             "parsed": parsed,
         }
 
-    with ThreadPoolExecutor(max_workers=max(1, len(tests))) as pool:
-        entries = list(pool.map(_run_one, tests))
+    with ThreadPoolExecutor(max_workers=max(1, min(len(work_items), max_workers))) as pool:
+        raw_entries = list(pool.map(_run_one, work_items))
+    entries = [e for e in raw_entries if e["file"] != LANED_TEST]
+    if laned:
+        parts = [e for e in raw_entries if e["file"] == LANED_TEST]
+        entries.append({
+            "file": LANED_TEST,
+            "suite": parts[0]["suite"],
+            "runner": parts[0]["runner"],
+            "seconds": round(sum(float(e["seconds"]) for e in parts), 3),
+            "checks": sorted(c for e in parts for c in e["checks"]),
+            "parsed": all(e["parsed"] for e in parts),
+        })
     return entries, test_tmpdir
 
 
 def run_quick_tests(root: Path = ROOT, test_tmpdir: str | None = None) -> list[dict]:
-    """Run tools/quicktest.sh --full once and parse its vp*.log lane logs."""
+    """Run all viewport quicktest lanes once and parse their vp*.log lane logs."""
     env = os.environ.copy()
+    env["GATE_FULL"] = "1"
     if test_tmpdir:
         env["TMPDIR"] = test_tmpdir
     proc = subprocess.run(
-        ["bash", "tools/quicktest.sh", "--full"],
+        ["bash", "tools/quicktest.sh", "--viewport-only"],
         cwd=root,
         env=env,
         capture_output=True,

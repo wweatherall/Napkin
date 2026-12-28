@@ -519,11 +519,11 @@ check("op contracts: every handler in Model.HANDLERS has a contract",
       set(contracts) == Model.HANDLERS,
       (sorted(Model.HANDLERS - contracts.keys()), sorted(contracts.keys() - Model.HANDLERS)))
 
-doc = App.newDocument("OpContractTest")
-try:
-    m = Model(doc)
-    shared = {}
-    for op_type, contract in sorted(contracts.items()):
+for op_type, contract in sorted(contracts.items()):
+    doc = App.newDocument(f"OpContract_{op_type}")
+    try:
+        m = Model(doc)
+        shared = {}
         fields = contract["fields"]
         required = {k for k, v in fields.items() if v.get("required", True)}
         handler_fields = {k for k, v in fields.items() if not (v.get("viewport_only") or v.get("ignored"))}
@@ -651,34 +651,33 @@ try:
         got_ids = [identity for identity, _ in creations(full_op)]
         check(f"{op_type}: creations matches contract.creates", got_ids == expected_ids,
               f"got={got_ids} expected={expected_ids}")
+    finally:
+        App.closeDocument(doc.Name)
 
-    _check_rotation_kind()
-    _check_moved_plane_transforms()
-    import tempfile
-    with tempfile.TemporaryDirectory(prefix="h841-refused-") as td:
-        # A refused (failed) op saved in a journal is dropped on reopen while keeping the valid body intact.
-        refused_p = os.path.join(td, "refused_op.FCStd")
-        s_ref = Session(refused_p, fresh=True)
-        s_ref.sync([
-            {"id": "r_ref", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [100, 50]},
-            {"id": "nb_ref", "type": "new_board", "target": {"rect": "r_ref"}, "distance": 18, "body": "b_ref"},
-            {"id": "pp_ref", "type": "push_pull", "target": {"rect": "r_ref"}, "distance": 10, "body": "b_bad"},
-        ])
-        s_ref.save()
-        s_ref.close()
-        s_ref_open = Session(refused_p)
-        try:
-            st_ref = s_ref_open.status()
-            check("file with a refused op reopens with only the successful ops and its valid body",
-                  any(getattr(o, "BodyId", None) == "b_ref" for o in s_ref_open.doc.Objects)
-                  and len(st_ref) == 2
-                  and st_ref[0]["status"] == "ok" and st_ref[1]["status"] == "ok",
-                  st_ref)
-        finally:
-            s_ref_open.close()
-
-finally:
-    App.closeDocument(doc.Name)
+_check_rotation_kind()
+_check_moved_plane_transforms()
+import tempfile
+with tempfile.TemporaryDirectory(prefix="h841-refused-") as td:
+    # A refused (failed) op saved in a journal is dropped on reopen while keeping the valid body intact.
+    refused_p = os.path.join(td, "refused_op.FCStd")
+    s_ref = Session(refused_p, fresh=True)
+    s_ref.sync([
+        {"id": "r_ref", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [100, 50]},
+        {"id": "nb_ref", "type": "new_board", "target": {"rect": "r_ref"}, "distance": 18, "body": "b_ref"},
+        {"id": "pp_ref", "type": "push_pull", "target": {"rect": "r_ref"}, "distance": 10, "body": "b_bad"},
+    ])
+    s_ref.save()
+    s_ref.close()
+    s_ref_open = Session(refused_p)
+    try:
+        st_ref = s_ref_open.status()
+        check("file with a refused op reopens with only the successful ops and its valid body",
+              any(getattr(o, "BodyId", None) == "b_ref" for o in s_ref_open.doc.Objects)
+              and len(st_ref) == 2
+              and st_ref[0]["status"] == "ok" and st_ref[1]["status"] == "ok",
+              st_ref)
+    finally:
+        s_ref_open.close()
 
 print(f"OP CONTRACTS TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 sys.exit(1 if R[1] else 0)

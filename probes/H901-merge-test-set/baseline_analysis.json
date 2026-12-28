@@ -1,0 +1,1162 @@
+{
+  "windowless_total_s": 1418.51,
+  "non_scen_total_s": 705.06,
+  "scen_total_s": 713.45,
+  "total_killed": 9184,
+  "worker_bugs": 72,
+  "vp_bugs": 69,
+  "suites": {
+    "tools/test_featuretest.py": {
+      "seconds": 22.453,
+      "kills": 0,
+      "unique_kills": 0
+    },
+    "tools/test_freecad_user_cfg.py": {
+      "seconds": 1.201,
+      "kills": 0,
+      "unique_kills": 0
+    },
+    "tools/test_godot_logging.py": {
+      "seconds": 3.591,
+      "kills": 0,
+      "unique_kills": 0
+    },
+    "tools/test_test_scope.py": {
+      "seconds": 3.504,
+      "kills": 0,
+      "unique_kills": 0
+    },
+    "viewport/test_array_number_draft.gd": {
+      "seconds": 2.115,
+      "kills": 104,
+      "unique_kills": 83
+    },
+    "viewport/test_document.gd": {
+      "seconds": 4.157,
+      "kills": 1348,
+      "unique_kills": 662
+    },
+    "viewport/test_exports.gd": {
+      "seconds": 2.124,
+      "kills": 0,
+      "unique_kills": 0
+    },
+    "viewport/test_length_asks.gd": {
+      "seconds": 2.122,
+      "kills": 14,
+      "unique_kills": 1
+    },
+    "viewport/test_preferences.gd": {
+      "seconds": 2.123,
+      "kills": 15,
+      "unique_kills": 0
+    },
+    "viewport/test_properties_asks.gd": {
+      "seconds": 2.132,
+      "kills": 11,
+      "unique_kills": 1
+    },
+    "viewport/test_properties_controller.gd": {
+      "seconds": 2.136,
+      "kills": 2,
+      "unique_kills": 0
+    },
+    "viewport/test_quantity.gd": {
+      "seconds": 2.123,
+      "kills": 5,
+      "unique_kills": 0
+    },
+    "viewport/test_reconcile.gd": {
+      "seconds": 7.167,
+      "kills": 1090,
+      "unique_kills": 525
+    },
+    "viewport/test_reconnect_asks.gd": {
+      "seconds": 4.142,
+      "kills": 20,
+      "unique_kills": 5
+    },
+    "viewport/test_regions.gd": {
+      "seconds": 4.159,
+      "kills": 6,
+      "unique_kills": 0
+    },
+    "viewport/test_render_export.gd": {
+      "seconds": 7.216,
+      "kills": 7,
+      "unique_kills": 0
+    },
+    "viewport/test_selection.gd": {
+      "seconds": 3.203,
+      "kills": 98,
+      "unique_kills": 7
+    },
+    "viewport/test_tool_context.gd": {
+      "seconds": 3.196,
+      "kills": 340,
+      "unique_kills": 38
+    },
+    "viewport/test_tools.gd": {
+      "seconds": 2.218,
+      "kills": 22,
+      "unique_kills": 14
+    },
+    "viewport/test_units.gd": {
+      "seconds": 4.107,
+      "kills": 42,
+      "unique_kills": 0
+    },
+    "viewport/test_worker_link.gd": {
+      "seconds": 2.091,
+      "kills": 22,
+      "unique_kills": 19
+    },
+    "worker/test_actions_on_awkward_models.py": {
+      "seconds": 66.986,
+      "kills": 4,
+      "unique_kills": 4
+    },
+    "worker/test_both_changed.py": {
+      "seconds": 30.878,
+      "kills": 1,
+      "unique_kills": 1
+    },
+    "worker/test_bugs_we_met.py": {
+      "seconds": 20.515,
+      "kills": 18,
+      "unique_kills": 17
+    },
+    "worker/test_come_back.py": {
+      "seconds": 21.475,
+      "kills": 2,
+      "unique_kills": 0
+    },
+    "worker/test_curved_draw.py": {
+      "seconds": 2.888,
+      "kills": 0,
+      "unique_kills": 0
+    },
+    "worker/test_draft_arrays.py": {
+      "seconds": 2.927,
+      "kills": 10,
+      "unique_kills": 0
+    },
+    "worker/test_drawing.py": {
+      "seconds": 15.321,
+      "kills": 902,
+      "unique_kills": 9
+    },
+    "worker/test_drawing_sheet.py": {
+      "seconds": 0.619,
+      "kills": 0,
+      "unique_kills": 0
+    },
+    "worker/test_export.py": {
+      "seconds": 74.01,
+      "kills": 0,
+      "unique_kills": 0
+    },
+    "worker/test_face_grid.py": {
+      "seconds": 6.185,
+      "kills": 1,
+      "unique_kills": 0
+    },
+    "worker/test_face_tie_gone.py": {
+      "seconds": 3.501,
+      "kills": 2,
+      "unique_kills": 0
+    },
+    "worker/test_file_format.py": {
+      "seconds": 5.835,
+      "kills": 1,
+      "unique_kills": 0
+    },
+    "worker/test_followers.py": {
+      "seconds": 16.656,
+      "kills": 0,
+      "unique_kills": 0
+    },
+    "worker/test_kept_shapes.py": {
+      "seconds": 36.255,
+      "kills": 0,
+      "unique_kills": 0
+    },
+    "worker/test_length_input.py": {
+      "seconds": 3.896,
+      "kills": 181,
+      "unique_kills": 39
+    },
+    "worker/test_link_composite.py": {
+      "seconds": 74.186,
+      "kills": 1394,
+      "unique_kills": 263
+    },
+    "worker/test_linked_values.py": {
+      "seconds": 4.846,
+      "kills": 0,
+      "unique_kills": 0
+    },
+    "worker/test_mesh_edges.py": {
+      "seconds": 2.579,
+      "kills": 1,
+      "unique_kills": 0
+    },
+    "worker/test_number_protocol.py": {
+      "seconds": 2.988,
+      "kills": 0,
+      "unique_kills": 0
+    },
+    "worker/test_op_contracts.py": {
+      "seconds": 83.371,
+      "kills": 2844,
+      "unique_kills": 426
+    },
+    "worker/test_orphans.py": {
+      "seconds": 7.771,
+      "kills": 0,
+      "unique_kills": 0
+    },
+    "worker/test_outside_branch.py": {
+      "seconds": 1.596,
+      "kills": 1,
+      "unique_kills": 0
+    },
+    "worker/test_partdesign_bodies.py": {
+      "seconds": 53.137,
+      "kills": 19,
+      "unique_kills": 3
+    },
+    "worker/test_project_files.py": {
+      "seconds": 8.07,
+      "kills": 0,
+      "unique_kills": 0
+    },
+    "worker/test_properties.py": {
+      "seconds": 5.485,
+      "kills": 3401,
+      "unique_kills": 336
+    },
+    "worker/test_quantity.py": {
+      "seconds": 1.252,
+      "kills": 0,
+      "unique_kills": 0
+    },
+    "worker/test_restore_points.py": {
+      "seconds": 19.372,
+      "kills": 0,
+      "unique_kills": 0
+    },
+    "worker/test_runs.py": {
+      "seconds": 9.939,
+      "kills": 1554,
+      "unique_kills": 40
+    },
+    "worker/test_save_check.py": {
+      "seconds": 8.155,
+      "kills": 0,
+      "unique_kills": 0
+    },
+    "worker/test_tape_formulas.py": {
+      "seconds": 2.685,
+      "kills": 1,
+      "unique_kills": 0
+    },
+    "worker/test_tape_links.py": {
+      "seconds": 5.343,
+      "kills": 16,
+      "unique_kills": 13
+    },
+    "worker/test_trim_array_member.py": {
+      "seconds": 14.392,
+      "kills": 2,
+      "unique_kills": 0
+    },
+    "worker/test_undo_untouched.py": {
+      "seconds": 4.67,
+      "kills": 6,
+      "unique_kills": 0
+    }
+  },
+  "models": {
+    "10_selection.py": {
+      "seconds": 1.039,
+      "kills": 273,
+      "unique_kills": 11,
+      "requires": []
+    },
+    "20_push.py": {
+      "seconds": 0.189,
+      "kills": 692,
+      "unique_kills": 1,
+      "requires": []
+    },
+    "30_linked_edits.py": {
+      "seconds": 0.137,
+      "kills": 472,
+      "unique_kills": 1,
+      "requires": []
+    },
+    "40_mirror_move.py": {
+      "seconds": 0.255,
+      "kills": 197,
+      "unique_kills": 22,
+      "requires": []
+    },
+    "50_pin_rows.py": {
+      "seconds": 0.494,
+      "kills": 616,
+      "unique_kills": 1,
+      "requires": []
+    },
+    "60_material_grain.py": {
+      "seconds": 0.076,
+      "kills": 167,
+      "unique_kills": 2,
+      "requires": []
+    },
+    "70_assembly.py": {
+      "seconds": 0.157,
+      "kills": 196,
+      "unique_kills": 19,
+      "requires": []
+    },
+    "80_new_boards.py": {
+      "seconds": 0.168,
+      "kills": 217,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "85_board_pose.py": {
+      "seconds": 0.724,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "86_face_pull_component.py": {
+      "seconds": 0.501,
+      "kills": 2,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "87_chamfer.py": {
+      "seconds": 2.045,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "87_chamfer_opposite.py": {
+      "seconds": 2.269,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "87_fillet.py": {
+      "seconds": 1.348,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "87_hole_tool.py": {
+      "seconds": 11.461,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "88_array_stacking.py": {
+      "seconds": 4.47,
+      "kills": 10,
+      "unique_kills": 3,
+      "requires": []
+    },
+    "89_solid_tools.py": {
+      "seconds": 1.996,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "90_mirrored_hole.py": {
+      "seconds": 0.283,
+      "kills": 404,
+      "unique_kills": 2,
+      "requires": []
+    },
+    "91_undo.py": {
+      "seconds": 1.659,
+      "kills": 128,
+      "unique_kills": 13,
+      "requires": []
+    },
+    "92_visibility.py": {
+      "seconds": 0.189,
+      "kills": 180,
+      "unique_kills": 2,
+      "requires": []
+    },
+    "93_story.py": {
+      "seconds": 1.083,
+      "kills": 563,
+      "unique_kills": 9,
+      "requires": [
+        "20_push.py",
+        "30_linked_edits.py",
+        "60_material_grain.py",
+        "70_assembly.py",
+        "80_new_boards.py",
+        "90_mirrored_hole.py",
+        "92_visibility.py"
+      ]
+    },
+    "95_source_promotion.py": {
+      "seconds": 1.064,
+      "kills": 700,
+      "unique_kills": 33,
+      "requires": []
+    },
+    "95_williams_door.py": {
+      "seconds": 15.339,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "96_native_deletion.py": {
+      "seconds": 0.546,
+      "kills": 357,
+      "unique_kills": 7,
+      "requires": [
+        "20_push.py"
+      ]
+    },
+    "96_stopped_chamfer.py": {
+      "seconds": 9.759,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "97_plane_fit_refit.py": {
+      "seconds": 6.116,
+      "kills": 906,
+      "unique_kills": 26,
+      "requires": []
+    },
+    "98_fit_target_refresh.py": {
+      "seconds": 0.248,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "98_plane_fit_identity.py": {
+      "seconds": 0.601,
+      "kills": 460,
+      "unique_kills": 44,
+      "requires": []
+    },
+    "98_small_distances.py": {
+      "seconds": 0.432,
+      "kills": 337,
+      "unique_kills": 6,
+      "requires": []
+    },
+    "99_arcs.py": {
+      "seconds": 2.509,
+      "kills": 420,
+      "unique_kills": 11,
+      "requires": []
+    },
+    "99_array_number.py": {
+      "seconds": 1.969,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_assembly_rows.py": {
+      "seconds": 8.025,
+      "kills": 580,
+      "unique_kills": 106,
+      "requires": []
+    },
+    "99_ball_on_ball.py": {
+      "seconds": 1.483,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_board_history.py": {
+      "seconds": 9.118,
+      "kills": 6,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_board_ties.py": {
+      "seconds": 4.522,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_bookcase.py": {
+      "seconds": 2.016,
+      "kills": 346,
+      "unique_kills": 98,
+      "requires": []
+    },
+    "99_booleans_one_side.py": {
+      "seconds": 12.493,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_bottom_pull_seam.py": {
+      "seconds": 0.149,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_branch_ids.py": {
+      "seconds": 0.599,
+      "kills": 288,
+      "unique_kills": 2,
+      "requires": []
+    },
+    "99_circle.py": {
+      "seconds": 1.213,
+      "kills": 280,
+      "unique_kills": 7,
+      "requires": []
+    },
+    "99_copied_rows_and_joints.py": {
+      "seconds": 13.939,
+      "kills": 32,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_curves.py": {
+      "seconds": 2.742,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_cut_from_freecad.py": {
+      "seconds": 1.619,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_cut_ties.py": {
+      "seconds": 1.252,
+      "kills": 518,
+      "unique_kills": 79,
+      "requires": []
+    },
+    "99_delete_step.py": {
+      "seconds": 19.211,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_drawing_set.py": {
+      "seconds": 12.4,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_edit_composite.py": {
+      "seconds": 7.239,
+      "kills": 489,
+      "unique_kills": 90,
+      "requires": []
+    },
+    "99_edit_drawing.py": {
+      "seconds": 26.686,
+      "kills": 6,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_face_attachment.py": {
+      "seconds": 1.176,
+      "kills": 2,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_failed_op_undo.py": {
+      "seconds": 0.243,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_feature_order.py": {
+      "seconds": 1.205,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_feature_stack.py": {
+      "seconds": 1.297,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_features_on_rows.py": {
+      "seconds": 6.0,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_fillet_edit.py": {
+      "seconds": 1.956,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_fillets_stay_last.py": {
+      "seconds": 0.854,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_fit_composite.py": {
+      "seconds": 0.922,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_fit_floor.py": {
+      "seconds": 4.497,
+      "kills": 419,
+      "unique_kills": 146,
+      "requires": []
+    },
+    "99_fit_native.py": {
+      "seconds": 4.366,
+      "kills": 9,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_follow_up_bugs_1.py": {
+      "seconds": 0.1,
+      "kills": 211,
+      "unique_kills": 22,
+      "requires": []
+    },
+    "99_formula_unique.py": {
+      "seconds": 0.249,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_frame_push.py": {
+      "seconds": 0.982,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_group_rows.py": {
+      "seconds": 10.228,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_grouped_undo.py": {
+      "seconds": 7.06,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_groups.py": {
+      "seconds": 1.182,
+      "kills": 2,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_guides.py": {
+      "seconds": 0.661,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": [
+        "90_mirrored_hole.py"
+      ]
+    },
+    "99_history_tree.py": {
+      "seconds": 3.754,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_holder_placements.py": {
+      "seconds": 0.607,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_later_steps.py": {
+      "seconds": 8.902,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_later_steps_copies.py": {
+      "seconds": 4.975,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_later_steps_grooves.py": {
+      "seconds": 1.133,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_later_steps_history.py": {
+      "seconds": 5.936,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_later_steps_sizes.py": {
+      "seconds": 5.971,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_level_trail.py": {
+      "seconds": 1.297,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_lines.py": {
+      "seconds": 1.681,
+      "kills": 150,
+      "unique_kills": 17,
+      "requires": []
+    },
+    "99_linked_move.py": {
+      "seconds": 1.921,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_linked_piece.py": {
+      "seconds": 2.329,
+      "kills": 6,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_loft.py": {
+      "seconds": 1.486,
+      "kills": 8,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_mirrored_pair_rows.py": {
+      "seconds": 26.996,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_mixed_loops.py": {
+      "seconds": 2.149,
+      "kills": 310,
+      "unique_kills": 80,
+      "requires": [
+        "99_arcs.py"
+      ]
+    },
+    "99_moved.py": {
+      "seconds": 1.928,
+      "kills": 134,
+      "unique_kills": 6,
+      "requires": []
+    },
+    "99_outside_edits_copied_group.py": {
+      "seconds": 7.632,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_outside_edits_mirror_original.py": {
+      "seconds": 10.313,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_outside_edits_mirrored.py": {
+      "seconds": 11.409,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_outside_edits_off_line.py": {
+      "seconds": 16.984,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_outside_edits_pairs.py": {
+      "seconds": 31.183,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_outside_edits_part_row.py": {
+      "seconds": 31.185,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_outside_edits_part_turned.py": {
+      "seconds": 27.945,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_outside_edits_row.py": {
+      "seconds": 19.375,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_outside_edits_turned.py": {
+      "seconds": 17.935,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_panel_values.py": {
+      "seconds": 2.667,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_piece_every_copy.py": {
+      "seconds": 8.507,
+      "kills": 3,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_piece_follows.py": {
+      "seconds": 1.104,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_plane_fit_flush.py": {
+      "seconds": 0.099,
+      "kills": 159,
+      "unique_kills": 37,
+      "requires": []
+    },
+    "99_polar_rows.py": {
+      "seconds": 6.892,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_polygon.py": {
+      "seconds": 1.267,
+      "kills": 64,
+      "unique_kills": 21,
+      "requires": []
+    },
+    "99_profiles.py": {
+      "seconds": 1.91,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_profiles_shared.py": {
+      "seconds": 3.715,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_regions.py": {
+      "seconds": 4.273,
+      "kills": 124,
+      "unique_kills": 5,
+      "requires": [
+        "99_lines.py"
+      ]
+    },
+    "99_reload_save_checks.py": {
+      "seconds": 0.904,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_reopen_checks.py": {
+      "seconds": 1.799,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_reopen_float_ints.py": {
+      "seconds": 0.129,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_revolve.py": {
+      "seconds": 15.263,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_rotate.py": {
+      "seconds": 2.94,
+      "kills": 8,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_rotate_group_rows.py": {
+      "seconds": 0.715,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_row_bugs.py": {
+      "seconds": 1.795,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_row_edits.py": {
+      "seconds": 3.729,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_rows_and_copies.py": {
+      "seconds": 3.336,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_save_checks.py": {
+      "seconds": 0.86,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_scale.py": {
+      "seconds": 8.951,
+      "kills": 5,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_scale_anything.py": {
+      "seconds": 47.396,
+      "kills": 5,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_scale_together.py": {
+      "seconds": 29.842,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_second_tenon.py": {
+      "seconds": 4.717,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_sloped_faces.py": {
+      "seconds": 0.654,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_small_leftovers.py": {
+      "seconds": 6.389,
+      "kills": 5,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_sweep_native_path.py": {
+      "seconds": 0.353,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_tangent_corner.py": {
+      "seconds": 0.273,
+      "kills": 95,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_ties.py": {
+      "seconds": 0.346,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_trim_row.py": {
+      "seconds": 3.121,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_trim_rows.py": {
+      "seconds": 1.539,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_trim_steps.py": {
+      "seconds": 9.431,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_turn_in_place.py": {
+      "seconds": 7.125,
+      "kills": 0,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_ungroup.py": {
+      "seconds": 0.79,
+      "kills": 8,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_unique_mirror.py": {
+      "seconds": 24.991,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_unique_parts.py": {
+      "seconds": 1.426,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_unique_parts_groups.py": {
+      "seconds": 12.139,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_unique_parts_pair.py": {
+      "seconds": 2.113,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_unique_parts_row.py": {
+      "seconds": 7.362,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    },
+    "99_unique_row.py": {
+      "seconds": 0.75,
+      "kills": 4,
+      "unique_kills": 0,
+      "requires": []
+    }
+  },
+  "quick_sections": {
+    "after_refusal": 51.2,
+    "arc": 11.4,
+    "assembly": 2.7,
+    "assembly_app": 6.5,
+    "assembly_row": 4.5,
+    "axes": 1.7,
+    "ball_on_ball": 16.4,
+    "board_ties": 5.3,
+    "bugs_we_met": 50.3,
+    "circle": 12.6,
+    "click_finish": 2.5,
+    "connect": 5.2,
+    "curve": 15.1,
+    "curved_board": 2.0,
+    "curved_draw": 6.7,
+    "delete_step": 4.5,
+    "drawing_plane_grid": 4.9,
+    "drawing_planes": 21.6,
+    "edit_drawing": 21.6,
+    "exact_rows": 2.3,
+    "faceplane": 10.5,
+    "faces": 2.6,
+    "feedback": 22.9,
+    "fillet": 20.2,
+    "follow_up_bugs_1": 0.9,
+    "formula_tokens": 4.7,
+    "frame_push": 7.7,
+    "grouped_undo": 9.3,
+    "groups": 8.5,
+    "guide_undo": 1.3,
+    "guides": 11.3,
+    "hash": 0.0,
+    "hide": 3.4,
+    "hole": 1.1,
+    "hole_curved": 4.1,
+    "hole_thread": 13.3,
+    "hole_tool": 8.5,
+    "joinery": 10.1,
+    "leave_model": 1.1,
+    "left_hand_attack": 33.1,
+    "left_hand_keys": 20.2,
+    "level_trail": 4.9,
+    "light": 2.3,
+    "line": 22.6,
+    "line_taper": 0.6,
+    "linked": 20.8,
+    "locks_and_retype": 1.4,
+    "mirror_middle": 1.0,
+    "mirrorgroup": 10.1,
+    "model_history_panel": 13.1,
+    "model_history_rail": 5.5,
+    "models": 2.3,
+    "move": 31.3,
+    "outline": 5.1,
+    "outside_save": 11.9,
+    "picking": 0.0,
+    "polygon": 7.7,
+    "preferences": 16.6,
+    "press": 1.5,
+    "previews_match": 4.5,
+    "profiles": 4.2,
+    "properties": 34.9,
+    "protocol": 1.0,
+    "push": 36.5,
+    "read_faults": 4.4,
+    "rect": 12.2,
+    "registry": 0.6,
+    "reject": 5.5,
+    "revolve_tool": 0.0,
+    "rotate": 17.0,
+    "save_failure": 1.2,
+    "scale_anything": 25.4,
+    "scale_together": 12.6,
+    "scale_tool": 1.8,
+    "selection": 8.9,
+    "small": 5.7,
+    "small_fixes_754": 0.0,
+    "snap": 2.4,
+    "snap_grid": 1.7,
+    "solid_tools": 0.0,
+    "sphere_tool": 1.7,
+    "status_line": 4.8,
+    "surface_grid": 2.8,
+    "tape_links": 7.5,
+    "ties": 2.1,
+    "tilt": 7.8,
+    "trackpad": 1.8,
+    "undo": 8.8,
+    "units": 8.8,
+    "variants": 1.9,
+    "wood": 5.5,
+    "worker": 2.1
+  },
+  "quick_lanes_s": [
+    156.2,
+    197.7,
+    129.6,
+    174.1,
+    168.9,
+    118.0
+  ]
+}

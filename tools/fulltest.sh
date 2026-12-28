@@ -33,7 +33,7 @@ RECORDED="facetest movetest mirrortest infertest holetest zfighttest"
 LANES=("facetest infertest" "movetest holetest" "mirrortest zfighttest")
 FEATURES=""
 if [ $GATE_UI_ONLY -eq 0 ]; then
-  run_stage "full: feature tests" run_features "$OUT" &
+  run_stage "full: feature tests" run_features "$OUT" --full &
   FEATURES=$!
 fi
 WORKERS=()

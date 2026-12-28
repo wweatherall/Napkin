@@ -59,7 +59,7 @@ echo "night: running full gate on $TARGET_REF (${TARGET_COMMIT:0:7})"
 if [ "$SCREEN_LOCKED" -eq 1 ]; then
   echo "night: macOS screen is locked; skipping windowed Godot suites; running parse + all feature tests with NAPKIN_SCENARIO_DEEP=1"
   (
-    cd "$WT" && tools/parsecheck.sh && NAPKIN_SCENARIO_DEEP=1 tools/featuretest.sh
+    cd "$WT" && tools/parsecheck.sh && NAPKIN_SCENARIO_DEEP=1 tools/featuretest.sh --full
   ) 2>&1 | tee "$GATE_LOG"
   GATE_RC=${PIPESTATUS[0]}
 else

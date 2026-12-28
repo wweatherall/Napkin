@@ -5,10 +5,11 @@
 # `runner: freecadcmd|python3|godot|none` (none: a helper, or a test run elsewhere). Each prints one summary line,
 # "<NAME> TESTS: N passed, M failed"; a file that prints none fails, by name. Run them while building a feature,
 # before its tool exists. The quick test and the day merge ask for the day's tests (--day).
-#   tools/featuretest.sh [--tools-only] [outdir]  exit status 0 = all passed; prints one summary line
-#   tools/featuretest.sh [--tools-only] --list    what it found and how it runs each, without running them
-#   tools/featuretest.sh --day [--list] [outdir]    the bugs we've met, and the tests selected for this change
-#                                                   (tools/test_scope.py day, P118)
+#   tools/featuretest.sh [--tools-only] [outdir]         merge set + change-selected tests (tests/merge_set.json, H901)
+#   tools/featuretest.sh --full [outdir]                 every suite and every scenario model (also GATE_FULL=1)
+#   tools/featuretest.sh [--tools-only] [--full] --list  what it found and how it runs each, without running them
+#   tools/featuretest.sh --day [--list] [outdir]         the bugs we've met, and the tests selected for this change
+#                                                        (tools/test_scope.py day, P118)
 # When every scenario model runs, the scenario is split into
 # SCENARIO_FULL_LANES processes (default twice FEATURE_JOBS) and they start first, the longest work (T-gate probe,
 # 2026-12-17: one deep scenario process was 707 s of a 736 s feature run; in lanes the run is about 290 s on 4 cores).
@@ -160,16 +161,19 @@ RERUN=${GATE_RERUN:-0}; unset GATE_RERUN
 
 TOOLS_ONLY=0
 DAY=0
+FULL=0
 LIST=0
 OUT=""
 for arg in "$@"; do
   case "$arg" in
     --tools-only) TOOLS_ONLY=1 ;;
     --day) DAY=1 ;;
+    --full) FULL=1 ;;
     --list) LIST=1 ;;
     *) [ -z "$OUT" ] && OUT=$arg ;;
   esac
 done
+[ "${GATE_FULL:-0}" = 1 ] || [ "${NAPKIN_FULL_TESTS:-0}" = 1 ] && FULL=1
 
 # The feature tests run FEATURE_JOBS at a time (default cores - 2); the whole scenario runs in twice that many lanes
 # so its lanes pack around the other tests.
@@ -182,6 +186,7 @@ FULL_LANES=${SCENARIO_FULL_LANES:-$((FEATURE_JOBS * 2))}
 [ "$FULL_LANES" -ge 1 ] 2>/dev/null || FULL_LANES=1
 
 MODELS=""
+MERGE=0
 if [ "$DAY" -eq 1 ] && [ "$TOOLS_ONLY" -eq 0 ]; then
   SELECTED=$(PYTHONDONTWRITEBYTECODE=1 python3 tools/test_scope.py day) || exit 1
   SELECTED=$'\n'$SELECTED$'\n'
@@ -191,6 +196,27 @@ if [ "$DAY" -eq 1 ] && [ "$TOOLS_ONLY" -eq 0 ]; then
   if [ -n "$LEFT" ]; then
     count=$(wc -l <<< "$LEFT" | tr -d ' ')
     echo "left for the night (over the day's time for what this change touches): $(head -8 <<< "$LEFT" | paste -sd' ' -)$([ "$count" -le 8 ] || echo " and $((count - 8)) more (tools/test_scope.py day lists them)")"
+  fi
+elif [ "$FULL" -eq 0 ] && [ "$TOOLS_ONLY" -eq 0 ] && [ -f tests/merge_set.json ]; then
+  MERGE=1
+  SELECTED=$(PYTHONDONTWRITEBYTECODE=1 python3 tools/test_scope.py merge) || exit 1
+  SELECTED=$'\n'$SELECTED$'\n'
+  MODELS=$(sed -n 's/^model //p' <<< "$SELECTED" | paste -sd' ' -)
+  # In merge mode the kept models are already lean, so FEATURE_JOBS lanes avoid paying 2x FreeCAD boot overhead.
+  FULL_LANES=${SCENARIO_MERGE_LANES:-${SCENARIO_FULL_LANES:-$FEATURE_JOBS}}
+  [ "$FULL_LANES" -ge 1 ] 2>/dev/null || FULL_LANES=1
+  if [ "$LIST" -eq 0 ]; then
+    n_suites=$(grep -c '^test ' <<< "$SELECTED" || true)
+    n_models=$(grep -c '^model ' <<< "$SELECTED" || true)
+    n_night_s=$(grep -c '^night_suite ' <<< "$SELECTED" || true)
+    n_night_m=$(grep -c '^night_model ' <<< "$SELECTED" || true)
+    echo "features mode: merge ($n_suites suites, $n_models scenario models; $n_night_s suites and $n_night_m models night-only; --full runs everything)"
+    ADDED=$(sed -n 's/^added_test //p; s/^added_model //p' <<< "$SELECTED")
+    if grep -qx unsure <<< "$SELECTED"; then
+      echo "features mode: can't tell what changed (a detached checkout: set GATE_BASE to the commit it started from), so everything runs"
+    elif [ -n "$ADDED" ]; then
+      echo "added from night-only for this change: $(paste -sd' ' <<< "$ADDED")"
+    fi
   fi
 else
   DAY=0
@@ -202,13 +228,13 @@ SCENARIO_TESTS=()
 for f in worker/test_*.py tools/test_*.py viewport/test_*.gd; do
   [ -f "$f" ] || continue
   [ "$TOOLS_ONLY" -eq 1 ] && [[ "$f" != tools/* ]] && continue
-  if [ "$DAY" -eq 1 ] && [ "$f" != worker/test_scenario.py ] &&
+  if { [ "$DAY" -eq 1 ] || [ "$MERGE" -eq 1 ]; } && [ "$f" != worker/test_scenario.py ] &&
      [[ "$SELECTED" != *$'\n'"test $f"$'\n'* ]]; then continue; fi
   test_runner_for "$f"
   [ -z "$TEST_CMD" ] && continue
   if [ "$f" = worker/test_scenario.py ]; then
     args=""
-    if [ "$DAY" -eq 1 ]; then
+    if [ "$DAY" -eq 1 ] || [ "$MERGE" -eq 1 ]; then
       [ -n "$MODELS" ] || continue
       args=" --models $MODELS"
       count=$(grep -c '^model ' <<< "$SELECTED")

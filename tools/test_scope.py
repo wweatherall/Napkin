@@ -680,6 +680,291 @@ def day_plan(root=".", changed=None):
     return {key: value if key == "unsure" else sorted(value) for key, value in plan.items()}
 
 
+MERGE_SET_FILE = "tests/merge_set.json"
+
+
+def _discover_suites(root):
+    """All runnable feature test files (matching featuretest.sh discovery, excluding runner: none)."""
+    found = []
+    for folder, suffix in (("worker", ".py"), ("tools", ".py"), ("viewport", ".gd")):
+        dirpath = os.path.join(root, folder)
+        if not os.path.isdir(dirpath):
+            continue
+        for name in sorted(os.listdir(dirpath)):
+            if not (name.startswith("test_") and name.endswith(suffix)):
+                continue
+            path = f"{folder}/{name}"
+            with open(os.path.join(root, path), errors="replace") as handle:
+                if "runner: none" in "".join(handle.readlines()[:5]):
+                    continue
+            found.append(path)
+    return found
+
+
+def _discover_models(root):
+    """All numbered scenario model filenames under worker/scenario/."""
+    dirpath = os.path.join(root, "worker", "scenario")
+    if not os.path.isdir(dirpath):
+        return []
+    return sorted(n for n in os.listdir(dirpath) if re.match(r"^\d\d_.*\.py$", n))
+
+
+def _discover_quick_sections(root):
+    """All quick section stems under viewport/tests/quick/*.gd."""
+    dirpath = os.path.join(root, "viewport", "tests", "quick")
+    if not os.path.isdir(dirpath):
+        return []
+    return sorted(n[:-3] for n in os.listdir(dirpath) if n.endswith(".gd"))
+
+
+def _model_requires(root):
+    """{scenario model: [required model names]}."""
+    dirpath = Path(root, "worker", "scenario")
+    if not dirpath.is_dir():
+        return {}
+    needs = {}
+    for path in dirpath.glob("[0-9][0-9]_*.py"):
+        declared = re.search(r"^requires *= *\(([^)]*)\)", path.read_text(errors="replace"), re.M)
+        needs[path.name] = re.findall(r"[\w.]+", declared[1]) if declared else []
+    return needs
+
+
+def load_merge_set(root="."):
+    """Load tests/merge_set.json (H901), or empty night-only lists if the file is absent."""
+    path = os.path.join(str(root), MERGE_SET_FILE)
+    if not os.path.isfile(path):
+        return {"present": False, "night_only_suites": set(), "night_only_models": set(),
+                "windows_enabled": False, "night_only_sections": set()}
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    wl = data.get("windowless") or {}
+    win = data.get("windows") or {}
+    return {
+        "present": True,
+        "night_only_suites": set(wl.get("night_only_suites") or ()),
+        "night_only_models": set(wl.get("night_only_models") or ()),
+        "windows_enabled": bool(win.get("enabled", False)),
+        "night_only_sections": set(win.get("night_only_sections") or ()),
+    }
+
+
+def merge_partition(root="."):
+    """Partition every discovered suite, scenario model and window quick section into merge vs night-only (H901).
+
+    Anything not named in tests/merge_set.json's night-only lists lands in the merge set, so a new test with no
+    figures yet counts as needed. Scenario prerequisites (requires) stay in the merge set with their dependents.
+    """
+    root = str(root)
+    cfg = load_merge_set(root)
+    all_suites = [s for s in _discover_suites(root) if s != "worker/test_scenario.py"]
+    all_models = _discover_models(root)
+    all_sections = _discover_quick_sections(root)
+    all_suites_set, all_models_set, all_sections_set = set(all_suites), set(all_models), set(all_sections)
+
+    night_suites = cfg["night_only_suites"] & all_suites_set
+    night_models = cfg["night_only_models"] & all_models_set
+    night_sections = cfg["night_only_sections"] & all_sections_set
+
+    merge_suites = sorted(all_suites_set - night_suites)
+    needs = _model_requires(root)
+    merge_models_set = set(all_models_set - night_models)
+    stack = list(merge_models_set)
+    while stack:
+        cur = stack.pop()
+        for req in needs.get(cur, ()):
+            if req in all_models_set and req not in merge_models_set:
+                merge_models_set.add(req)
+                stack.append(req)
+    merge_models = sorted(merge_models_set)
+    night_models = sorted(all_models_set - merge_models_set)
+    merge_sections = sorted(all_sections_set - night_sections)
+
+    return {
+        "present": cfg["present"],
+        "windows_enabled": cfg["windows_enabled"],
+        "merge_suites": merge_suites,
+        "night_only_suites": sorted(night_suites),
+        "stale_suites": sorted(cfg["night_only_suites"] - all_suites_set),
+        "merge_models": merge_models,
+        "night_only_models": night_models,
+        "stale_models": sorted(cfg["night_only_models"] - all_models_set),
+        "merge_sections": merge_sections,
+        "night_only_sections": sorted(night_sections),
+        "stale_sections": sorted(cfg["night_only_sections"] - all_sections_set),
+    }
+
+
+def merge_plan(root=".", changed=None, base=None):
+    """What the pre-merge windowless and windows runs execute (H901): the base merge set plus any night-only test,
+    scenario model or quick section that covers what this change touches (via H882's day_plan and select_tests)."""
+    root = str(root)
+    part = merge_partition(root)
+    tests = set(part["merge_suites"])
+    models = set(part["merge_models"])
+    windows_on = part["windows_enabled"] or os.environ.get("NAPKIN_WINDOWS_MERGE_SET") == "1"
+    sections = set(part["merge_sections"]) if windows_on else set(part["merge_sections"]) | set(part["night_only_sections"])
+
+    if changed is None:
+        base = base or base_ref(root)
+        changed = changed_files(root, base) if base else None
+    unsure = changed is None        # a detached checkout without GATE_BASE: nothing says what changed, so run everything
+    added_tests, added_models, added_sections = set(), set(), set()
+    if changed:
+        dp = day_plan(root, changed)
+        night_suites = set(part["night_only_suites"])
+        night_models = set(part["night_only_models"])
+        night_sections = set(part["night_only_sections"])
+        for t in dp["tests"]:
+            if t in night_suites:
+                added_tests.add(t)
+        for m in dp["models"]:
+            if m in night_models:
+                added_models.add(m)
+        for s in dp["sections"]:
+            if s in night_sections:
+                added_sections.add(s)
+        # Also pull back any night-only suite that directly names/tests a changed worker or viewport file,
+        # even if its recorded runtime exceeds DAY_EXTRA_S (30 s).
+        try:
+            sel = select_tests(root, changed, base)
+        except (OSError, KeyError, TypeError, ValueError):
+            sel = {"named": [], "actions": {}}
+        for t in sel.get("named", ()):
+            if t in night_suites:
+                added_tests.add(t)
+        for ms in (sel.get("actions") or {}).values():
+            if ms and ms[0] in night_models:
+                added_models.add(ms[0])
+        # And every night-only model named after a changed worker file (later_steps.py: 99_later_steps_sizes.py): the day's
+        # picks stop at its time limit, and many of these files have no figures for what their models catch.
+        stems = [Path(p).stem for p in changed if re.fullmatch(r"worker/(?!test_)\w+\.py", p)]
+        added_models |= {m for m in night_models for st in stems if f"_{st}_" in f"_{m[3:-3]}_"}
+        # Close added_models over requires.
+        needs = _model_requires(root)
+        stack = list(added_models)
+        while stack:
+            cur = stack.pop()
+            for req in needs.get(cur, ()):
+                if req in night_models and req not in added_models:
+                    added_models.add(req)
+                    stack.append(req)
+        # Also pull back any night-only window section matching a changed viewport script by stem or preload.
+        vp_changed = [p for p in changed if is_viewport_gd(p) and not p.startswith("viewport/tests/")]
+        if vp_changed and night_sections:
+            stems = set()
+            res_paths = set()
+            for p in vp_changed:
+                clean = p.removesuffix(".uid")
+                rp = "res://" + clean.removeprefix("viewport/")
+                if rp != "res://main.gd":   # every quick section preloads main.gd for its type hint
+                    res_paths.add(rp)
+                st = Path(clean).stem
+                if st != "main":
+                    stems.add(st)
+                    if st.endswith("_tool"):
+                        stems.add(st[:-5])
+                    if st.endswith("_controller"):
+                        stems.add(st[:-11])
+            qdir = Path(root, "viewport", "tests", "quick")
+            for sec in sorted(night_sections):
+                if sec in stems:
+                    added_sections.add(sec)
+                    continue
+                sec_file = qdir / f"{sec}.gd"
+                if sec_file.is_file():
+                    text = sec_file.read_text(errors="replace")
+                    if any(rp in text for rp in res_paths):
+                        added_sections.add(sec)
+        tests |= added_tests
+        models |= added_models
+        if windows_on:
+            sections |= added_sections
+
+    if unsure:
+        added_tests, added_models = set(part["night_only_suites"]), set(part["night_only_models"])
+        added_sections = set(part["night_only_sections"]) if windows_on else set()
+        tests, models, sections = tests | added_tests, models | added_models, sections | added_sections
+
+    return {
+        "present": part["present"],
+        "windows_enabled": windows_on,
+        "unsure": unsure,
+        "tests": sorted(tests),
+        "models": sorted(models),
+        "sections": sorted(sections),
+        "added_tests": sorted(added_tests),
+        "added_models": sorted(added_models),
+        "added_sections": sorted(added_sections),
+        "night_only_suites": sorted(set(part["night_only_suites"]) - added_tests),
+        "night_only_models": sorted(set(part["night_only_models"]) - added_models),
+        "night_only_sections": sorted(set(part["night_only_sections"]) - added_sections) if windows_on else [],
+    }
+
+
+def quick_section_times(root="."):
+    """{quick section stem: measured seconds} from tests/test_inventory.json (best-effort)."""
+    root_p = Path(root)
+    qdir = root_p / "viewport" / "tests" / "quick"
+    all_sections = _discover_quick_sections(str(root_p))
+    if not all_sections:
+        return {}
+    try:
+        inv = _load_json(str(root_p), "test_inventory")
+    except (OSError, ValueError, KeyError):
+        return {s: 5.0 for s in all_sections}
+    lit_map = {}
+    for s in all_sections:
+        lit_map[s] = s
+        sec_path = qdir / f"{s}.gd"
+        if sec_path.is_file():
+            for m in re.finditer(r'(?:_fresh|_q_lap)\s*\(\s*"([^"]+)"', sec_path.read_text(errors="replace")):
+                lit_map.setdefault(m.group(1), s)
+    totals = {}
+    for entry in inv.get("files", []):
+        if entry.get("suite") != "quick":
+            continue
+        for step in entry.get("steps", []):
+            raw = str(step["name"]).split("#", 1)[0]
+            sec = lit_map.get(raw)
+            if sec is None:
+                for pref, owner in (("said_", "after_refusal"), ("bugs_", "bugs_we_met"),
+                                    ("revolve_", "bugs_we_met"), ("retype_", "locks_and_retype"),
+                                    ("to_point_", "push"), ("sweep_", "curve"), ("delete_step_", "delete_step"),
+                                    ("previews_match_", "previews_match"), ("circle_", "circle")):
+                    if raw.startswith(pref) and owner in lit_map:
+                        sec = owner
+                        break
+            if sec is None:
+                for cand in sorted(all_sections, key=len, reverse=True):
+                    if raw.startswith(cand + "_") or raw.startswith(cand + ":"):
+                        sec = cand
+                        break
+            if sec:
+                totals[sec] = totals.get(sec, 0.0) + float(step["seconds"])
+    avg = (sum(totals.values()) / len(totals)) if totals else 5.0
+    return {s: round(totals.get(s, avg), 3) for s in all_sections}
+
+
+def pack_window_lanes(sections, count=6, root="."):
+    """Pack window quick sections into `count` time-balanced lanes, sharding bugs_we_met across 2 lanes when count >= 2."""
+    count = max(1, int(count))
+    times = quick_section_times(root)
+    items = []
+    for s in sorted(sections):
+        t = times.get(s, 5.0)
+        if s == BUG_SECTION and count >= 2:
+            items.append((f"{BUG_SECTION}@1/2", t / 2.0))
+            items.append((f"{BUG_SECTION}@2/2", t / 2.0))
+        else:
+            items.append((s, t))
+    lanes = [[] for _ in range(min(count, max(1, len(items))))]
+    loads = [0.0] * len(lanes)
+    for name, t in sorted(items, key=lambda pair: (-pair[1], pair[0])):
+        idx = loads.index(min(loads))
+        lanes[idx].append(name)
+        loads[idx] += t
+    return [lane for lane in lanes if lane]
+
+
 def main(argv=None):
     args = argv if argv is not None else sys.argv[1:]
     if args and args[0] == "day":      # one line each: "test <file>", "model <file>", "section <name>", "extra <file>", "left <file>", "unsure"
@@ -692,6 +977,25 @@ def main(argv=None):
                 print(kind, name)
         if plan["unsure"]:
             print("unsure")
+        return 0
+    if args and args[0] == "merge":    # H901 merge set + H882 change-triggered additions
+        plan = merge_plan(args[1] if len(args) > 1 else ".")
+        print("windows_enabled", "1" if plan["windows_enabled"] else "0")
+        for kind, key in (("test", "tests"), ("model", "models"), ("section", "sections"),
+                          ("added_test", "added_tests"), ("added_model", "added_models"), ("added_section", "added_sections"),
+                          ("night_suite", "night_only_suites"), ("night_model", "night_only_models"),
+                          ("night_section", "night_only_sections")):
+            for name in plan[key]:
+                print(kind, name)
+        if plan["unsure"]:
+            print("unsure")
+        return 0
+    if args and args[0] == "merge-lanes":   # H901 balanced window lanes (one comma-separated line per lane)
+        count = int(args[1]) if len(args) > 1 else 6
+        root = args[2] if len(args) > 2 else "."
+        plan = merge_plan(root)
+        for lane in pack_window_lanes(plan["sections"], count, root):
+            print(",".join(lane))
         return 0
     if args and args[0] == "select":   # what covers the change, as JSON (H512)
         try:

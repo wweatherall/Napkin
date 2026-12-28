@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -1179,7 +1180,13 @@ try:
     def opens(win, model):
         return win.ask({"cmd": "open", "model": model}, "open")
 
-    own = start_worker(own_dir, SERVE_IDLE_SAVE_S="60", SERVE_WATCH_S="0.02")
+    pool = ThreadPoolExecutor(max_workers=2)
+    def prestart(tag, **env):
+        return pool.submit(start_worker, os.path.join(own_dir, f"w_{tag}"), **env)
+
+    f_own = prestart("own", SERVE_IDLE_SAVE_S="60", SERVE_WATCH_S="0.02")
+    f_tw = prestart("tw", SERVE_IDLE_SAVE_S="0.4", SERVE_WATCH_S="60")
+    own = f_own.result()
     try:
         a, b = Window(own.port), Window(own.port)
         ma, mb = saved_model(a, "quit_a"), saved_model(b, "quit_b")
@@ -1307,12 +1314,26 @@ try:
         check("Keep Napkin's writes over FreeCAD's save even with nothing unsaved, and keeps FreeCAD's aside",
               noticed and noticed["ok"] is True and kept["ok"] is True and width(m) == ours
               and kept["aside"] and raw(kept["aside"]) == theirs, (noticed, kept, width(m)))
+
+        # Vanishing window mid-request on the same long-idle worker.
+        mo = saved_model(b, "bystander", 500)
+        sync(b, mo, board_ops(510))
+        mv = saved_model(a, "vanishing")
+        a.send({"cmd": "sync", "model": mv, "outdir": mv + "-out", "delay_ms": 250,
+                "oplog": {"units": "mm", "ops": board_ops(480)}})
+        time.sleep(0.05)
         a.drop()
+        time.sleep(0.35)
+        fl = b.ask({"cmd": "flush"}, "flush", timeout=5)
+        check("a window that dies mid-request doesn't take the worker, or another window's unsaved work, with it",
+              own.proc.poll() is None and fl and fl["ok"] and width(mo) == 510 and width(mv) == 480,
+              (own.proc.poll(), fl, width(mo), width(mv)))
         b.drop()
     finally:
         own.stop()
 
-    tw = start_worker(own_dir, SERVE_IDLE_SAVE_S="0.4", SERVE_WATCH_S="60")
+    f_bw = prestart("bw", SERVE_IDLE_SAVE_S="0.4", SERVE_WATCH_S="60", SERVE_MAX_UNSAVED_S="0.6")
+    tw = f_tw.result()
     try:
         a = Window(tw.port)
         m = saved_model(a, "just_before")
@@ -1352,7 +1373,8 @@ try:
     finally:
         tw.stop()
 
-    bw = start_worker(own_dir, SERVE_IDLE_SAVE_S="0.4", SERVE_WATCH_S="60", SERVE_MAX_UNSAVED_S="0.6")
+    f_ex = prestart("ex", SERVE_IDLE_SAVE_S="0.05", SERVE_WATCH_S="0.1", SERVE_IDLE_EXIT="0.25")
+    bw = f_bw.result()
     try:
         a = Window(bw.port)
         busy = Window(bw.port)
@@ -1372,63 +1394,8 @@ try:
     finally:
         bw.stop()
 
-    wt = start_worker(own_dir, SERVE_IDLE_SAVE_S="0.05", SERVE_WATCH_S="0.1")
-    try:
-        a = Window(wt.port)
-        m = saved_model(a, "touched")
-        os.utime(m, (time.time() + 5, time.time() + 5))
-        noticed = wait_outside(a, m, timeout=0.25, fixed=True)
-        sync(a, m, board_ops(460))
-        landed = a.wait("saved", timeout=2, model=m)
-        check("a file touched but unchanged is not a FreeCAD save, and Napkin goes on saving",
-              noticed is None and landed and width(m) == 460, (noticed, landed))
-
-        m = saved_model(a, "keep_fails")
-        put(m, raw(saved_model(Window(wt.port), "third_file", 559)))
-        noticed = wait_outside(a, m)
-        os.remove(m)
-        with read_only(os.path.dirname(m)):
-            kept = a.ask({"cmd": "keep_mine", "model": m}, "keep_mine")
-        sync(a, m, board_ops(400))
-        waiting = a.wait("saved", timeout=0.2, model=m, fixed=True)
-        check("a Keep Napkin's that can't save says why, and no autosave follows: the model goes on waiting",
-              noticed and not kept["ok"] and "read-only" in kept["error"] and waiting is None
-              and not os.path.exists(m), (noticed, kept, waiting))
-
-        m = saved_model(a, "being_written")
-        versions = [raw(saved_model(Window(wt.port), f"version_{n}", 557 + n)) for n in (0, 1)]
-        early = None
-        for n in range(10):
-            put(m, versions[n % 2])
-            early = early or wait_outside(a, m, timeout=0.02, fixed=True)
-        noticed = wait_outside(a, m)
-        check("a file still being written isn't reported until it holds still",
-              early is None and noticed is not None, (early, noticed))
-        a.drop()
-    finally:
-        wt.stop()
-
-    vw = start_worker(own_dir, SERVE_IDLE_SAVE_S="60", SERVE_WATCH_S="0.1")
-    try:
-        a, b = Window(vw.port), Window(vw.port)
-        mo = saved_model(b, "bystander", 500)
-        sync(b, mo, board_ops(510))
-        m = saved_model(a, "vanishing")
-        a.send({"cmd": "sync", "model": m, "outdir": m + "-out", "delay_ms": 250,
-                "oplog": {"units": "mm", "ops": board_ops(480)}})
-        time.sleep(0.05)
-        a.drop()
-        time.sleep(0.35)
-        fl = b.ask({"cmd": "flush"}, "flush", timeout=5)
-        check("a window that dies mid-request doesn't take the worker, or another window's unsaved work, with it",
-              vw.proc.poll() is None and fl and fl["ok"] and width(mo) == 510 and width(m) == 480,
-              (vw.proc.poll(), fl, width(mo), width(m)))
-        b.drop()
-    finally:
-        if vw.proc.poll() is None:
-            vw.kill()
-
-    ex = start_worker(own_dir, SERVE_IDLE_SAVE_S="0.05", SERVE_WATCH_S="0.1", SERVE_IDLE_EXIT="0.25")
+    f_kw0 = prestart("kw0", SERVE_IDLE_SAVE_S="0.05", SERVE_WATCH_S="0.1", SERVE_BOARDS_FILE="1")
+    ex = f_ex.result()
     try:
         a = Window(ex.port)
         m = saved_model(a, "last_try")
@@ -1445,9 +1412,42 @@ try:
         if ex.proc.poll() is None:
             ex.kill()
 
-    # H590: Keep Napkin's after losing the original worker (T271)
-    kw = start_worker(own_dir, SERVE_IDLE_SAVE_S="0.05", SERVE_WATCH_S="0.1", SERVE_BOARDS_FILE="1")
+    # Outside-save watcher checks + H590: Keep Napkin's after losing the original worker (T271)
+    kw = f_kw0.result()
+    f_kw1 = prestart("kw1", SERVE_IDLE_SAVE_S="0.05", SERVE_WATCH_S="0.1", SERVE_BOARDS_FILE="1")
     try:
+        a = Window(kw.port)
+        m = saved_model(a, "touched")
+        os.utime(m, (time.time() + 5, time.time() + 5))
+        noticed = wait_outside(a, m, timeout=0.25, fixed=True)
+        sync(a, m, board_ops(460))
+        landed = a.wait("saved", timeout=2, model=m)
+        check("a file touched but unchanged is not a FreeCAD save, and Napkin goes on saving",
+              noticed is None and landed and width(m) == 460, (noticed, landed))
+
+        m = saved_model(a, "keep_fails")
+        put(m, raw(saved_model(Window(kw.port), "third_file", 559)))
+        noticed = wait_outside(a, m)
+        os.remove(m)
+        with read_only(os.path.dirname(m)):
+            kept = a.ask({"cmd": "keep_mine", "model": m}, "keep_mine")
+        sync(a, m, board_ops(400))
+        waiting = a.wait("saved", timeout=0.2, model=m, fixed=True)
+        check("a Keep Napkin's that can't save says why, and no autosave follows: the model goes on waiting",
+              noticed and not kept["ok"] and "read-only" in kept["error"] and waiting is None
+              and not os.path.exists(m), (noticed, kept, waiting))
+
+        m = saved_model(a, "being_written")
+        versions = [raw(saved_model(Window(kw.port), f"version_{n}", 557 + n)) for n in (0, 1)]
+        early = None
+        for n in range(10):
+            put(m, versions[n % 2])
+            early = early or wait_outside(a, m, timeout=0.02, fixed=True)
+        noticed = wait_outside(a, m)
+        check("a file still being written isn't reported until it holds still",
+              early is None and noticed is not None, (early, noticed))
+        a.drop()
+
         # Control: same worker keeps 18 mm b1 and copies FreeCAD's 30 mm save aside
         w_ctrl = Window(kw.port)
         m_ctrl = fresh_model("keep_ctrl")
@@ -1485,7 +1485,8 @@ try:
         wait_outside(w_cr, m_cr2)
         kw.kill()
         w_cr.drop()
-        kw = kw.restart()
+        kw = f_kw1.result()
+        f_kw2 = prestart("kw2", SERVE_IDLE_SAVE_S="0.05", SERVE_WATCH_S="0.1", SERVE_BOARDS_FILE="1")
         w_cr = Window(kw.port)
         k_cr = w_cr.ask({"cmd": "keep_mine", "model": m_cr2, "outdir": out_cr2,
                          "session_id": old_cr_sid, "keep_token": "tok-crash-1", "retry": False}, "keep_mine")
@@ -1527,7 +1528,8 @@ try:
         saved_sha = sha(m_done)
         kw.kill()                                           # real lost reply: never read keep_mine's response
         w_done.drop()
-        kw = kw.restart()
+        kw = f_kw2.result()
+        f_kw3 = prestart("kw3", SERVE_IDLE_SAVE_S="0.05", SERVE_WATCH_S="0.1", SERVE_BOARDS_FILE="1")
         w_done = Window(kw.port)
         k_retry = w_done.ask({"cmd": "keep_mine", "model": m_done, "outdir": out_done,
                               "session_id": old_done_sid, "keep_token": "tok-lost-reply", "retry": True}, "keep_mine")
@@ -1543,7 +1545,8 @@ try:
         newer_fc_sha = sha(m_done)
         kw.kill()
         w_done.drop()
-        kw = kw.restart()
+        kw = f_kw3.result()
+        f_kw4 = prestart("kw4", SERVE_IDLE_SAVE_S="0.05", SERVE_WATCH_S="0.1", SERVE_BOARDS_FILE="1")
         w_done = Window(kw.port)
         k_newer = w_done.ask({"cmd": "keep_mine", "model": m_done, "outdir": out_done,
                               "session_id": old_done_sid, "keep_token": "tok-lost-reply", "retry": True}, "keep_mine")
@@ -1585,7 +1588,8 @@ try:
         w_done.drop()
         put(m_swap, foreign_hi_bytes)
         swap_hi_sha = sha(m_swap)
-        kw = kw.restart()
+        kw = f_kw4.result()
+        f_kw5 = prestart("kw5", SERVE_IDLE_SAVE_S="0.05", SERVE_WATCH_S="0.1", SERVE_BOARDS_FILE="1")
         w_done = Window(kw.port)
         k_swap_nosess = w_done.ask({"cmd": "keep_mine", "model": m_swap,
                                     "session_id": old_swap_sid, "keep_token": "tok-swap-hi", "retry": True}, "keep_mine")
@@ -1615,7 +1619,8 @@ try:
         w_done.drop()
         put(m_same, foreign_same_bytes)
         swap_same_sha = sha(m_same)
-        kw = kw.restart()
+        kw = f_kw5.result()
+        f_pw1 = prestart("pw1", SERVE_IDLE_SAVE_S="0.1", SERVE_PROJECT_SAVE_S="10")
         w_done = Window(kw.port)
         o_same = w_done.ask({"cmd": "open", "model": m_same}, "open")
         k_same_opened = w_done.ask({"cmd": "keep_mine", "model": m_same,
@@ -1634,7 +1639,8 @@ try:
     p_root = os.path.join(tmp, "H815Proj")
     p_model = os.path.join(p_root, ".napkin", "H815Proj.FCStd")
     os.makedirs(os.path.dirname(p_model))
-    pw1 = start_worker(tmp, env={"SERVE_IDLE_SAVE_S": "0.1", "SERVE_PROJECT_SAVE_S": "10"})
+    pw1 = f_pw1.result()
+    f_pw2 = prestart("pw2", SERVE_IDLE_SAVE_S="0.1", SERVE_PROJECT_SAVE_S="0.6")
     try:
         wc = Window(pw1.port)
         wc.ask({"cmd": "open", "model": p_model, "fresh": True}, "open")
@@ -1650,7 +1656,8 @@ try:
         if pw1.proc.poll() is None:
             pw1.kill()
 
-    pw2 = start_worker(tmp, env={"SERVE_IDLE_SAVE_S": "0.1", "SERVE_PROJECT_SAVE_S": "0.6"})
+    pw2 = f_pw2.result()
+    f_pw3 = prestart("pw3", SERVE_IDLE_SAVE_S="0.1", SERVE_PROJECT_SAVE_S="30")
     try:
         wc2 = Window(pw2.port)
         wc2.ask({"cmd": "open", "model": p_model}, "open")
@@ -1691,7 +1698,7 @@ try:
             pw2.kill()
 
     # quit writes pending project files BEFORE answering quit.
-    pw3 = start_worker(tmp, env={"SERVE_IDLE_SAVE_S": "0.1", "SERVE_PROJECT_SAVE_S": "30"})
+    pw3 = f_pw3.result()
     try:
         wc3 = Window(pw3.port)
         wc3.ask({"cmd": "open", "model": p_model}, "open")
@@ -1707,6 +1714,7 @@ try:
     finally:
         if pw3.proc.poll() is None:
             pw3.kill()
+        pool.shutdown(wait=False)
 
 finally:
     if worker.proc.poll() is None:

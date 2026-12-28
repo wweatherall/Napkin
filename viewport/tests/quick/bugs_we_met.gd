@@ -65,9 +65,11 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 ]
 
 
-func run() -> void:
+func run(shard_k: int = 0, shard_n: int = 0) -> void:
 	var took := []
-	for check in CHECKS:
+	for i in CHECKS.size():
+		if shard_n > 1 and (i % shard_n) != (shard_k - 1): continue
+		var check: String = CHECKS[i]
 		var t0 := Time.get_ticks_msec()
 		await call(check)
 		took.append([Time.get_ticks_msec() - t0, check])

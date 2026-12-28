@@ -529,5 +529,120 @@ with tempfile.TemporaryDirectory(prefix="test-scope-", dir=os.environ.get("TESTD
           sel["why"].get("worker/test_known.py") == ["worker/known.py"] and sel["same_code"] == [], sel)
 
 
+# 6. H901 merge set partition & change-triggered additions (tests/merge_set.json).
+REPO_ROOT = str(Path(HERE).parent)
+part = test_scope.merge_partition(REPO_ROOT)
+all_suites_now = [s for s in test_scope._discover_suites(REPO_ROOT) if s != "worker/test_scenario.py"]
+all_models_now = test_scope._discover_models(REPO_ROOT)
+all_sections_now = test_scope._discover_quick_sections(REPO_ROOT)
+check("merge_set: tests/merge_set.json is not a tools-only file", not test_scope.is_tools_file("tests/merge_set.json"))
+check("merge_set: windowless merge + night_only suites is every suite, disjoint, no stale names",
+      part["present"]
+      and sorted(part["merge_suites"] + part["night_only_suites"]) == sorted(all_suites_now)
+      and not (set(part["merge_suites"]) & set(part["night_only_suites"]))
+      and not part["stale_suites"],
+      (part["stale_suites"], len(part["merge_suites"]), len(part["night_only_suites"]), len(all_suites_now)))
+check("merge_set: windowless merge + night_only models is every scenario model, disjoint, no stale names",
+      sorted(part["merge_models"] + part["night_only_models"]) == all_models_now
+      and not (set(part["merge_models"]) & set(part["night_only_models"]))
+      and not part["stale_models"],
+      (part["stale_models"], len(part["merge_models"]), len(part["night_only_models"]), len(all_models_now)))
+check("merge_set: windows merge + night_only sections is every quick section, disjoint, no stale names",
+      sorted(part["merge_sections"] + part["night_only_sections"]) == all_sections_now
+      and not (set(part["merge_sections"]) & set(part["night_only_sections"]))
+      and not part["stale_sections"],
+      (part["stale_sections"], len(part["merge_sections"]), len(part["night_only_sections"]), len(all_sections_now)))
+check("merge_set: worker/test_bugs_we_met.py and bugs_we_met stay in the merge set",
+      test_scope.BUG_TEST in part["merge_suites"] and test_scope.BUG_SECTION in part["merge_sections"])
+check("merge_set: windows shorter set stays switched off by default until H903", not part["windows_enabled"])
+# Every bug probes/H854-bugs-back/put_back.py can put back must still be caught before a merge.
+pb_path = Path(REPO_ROOT) / "probes" / "H854-bugs-back" / "put_back.py"
+if pb_path.is_file():
+    import re as _re
+    pb_keys = _re.findall(r'^    "([^"]+)":', pb_path.read_text(encoding="utf-8"), _re.M)
+    w_bugs_txt = (Path(REPO_ROOT) / "worker" / "test_bugs_we_met.py").read_text(encoding="utf-8")
+    gd_bugs_txt = (Path(REPO_ROOT) / "viewport" / "tests" / "quick" / "bugs_we_met.gd").read_text(encoding="utf-8")
+    gd_checks = set(_re.findall(r'"([a-z0-9_]+)"', gd_bugs_txt.split("const CHECKS", 1)[1].split("func run", 1)[0]))
+    uncovered_pb = [k for k in pb_keys if f"def {k}(" not in w_bugs_txt and k not in gd_checks]
+    check("merge_set: every bug in put_back.py is checked by test_bugs_we_met.py or bugs_we_met.gd",
+          bool(pb_keys) and not uncovered_pb, uncovered_pb)
+night_script = (Path(REPO_ROOT) / "tools" / "RUN_THE_NIGHT_TESTS.sh").read_text(encoding="utf-8")
+check("merge_set: RUN_THE_NIGHT_TESTS.sh runs --full and GATE_FULL=1 so night covers everything left out",
+      "featuretest.sh --full" in night_script and "GATE_FULL=1" in night_script)
+needs_now = test_scope._model_requires(REPO_ROOT)
+merge_m_set = set(part["merge_models"])
+check("merge_set: every kept scenario model's requires are also kept",
+      all(set(needs_now.get(m, ())) <= merge_m_set for m in merge_m_set))
+
+with tempfile.TemporaryDirectory(prefix="merge-set-", dir=os.environ.get("TESTDIR")) as tmp:
+    build_repo(tmp)
+    root = Path(tmp)
+    (root / "worker/test_bugs_we_met.py").write_text("# runner: python3\n")
+    (root / "worker/test_slow.py").write_text("import slowmod\n")
+    (root / "worker/slowmod.py").write_text("def op_slowact(self, op): pass\n")
+    (root / "worker/test_brand_new.py").write_text("# runner: python3\n")
+    (root / "worker/scenario/02_slow_model.py").write_text("op = {'type': 'slowact'}\n")
+    (root / "worker/scenario/03_brand_new.py").write_text("op = {'type': 'other'}\n")
+    (root / "viewport/tests/quick/bugs_we_met.gd").write_text("")
+    (root / "viewport/tests/quick/slow_sec.gd").write_text("")
+    (root / "viewport/tests/quick/brand_new_sec.gd").write_text("")
+    (root / "tests/merge_set.json").write_text(json.dumps({
+        "version": 1,
+        "windowless": {
+            "night_only_suites": ["worker/test_slow.py"],
+            "night_only_models": ["02_slow_model.py"],
+        },
+        "windows": {
+            "enabled": False,
+            "night_only_sections": ["slow_sec"],
+        },
+    }))
+    p_tmp = test_scope.merge_partition(tmp)
+    check("merge_set: a new unlisted test, model and section all count as needed (in merge set)",
+          "worker/test_brand_new.py" in p_tmp["merge_suites"]
+          and "03_brand_new.py" in p_tmp["merge_models"]
+          and "brand_new_sec" in p_tmp["merge_sections"], p_tmp)
+    mp_clean = test_scope.merge_plan(tmp, changed=[])
+    check("merge_set: clean run leaves night_only out, and keeps all windows while windows.enabled is false",
+          "worker/test_slow.py" not in mp_clean["tests"]
+          and "02_slow_model.py" not in mp_clean["models"]
+          and not mp_clean["windows_enabled"]
+          and "slow_sec" in mp_clean["sections"], mp_clean)
+    mp_edit = test_scope.merge_plan(tmp, changed=["worker/slowmod.py"])
+    check("merge_set: editing a worker file pulls its night_only test and action model back in (H882)",
+          "worker/test_slow.py" in mp_edit["tests"] and "worker/test_slow.py" in mp_edit["added_tests"]
+          and "02_slow_model.py" in mp_edit["models"] and "02_slow_model.py" in mp_edit["added_models"], mp_edit)
+    (root / "worker/slow.py").write_text("")
+    mp_name = test_scope.merge_plan(tmp, changed=["worker/slow.py"])["added_models"]
+    (root / "worker/low.py").write_text("")
+    check("merge_set: a changed worker file brings back the night_only models named after it, by whole words",
+          mp_name == ["02_slow_model.py"]
+          and "02_slow_model.py" not in test_scope.merge_plan(tmp, changed=["worker/low.py"])["added_models"], mp_name)
+    lost = test_scope.merge_plan(tmp)       # not a git repo, as a detached checkout without GATE_BASE: no base
+    check("merge_set: when nothing says what changed, everything runs, and it says so",
+          lost["unsure"] and not mp_clean["unsure"] and {"worker/test_slow.py"} <= set(lost["tests"])
+          and not lost["night_only_suites"] and not lost["night_only_models"], lost)
+    os.environ["NAPKIN_WINDOWS_MERGE_SET"] = "1"
+    try:
+        mp_win = test_scope.merge_plan(tmp, changed=[])
+        mp_win_edit = test_scope.merge_plan(tmp, changed=["viewport/tests/quick/slow_sec.gd"])
+        (root / "viewport/tools").mkdir(parents=True, exist_ok=True)
+        (root / "viewport/tools/slow_sec_tool.gd").write_text("")
+        mp_vp_edit = test_scope.merge_plan(tmp, changed=["viewport/tools/slow_sec_tool.gd"])
+    finally:
+        os.environ.pop("NAPKIN_WINDOWS_MERGE_SET", None)
+    check("merge_set: with windows enabled, night_only sections stay out unless touched",
+          mp_win["windows_enabled"] and "slow_sec" not in mp_win["sections"]
+          and "brand_new_sec" in mp_win["sections"]
+          and "slow_sec" in mp_win_edit["sections"] and "slow_sec" in mp_win_edit["added_sections"]
+          and "slow_sec" in mp_vp_edit["sections"] and "slow_sec" in mp_vp_edit["added_sections"],
+          (mp_win, mp_win_edit, mp_vp_edit))
+    packed_lanes = test_scope.pack_window_lanes(mp_win["sections"], 2, tmp)
+    flat_lanes = [item for lane in packed_lanes for item in lane]
+    check("merge_set: pack_window_lanes shards bugs_we_met across 2 lanes and keeps every section",
+          "bugs_we_met@1/2" in flat_lanes and "bugs_we_met@2/2" in flat_lanes
+          and "brand_new_sec" in flat_lanes and "bugs_we_met" not in flat_lanes, packed_lanes)
+
+
 print(f"TEST SCOPE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)

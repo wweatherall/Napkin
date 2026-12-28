@@ -121,32 +121,46 @@ def start_kill_worker(stage, model_path, marker):
 
 
 try:
-    for stage in ("saveCopy", "finalize", "before_swap", "after_swap"):
-        m = fresh_model(tmp, f"kill_{stage}")
-        saving_tmp = os.path.splitext(m)[0] + ".saving.FCStd"
-        marker = os.path.join(tmp, f"marker_{stage}.txt")
+    STAGES = ("saveCopy", "finalize", "before_swap", "after_swap")
+    base = board_ops(200)
+    rev2_ops = base + [{"id": "pt2", "type": "set_material", "targets": ["b1"], "material": "black-walnut"}]
+    stage_info = {}
 
-        # Seed rev 1 with a normal worker first.
-        w_seed = start_worker(tmp, env={"SERVE_IDLE_SAVE_S": "10"})
-        try:
-            win = Window(w_seed.port)
+    # Seed rev 1 for all 4 stages in one shared FreeCAD worker (instead of 4 separate boots).
+    w_seed = start_worker(tmp, env={"SERVE_IDLE_SAVE_S": "10"})
+    try:
+        win = Window(w_seed.port)
+        for stage in STAGES:
+            m = fresh_model(tmp, f"kill_{stage}")
             win.ask({"cmd": "open", "model": m, "fresh": True}, "open")
-            base = board_ops(200)
             sync(win, m, base)
             fl = win.ask({"cmd": "flush", "model": m}, "flush")
             assert fl and fl["ok"], fl
-            win.close()
-        finally:
-            w_seed.stop()
-        rev1_sha = sha(m)
+            stage_info[stage] = {
+                "model": m,
+                "saving_tmp": os.path.splitext(m)[0] + ".saving.FCStd",
+                "marker": os.path.join(tmp, f"marker_{stage}.txt"),
+                "rev1_sha": sha(m),
+            }
+        win.close()
+    finally:
+        w_seed.stop()
 
-        # Now open with the kill-at-stage worker, apply rev 2, and trigger flush -> SIGKILL at `stage`.
-        proc, port, log = start_kill_worker(stage, m, marker)
+    # Boot all 4 kill-at-stage workers in parallel (each dies by SIGKILL on its own model file).
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=len(STAGES)) as pool:
+        futs = {stage: pool.submit(start_kill_worker, stage, stage_info[stage]["model"], stage_info[stage]["marker"])
+                for stage in STAGES}
+        kill_workers = {stage: fut.result() for stage, fut in futs.items()}
+
+    for stage in STAGES:
+        info = stage_info[stage]
+        m, saving_tmp, marker, rev1_sha = info["model"], info["saving_tmp"], info["marker"], info["rev1_sha"]
+        proc, port, log = kill_workers[stage]
         try:
             win = Window(port)
             op_r = win.ask({"cmd": "open", "model": m}, "open")
             assert op_r and op_r["ok"] and op_r["rev"] == 1, op_r
-            rev2_ops = base + [{"id": "pt2", "type": "set_material", "targets": ["b1"], "material": "black-walnut"}]
             sync(win, m, rev2_ops)
             win.send({"cmd": "flush", "model": m})
             rc = proc.wait(timeout=30)
@@ -167,10 +181,13 @@ try:
             check("kill at after_swap: new revision landed atomically with no .saving.FCStd left",
                   sha(m) != rev1_sha and not os.path.exists(saving_tmp), (sha(m) != rev1_sha, os.path.exists(saving_tmp)))
 
-        # Reopen with a clean worker: file opens as Napkin's own, leftover .saving.FCStd is cleaned up, undo/redo work.
-        w_after = start_worker(tmp, env={"SERVE_IDLE_SAVE_S": "10"})
-        try:
-            win = Window(w_after.port)
+    # Reopen all 4 crashed models in one clean worker (instead of 4 separate boots).
+    w_after = start_worker(tmp, env={"SERVE_IDLE_SAVE_S": "10"})
+    try:
+        win = Window(w_after.port)
+        for stage in STAGES:
+            info = stage_info[stage]
+            m, saving_tmp = info["model"], info["saving_tmp"]
             opened = win.ask({"cmd": "open", "model": m}, "open")
             want_rev = 2 if stage == "after_swap" else 1
             want_ops = rev2_ops if stage == "after_swap" else base
@@ -185,9 +202,9 @@ try:
                 check("kill at after_swap: undo rebuilds from rev 2's checkpoint and redo returns cleanly",
                       r_undo and r_undo["ok"] and r_undo["result"]["how"] == "rebuilt"
                       and r_redo and r_redo["ok"], (r_undo and r_undo["result"]["how"], r_redo and r_redo["ok"]))
-            win.close()
-        finally:
-            w_after.stop()
+        win.close()
+    finally:
+        w_after.stop()
 
     # ---------- 2. Three endings of FreeCAD's save + restore points & wall invariants ----------
     # Run inside one freecadcmd process so we can inspect Session.restore_points directly.

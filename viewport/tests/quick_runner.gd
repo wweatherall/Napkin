@@ -33,9 +33,11 @@ func run() -> void:
 
 	var lane := -1
 	var only_section := ""
+	var section_list := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--quick-lane="): lane = int(a.substr(13))
 		elif a.begins_with("--section="): only_section = a.substr(10)
+		elif a.begins_with("--sections="): section_list = a.substr(11)
 	var whole_lane := only_section.begins_with("@lane/")
 	only_section = only_section.trim_prefix("@lane/")
 	var only_func := ""
@@ -43,7 +45,10 @@ func run() -> void:
 		only_func = only_section.get_slice(":", 1)
 		only_section = only_section.get_slice(":", 0)
 	var sections: Array = []
-	if only_section != "":
+	if section_list != "":
+		for item in section_list.split(",", false):
+			sections.append(item)
+	elif only_section != "":
 		var lanes := _lanes()
 		for i in lanes.size():
 			if only_section in lanes[i]:
@@ -58,7 +63,15 @@ func run() -> void:
 	else:
 		for i in QUICK_LANES.size():
 			if lane < 0 or lane == i + 1: sections.append_array(_lanes()[i])
-	for s in sections:
+	for raw_s in sections:
+		var s: String = raw_s
+		var shard_k := 0
+		var shard_n := 0
+		if "@" in s and "/" in s.get_slice("@", 1):
+			var shard_spec := s.get_slice("@", 1)
+			s = s.get_slice("@", 0)
+			shard_k = int(shard_spec.get_slice("/", 0))
+			shard_n = int(shard_spec.get_slice("/", 1))
 		var path := "res://tests/quick/%s.gd" % s
 		if not ResourceLoader.exists(path):
 			harness._q_section = s
@@ -80,7 +93,10 @@ func run() -> void:
 			harness._q_lap("%s:%s" % [s, only_func])
 			await section.call(only_func)
 			continue
-		await section.run()
+		if shard_n > 1:
+			await section.run(shard_k, shard_n)
+		else:
+			await section.run()
 
 	harness._q_lap("")
 	var laps := ""

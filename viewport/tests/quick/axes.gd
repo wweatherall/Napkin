@@ -12,6 +12,7 @@ var m: Main:
 
 func run() -> void:
 	await harness._fresh("axes")
+	await harness._view(Vector3(300, 150, 0), -20, -50, 1.3)
 	await harness._frames(2)
 	_looks()
 	await _shading()
