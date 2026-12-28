@@ -2,8 +2,9 @@ extends Node
 ## Pips on a phone (spike, William 2026-12-28). Only Pips adds this node (`--pips`), so desktop Napkin is untouched.
 ## Touch: one finger is the mouse's left button: down presses, a drag drags, up lets go, so press-drag-release pulls
 ## a face in one go and a tap clicks (William, 2026-12-28). The press waits PRESS_WAIT (or until the finger moves) in
-## case a second finger lands: then it's a gesture and nothing is pressed. A second finger after the press calls the
-## tool's action off (Escape) before letting go, so a pinch mid-pull leaves no pull behind. Two fingers: pinch to zoom
+## case a second finger lands: then it's a gesture and nothing is pressed (and the pointer doesn't move). Mid-action
+## (after a first tap) a finger presses only when it lifts: a drag leads the action and lifting clicks there, so a pinch
+## can't finish it. A second finger after a press drops the action (as Esc does) and lets go where it went down. Two fingers: pinch to zoom
 ## (spread = closer, as on any phone) and drag to orbit. Three fingers: drag to slide the view sideways.
 ## Godot's own touch-to-mouse is turned off: it would press for a pinch's first finger.
 ## On a touch screen: the toolbar as one wrapping flow, Pips's panel folded into a small bar, a number pad for typing.
@@ -17,6 +18,9 @@ var touches := {}               # finger index -> where it is (interface pixels)
 var _tap_at := Vector2.ZERO
 var _down_t := 0.0
 var _waiting := false           # the first finger is down and hasn't pressed yet
+var _following := false         # mid-action, the finger is dragging the pointer: it clicks where it lifts
+var _click_mode := false        # the tool was mid-action when the finger landed
+var _last_at := Vector2.ZERO
 var _pressed := false           # the made-up left button is down
 var _multi := false             # more than one finger has been down since the last time none were
 var _mid := Vector2.ZERO
@@ -51,49 +55,81 @@ func _input(e: InputEvent) -> void:
 		if e.pressed:
 			touches[e.index] = e.position
 			if touches.size() == 1:
-				_tap_at = e.position; _down_t = _now(); _waiting = true; _multi = false
-				_pointer(e.position)
+				_tap_at = e.position; _last_at = e.position; _down_t = _now(); _multi = false
+				_waiting = true; _following = false
+				_click_mode = _tool_busy()            # mid-action (after a first tap): no press until the finger lifts
 			else:
 				_multi = true
 				_waiting = false
-				if _pressed: _call_off(e.position)
+				_following = false
+				if _pressed: _call_off()
 				_regrip()
-		else:
+		elif touches.has(e.index):
 			touches.erase(e.index)
 			if touches.is_empty():
 				if not _multi:
-					if _waiting: _button(_tap_at, true)            # a quick tap: press now, let go below
+					if _waiting or _following:            # a tap, or (mid-action) a drag that ends where it lifts
+						_pointer(e.position)
+						_button(e.position, true)
 					if _pressed:
 						_pointer(e.position)
 						_button(e.position, false)
 				_waiting = false
+				_following = false
 				_multi = false
 			else:
 				_regrip()
 		get_viewport().set_input_as_handled()
 	elif e is InputEventScreenDrag:
+		if not touches.has(e.index):                  # a finger we never saw land
+			get_viewport().set_input_as_handled()
+			return
 		touches[e.index] = e.position
 		var n := touches.size()
 		if n == 1 and not _multi:
+			_last_at = e.position
 			if _waiting and e.position.distance_to(_tap_at) >= TAP_PX:
 				_waiting = false
-				_button(_tap_at, true)                              # it's a drag: press where it started
+				if _click_mode:
+					_following = true                     # the action follows the finger; lifting clicks
+				else:
+					_pointer(_tap_at)
+					_button(_tap_at, true)                # a drag: press where it started
 			if not _waiting: _pointer(e.position)
 		elif n >= 2:
 			_gesture(n)
 		get_viewport().set_input_as_handled()
 
 
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		_lost()
+
+
+func _lost() -> void:
+	"""The page lost the screen (an app switch can swallow a finger's lift): forget every finger, let the button go."""
+	if _pressed: _button(_last_at, false)
+	touches.clear()
+	_waiting = false
+	_following = false
+	_multi = false
+
+
 func _now() -> float:
 	return Time.get_ticks_msec() * 0.001
 
 
-func _call_off(p: Vector2) -> void:
-	"""A second finger came after the press: Escape whatever the press started, then let the button go."""
+func _tool_busy() -> bool:
 	var tool = m.tools.get(m.tool)
-	var st = tool.get("state") if tool != null else null
-	if st is Dictionary and not st.is_empty(): _key("Esc")
-	_button(p, false)
+	return tool != null and tool.in_gesture()
+
+
+func _call_off() -> void:
+	"""A second finger came after the press: drop what the press started (as Esc does mid-action), then let the
+	button go where it went down, so nothing reads it as a drag (Select's box)."""
+	if _tool_busy(): m.set_tool(m.tool)
+	_pointer(_tap_at)
+	_button(_tap_at, false)
 
 
 func _centre() -> Vector2:
@@ -191,6 +227,7 @@ func _flow_toolbar() -> void:
 		_flow.add_child(item)
 	ui._toolbar_row.visible = false
 	ui._toolbar_overflow.visible = false
+	ui._toolbar_trailing.clear()          # Napkin's own layout (a preference change still calls it) has nothing to move back
 
 
 func _fit() -> void:
@@ -208,8 +245,10 @@ func _fit() -> void:
 
 
 func _process(_dt: float) -> void:
-	if _waiting and touches.size() == 1 and _now() - _down_t > PRESS_WAIT:
+	if flowed and m.ui._toolbar_overflow.visible: m.ui._toolbar_overflow.visible = false
+	if _waiting and not _click_mode and touches.size() == 1 and _now() - _down_t > PRESS_WAIT:
 		_waiting = false
+		_pointer(_tap_at)
 		_button(_tap_at, true)                                   # no second finger came: press
 	if chip != null and chip.visible and not pips.L.is_empty():
 		chip_level.text = ("Level %d: hide" if pips.ui_panel.visible else "Level %d") % (pips.li + 1)

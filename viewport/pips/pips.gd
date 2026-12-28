@@ -92,6 +92,8 @@ var level_floor := 0        # ops the level starts with: undo stops there
 var _load_seq := 0
 var _opening := ""          # the model file a level is waiting to open
 var _open_wait := 0.0
+var _home_model := ""       # the model Napkin had open before Pips: the one it should reopen next time
+var _level_dir := ""        # where the levels' scratch model files go
 
 var scenery: Node3D
 var kitten_root: Node3D
@@ -152,10 +154,17 @@ func load_level(i: int) -> void:
 	_hatch(); _bowl()
 	# each start is a fresh model file: FreeCAD writes every board anew, and nothing of the last level lingers
 	_load_seq += 1
-	_opening = m.doc.model_path.get_base_dir().path_join("pips-%d.FCStd" % _load_seq)
+	if _level_dir == "":
+		if not m.doc.model_path.get_file().begins_with("pips-"): _home_model = m.doc.model_path
+		_level_dir = m.doc.model_path.get_base_dir()        # a page's own scratch folder
+		if not OS.has_feature("web"):                       # on a desktop: the first model's outputs, not beside the
+			_level_dir = m.doc.out_dir.path_join("pips")    # user's own models (a test run: its own --out folder)
+			DirAccess.make_dir_recursive_absolute(_level_dir)
+	_opening = _level_dir.path_join("pips-%d.FCStd" % _load_seq)
 	_open_wait = 0.0
 	running = false
 	m.files.switch_model(_opening, true)
+	_keep_home()
 	var w: float = L.cols * TILE
 	var d: float = L.rows * TILE
 	m.camera_rig.target = Geo.m2g(Vector3(w * 0.5, d * 0.5, 0))
@@ -173,6 +182,7 @@ func load_level(i: int) -> void:
 func _fill_level() -> void:
 	"""The fresh model is open: put the level's boards in it and send the kittens at once (William, 2026-12-27)."""
 	_opening = ""
+	_keep_home()
 	var made := Levels.model_ops(L)
 	ground_ids = made.ground_ids
 	m.measure.set_units("mm:1")             # bare typed numbers are millimetres, as every hint says
@@ -188,6 +198,12 @@ func _fill_level() -> void:
 	_status()
 
 
+func _keep_home() -> void:
+	"""Napkin opens the user's own model next time, never a level's scratch file (opening a level remembers it)."""
+	if not m.test_mode and not OS.has_feature("web") and _home_model != "":
+		m.files._remember_model(_home_model)
+
+
 func _on_op_added(op: Dictionary) -> void:
 	"""The ground isn't wood: an action that would change one of its boards is taken back."""
 	if not ready_to_play or op.get("type", "") in ["rect", "circle", "polygon", "line", "arc", "curve", "new_board", "guide", "delete_guides"]:
@@ -201,7 +217,10 @@ func _on_op_added(op: Dictionary) -> void:
 func _mentions(v, ids: Array) -> bool:
 	if v is String: return v in ids
 	if v is Dictionary:
-		for k in v: if _mentions(v[k], ids): return true
+		for k in v:
+			var key := String(k)
+			if key in ["tie", "ties", "link", "links"] or key.ends_with("_ties") or key.ends_with("_link"): continue     # snapping to the grass is fine
+			if _mentions(v[k], ids): return true
 	if v is Array:
 		for x in v: if _mentions(x, ids): return true
 	return false
@@ -210,7 +229,11 @@ func _mentions(v, ids: Array) -> bool:
 func _process(dt: float) -> void:
 	if _opening != "":
 		_open_wait += dt
-		if (m.doc.opened and m.doc.model_path == _opening and not m.prompts.leaving()) or _open_wait > 30.0: _fill_level()
+		if m.doc.opened and m.doc.model_path == _opening and not m.prompts.leaving(): _fill_level()
+		elif _open_wait > 30.0:                          # never the last level's model: its boards would double up
+			_opening = ""
+			_keep_home()
+			ui_title.text = "Level %d didn't open. Reset level tries again." % (li + 1)
 	# the ground's own boards are only there to snap to: drawn see-through, the stone and grass show instead
 	for root in [m.bodies_root, m.drafts_root]:
 		if root == null: continue
@@ -774,7 +797,9 @@ func goal() -> Vector2i:
 
 
 func _slot_at(s: int) -> Vector3:
-	"""Places round the bowl: BOWL_SLOTS at BOWL_R, then as many closer in (for a bowl near an edge)."""
+	"""Places round the bowl: BOWL_SLOTS at BOWL_R, then as many closer in (for a bowl near an edge); -1 (none free or
+	none on solid ground): beside the bowl."""
+	if s < 0: return stand(goal()) + Vector3(rng.randf_range(-60, 60), rng.randf_range(-60, 60), 0)
 	var c := centre(goal())
 	var a := (s % BOWL_SLOTS) * TAU / BOWL_SLOTS + (0.0 if s < BOWL_SLOTS else PI / BOWL_SLOTS)
 	var r := BOWL_R if s < BOWL_SLOTS else 150.0
@@ -789,7 +814,7 @@ func _free_slot(k: Dictionary) -> int:
 	var c := centre(goal())
 	var from_a := atan2(k.y - c.y, k.x - c.x)
 	var h: float = heights.get(goal(), 0.0)
-	var best := 0
+	var best := -1
 	var best_d := INF
 	for s in BOWL_SLOTS * 2:
 		if taken.has(s) or not supported(_slot_at(s), h, 15.0): continue
