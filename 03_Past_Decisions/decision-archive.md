@@ -699,6 +699,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T631 | Cut boards off level with the ground, for splayed legs (from the builds, William 2026-1... | Done |
 | T633 | Six bugs from the survey of hidden modes: stuck saving, a mirrored hole's board, a stuc... | Done |
 | T637 | A wedge drawn with arcs on a round top can be pulled (William's feedback, 2026-12-27 09... | Done |
+| T643 | An arrow turns a circle or polygon already started, and the next shape starts fresh, Re... | Done |
 | T644 | A dish drawn down into a seat can be cut with Revolve (found trying H884 on the Mac, 20... | Done |
 
 ## Details

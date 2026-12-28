@@ -124,16 +124,18 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   opening another model let it go. A shape on an axis-locked plane that lies on a board's face is on that board, as if
   drawn there (`board_for` / `stand_on`, said in the tip), so its pull joins (H788). A shape under way can turn off
   its plane (H884, `drawing.gd` `turn_to_lock` / `turn_shape`, `draw_plane.gd` `through` / `turned`): Line and Arc when an
-  arrow's axis points straight out of it, Arc also to hold both its ends. The tip says "plane turned to hold ...", and the
-  turn ends with that shape (a Line chain: the whole chain); the plane locked before comes back as it was. A plane stuck to
+  arrow's axis points straight out of it, Arc also to hold both its ends (the tip: "plane turned to hold ..."). Circle,
+  Polygon and Rectangle, after the first click: an arrow stands the shape square to its axis through that point, the same
+  arrow or Down puts it back (`turn_by_arrow`, T643; "plane turned square to ..."; a rotated rectangle only until its
+  first edge is set). The turn ends with that shape (a Line chain: the whole chain); the plane locked before comes back
+  as it was. A plane stuck to
   a face that moves or goes lets go and says so. Two typed sizes are read by `typed_pair`, on the plane's `pair_axes`.
   Inside an entered level Up is the
   lock, not leaving (keys.gd asks the tool first). A new drawing tool extends `drawing.gd`, answers the shape's half
   (`started`, `reset_shape`, `shape_*`; the list is at the top of the file), picks its first point with `start_pick`,
   and gets a row in `tests/quick/drawing_planes.gd`.
 - `rect_tool.gd` (R): click a face or the ground, then click or type `width, height` (or press-and-drag, I43). Its
-  second corner ignores snaps that would leave a side at zero (I44). After the first click an arrow stands the rectangle
-  up through its first corner (Down: back to its first plane). A first click a few pixels off the face you were just on
+  second corner ignores snaps that would leave a side at zero (I44). A first click a few pixels off the face you were just on
   starts on that face at its edge (`_keep_face`).
 - `push_tool.gd` (P, A52/A61, H373): an outward face-profile pull makes a separate board attached to its support face. Option flips Join and Separate; the way a pull off a face is made becomes the next pull's start (I123). A hole's floor (`_hole_depth`: walls all round it) joins up to the
   hole's face, putting the wood back; past it the choice holds, and a separate piece stands on the floor (H863). B makes a free

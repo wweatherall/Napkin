@@ -5,7 +5,7 @@ extends "res://tools/tool.gd"
 ## A drawing tool extends this and answers the shape's half: `started`, `reset_shape`, `shape_move`, `shape_click`,
 ## `shape_plane`, `shape_hint`, `shape_takes`, `shape_typed`, `shape_keep_typed`, `shape_label`, `shape_value`, and where it has them
 ## `hover`, `free_pick`, `shape_tip`, `shape_toolbar_hint`, `shape_key`, `shape_enter`, `axes_now`.
-## Entry points: start_pick, turn_to_lock, turn_shape, board_for, stand_on, note_lands, typed_pair.
+## Entry points: start_pick, turn_to_lock, turn_shape, turn_by_arrow, board_for, stand_on, note_lands, typed_pair.
 
 const DrawPlane := preload("res://draw_plane.gd")
 const ARROW_KEYS := [KEY_RIGHT, KEY_LEFT, KEY_UP, KEY_DOWN]
@@ -25,6 +25,7 @@ func setup_context(context: ToolContext) -> void:
 
 
 func reset() -> void:
+	drop_turn_grid()
 	reset_shape()
 	forget_last()
 	press_reset()
@@ -87,7 +88,7 @@ func key(e: InputEventKey) -> bool:
 			ctx.ui.clear_typed()
 		forget_last()      # tilting is the next gesture
 		return true
-	if not started() and draw_plane.lock_key(e, true):
+	if not started() and draw_plane.lock_key(e):
 		var screen := ctx.pick.cursor()
 		mouse_moved(screen)
 		ctx.ui.refresh_hint()
@@ -193,6 +194,39 @@ func turn_to_lock(shape: Dictionary, points: PackedVector3Array) -> void:
 			return
 		shape["refused"] = "The %s axis points out of the plane these lines are in: end them (Esc) and start there" % AXIS_LOCK_AXES[shape["lock"]]
 		ctx.ui.show_status(shape["refused"])
+
+
+## An arrow with a shape under way that has gone through one point, `start` (Circle, Polygon, Rectangle; T643): stand it
+## square to that arrow's axis through `start`; the same arrow again, or Down, puts it back. The turn ends with the shape,
+## and a plane locked before stays as it was underneath. True = the key was an arrow.
+func turn_by_arrow(shape: Dictionary, e: InputEventKey, start: Vector3) -> bool:
+	if e.keycode not in ARROW_KEYS or e.echo or e.ctrl_pressed or e.meta_pressed or e.alt_pressed: return false
+	var axis: int = ARROW_AXES.get(e.keycode, -1)
+	if axis >= 0 and not (shape.get("lock_mode", "free") == "plane" and shape["lock"] == axis):
+		shape["lock_mode"] = "plane"
+		shape["lock"] = axis
+	else:
+		shape["lock_mode"] = "free"
+		shape.erase("lock")
+	turn_to_lock(shape, PackedVector3Array([start]))
+	shape["turn_grid"] = true
+	var held: Dictionary = draw_plane.lock      # the grid: the held arrow's, turned or already square to it, else the lock's
+	if shape["lock_mode"] == "plane": ctx.view.guides(start, -1, int(shape["lock"]))
+	elif held.has("axis"): ctx.view.guides(start, -1, int(held["axis"]))
+	else: ctx.view.clear_guides()
+	return true
+
+
+## The shape is done or given up: the grid an arrow tinted goes with it.
+func drop_turn_grid() -> void:
+	var shape = get("state")
+	if shape is Dictionary and shape.has("turn_grid"): ctx.view.clear_guides()
+
+
+## After a turn: the words that name the plane.
+func refresh_turn() -> void:
+	ctx.ui.refresh_hint()
+	ctx.ui.refresh_tip(ctx.pick.cursor())
 
 
 ## The board a locked plane puts the shape on (H788): `shape` is the tool's state, `samples` points over it.

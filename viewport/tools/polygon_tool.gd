@@ -69,8 +69,21 @@ func shape_click(screen: Vector2) -> void:
 	forget_last()
 	state = {"active": true, "origin": p["point"], "n": p["normal"], "on": on, "touch": p.get("touch", {}), "radius": 0.0, "x": Vector3.ZERO,
 		"tilted": tilted, "xdir": xdir, "clicked": p.get("clicked", on)}
+	state["start"] = plane_of(state)
 	ctx.ui.clear_typed()   # the radius starts from an empty box (I72's purpose, kept by I73)
 	press_started(screen)
+
+
+func shape_key(e: InputEventKey) -> bool:
+	if not started() or not turn_by_arrow(state, e, state["origin"]): return false
+	if state["radius"] > 0.0: _preview()      # the size drawn so far, on its new plane
+	ctx.view.hide_marker()
+	refresh_turn()
+	return true
+
+
+func axes_now() -> bool:
+	return started()
 
 
 func release(screen: Vector2) -> void:
@@ -165,8 +178,8 @@ func commit_polygon(radius: float) -> void:
 	var plane := Geo.plane_ref(state["origin"], state["n"], state["on"], xdir)
 	var op := {"type": "polygon", "plane": plane, "radius": radius, "sides": sides}
 	# Toward the first corner, unrounded: three decimals would move a snapped corner of a large polygon.
-	var x: Vector3 = state["x"]
-	if x != Vector3.ZERO: op["x"] = [x.x, x.y, x.z]
+	var x: Vector3 = Vector3(state["x"]).slide(Vector3(state["n"]).normalized())   # an arrow may have turned the plane since
+	if x.length() > 1e-6: op["x"] = [x.x, x.y, x.z]
 	var made := ctx.document.append(op, {"profile": Profiles.polygon_profile(op)})
 	reset()
 	remember_last(made.get("id", ""))

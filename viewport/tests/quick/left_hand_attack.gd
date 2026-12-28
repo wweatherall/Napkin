@@ -386,7 +386,8 @@ func _print(ch: String) -> void:
 ## W A S D against Up Left Down Right, each pressed three times deep in the same real gesture of every tool that locks.
 func locks_are_the_arrows_locks() -> void:
 	var pairs := [[KEY_W, KEY_UP], [KEY_A, KEY_LEFT], [KEY_S, KEY_DOWN], [KEY_D, KEY_RIGHT]]
-	for tool_id in ["move", "guide", "rect", "line", "arc"]:
+	for tool_id in ["move", "guide", "rect", "circle", "polygon", "line", "arc"]:
+		var turns: bool = tool_id in ["rect", "circle", "polygon"]     # an arrow turns the shape (T643)
 		await _start(tool_id)
 		await harness._click_at(A)
 		await harness._drag_to(A + Vector3(40, 30, 0), 6)
@@ -399,9 +400,9 @@ func locks_are_the_arrows_locks() -> void:
 				for i in 3:
 					if by == pair[0]: await _tap(by)
 					else: await harness._key(by)
-					steps.append([t.state.get("lock_mode"), t.state.get("lock"), m.tool_ctx.draw_plane.lock if tool_id == "rect" else null])
+					steps.append([t.state.get("lock_mode"), t.state.get("lock"), m.tool_ctx.draw_plane.lock if turns else null])
 				seen.append(str(steps))
-				if tool_id == "rect" and not m.tool_ctx.draw_plane.lock.is_empty(): await harness._key(pair[1])     # three presses leave it locked
+				if turns and t.state.get("lock_mode", "free") != "free": await harness._key(pair[1])     # three presses leave it turned
 				if t.state.get("lock_mode", "free") == "perp": await harness._key(pair[1])
 			_ok("locks in %s: %s is its arrow" % [tool_id, LeftHand.label_of(pair[0])], seen[0] == seen[1], str(seen))
 		await harness._key(KEY_ESCAPE)

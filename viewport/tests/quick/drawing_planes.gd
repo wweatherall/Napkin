@@ -33,6 +33,9 @@ func run() -> void:
 	await _check_kept_between_tools()
 	await _check_on_the_board()
 	for check in H884: await call(check)
+	for tool in ["circle", "polygon", "rect"]: await an_arrow_turns_a_started_shape(tool)
+	await an_arrow_turns_a_circle_off_a_curved_wall()
+	await a_turn_keeps_to_tilts_and_edges()
 
 
 func _choose(row: Array) -> Object:
@@ -437,3 +440,116 @@ func one_side_of_a_drawing_goes_alone() -> void:
 	await _confirmed()
 	harness._ok("two undos bring the whole rectangle back", m.pres.draft_layer.drafts.has(ids[0]) and m.pres.profiles.loose_lines.size() == 2,
 		m.pres.profiles.loose_lines.keys())
+
+
+# ---------------- T643: an arrow turns a shape already started, and the next one starts fresh ----------------
+
+func _at(op: Dictionary) -> Vector3:
+	return _start_of(op)
+
+
+func an_arrow_turns_a_started_shape(kind: String) -> void:
+	await _board()
+	var tool = await _choose([kind, "rect" if kind == "rect" else ""])
+	var plane = m.tool_ctx.draw_plane
+	var front := Vector3(0, -1, 0)
+	var centre := Vector3(100, 0, 20)
+	await harness._click(centre)
+	await harness._mouse_to(Vector3(130, 0, 32))
+	var drawn: float = tool.state.get("radius", 0.0)
+	await harness._key(KEY_UP)
+	harness._ok("%s: Up after the first click lays the shape flat through that point, and says so" % kind,
+		tool.started() and Vector3(tool.state.n).is_equal_approx(Vector3(0, 0, 1)) and tool.state.on == ""
+		and Vector3(tool.state.origin).distance_to(centre) < 0.01 and "plane turned square to blue" in tool.tip()
+		and tool.keys_now().get("axes", false) and plane.lock.is_empty(), [tool.state, tool.tip(), plane.lock])
+	if kind != "rect":
+		harness._ok("%s: the size drawn so far is kept through the turn" % kind, drawn > 1.0
+			and is_equal_approx(tool.state.radius, drawn), [drawn, tool.state.radius])
+	await harness._key(KEY_UP)
+	var same: bool = Vector3(tool.state.n).is_equal_approx(front) and tool.state.on == harness.id("b1") and plane.turned.is_empty()
+	await harness._key(KEY_LEFT)
+	await harness._key(KEY_DOWN)
+	harness._ok("%s: the same arrow again, or Down, puts it back on the face it started on" % kind, same
+		and Vector3(tool.state.n).is_equal_approx(front) and tool.state.on == harness.id("b1") and plane.turned.is_empty()
+		and not plane.held(), [same, tool.state, plane.lock])
+
+	await harness._key(KEY_UP)
+	var count := m.doc.ops.size()
+	await harness._click(Vector3(130, -30, 20))
+	var op: Dictionary = m.doc.ops.back()
+	harness._ok("%s: the turned shape is made flat, at that height" % kind, m.doc.ops.size() == count + 1
+		and _normal(op).is_equal_approx(Vector3(0, 0, 1)) and absf(_at(op).z - 20.0) < 0.01 and not op.plane.has("on"), op)
+	harness._ok("%s: FreeCAD takes it, and the turn ends with it" % kind, await _confirmed() and plane.turned.is_empty()
+		and not plane.held(), [m.rejections.reject_note, plane.turned, plane.lock])
+	await harness._click(Vector3(40, 0, 20))
+	harness._ok("%s: the next shape on a wall stands on the wall" % kind, tool.started()
+		and Vector3(tool.state.n).is_equal_approx(front) and tool.state.on == harness.id("b1"), tool.state)
+	await harness._key(KEY_ESCAPE)
+
+	await harness._mouse_to(Vector3(100, -40, 0))
+	await harness._key(KEY_LEFT)
+	await harness._click(Vector3(100, -40, 0))
+	await harness._key(KEY_UP)
+	await harness._click(Vector3(130, -70, 0))
+	op = m.doc.ops.back()
+	harness._ok("%s: locked first and turned part-way, the lock is back once it is done" % kind,
+		_normal(op).is_equal_approx(Vector3(0, 0, 1)) and plane.lock == {"axis": 1} and plane.turned.is_empty()
+		and "green plane (locked)" in tool.tip(), [op, plane.lock, tool.tip()])
+	await harness._key(KEY_ESCAPE)
+	await _confirmed()
+
+
+func an_arrow_turns_a_circle_off_a_curved_wall() -> void:
+	await _seed([{"id": "r1", "type": "circle", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "radius": 60},
+		{"id": "nb1", "type": "new_board", "target": {"rect": "r1"}, "distance": 100.0, "body": "b1"}])
+	await harness._view(Vector3(0, 0, 50), -20, -35, 1.0)
+	var tool = await _choose(["circle", ""])
+	harness._ok("the round wall to draw on is there", m.pres.body_tris.has(harness.id("b1")), m.pres.body_tris.keys())
+	await harness._click(Vector3(0, -60, 50))
+	var at: Vector3 = tool.state.get("origin", Vector3.INF)
+	await harness._key(KEY_UP)
+	harness._ok("a circle started on a curved wall, then Up: flat, through the same point", tool.started()
+		and Vector3(tool.state.n).is_equal_approx(Vector3(0, 0, 1)) and tool.state.origin == at and tool.state.on == "",
+		[at, tool.state])
+	await harness._key(KEY_ESCAPE)
+	await harness._click(Vector3(0, -60, 50))
+	harness._ok("and the next one stands on the wall", tool.started() and tool.state.on == harness.id("b1")
+		and absf(Vector3(tool.state.n).z) < 0.001, tool.state)
+	await harness._key(KEY_ESCAPE)
+
+
+func a_turn_keeps_to_tilts_and_edges() -> void:
+	await _board()
+	var tool = await _choose(["circle", ""])
+	var plane = m.tool_ctx.draw_plane
+	await harness._click(Vector3(100, 0, 40))
+	await harness._key(KEY_UP)
+	await harness._click(Vector3(130, 20, 40))
+	var op: Dictionary = m.doc.ops.back()
+	harness._ok("turned onto one of the board's own faces, the circle is on that board (H788)", op.type == "circle"
+		and op.plane.get("on", {}).get("body", "") == harness.id("b1") and _normal(op).z > 0.999, op)
+	harness._ok("FreeCAD takes it", await _confirmed(), m.rejections.reject_note)
+
+	await harness._key(KEY_TAB)
+	await harness._click(Vector3(100, 0, 40))
+	await harness._type("30\n")
+	var want: Vector3 = plane.normal
+	await harness._click(Vector3(-40, -20, 0))
+	await harness._key(KEY_LEFT)
+	var turned: bool = absf(Vector3(tool.state.n).y) > 0.999 and not tool.state.tilted
+	await harness._key(KEY_LEFT)
+	harness._ok("a tilted shape turns and comes back to its tilt", turned and Vector3(tool.state.n).is_equal_approx(want)
+		and tool.state.tilted and plane.has_plane(), [turned, tool.state, want])
+	await harness._key(KEY_ESCAPE)
+	await harness._key(KEY_ESCAPE)
+
+	tool = await _choose(["rect", "rotated"])
+	await harness._click(Vector3(-100, -40, 0))
+	await harness._click(Vector3(-40, -40, 0))
+	var n: Vector3 = tool.state.n
+	await harness._key(KEY_UP)
+	await harness._key(KEY_LEFT)
+	harness._ok("a rotated rectangle's first edge fixes its plane: an arrow then does nothing", tool.started()
+		and tool.state.n == n and plane.turned.is_empty() and not plane.held(), [tool.state, plane.lock])
+	await harness._key(KEY_ESCAPE)
+	tool.set_variant("rect")

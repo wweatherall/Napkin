@@ -9,9 +9,9 @@ extends RefCounted
 ## the lock and locking drops the tilt; Esc or a tool that doesn't draw lets both go (`drop`). From Tab until the tilt is set
 ## or dropped the measurements box is the angle's (H890): a number typed then never reaches the tool, entered or left in it.
 ##
-## A shape under way can turn off the plane it started on (H884): Line to run along a locked axis that points out of it,
-## Arc to go through both its ends. `through` works the plane out and `turned` keeps it until that shape is done; the
-## lock or tilt underneath stays for the next one.
+## A shape under way can turn off the plane it started on (H884, T643): Line to run along a locked axis that points out
+## of it, Arc to go through both its ends (`through` works that plane out), Circle, Polygon and Rectangle square to an
+## arrow's axis. `turned` keeps it until that shape is done; the lock or tilt underneath stays for the next one.
 
 const ToolContext := preload("res://tool_context.gd")
 const Geo := preload("res://tool_geometry.gd")
@@ -38,7 +38,7 @@ var click_screen := Vector2.ZERO
 var normal := Vector3(0, 0, 1)
 var xdir := Vector3.ZERO
 var origin := Vector3.ZERO
-var lock := {}        # {} | {"axis": 0/1/2} | {"face": {body, normal, point}; {} = the plane the shape started on}
+var lock := {}        # {} | {"axis": 0/1/2} | {"face": {body, normal, point}}
 var _face_seen := PackedVector3Array()      # the stuck face's board when the face was last found on it
 var turned := {}      # {} | {"normal", "why"}: the plane the shape under way turned to (H884)
 
@@ -60,11 +60,10 @@ func drop() -> void:
 	if not lock.is_empty(): _set_lock({})
 
 
-## A shape was finished or given up: a tilt half chosen goes, and so does "the plane it started on".
+## A shape was finished or given up: its turn goes, and so does a tilt half chosen.
 func end_gesture() -> void:
 	turned = {}
 	if is_tilting(): _clear_tilt()
-	if lock.has("face") and lock["face"].is_empty(): _set_lock({})
 
 
 func _clear_tilt() -> void:
@@ -270,7 +269,7 @@ func label() -> String:
 	if not turned.is_empty(): return "plane turned %s" % turned["why"]
 	if lock.has("axis"): return "%s plane (locked)" % LOCK_PLANES[int(lock["axis"])]
 	if lock.has("face"):
-		return "starting plane (locked)" if lock["face"].is_empty() else "on %s (locked)" % face_name(lock["face"])
+		return "on %s (locked)" % face_name(lock["face"])
 	return ""
 
 
@@ -280,9 +279,9 @@ func locked_pair() -> Array:
 	return ["perp", -1] if lock.has("face") else ["free", -1]
 
 
-## An arrow: lock, or unlock with the same one. `starting`: no shape is under way, so Down takes the face under the
-## pointer; with one, the plane it started on. True = the key was an arrow.
-func lock_key(e: InputEventKey, starting: bool) -> bool:
+## An arrow with no shape under way: lock, or unlock with the same one; Down takes the face under the pointer.
+## True = the key was an arrow.
+func lock_key(e: InputEventKey) -> bool:
 	if not e.pressed or e.echo or e.ctrl_pressed or e.meta_pressed or e.alt_pressed: return false
 	var want := {}
 	match e.keycode:
@@ -291,7 +290,7 @@ func lock_key(e: InputEventKey, starting: bool) -> bool:
 		KEY_UP: want = {"axis": 2}
 		KEY_DOWN: want = {"face": {}}
 		_: return false
-	if want.has("face") and starting:
+	if want.has("face"):
 		var face := _face_under(ctx.pick.cursor())
 		if face.is_empty():
 			if lock.has("face"): want = {}
@@ -309,7 +308,7 @@ func lock_key(e: InputEventKey, starting: bool) -> bool:
 ## A lock or tilt that fixes the plane by itself, whatever is under the pointer.
 func fixes_the_plane() -> bool:
 	_check_face()
-	return has_plane() or (lock.has("face") and not lock["face"].is_empty())
+	return has_plane() or lock.has("face")
 
 
 ## The pointer on that plane (only when `fixes_the_plane`).
@@ -341,7 +340,7 @@ func idle_plane(p: Dictionary) -> Dictionary:
 ## Show the lock at the pointer: the axis' plane there, or the stuck face in the hover tint.
 func show_at(p: Dictionary) -> void:
 	if lock.has("axis") and p.get("hit", false): ctx.view.guides(p["point"], -1, int(lock["axis"]))
-	elif lock.has("face") and not lock["face"].is_empty():
+	elif lock.has("face"):
 		ctx.view.face_highlight(ctx.model.face_triangles(lock["face"]))
 
 
@@ -417,7 +416,6 @@ func _faces_through(start: Vector3, n: Vector3, first: String) -> Array:
 static func _same_lock(a: Dictionary, b: Dictionary) -> bool:
 	if a.has("axis") and b.has("axis"): return int(a["axis"]) == int(b["axis"])
 	if a.has("face") and b.has("face"):
-		if a["face"].is_empty() or b["face"].is_empty(): return a["face"].is_empty() == b["face"].is_empty()
 		return a["face"]["body"] == b["face"]["body"] and Vector3(a["face"]["normal"]).dot(b["face"]["normal"]) > 0.999 \
 			and absf((Vector3(a["face"]["point"]) - Vector3(b["face"]["point"])).dot(b["face"]["normal"])) < 0.01
 	return false
@@ -429,14 +427,14 @@ func _set_lock(want: Dictionary) -> void:
 	if ctx == null: return
 	ctx.view.clear_guides()
 	ctx.view.clear_face_highlight()
-	if lock.has("face") and not lock["face"].is_empty():
+	if lock.has("face"):
 		ctx.view.face_highlight(ctx.model.face_triangles(lock["face"]))
 
 
 ## A face the plane was stuck to that has gone takes the lock with it: its board deleted or undone, or the face moved by a
 ## pull, an undo or a retyped length (H884).
 func _check_face() -> void:
-	if not lock.has("face") or lock["face"].is_empty(): return
+	if not lock.has("face"): return
 	var face: Dictionary = lock["face"]
 	var gone: bool = not ctx.model.has_body(face["body"])
 	var tris := ctx.model.triangles(face["body"])

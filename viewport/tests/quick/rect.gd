@@ -293,21 +293,22 @@ func _check_plane_locks() -> void:
 	await harness._click(Vector3(300, 0, 0))
 	var flat: bool = Vector3(tool.state.get("n", Vector3.ZERO)).is_equal_approx(Vector3(0, 0, 1))
 	await harness._key(KEY_LEFT)
-	var turned: bool = Vector3(tool.state.get("n", Vector3.ZERO)).is_equal_approx(Vector3(0, 1, 0)) and tool.state.get("on", "x") == ""
+	var turned: bool = Vector3(tool.state.get("n", Vector3.ZERO)).is_equal_approx(Vector3(0, -1, 0)) and tool.state.get("on", "x") == ""
 	await harness._type("100, 120\n")
 	await harness._wait_confirm()
 	op = m.doc.ops.back()
 	harness._ok("Left after the first click stands the rectangle square to green through its first corner",
-		flat and turned and _plane_of(op).is_equal_approx(Vector3(0, 1, 0)) and op.get("size", []) == [100.0, 120.0]
+		flat and turned and _plane_of(op).is_equal_approx(Vector3(0, -1, 0)) and op.get("size", []) == [100.0, 120.0]
 		and Vector3(op["plane"]["origin"][0], op["plane"]["origin"][1], op["plane"]["origin"][2]).distance_to(Vector3(300, 0, 0)) < 0.01
 		and m.doc.confirmed_ids.has(op.get("id", "")) and m.rejections.reject_note == "",
 		[flat, turned, op, m.rejections.reject_note])
-	await harness._key(KEY_ESCAPE)      # the plane stays after its rectangle (I166): let it go for the next
+	harness._ok("and the turn ends with that rectangle (T643)", not plane.held() and plane.turned.is_empty(), [plane.lock, plane.turned])
 
 	await harness._click(Vector3(500, 0, 0))
 	await harness._key(KEY_LEFT)
 	await harness._key(KEY_DOWN)
-	var back: bool = Vector3(tool.state.get("n", Vector3.ZERO)).is_equal_approx(Vector3(0, 0, 1)) and "starting plane" in tool.tip()
+	var back: bool = Vector3(tool.state.get("n", Vector3.ZERO)).is_equal_approx(Vector3(0, 0, 1)) and plane.turned.is_empty() \
+		and not "locked" in tool.tip() and not "turned" in tool.tip()
 	await harness._key(KEY_ESCAPE)
 	harness._ok("Down mid-rectangle puts it back on the plane it started on; Esc drops it and the lock",
 		back and not tool.in_gesture() and plane.lock.is_empty(), [back, tool.state, plane.lock])

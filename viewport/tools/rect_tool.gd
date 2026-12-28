@@ -9,8 +9,7 @@ const Profiles := preload("res://profiles.gd")
 ## for rotated rects; `retype_op` is the after-the-fact dimension typing.
 ## Entry points: commit_rect, takes.
 ##
-## The plane is the drawing tools' (drawing.gd, draw_plane.gd). Rectangle's own: pressed after the first click, an
-## arrow stands the rectangle up through its first corner (Down: back on the plane it started on). A first click that
+## The plane is the drawing tools' (drawing.gd, draw_plane.gd). Rectangle's own: a first click that
 ## slips just off the face you were on (a narrow face's edge) still starts on that face when its edge or corner is
 ## within snap reach (`_keep_face`).
 
@@ -109,13 +108,14 @@ func shape_hint() -> String:
 func shape_key(event: InputEventKey) -> bool:
 	if stage != Stage.IDLE and event.keycode in ARROW_KEYS:
 		if rotated and stage == Stage.WIDTH: return true     # the first edge already fixed the plane
-		if not draw_plane.lock_key(event, false): return false
+		if not turn_by_arrow(state, event, state["origin"]): return false
 		var screen := ctx.pick.cursor()
-		_replan()
-		if stage == Stage.WIDTH: _rect_drag(screen)
+		if stage == Stage.WIDTH:
+			var b := pair_axes(state["n"], state["xdir"] if state["tilted"] else Vector3.ZERO)
+			if not rotated: state["x"] = b[0]; state["y"] = b[1]
+			_rect_drag(screen)
 		else: _edge_drag(screen)
-		ctx.ui.refresh_hint()
-		ctx.ui.refresh_tip(screen)
+		refresh_turn()
 		return true
 	if event.keycode != KEY_R or event.ctrl_pressed or event.meta_pressed or event.alt_pressed:
 		return false
@@ -189,7 +189,7 @@ func shape_click(screen: Vector2) -> void:
 		if rotated:
 			state = {"active": true, "origin": p["point"], "end": p["point"], "n": n, "x": Vector3.ZERO, "y": Vector3.ZERO,
 				"touch": touch, "on": on, "du": 0.0, "dv": 0.0, "rotated": true, "point_snap": false, "tilted": tilted, "xdir": xdir}
-			state["start"] = {"n": n, "on": on, "x": Vector3.ZERO, "y": Vector3.ZERO, "tilted": tilted}
+			state["start"] = plane_of(state)
 			state["clicked"] = p.get("clicked", on)
 			stage = Stage.EDGE
 			ctx.ui.refresh_measurements()
@@ -197,7 +197,7 @@ func shape_click(screen: Vector2) -> void:
 			var b := pair_axes(n, xdir)
 			state = {"active": true, "touch": touch, "origin": p["point"], "n": n, "x": b[0], "y": b[1], "on": on,
 				"du": 0.0, "dv": 0.0, "rotated": false, "point_snap": false, "tilted": tilted, "xdir": xdir}
-			state["start"] = {"n": n, "on": on, "x": b[0], "y": b[1], "tilted": tilted}
+			state["start"] = plane_of(state)
 			state["clicked"] = p.get("clicked", on)
 			if on != "" and p["rect"] == "" and not tilted and touch.is_empty():
 				state["face"] = {"body": on, "normal": n, "point": p["point"]}
@@ -397,6 +397,7 @@ func commit_rect(du: float, dv: float, reuse_oid := "") -> void:
 	if reuse_oid != "": op["id"] = reuse_oid
 	op = ctx.document.append(op, {"profile": Profiles.rect_profile(op)})
 	remember_last(op["id"])
+	drop_turn_grid()
 	state = {}
 	stage = Stage.IDLE
 	_off_face = false
@@ -405,24 +406,6 @@ func commit_rect(du: float, dv: float, reuse_oid := "") -> void:
 	draw_plane.end_gesture()
 	ctx.view.clear_preview()
 	ctx.ui.refresh_measurements()
-
-
-func _replan() -> void:
-	"""Mid-rectangle: put its plane through the first corner as the lock says."""
-	var start: Dictionary = state.get("start", {})
-	if start.is_empty(): return
-	var n: Vector3 = start["n"]
-	var lock: Dictionary = draw_plane.lock
-	var keep: bool = not lock.has("axis") or (start["on"] != "" and absf(n.dot(Geo.axis_vector(int(lock["axis"])))) > 0.999)
-	if keep:
-		state["n"] = n; state["on"] = start["on"]; state["x"] = start["x"]; state["y"] = start["y"]
-		state["tilted"] = start["tilted"]
-	else:
-		n = Geo.axis_vector(int(lock["axis"]))
-		var b := Geo.plane_basis(n)
-		state["n"] = n; state["on"] = ""; state["tilted"] = false
-		if not state.get("rotated", false): state["x"] = b[0]; state["y"] = b[1]
-		ctx.view.guides(state["origin"], -1, int(lock["axis"]))
 
 
 func free_pick(p: Dictionary, screen: Vector2) -> Dictionary:

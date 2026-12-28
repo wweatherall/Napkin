@@ -51,7 +51,20 @@ func shape_click(screen: Vector2) -> void:
 	forget_last()
 	state = {"active": true, "origin": p["point"], "n": p["normal"], "on": on, "touch": p.get("touch", {}), "radius": 0.0,
 		"tilted": tilted, "xdir": xdir, "clicked": p.get("clicked", on)}
+	state["start"] = plane_of(state)
 	press_started(screen)
+
+
+func shape_key(e: InputEventKey) -> bool:
+	if not started() or not turn_by_arrow(state, e, state["origin"]): return false
+	if state["radius"] > 0.0: _preview()      # the size drawn so far, on its new plane
+	ctx.view.hide_marker()
+	refresh_turn()
+	return true
+
+
+func axes_now() -> bool:
+	return started()
 
 
 func release(screen: Vector2) -> void:
@@ -88,10 +101,14 @@ func _radius_drag(screen: Vector2) -> void:
 	ctx.view.marker(res["pick"])
 	state["point_snap"] = res["point_snap"]
 	state["radius"] = res["radius"]
+	_preview()
+	ctx.ui.refresh_measurements()
+
+
+func _preview() -> void:
 	var shape := ctx.model.circle_geometry(state["origin"], state["n"], state["radius"])
 	ctx.view.preview(shape.tris, "profile", shape.lines, Palette.DRAWING_LINE)
 	note_lands(_board())
-	ctx.ui.refresh_measurements()
 
 
 func _finish_circle() -> void:

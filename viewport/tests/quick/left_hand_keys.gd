@@ -354,14 +354,19 @@ func locks_match_arrows() -> void:
 		_ok("locks_match_arrows move press 2 (%d)" % wasd, m.tools["move"].state["lock_mode"] == "plane" and m.tools["move"].state["lock"] == expected_ax)
 		_tap_place(wasd, LeftHand.QWERTY_LABELS)
 		_ok("locks_match_arrows move press 3 (%d)" % wasd, m.tools["move"].state["lock_mode"] == "free" and m.tools["move"].state["lock"] == -1)
-	# Mid-rectangle: W locks blue plane, press again frees
+	# Mid-rectangle: W stands it square to blue (T643), press again puts it back; the drawing plane is never locked
 	m.set_tool("rect")
 	m.tools["rect"].stage = m.tools["rect"].Stage.WIDTH
-	m.tools["rect"].state = {"origin": Vector3.ZERO, "n": Vector3(0, 0, 1), "x": Vector3(1, 0, 0), "y": Vector3(0, 1, 0), "on": "", "du": 100.0, "dv": 50.0, "rotated": false}
+	m.tools["rect"].state = {"origin": Vector3.ZERO, "n": Vector3(0, 0, 1), "x": Vector3(1, 0, 0), "y": Vector3(0, 1, 0), "on": "", "du": 100.0, "dv": 50.0, "rotated": false,
+		"tilted": false, "xdir": Vector3.ZERO, "touch": {}}
+	m.tools["rect"].state["start"] = m.tools["rect"].plane_of(m.tools["rect"].state)
 	_tap_place(KEY_W, LeftHand.QWERTY_LABELS)
-	_ok("locks_match_arrows rect: W locks plane", m.tool_ctx.draw_plane.lock.get("axis", -1) == 2, str(m.tool_ctx.draw_plane.lock))
+	var rect = m.tools["rect"]
+	_ok("locks_match_arrows rect: W turns to the blue plane", rect.state.get("lock_mode", "") == "plane" and rect.state.get("lock", -1) == 2
+		and m.tool_ctx.draw_plane.lock.is_empty(), str([rect.state, m.tool_ctx.draw_plane.lock]))
 	_tap_place(KEY_W, LeftHand.QWERTY_LABELS)
-	_ok("locks_match_arrows rect: W again unlocks", m.tool_ctx.draw_plane.lock.is_empty(), str(m.tool_ctx.draw_plane.lock))
+	_ok("locks_match_arrows rect: W again puts it back", rect.state.get("lock_mode", "") == "free" and m.tool_ctx.draw_plane.turned.is_empty()
+		and m.tool_ctx.draw_plane.lock.is_empty(), str([rect.state, m.tool_ctx.draw_plane.lock]))
 	m.set_tool("select")
 
 
@@ -617,6 +622,7 @@ func j_gives_way_only_where_it_is_a_place() -> void:
 
 
 func locked_axis_is_outlined() -> void:
+	await harness._fresh("lh_cmd", _make_box_ops())
 	_enable_lh(true, LeftHand.QWERTY_LABELS)
 	var ov = m.ui.key_overlay
 	_real_overlay()
@@ -627,9 +633,10 @@ func locked_axis_is_outlined() -> void:
 	m.tool_ctx.draw_plane.lock = {"axis": 0}
 	ov.refresh()
 	_ok("locked_axis_is_outlined: red outlines D", ov.key_info(KEY_D)["active"] and not ov.key_info(KEY_W)["active"])
-	m.tool_ctx.draw_plane.lock = {"face": {}}
+	m.tool_ctx.draw_plane.lock = {"face": {"body": harness.id("b1"), "normal": Vector3(0, 0, 1), "point": Vector3(100, 100, 100)}}
 	ov.refresh()
-	_ok("locked_axis_is_outlined: the face lock outlines S", ov.key_info(KEY_S)["active"])
+	_ok("locked_axis_is_outlined: the face lock outlines S", ov.key_info(KEY_S)["active"] and m.tool_ctx.draw_plane.label().begins_with("on top face"),
+		m.tool_ctx.draw_plane.label())
 	m.tool_ctx.draw_plane.lock = {}
 	ov.refresh()
 	m.set_tool("rotate")

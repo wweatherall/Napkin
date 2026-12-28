@@ -388,9 +388,9 @@ func _check_tool_locks(fb) -> void:
 		elif tid == "rect":
 			m.tool_ctx.draw_plane.lock = {"axis": 0}
 			var rx: String = str(fb._capture_state().get("lock", ""))
-			m.tool_ctx.draw_plane.lock = {"face": {}}
+			m.tool_ctx.draw_plane.turned = {"normal": Vector3(0, 0, 1), "why": "square to blue"}
 			var rf: String = str(fb._capture_state().get("lock", ""))
-			if rx != "red plane (locked)" or rf != "starting plane (locked)":
+			if rx != "red plane (locked)" or rf != "plane turned square to blue":
 				bad.append([tid, rx, rf])
 			m.tool_ctx.draw_plane.drop()
 			active.reset()
