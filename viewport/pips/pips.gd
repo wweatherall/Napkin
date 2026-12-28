@@ -84,6 +84,8 @@ var t_eat := -1.0           # s of dinner left, or -1 before it
 var show_paths := true
 var lost_why: Array = []     # tests: how each kitten was lost
 var ui_paths: Button
+var ui_panel: PanelContainer
+var touch                   # pips/touch.gd: fingers, a narrow screen's toolbar, the number pad
 var lost := 0
 var ready_to_play := false
 var level_floor := 0        # ops the level starts with: undo stops there
@@ -1148,11 +1150,24 @@ func _web_hooks() -> void:
 		win.pipsOut = JSON.stringify([at.x, at.y]))
 	var state := JavaScriptBridge.create_callback(func(_args):
 		win.pipsOut = JSON.stringify({"level": li + 1, "home": home, "lost": lost, "ended": ended, "won": won(), "ops": m.doc.ops.size(),
-			"kittens": kittens.size(), "spawned": spawned, "eating": t_eat >= 0.0}))
+			"kittens": kittens.size(), "spawned": spawned, "eating": t_eat >= 0.0,
+			"cam": [m.camera_rig.dist, m.camera_rig.yaw, m.camera_rig.pitch, m.camera_rig.target.x, m.camera_rig.target.z],
+			"tool": m.tool, "phone": touch.touched, "flowed": touch.flowed, "toolbar_h": m.ui._bar.size.y,
+			"view": get_viewport().get_visible_rect().size}))
 	var level := JavaScriptBridge.create_callback(func(args): load_level(int(args[0]) - 1))
 	var start := JavaScriptBridge.create_callback(func(_args): go())
 	var pause := JavaScriptBridge.create_callback(func(args): hold = bool(args[0]))
-	_js_callbacks = [screen, state, level, start, pause]
+	var rect := JavaScriptBridge.create_callback(func(args):
+		var c: Control = null
+		var what := String(args[0])
+		if what == "keys": c = touch.pad_button
+		elif what.begins_with("pad:"):
+			for b in touch.pad.get_child(0).get_children(): if b.text == what.substr(4): c = b
+		elif what.begins_with("tool:"): c = m.ui.tool_buttons.get(what.substr(5))
+		var r := c.get_global_rect() if c != null and c.is_visible_in_tree() else Rect2()
+		win.pipsOut = JSON.stringify([r.position.x, r.position.y, r.size.x, r.size.y]))
+	_js_callbacks = [screen, state, level, start, pause, rect]
+	win.pipsRect = rect
 	win.pipsScreen = screen
 	win.pipsState = state
 	win.pipsLevel = level
@@ -1185,6 +1200,7 @@ func _make_ui() -> void:
 	layer.layer = 5
 	add_child(layer)
 	var panel := PanelContainer.new()
+	ui_panel = panel
 	panel.anchor_left = 0.0; panel.anchor_top = 1.0; panel.anchor_bottom = 1.0
 	panel.offset_left = 12; panel.offset_bottom = -44; panel.offset_top = -200; panel.offset_right = 660
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -1204,8 +1220,9 @@ func _make_ui() -> void:
 	ui_hint.custom_minimum_size = Vector2(620, 0)
 	ui_hint.add_theme_color_override("font_color", Color("eaf2f7"))
 	box.add_child(ui_hint)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	var row := HFlowContainer.new()             # wraps on a narrow screen
+	row.add_theme_constant_override("h_separation", 8)
+	row.add_theme_constant_override("v_separation", 6)
 	box.add_child(row)
 	row.add_child(_button("Back", func(): load_level(li - 1)))
 	ui_go = _button("Again", go)
@@ -1221,6 +1238,9 @@ func _make_ui() -> void:
 	ui_status = Label.new()
 	ui_status.add_theme_color_override("font_color", Color("eaf2f7"))
 	row.add_child(ui_status)
+	touch = load("res://pips/touch.gd").new(m, self)
+	add_child(touch)
+	touch.make_pad(layer, row)
 	banner = PanelContainer.new()
 	banner.set_anchors_preset(Control.PRESET_CENTER)
 	banner.grow_horizontal = Control.GROW_DIRECTION_BOTH; banner.grow_vertical = Control.GROW_DIRECTION_BOTH
