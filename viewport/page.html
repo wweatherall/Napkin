@@ -65,8 +65,8 @@ function loading(now, all) {
   $("says").textContent = now < all ? `Loading: ${mb(now)} of ${mb(all)} MB` : "Starting…";
 }
 
-// The Pips walker game (a spike): any address with "pips" or "tutorial" in it, such as .../napkin/tutorial/ or ...?pips
-const PIPS = /pips|tutorial/i.test(location.pathname + location.search + location.hash);
+// The Pips walker game: only the folder .../napkin/tutorial/ has it in its pack (tools/MAKE_THE_TUTORIAL_FOLDER.py)
+const PIPS = /pips|tutorial/i.test(location.pathname);
 if (PIPS) document.title = "Pips: a Napkin game";
 // The kittens' sound on an iPhone (William heard nothing, 2026-12-28). Safari starts the game's AudioContext stopped
 // and Godot asks it to start only in touchstart, which Safari may not count as a tap that allows sound: so start it

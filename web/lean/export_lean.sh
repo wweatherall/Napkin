@@ -7,7 +7,7 @@ TEMPLATE=$(realpath "$1"); mkdir -p "$2"; OUT=$(realpath "$2"); TESTS="${3:-}"
 ROOT=$(cd "$(dirname "$0")/../.." && pwd); GODOT="${GODOT:-godot}"; V=$(mktemp -d)/viewport
 trap 'rm -rf "$(dirname "$V")"' EXIT
 cp -r "$ROOT/viewport" "$V"
-sed -i.bak "/^\[preset.1.options\]/a\\
+sed -i.bak "/^\[preset.2.options\]/a\\
 custom_template/release=\"$TEMPLATE\"
 " "$V/export_presets.cfg"
 # item_buffer_size: how many pieces of interface one buffer holds; Godot keeps about ten such buffers, 2 MB each, and one more in its own memory
@@ -25,5 +25,5 @@ if [ "$TESTS" = --tests ]; then
 fi
 find "$V" -name '*.bak' -delete
 "$GODOT" --headless --path "$V" --import > /dev/null 2>&1 || true
-"$GODOT" --headless --path "$V" --export-release Web "$OUT/index.html" 2>&1 | grep -E "ERROR|SCRIPT" | grep -v 'preset.0' || true
+"$GODOT" --headless --path "$V" --export-release Tutorial "$OUT/index.html" 2>&1 | grep -E "ERROR|SCRIPT" | grep -v 'preset.0' || true
 ls -l "$OUT" | awk '{print $5, $9}' | grep -E "wasm|pck"

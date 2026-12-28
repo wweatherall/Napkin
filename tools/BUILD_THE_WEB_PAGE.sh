@@ -1,5 +1,6 @@
 #!/bin/bash
-# Builds dist/web: Napkin as a page (docs/web-preview.md), ready to copy to a website folder.
+# Builds dist/web: Napkin as a page (docs/web-preview.md), ready to copy to a website folder. With FreeCAD, dist/web/tutorial/
+# is Pips, the kitten game, which uses the engine and FreeCAD beside it.
 #   tools/BUILD_THE_WEB_PAGE.sh [folder with FreeCAD's worker.js and its files]
 # That folder's SOURCE.txt holds the link to the FreeCAD source it was built from, for the licences page.
 # Needs Godot's web template, once: web_nothreads_release.zip from Godot's export templates, in
@@ -26,7 +27,7 @@ if [ -n "$FREECAD" ]; then cp -R "$FREECAD" "$OUT/freecad"; cp web/freecad_start
   LC_ALL=C sed -i.bak 's/^    _theme: Theme$/    #theme: Theme/' "$OUT/freecad/python.data" && rm "$OUT/freecad/python.data.bak"
 fi
 python3 - "$OUT" "$SOURCE" <<'PY'
-import gzip, html, json, os, sys
+import html, json, os, sys
 out, source = sys.argv[1:]
 res = os.path.join(out, "resources")
 files = {os.path.relpath(os.path.join(d, f), res): os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(res) for f in sorted(fs) if not f.startswith(".")}
@@ -36,6 +37,16 @@ def put(name, old, new):
 json.dump(sorted(os.listdir(os.path.join(out, "worker"))), open(os.path.join(out, "worker/files.json"), "w"))
 put("index.html", "{/*FILES*/}", json.dumps(files))
 put("about.html", "<!--FREECAD_SOURCE-->", f'<a href="{html.escape(source)}">The source of this build</a>.' if source else "")
+PY
+if [ -n "$FREECAD" ]; then
+  GAME="$PWD/dist/tutorial.pck"
+  LOG=$("$GODOT" --headless --path viewport --export-pack Tutorial "$GAME" 2>&1) || true
+  [ -f "$GAME" ] || { echo "$LOG" | grep -iE "error" | head; echo "The tutorial wasn't built."; exit 1; }
+  python3 tools/MAKE_THE_TUTORIAL_FOLDER.py "$OUT" "$GAME" "$OUT/tutorial"; rm "$GAME"
+fi
+python3 - "$OUT" <<'PY'
+import gzip, os, sys
+out = sys.argv[1]
 raw = zipped = 0
 for d, _, fs in os.walk(out):
     for f in fs:

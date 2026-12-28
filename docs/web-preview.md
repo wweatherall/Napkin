@@ -109,8 +109,8 @@ GitHub Pages: no file over 100 MB, about 1 GB for the site, and no threads (it c
 ## 6. Pips, a kitten game on top (spike, branch claude/project-thread-8wb81e, 27 Dec 2026)
 
 `--pips` adds `viewport/pips/pips.gd`: kittens drop into a 3D yard as soon as a level opens and look for a way home; the
-player builds with Napkin's own tools (`viewport/pips/levels.gd`, eight levels). The page passes `--pips` when its address
-has "pips" or "tutorial" in it. Twice a second the game feels each grid tile's top with rays (Napkin's boards, drafts
+player builds with Napkin's own tools (`viewport/pips/levels.gd`, eight levels). The page passes `--pips` when its folder's
+name has "tutorial" in it; Napkin's own page doesn't carry the game (`pips/` adds 5 MB). Twice a second the game feels each grid tile's top with rays (Napkin's boards, drafts
 included, and the ground); each kitten plans on those heights (Dijkstra after the kitten-paths spike: step 1, scramble 2.5,
 hop 2, fall 60) and plans again when they change. The ground is a Napkin board per block, so tools snap to the grass; those
 boards draw on no render layer and an action that would change them is taken back. Each level start opens a fresh model file.
@@ -130,7 +130,8 @@ with `PIPS_TOOLS_ONLY=1` or `PIPS_SOLVED_ONLY=1`; `PIPS_SOLVE=8,8,8` repeats lev
 Test: `probes/pips/freecad_web_in_node.cjs <port>` runs the slim FreeCAD web build's `worker.js` in Node as a TCP worker (folder
 beside it: `fc/` = the FreeCAD build, `worker/` = Napkin's worker files plus `files.json`; start a fresh one per test run, as its
 files outlive the run), then `Godot --path viewport -- --pips --pipstest --port=<port> --shots=<dir>` plays the levels.
-`probes/pips/make_tutorial_folder.py dist/web <out>` makes the site's small napkin/tutorial/ folder.
+`tools/BUILD_THE_WEB_PAGE.sh` also makes `dist/web/tutorial/` (`tools/MAKE_THE_TUTORIAL_FOLDER.py`): its own page and pack (preset Tutorial), with
+the engine and FreeCAD of the page above it. It's tried and published with Napkin's page after each push of main (William, 2026-12-28).
 
 ## 7. Pips in less memory (branch claude/pips-memory-w4zcp1, 28 Dec 2026)
 
