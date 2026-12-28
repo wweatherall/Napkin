@@ -765,7 +765,7 @@ func _board_references(op: Dictionary) -> Array:
 	var created := _op_makes(op)
 	refs.append_array(named_bodies.keys())
 	for id in refs:
-		if id is String and not id.is_empty() and not created.has(id) and (named_bodies.has(id) or board_labels.has(id) or board_name(id) != id):
+		if id is String and not id.is_empty() and not created.has(id) and (named_bodies.has(id) or board_labels.has(id) or numbered_name(id) != id):
 			boards[id] = true
 	return boards.keys()
 
@@ -828,7 +828,7 @@ func apply_branch(id: String, label: Callable, body := "", just_step := false) -
 		var title: String = label.call(source)
 		var missing := _board_references(fields).filter(func(board): return not live.has(board))
 		if not missing.is_empty():
-			var names := missing.map(func(board): return board_labels.get(board, board_name(board)))
+			var names := missing.map(func(board): return board_name(board))
 			report.skipped.append("%s (%s missing)" % [title, ", ".join(names)])
 			continue
 		if _op_refs(fields).any(func(ref): return model_history_tree.nodes.has(ref) and op_of(str(ref)).is_empty()):
@@ -1061,9 +1061,8 @@ func _ensure_history() -> void:
 
 func _read_board_labels(boards: Array) -> void:
 	for board in boards:
-		var frame = board.get("stock_frame")
-		if frame is Dictionary and not str(frame.get("label", "")).is_empty():
-			board_labels[board.id] = frame.label
+		if not str(board.get("name", "")).is_empty():
+			board_labels[board.id] = board.name
 
 
 func remove_op(oid: String, resync := true) -> void:
@@ -1296,7 +1295,12 @@ func next_id(prefix: String) -> String:
 	return ""
 
 
-static func board_name(identity: String) -> String:
+func board_name(id: String) -> String:
+	"""What a part is called: FreeCAD's side works it out from the shape (H905); until it has answered, its number."""
+	return board_labels.get(id, numbered_name(id))
+
+
+static func numbered_name(identity: String) -> String:
 	var match_id := RegEx.create_from_string("^b([0-9]+)(?:_[0-9a-f]{32})?$").search(identity)
 	return "Board " + match_id.get_string(1) if match_id else identity
 

@@ -307,6 +307,8 @@ def group_parts(bodies, material_names, part_views=None):
             name_key = label_clean
         else:
             name_key = None
+        # A part nobody named is called what it is in Napkin (H905): its shape and number, the first's when several match.
+        called = str(b.get("name") or "").strip()
 
         # Prefer the real solid's canonical size from part_views when available (captures tenons/protrusions).
         pv_size = pv.get("size")
@@ -320,6 +322,7 @@ def group_parts(bodies, material_names, part_views=None):
         if entry is None:
             groups[key] = {
                 "name": name_key,
+                "called": called,
                 "size": orig_size,
                 "material": mat,
                 "shape_sig": shape_sig,
@@ -339,6 +342,8 @@ def group_parts(bodies, material_names, part_views=None):
                 part_name = f"{entry['name']} ({seen_named[entry['name']]})"
             else:
                 part_name = entry["name"]
+        elif entry["called"]:
+            part_name = entry["called"]
         else:
             unnamed_n += 1
             part_name = f"Part {unnamed_n}"

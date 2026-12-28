@@ -570,8 +570,8 @@ func _init() -> void:
 
 	var board_id: String = ids_doc.next_id("b")
 	var action_id: String = ids_doc.next_id("pp")
-	check("random board IDs keep readable tree and status names", Document.board_name(board_id) == "Board 3"
-		and Document.board_name("b7") == "Board 7" and Document.board_name("bottom") == "bottom")
+	check("random board IDs keep readable tree and status names", Document.numbered_name(board_id) == "Board 3"
+		and Document.numbered_name("b7") == "Board 7" and Document.numbered_name("bottom") == "bottom")
 	check("random tokens stay out of displayed board, tooltip and rejection messages",
 		Document.readable_ids("%s: unknown board '%s'" % [action_id, board_id]) == "pp3: unknown board 'Board 3'")
 

@@ -405,9 +405,9 @@ func _compound_properties() -> void:
 	var panel = m.properties_panel
 	panel.show()
 	for example in [
-		[Vector3(50, 125, 18), "Array of 6", "Array of 6 Rectangular board", 550.0],
+		[Vector3(50, 125, 18), "Array of 6", "Board 1 × 6", 550.0],
 		[Vector3(340, 25, 18), "Assembly of 2", "Frame", 50.0],
-		[Vector3(695, 25, 18), "Linked component (2 instances)", "Rectangular board", 150.0],
+		[Vector3(695, 25, 18), "Linked component (2 instances)", "Board 4", 150.0],
 	]:
 		await harness._click_at(example[0])
 		await harness._wait_properties()
@@ -1456,7 +1456,7 @@ func _joined_pieces() -> void:
 	var headings: Array = panel.values_box.get_children().filter(func(c): return c.name.begins_with("piece_")).map(
 		func(c): return c.text)
 	harness._ok("H898 a heading for each piece joined in, saying what it was",
-		headings == ["Rectangular board 1", "Rectangular board 2", "Cylinder"], headings)
+		headings == ["Board 2", "Board 3", "Cylinder"], headings)
 	var radius := _input_of(panel, "piece3.shape.radius")
 	harness._ok("H898 the hub's radius is there to type",
 		radius != null and radius.editable and radius.text == panel._format_mm(12.0), radius.text if radius else "")

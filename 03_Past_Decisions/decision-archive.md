@@ -713,6 +713,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T645 | The tests without a window take 10 minutes on the Linux box, not 34 (William, 2026-12-27) | Done |
 | T648 | Ctrl+Z on Linux no longer turns Copy on or off in Move and Rotate (William, 2026-12-28) | Done |
 | T649 | In the kitten game, a pull that snaps to the ground is taken back, so you can't pull a ... | Done |
+| T651 | Trim skips a board that doesn't meet and says so, a part is called by its shape everywh... | Done |
 | T652 | Clicking in with Select opens the outline on the copy you're in, and it shows on the ot... | Done |
 
 ## Details

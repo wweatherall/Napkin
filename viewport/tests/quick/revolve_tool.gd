@@ -255,7 +255,7 @@ func boards() -> void:
 	await harness._key(KEY_ALT)
 	harness._ok("⌥ joins it to the leg", tool.mode == "join" and tool.mode_badge() == "joined", tool.mode)
 	await harness._key(KEY_ALT)
-	harness._ok("⌥ again cuts it", tool.mode == "cut" and tool.tip().begins_with("Cut Board 1"), tool.tip())
+	harness._ok("⌥ again cuts it", tool.mode == "cut" and tool.tip().begins_with("Cut Turning 1"), tool.tip())
 	await harness._shot("revolve_cove_preview")
 	await harness._key(KEY_ENTER)
 	var ops := _made()

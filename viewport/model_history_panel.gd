@@ -630,7 +630,7 @@ func _action_object(node: Dictionary, id: String, count: int) -> String:
 		node["labelled_object"] = id
 		node["object_label"] = name
 		return name
-	var friendly := Document.board_name(id)
+	var friendly := Document.numbered_name(id)
 	if friendly != id: return friendly
 	return "Drawing" if id.begins_with("r") else "Board"
 

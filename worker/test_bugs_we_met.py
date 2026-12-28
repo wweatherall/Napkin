@@ -405,7 +405,7 @@ def a_refused_cut_leaves_nothing(folder):
     # sides: one with a linked copy (c), and a mirrored pair (l and r); a row of shelves; a back that only touches
     ops = (board("l", 0, 0, 20, 200, 100) + [move("copy", "l", 150, 0, 0, copy=True, count=1, new_ids=["c"]),
             dict(id="mir", type="mirror", targets=["l"], new_ids=["r"], plane=dict(point=[160, 0, 0], normal=[1, 0, 0]))]
-            + board("s", 10, 0, 300, 180, 10, 10) + [row("s", ["s2"], 0, 0, 40)] + board("back", 0, 200, 320, 10, 100))
+            + board("s", 10, 0, 300, 180, 10, 10) + [row("s", ["s2"], 0, 0, 40)] + board("back", -10, 100, 340, 10, 120, -10))
     shelves, back = ["s", "s2"], ["back"]
     for name, kind, pieces, on in (("last", "trim", [shelves, back], "lrc"), ("first", "trim", [back, shelves], "lrc"),
                                    ("subtract", "subtract", [["s"], back], "l")):
@@ -418,7 +418,7 @@ def a_refused_cut_leaves_nothing(folder):
         s.sync(ops + cuts, groups=group)
         why = refused(s)
         see(f"{name}: every cut is refused, for the same reason", [oid for oid, _ in why] == list(group)
-            and len({text for _, text in why}) == 1 and "back doesn't overlap" in why[0][1], why)
+            and len({text for _, text in why}) == 1 and "in two" in why[0][1], why)
         see(f"{name}: the boards and the file's objects are as they were", look(s) == before
             and sorted(o.Name for o in s.doc.Objects) == objects, (before, look(s)))
         s.save()
@@ -1499,7 +1499,7 @@ def an_unlinked_pair_is_a_group(folder):
     s.sync(pair + [dict(id="u", type="make_unique", targets=["b2" + LONG])])
     after = name()
     s.sync(pair + [dict(id="d", type="delete", targets=["b2" + LONG])])
-    see("the pair's name while mirrored, after Make unique, after Delete", (before, after) == ("Mirrored Rectangular board", "Assembly")
+    see("the pair's name while mirrored, after Make unique, after Delete", (before, after) == ("Mirrored Board 1", "Assembly")
         and "_0" not in str(name()), (before, after, name()))
 
 
@@ -2176,6 +2176,83 @@ def start_freecad(names, folder, slack):
         print(f"FAIL {now}: FreeCAD stopped in it (exit {p.returncode}): {' | '.join(said)}", flush=True)
         done[now] = (False, 0.0)
     return done
+
+
+def circle(rid, x, y, r, z=0):
+    return dict(id=rid, type="circle", plane=dict(normal=Z, origin=[x, y, z]), radius=r)
+
+
+def cylinder(bid, x=0, y=0, r=20, h=40, z=0):
+    return [circle("r_" + bid, x, y, r, z), dict(id="n_" + bid, type="new_board", target=dict(rect="r_" + bid), distance=h, body=bid)]
+
+
+def trim(oid, by, on):
+    return dict(id=oid, type="solid", kind="trim", targets=[*by, *on], follow=True, cutters=len(by))
+
+
+@bug("H905", "a Trim with one board that only touched was refused whole, not saying it could cut with the others")
+def a_board_that_only_touches_is_left_out(folder):
+    base = board("b1", 0, 0, 200, 100, 20) + board("b2", 20, 20, 20, 20, 40)      # b2 stands through b1
+    for name, third in (("face", board("b3", 100, 20, 20, 20, 20, 20)), ("edge", board("b3", 200, 100, 20, 20, 20, 20))):
+        ops = base + third
+        s = saved(folder, ops, name)
+        whole = volume(s, "b1")
+        cuts = [trim("c1", ["b2"], ["b1"]), trim("c2", ["b3"], ["b1"])]
+        s.sync(ops + cuts, groups={"c1": "c1", "c2": "c1"})
+        said = [st.get("message") for st in s.status() if st.get("message")]
+        see(f"{name}: the rest is cut", not refused(s) and volume(s, "b1") == whole - 8000, (refused(s), volume(s, "b1")))
+        see(f"{name}: and it says which board isn't", said == ["Board 3 is not included in the boolean"], said)
+        s.save()
+        again = Session(s.path)
+        see(f"{name}: saved and opened, the same cut", volume(again, "b1") == whole - 8000 and len(again.applied) == len(ops) + 2,
+            (volume(again, "b1"), len(again.applied)))
+        again.close()
+        s.close()
+    ops = board("b1", 0, 0, 200, 100, 20) + board("b2", 20, 20, 20, 20, 40) + board("b3", 400, 0, 20, 20, 20)
+    s = Session(None)
+    s.sync(ops + [trim("one", ["b2"], ["b1", "b3"])])
+    said = [st.get("message") for st in s.status() if st.get("message")]
+    see("a board losing material that nothing reaches is named too", said == ["Board 3 is not included in the boolean"], (refused(s), said))
+    s.sync(ops + [trim("x", ["b3"], ["b1"]), trim("y", ["b3"], ["b2"])], groups={"x": "x", "y": "x"})
+    see("refused only when nothing at all is cut", [o for o, _ in refused(s)] == ["x", "y"] and "nothing to cut" in refused(s)[0][1],
+        refused(s))
+
+
+@bug("H905", "Properties said 'Board 5' and 'Array of 3 Board' where the Trim panel said 'Cylinder'")
+def a_part_is_called_its_shape_everywhere(folder):
+    ops = (cylinder("b1") + cylinder("b2", 100) + board("b3", 0, 100) + [row("b2", ["b4", "b5"], 0, 60, 0)])
+    s = saved(folder, ops)
+    named = lambda: {e["id"]: e["name"] for e in s.export(folder)[0]}
+    want = dict(b1="Cylinder 1", b2="Cylinder 2", b3="Board 3", b4="Cylinder 4", b5="Cylinder 5")
+    see("the window is told each part's shape and number", named() == want, named())
+    from drawing_sheets import group_parts
+    listed = sorted((r["part"], r["qty"]) for r in group_parts(s.export(folder)[0], {}))
+    see("the drawing's cut list calls parts the same", listed == [("Board 3", 1), ("Cylinder 1", 4)], listed)
+    heading = lambda bid, **group: inspect(s.model, bid, group or None, applied=s.applied)["summary"]["label"]
+    see("Properties says the same", [heading("b1"), heading("b3")] == ["Cylinder 1", "Board 3"], (heading("b1"), heading("b3")))
+    row_name = heading("b2", source="b2", kind="row", members=["b2", "b4", "b5"])
+    see("a row says its shape too", row_name == "Cylinder 2 × 3", row_name)
+    see("FreeCAD's own labels stay, so opening writes nothing", s.model.body("b1").Label == "Board 1", s.model.body("b1").Label)
+    told = [names for names in s.tree["labels"].values() if "b1" in names or "b4" in names]
+    see("history calls them the same", told and all(n[b] == want[b] for n in told for b in n), told)
+    s.sync(ops + cylinder("b7", 300) + board("b8", 300, 0, 60, 60) + [dict(id="u", type="solid", kind="union", targets=["b7", "b8"])])
+    see("a joined part keeps the name of the board it was joined into", heading("b7") == "Cylinder 7", (refused(s), heading("b7")))
+    flat = ops + board("b6", 15, -30, 20, 60, 40) + [trim("flat", ["b6"], ["b1"])]
+    s.sync(flat)
+    see("a flat cut off a cylinder doesn't rename it", named()["b1"] == "Cylinder 1", (refused(s), named()["b1"]))
+    s.sync(flat + [trim("apart", ["b3"], ["b1"])])
+    see("a refusal calls them by those names", "Board 3 doesn't overlap Cylinder 1" in str(refused(s)), refused(s))
+    typed = flat + [dict(id="n1", type="rename", kind="board", object_id="b1", label="Leg"),
+                    dict(id="n3", type="rename", kind="board", object_id="b3", label="Board 9")]
+    s.sync(typed)
+    s.save()
+    s.close()
+    s = Session(s.path)
+    see("a typed name wins, one that looks made up too, after reopening", [named()["b1"], named()["b3"]] == ["Leg", "Board 9"],
+        [named()["b1"], named()["b3"]])
+    see("opening changes no label and leaves nothing to save", [s.model.body(b).Label for b in ("b1", "b2")] == ["Leg", "Board 2"]
+        and not s.dirty, ([s.model.body(b).Label for b in ("b1", "b2")], s.dirty))
+    s.close()
 
 
 def main():

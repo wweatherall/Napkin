@@ -72,7 +72,7 @@ func _any_kind(stile: String, rail: String) -> void:
 	await harness._wait_wave()
 	var items: Array = m.menus.untie_items(stile)
 	harness._ok("a moulding's stop is in the right-click menu, by the name of the board it stops at", items.size() == 1
-		and items[0].label == "Untie from %s" % m.menus.Document.board_name(rail) and not String(items[0].label).contains(rail), items)
+		and items[0].label == "Untie from %s" % m.doc.board_name(rail) and not String(items[0].label).contains(rail), items)
 	harness._ok("a stop doesn't count as its board following the other (Move's tie guess, as FreeCAD's)",
 		not m.pres.ties.no_move_tie(rail).has(stile), m.pres.ties.no_move_tie(rail))
 	if items.is_empty(): return

@@ -66,6 +66,8 @@ def step_name(labels):
 class TrimActions:
     """Part of Model (model.py): works through self on the FreeCAD document."""
 
+    trim_may_miss = False            # this Trim is one of several cuts from one click: the others may be the ones that cut
+    trim_met = None                  # (boards picked, those that met one to cut or be cut by, why it would be refused)
     _trims_lifted = ()               # while a copy is made: the boards whose own trims are off (`copies_keep_trims`)
 
     def trim_boards(self, op):
@@ -78,11 +80,17 @@ class TrimActions:
             raise OpError("Trim needs boards with valid solids", about=ids)
         cutters, targets = ids[:count], ids[count:]
         hits = {bid: [c for c in cutters if self._solid_overlap(shapes[c], shapes[bid])] for bid in targets}
-        if not any(hits.values()):
+        met = {c for by in hits.values() for c in by} | {bid for bid, by in hits.items() if by}
+        if not met:
             first = self.body(cutters[0]).Label
             names = self.body(targets[0]).Label if len(targets) == 1 else "any of the other boards"
             by = f"Nothing in {first}'s row overlaps" if count > 1 else f"{first} doesn't overlap"
-            raise OpError(f"{by} {names}, so there is nothing to cut", about=ids)
+            why = f"{by} {names}, so there is nothing to cut"
+            if not self.trim_may_miss:
+                raise OpError(why, about=ids)
+            self.trim_met = (ids, met, why)
+            return []
+        self.trim_met = (ids, met, "")
         hits = {bid: by for bid, by in hits.items() if by}
         if op.get("inside"):
             return self._trim_shared(op, hits)

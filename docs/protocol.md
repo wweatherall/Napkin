@@ -166,7 +166,7 @@ Request: `cmd: "inspect_properties"`, `model: string`, `body: string` (board or 
 
 ```json
 {"cmd":"inspect_properties","model":"/tmp/chair.FCStd","body":"b1","seq":4,"request_id":9}
-{"ok":true,"cmd":"inspect_properties","model":"/tmp/chair.FCStd","seq":4,"request_id":9,"properties":{"body":"b1","boards":{},"summary":{"label":"Rectangular board","context":"Board","parametric":false,"dimensions":[],"history":["Rectangle","Pull"],"path":[{"kind":"model","id":"","label":"Model"},{"kind":"component","id":"b1","label":"Rectangular board"}],"rename":{"kind":"board","object_id":"b1"}},"objects":[],"references":[]}}
+{"ok":true,"cmd":"inspect_properties","model":"/tmp/chair.FCStd","seq":4,"request_id":9,"properties":{"body":"b1","boards":{},"summary":{"label":"Board 1","context":"Board","parametric":false,"dimensions":[],"history":["Rectangle","Pull"],"path":[{"kind":"model","id":"","label":"Model"},{"kind":"component","id":"b1","label":"Rectangular board"}],"rename":{"kind":"board","object_id":"b1"}},"objects":[],"references":[]}}
 ```
 
 A whole compound adds `group: {kind, members, source}`. `kind` is `"assembly"`, `"row"` or `"component"`, `members` contains the member BodyIds, and `source` identifies the assembly, row source or component instance. The reply carries the title, kind and world-axis bounds in `summary`, with empty `boards`, `objects` and `references` because individual members are edited inside their context.

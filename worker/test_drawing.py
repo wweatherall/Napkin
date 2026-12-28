@@ -118,7 +118,7 @@ try:
     rows = list(csv.DictReader(open(cut))) if os.path.exists(cut) else []
     check("File > Drawing: drawing.py on the outdir and the model writes valid drawing.pdf, drawing.png and cutlist.csv",
           r.returncode == 0 and valid_pdf(pdf) and png_dimensions(png) == EXPECTED_PNG
-          and sorted(x["part"] for x in rows) == ["Part 1", "Part 2"],
+          and sorted(x["part"] for x in rows) == ["Board 1", "Board 2"],
           (r.returncode, r.stdout[-300:], r.stderr[-600:], png_dimensions(png), rows))
     svg = open(svg_file).read() if r.returncode == 0 else ""
     dims1 = svg_dims(svg_file) if r.returncode == 0 else []
@@ -130,7 +130,7 @@ try:
           (dims1, svg[-900:]))
     check("File > Drawing: the drawing includes per-part views and callouts matching the cut list",
           "PARTS (NTS)" in svg and ">#1</text>" in svg and ">#2</text>" in svg
-          and "Part 1 (x1)" in svg and "Part 2 (x1)" in svg,
+          and "Board 1 (x1)" in svg and "Board 2 (x1)" in svg,
           svg[-1200:])
 
     dest = os.path.join(tmp, "user_dest")
@@ -141,7 +141,7 @@ try:
     check("File > Drawing: drawing.py with DESTDIR writes <model>_drawing.pdf and <model>_cutlist.csv there",
           r_dest.returncode == 0 and valid_pdf(dest_pdf)
           and os.path.exists(dest_csv)
-          and sorted(x["part"] for x in csv.DictReader(open(dest_csv))) == ["Part 1", "Part 2"],
+          and sorted(x["part"] for x in csv.DictReader(open(dest_csv))) == ["Board 1", "Board 2"],
           (r_dest.returncode, r_dest.stdout[-300:], r_dest.stderr[-400:]))
     pdf1_bytes = open(dest_pdf, "rb").read() if os.path.exists(dest_pdf) else b""
     png1_bytes = open(png, "rb").read() if os.path.exists(png) else b""
@@ -175,7 +175,7 @@ try:
           r2.returncode == 0 and dims2 == [600.0, 42.0, 500.0, 42.0, 350.0]
           and f"6/7 ops ok, revision {journal2 and journal2['rev']}" in svg2
           and f"REVISION {journal2 and journal2['rev']}" in svg2
-          and sorted(x["part"] for x in dest_rows2) == ["Part 1", "Part 2", "Part 3"]
+          and sorted(x["part"] for x in dest_rows2) == ["Board 1", "Board 2", "Board 3"]
           and valid_pdf(pdf) and valid_pdf(dest_pdf) and png_dimensions(png) == EXPECTED_PNG
           and pdf2_bytes != pdf1_bytes and png2_bytes != png1_bytes,
           (r2.returncode, dims2, [x["part"] for x in dest_rows2], r2.stderr[-400:]))
@@ -397,7 +397,7 @@ try:
     check("File > Drawing: successful export replaces preserved DESTDIR bytes with fresh validated outputs",
           r_fresh.returncode == 0 and valid_pdf(dest_pdf) and valid_pdf(pdf) and png_dimensions(png) == EXPECTED_PNG
           and fresh_pdf_bytes != saved_pdf_bytes and fresh_csv_bytes != saved_csv_bytes
-          and sorted(x["part"] for x in fresh_rows) == ["Part 1", "Part 2", "Part 3"]
+          and sorted(x["part"] for x in fresh_rows) == ["Board 1", "Board 2", "Board 3"]
           and sorted(os.listdir(dest)) == ["drawing_chain_cutlist.csv", "drawing_chain_drawing.pdf"],
           (r_fresh.returncode, r_fresh.stderr[-300:], [x["part"] for x in fresh_rows], sorted(os.listdir(dest))))
 

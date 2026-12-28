@@ -596,7 +596,7 @@ sum_ops = [
 sum_session.sync(sum_ops)
 s_plain = inspect(sum_session.model, 'b1')['summary']
 check('plain board summary has label, Board context, non-parametric, 3 editable dims',
-      s_plain['label'] == 'Rectangular board'
+      s_plain['label'] == 'Board 1'
       and s_plain['context'] == 'Board'
       and s_plain['parametric'] is False
       and len(s_plain['dimensions']) == 3
@@ -1201,9 +1201,9 @@ def u_type(ops, label, text, heading='Cylinder', body='wing1', session=None):
     return ops + [op]
 
 check('H898 every piece joined in has its heading and sizes',
-      list(u_joined()) == ['Rectangular board 1', 'Rectangular board 2', 'Cylinder']
+      list(u_joined()) == ['Board 1', 'Board 2', 'Cylinder']
       and u_joined()['Cylinder']['Radius']['value'] == 12.0 and u_joined()['Cylinder']['Length']['value'] == 10.0
-      and u_joined()['Rectangular board 1']['Width']['value'] == 10.0)
+      and u_joined()['Board 1']['Width']['value'] == 10.0)
 keys = [f['key'] for v in inspect(u_s.model, 'wing1')['summary']['values'] for f in v['fields']]
 check('H898 no two values share a key', len(keys) == len(set(keys)))
 before = u_volume()
@@ -1228,7 +1228,7 @@ u_s.close()
 u_s = Session(os.path.join(folder, 'h898_union.FCStd'))
 check('H898 it is still so, and still listed, after save and reopen',
       abs(u_volume() - after) < 1e-3 and u_joined()['Cylinder']['Radius']['value'] == 14.0)
-typed = u_type(typed, 'Width', '70 mm', 'Rectangular board 2')   # the third wing's long side
+typed = u_type(typed, 'Width', '70 mm', 'Board 2')   # the third wing's long side
 check("H898 a size typed after reopening still remakes it", u_s.status()[-1]['status'] == 'ok' and u_volume() > after + 100)
 apart = u_volume()
 u_type(typed, 'Radius', '3 mm')
@@ -1286,7 +1286,7 @@ def u_union(ident, *targets):
     return {'id': ident, 'type': 'solid', 'kind': 'union', 'targets': list(targets)}
 heads, done, _ = u_case('h898_nested', wing + u_box('w2', 'wing2', -65, -5, 60, 10, 4) + hub
                         + [u_union('u', 'wing1', 'hub'), u_union('v', 'wing2', 'wing1')], 'wing2')
-check('H898 a union of a union lists what was joined into each piece', heads == ['Rectangular board', 'Cylinder'] and done)
+check('H898 a union of a union lists what was joined into each piece', heads == ['Board', 'Cylinder'] and done)
 for name, count in (('h898_copy', 1), ('h898_row', 3)):
     ids = [f'hub{i}' for i in range(2, 2 + count)]
     heads, done, boards = u_case(name, wing + hub + [
@@ -1310,7 +1310,7 @@ heads, done, _ = u_case('h898_component', u_box('a', 'wing1', 0, 0, 40, 20, 4) +
                         + [u_union('g', 'wing1', 'far'),
                            {'id': 'hc', 'type': 'circle', 'radius': 8, 'plane': {'normal': UP, 'origin': [40, 10, 0]}},
                            hub[1], u_union('u', 'wing1', 'hub')], 'wing1', radius=9)
-check("H898 a Union inside a component lists both its pieces", heads == ['Rectangular board', 'Cylinder'] and done)
+check("H898 a Union inside a component lists both its pieces", heads == ['Board', 'Cylinder'] and done)
 # A copy of a joined board shares its pieces; made unique, it has its own.
 copied = wing + hub + [u_union('u', 'wing1', 'hub'),
                        {'id': 'm', 'type': 'move', 'targets': ['wing1'], 'vector': [0, 100, 0], 'copy': True, 'new_ids': ['w9']}]

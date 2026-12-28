@@ -232,12 +232,14 @@ class PickCapability extends _Capability:
 # ---------------------------------------------------------------- model reads (presenter.gd)
 class ModelCapability extends _Capability:
 	var _pres
+	var _doc
 	var _profiles
 	var _cuts
 	var _round := RoundFace.new()
 
 	func _init(parts: Dictionary) -> void:
 		_pres = parts.get("pres")
+		_doc = parts.get("doc")
 		_profiles = parts.get("profiles")
 		_cuts = parts.get("cuts")
 
@@ -260,8 +262,8 @@ class ModelCapability extends _Capability:
 		return _pres.selection_view.adjacent_faces(part)
 
 	func board_name(id: String) -> String:
-		"""A board's readable name ("Board 3")."""
-		return Document.board_name(id)
+		"""What a board is called ("Cylinder 3", or what was typed)."""
+		return _doc.board_name(id)
 
 	func edges(id: String) -> PackedVector3Array:
 		"""A board's exact feature edges (FreeCAD's, as pairs of model-mm endpoints; a curve comes in pieces)."""

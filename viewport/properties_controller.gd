@@ -142,9 +142,9 @@ func _on_reply(resp: Dictionary, counts: bool, group: String) -> void:
 		for board in _selection.shown_boards:
 			var support: String = board.get("support", _selection.sits_on(board))
 			if board.id == body and support != "":
-				snapshot["support_label"] = _document.board_labels.get(support, Document.board_name(support))
+				snapshot["support_label"] = _document.board_name(support)
 			if support == body:
-				children.append(_document.board_labels.get(board.id, Document.board_name(board.id)))
+				children.append(_document.board_name(board.id))
 		if not children.is_empty(): snapshot["attached_labels"] = children
 		if _ties != null:
 			var flw: Array = _ties.follows(body)
@@ -152,7 +152,7 @@ func _on_reply(resp: Dictionary, counts: bool, group: String) -> void:
 			var by: Array = []
 			for t in _ties.followed_by(body):
 				var bid := String(t.get("board", ""))
-				by.append(t.merged({"board_label": _document.board_labels.get(bid, Document.board_name(bid))}))
+				by.append(t.merged({"board_label": _document.board_name(bid)}))
 			if not by.is_empty(): snapshot["followed_by"] = by
 	_panel.display(snapshot)
 

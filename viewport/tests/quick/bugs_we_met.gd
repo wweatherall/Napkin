@@ -36,6 +36,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"a_zero_typed_after_drawing_says_why", "a_balls_centre_can_be_caught", "a_corner_behind_a_ball_isnt_caught",
 	"revolve_centre_line", "revolve_nearest_drawing", "shorter_cut_stays_a_cut", "revolve_inside_group",
 	"a_pull_over_a_curved_face_measures_it_once", "a_refused_trim_cuts_nothing",
+	"a_trim_with_nothing_to_cut_asks_for_a_board", "a_part_has_one_name", "hole_choices_open_beside_properties",
 	"a_cove_on_the_centre_line_opens_its_own_outline",
 	"a_guide_starts_on_the_edge_you_pressed", "a_guide_line_and_a_guide_point_are_both_drawn",
 	"a_guide_too_far_to_draw_is_refused",
@@ -196,12 +197,12 @@ func stray_key_doesnt_drop_a_waiting_cut() -> void:
 
 
 func a_refused_trim_cuts_nothing() -> void:
-	"""H873: a Trim by a row of shelves and a back that only touches said "rejected", but the shelves had cut both sides."""
+	"""H873: a Trim by a row of shelves and a back that is refused said "rejected", but the shelves had cut both sides."""
 	var side := Vector3(20, 200, 400)
 	await _start(harness._plank(1, Vector3.ZERO, side) + harness._plank(2, Vector3(300, 0, 0), side)
 		+ harness._plank(3, Vector3(10, 0, 50), Vector3(300, 180, 20))
 		+ [{"id": "row", "type": "move", "targets": ["b3"], "vector": [0, 0, 120], "copy": true, "count": 2, "new_ids": ["s2", "s3"]}]
-		+ harness._plank(4, Vector3(0, 200, 0), Vector3(320, 10, 400)))
+		+ harness._plank(4, Vector3(-10, 100, -10), Vector3(340, 10, 420)))       # through both sides: a cut by it splits them
 	var sides := [harness.id("b1"), harness.id("b2")]
 	var shelves := [harness.id("b3"), harness.id("s2"), harness.id("s3")]
 	var look := func() -> Array:
@@ -219,25 +220,146 @@ func a_refused_trim_cuts_nothing() -> void:
 		var after: Array = look.call()
 		harness._ok("H873: a refused Trim leaves the sides, the actions and the history as they were (back %s)" % ("first" if back_first else "last"),
 			landed and sent == 2 and after == before, [landed, sent, after[0].size() - before[0].size(), after[1].size() - before[1].size(), before[2], after[2]])
-		harness._ok("H873: and says why, once", m.rejections.reject_note.contains("doesn't overlap")
+		harness._ok("H873: and says why, once", m.rejections.reject_note.contains("in two")
 			and not m.rejections.reject_note.contains("built on it") and m.menus.solid_preview_active(), m.rejections.reject_note)
 		m.menus.reset_trim()
 	var panel_seconds: float = m.menus.trim_panel_seconds
 	m.menus.trim_panel_seconds = 120.0
-	m.sel.set_selection(shelves + [sides[0]])
+	var back_board: String = harness.id("b4")
+	var back_whole: float = harness._bodies()[back_board].volume_mm3
+	m.sel.set_selection([sides[0], back_board])      # the side slots the back, which stays in one piece
 	m.menus.run_solid("trim")
 	await harness._wait_confirm()
-	var cut: float = harness._bodies()[sides[0]].volume_mm3
-	m.menus._trim_panel.move_row(harness.id("s2"), "targets")      # a shelf nothing reaches; then it's all there is to cut
-	m.menus._trim_panel.move_row(sides[0], "cutters")
-	await harness.until(settled, 8000)
+	var cut: float = harness._bodies()[back_board].volume_mm3
+	m.menus._trim_panel.move_row(back_board, "cutters")      # the other way round it would split the side
+	m.rejections.reject_note = ""                # the refusals above said the same words
+	m.menus._trim_panel.move_row(sides[0], "targets")
+	# The refused cut is taken back a moment after the refusal, so wait for that and not just for the app to be idle.
+	await harness.until(func(): return settled.call() and m.doc.ops.size() == before[0].size() and m.rejections.reject_note != "", 8000)
 	await harness._wait_confirm()
 	var after_sort: Array = look.call()
-	harness._ok("H873: re-sorting the panel into a refused Trim leaves no cut either", cut < before[2][0] and after_sort[0] == before[0]
-		and after_sort[2] == before[2] and m.rejections.reject_note.contains("doesn't overlap"),
-		[cut, after_sort[0].size() - before[0].size(), after_sort[2], m.rejections.reject_note])
+	harness._ok("H873: re-sorting the panel into a refused Trim leaves no cut either", cut < back_whole and after_sort[0] == before[0]
+		and after_sort[2] == before[2] and harness._bodies()[back_board].volume_mm3 == back_whole and m.rejections.reject_note.contains("in two"),
+		[cut, back_whole, after_sort[0].size() - before[0].size(), after_sort[2], m.rejections.reject_note])
 	m.menus.trim_panel_seconds = panel_seconds
 	m.menus.reset_trim()
+
+
+func _cylinder(i: int, at: Vector3, radius: float, height: float) -> Array:
+	return [{"id": "r%d" % i, "type": "circle", "plane": {"normal": [0, 0, 1], "origin": [at.x, at.y, at.z]}, "radius": radius},
+		{"id": "pp%d" % i, "type": "new_board", "target": {"rect": "r%d" % i}, "distance": height, "body": "b%d" % i}]
+
+
+func a_trim_with_nothing_to_cut_asks_for_a_board() -> void:
+	"""H905: a Trim of boards that only touch picked a cutter, ran and was refused, and one board that only touched
+	refused the cut of the others."""
+	await _start(harness._plank(1, Vector3.ZERO, Vector3(100, 100, 20)) + harness._plank(2, Vector3(100, 0, 0), Vector3(100, 100, 20))
+		+ harness._plank(3, Vector3(20, 20, 0), Vector3(30, 30, 40)) + _cylinder(4, Vector3(150, 50, 20), 20, 30)
+		+ harness._plank(5, Vector3(0, 300, 0), Vector3(100, 100, 20)) + _cylinder(6, Vector3(50, 350, 0), 20, 40))
+	await harness._view(Vector3(100, 50, 20), -20, -60, 0.7)
+	await harness._tool("select")
+	var overlaps := [m.menus._boards_overlap(harness.id("b1"), harness.id("b3")), m.menus._boards_overlap(harness.id("b2"), harness.id("b4")),
+		m.menus._boards_overlap(harness.id("b5"), harness.id("b6"))]
+	harness._ok("H905: a board through another overlaps it, a round one too, and one only standing on a face doesn't",
+		overlaps == [true, false, true], overlaps)
+	m.menus.trim_panel_seconds = 120.0
+	var ops: int = m.doc.ops.size()
+	m.sel.set_selection([harness.id("b1"), harness.id("b2"), harness.id("b4")])     # faces touching, none overlapping
+	await harness._menu("solid:trim")
+	var panel = m.menus._trim_panel
+	harness._ok("H905: nothing meets: the panel says so, nothing is cut and Cut is off", m.menus.trim_panel_open()
+		and panel._hint.text == "These boards do not overlap. Please select one that does overlap them to enable trimming."
+		and m.doc.ops.size() == ops and not panel.can_cut() and panel._cut.disabled, [panel._hint.text, m.doc.ops.size(), ops])
+	await m.get_tree().physics_frame
+	await harness._click(Vector3(35, 35, 40))              # the block that stands through the first board
+	harness._ok("H905: picking a board that overlaps turns trimming on, and it loses material", panel.can_cut()
+		and panel.targets == [harness.id("b3")] and panel.cutters.size() == 3 and m.doc.ops.size() == ops,
+		[panel.cutters, panel.targets, panel._hint.text])
+	await harness._key(KEY_ENTER)
+	await harness._wait_confirm()
+	var volume: float = harness._bodies()[harness.id("b3")].volume_mm3
+	harness._ok("H905: Return cuts, and says which boards are left out", absf(volume - 18000.0) < 1.0
+		and m.ui_sync.text.contains("Board 2 and Cylinder 4 are not included in the boolean"),
+		[volume, m.ui_sync.text])
+	m.menus.reset_trim()
+
+
+func a_part_has_one_name() -> void:
+	"""H905: the Trim panel called a part "Cylinder" and "Row x3", Properties "Board 5" and "Array of 3 Board"."""
+	await _start(_cylinder(1, Vector3.ZERO, 20, 60) + harness._plank(2, Vector3(-30, -30, 30), Vector3(200, 60, 10))
+		+ _cylinder(3, Vector3(100, 0, 0), 20, 60)
+		+ [{"id": "row", "type": "move", "targets": ["b3"], "vector": [0, 100, 0], "copy": true, "count": 2, "new_ids": ["b4", "b5"]}])
+	await harness._tool("select")
+	m.ui.properties_panel.visible = true
+	var headings := []
+	for alias in ["b1", "b2", "b3"]:
+		m.sel.set_selection(m.sel.unit_of(harness.id(alias)).get("bodies", [harness.id(alias)]))
+		await harness._wait_properties()
+		headings.append(m.ui.properties_panel.piece_title.text)
+	harness._ok("H905: Properties calls a cylinder, a board and a row by their shapes",
+		headings == ["Cylinder 1", "Board 2", "Cylinder 3 × 3"], headings)
+	m.sel.set_selection([harness.id("b1"), harness.id("b2"), harness.id("b3"), harness.id("b4"), harness.id("b5")])
+	m.sel.selection_from_box = true
+	await harness._menu("solid:trim")
+	var rows := []
+	for row in m.menus._trim_panel._buttons.values():
+		var words: String = row.text.trim_prefix("≡   ").replace("  ×", " × ")
+		if not rows.has(words): rows.append(words)
+	rows.sort()
+	harness._ok("H905: the Trim panel says the same", rows == ["Board 2", "Cylinder 1", "Cylinder 3 × 3"], rows)
+	m.menus.reset_trim()
+	m.sel.set_selection([harness.id("b1"), harness.id("b2")])
+	await harness._menu("solid:union")
+	await harness._wait_wave()
+	await harness._menu("group:make")
+	await harness._wait_wave()
+	harness._ok("H905: a joined part keeps its name", m.doc.board_name(harness.id("b1")) == "Cylinder 1", m.doc.board_labels)
+	m.sel.set_selection([harness.id("b1"), harness.id("b3"), harness.id("b4"), harness.id("b5")])
+	m.sel.selection_from_box = true
+	await harness._menu("solid:trim")
+	var grouped: Array = m.menus._trim_panel._buttons.values().map(func(b): return b.text.trim_prefix("≡   "))
+	harness._ok("H905: the Trim panel names what's in a group", grouped.any(func(t): return t.begins_with("Cylinder 1"))
+			and not grouped.any(func(t): return t.begins_with("Board")), grouped)
+	m.menus.reset_trim()
+	var header: String = m.menus._row_header(harness.id("b4"))
+	harness._ok("H905: a row's tooltip counts them by shape", header.contains("cylinders"), header)
+	m.ui.properties_panel.visible = false
+
+
+func hole_choices_open_beside_properties() -> void:
+	"""H905: the Hole tool's choices opened under Properties, out of reach."""
+	await _start(_plank())
+	var window: Window = m.get_window()
+	var size: Vector2i = window.size
+	for wanted in [size, Vector2i(1000, 700)]:
+		window.size = wanted
+		m.ui.properties_panel.visible = true
+		m.sel.set_selection([harness.id("b1")])
+		await harness._wait_properties()
+		m.set_tool("hole")
+		await harness._frames(3)
+		var strip: Control = m.ui._option_strip
+		var button: Button = m.ui.option_button("cut", "counterbore")
+		var at: Vector2 = button.get_global_rect().get_center()
+		var clear: bool = not strip.get_global_rect().intersects(m.ui.properties_panel.get_global_rect())
+		for pressed in [true, false]:
+			var event := InputEventMouseButton.new()
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.pressed = pressed
+			event.position = at
+			event.global_position = at
+			await harness._deliver([event], at, 2)
+		harness._ok("H905: with Properties open the Hole choices are beside it and clickable (%d wide)" % wanted.x,
+			clear and Rect2(Vector2.ZERO, m.ui.root.size).encloses(strip.get_global_rect())
+			and m.ui.option_strip_state().get("cut", "") == "counterbore",
+			[strip.get_global_rect(), m.ui.properties_panel.get_global_rect(), m.ui.option_strip_state().get("cut", "")])
+		m.ui.option_button("cut", "plain").pressed.emit()
+		m.ui.properties_panel.visible = false
+		await harness._frames(2)
+		harness._ok("H905: and at the window's edge when Properties is closed (%d wide)" % wanted.x,
+			is_equal_approx(strip.get_global_rect().end.x, m.ui.root.size.x - 12), strip.get_global_rect())
+		m.set_tool("select")
+	window.size = size
 
 
 func a_click_finishes_where_it_is() -> void:
@@ -1547,7 +1669,7 @@ func an_unlinked_pair_isnt_named_by_its_id() -> void:
 	m.doc.add_op("make_unique", {"targets": [harness.id("b2")]})
 	await harness._wait_confirm()
 	harness._ok("H880: after U the breadcrumb names the pair as a group, not by its board's id",
-		before == "Model > Mirrored Rectangular board" and said.call() == "Model > Group", [before, said.call()])
+		before == "Model > Mirrored Board 1" and said.call() == "Model > Group", [before, said.call()])
 	m.sel.leave_levels(1)
 
 

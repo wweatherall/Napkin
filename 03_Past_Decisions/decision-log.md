@@ -40,12 +40,12 @@ One subject per decision; the Decisions column is generated.
 | Product | What Shop Sketch is for and the feel it aims at. | I01, I134, P04, P51 |
 | Architecture | The processes, the worker link, the app and the code's main boundaries. | A02, A03, A06, A08, A09, A27, A29, A30, A31, A33b, A34, A35, A40, A54, A59, A78, A79, W13 |
 | Files, saving and undo | The .FCStd model and its journal, saving, opening, undo and redo. | A21, A23, A25, A28, A36, A39, A41, A43, A44, A45, A47, A48, A60, A62, A63, A64, A65, A66, A67, A68, A69, A70, A71, A74, A75, A76, A77, I38, I42, I54, I55, I78, U01, U02, U03, U04, U06, U07, U08, U09, U10 |
-| Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A58, A61, A73, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95, I98, I105, I118, I119, I122, I128, I129, I131, I132, I137, I144, I145, I146, I159, I160, I161, I162, I163, I166, I167, I168, I169 |
+| Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A58, A61, A73, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95, I98, I105, I118, I119, I122, I128, I129, I131, I132, I137, I144, I145, I146, I159, I160, I161, I162, I163, I166, I167, I168, I169, I171 |
 | Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77, I110, I111, I117, I123, I125, I126, I147, I150, I153, I155, I157, I165 |
 | Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100, I101, I102, I103, I107, I115, I116, I121, I124, I133, I135, I136, I138, I139, I140, I141, I142, I170 |
 | Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19, I104, I109, I112, I152, I164 |
 | Measurements | Typed values, units and the measurements box. | I35, I48, I57, I59, I62, I67, I70, I108, I143 |
-| View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, I113, I114, I148, I149, I151, I154, I156, I158, U05, W10, W11, W12, W14, W16, W17 |
+| View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, I113, I114, I148, I149, I151, I154, I156, I158, I172, U05, W10, W11, W12, W14, W16, W17 |
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09, W15 |
 | Materials | Wood cards, grain and painting. | A05, I91, M01, M02, M03, M04 |
 | Output | Drawings, cut lists and renders. | A07, D01, D02, D03, D04, D05, D06, D07, I106, P06 |
@@ -209,6 +209,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I167 | A plane that Line or Arc turns to by itself ends with that shape: for Line the whole ch... | Active |
 | I168 | With nothing left to cancel, let go of or clear, Escape goes back to Select, in every t... | Active |
 | I169 | After the first click of a Circle, Polygon or Rectangle, an arrow stands the shape on t... | Active |
+| I171 | A Trim leaves out a board that only touches or meets nothing, cuts the rest, and says t... | Active |
 
 ### Push/Pull
 
@@ -340,6 +341,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I154 | Light on highlights: under the pointer a board is faint blue (16%), selected it is the ... | Active |
 | I156 | The toolbar keeps every tool's button; a window too narrow for one row wraps the traili... | Active |
 | I158 | A round board has an outline: a line where its surface turns away from you, drawn exact... | Active |
+| I172 | A part nobody named is called its shape and number (Cylinder 5, Board 3, Hexagonal pris... | Active |
 | U05 | The toolbar shows icons, not words, for density; each tooltip gives the tool's name and... | Active |
 | W10 | Lighting toned down (filmic tone mapping, lower sun and ambient). | Active |
 | W11 | Highlights and drafts that lie on a face are drawn with a small depth bias in their sha... | Active |
@@ -574,7 +576,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T646 | Your feedback from both computers lands in one place by itself (William, 2026-12-27) | Open |
 | T647 | The hopper, its watcher, the integrator and the night run move to the Linux box (Willia... | Open |
 | T650 | While placing a hole, show and type its distances from the two nearest edges, and chang... | Parked |
-| T651 | Trim skips a board that doesn't meet and says so, a part is called by its shape everywh... | On the board (H905) |
 | T653 | The web pages stop holding the program twice while loading, and sounds stop carrying a ... | On the board (H907) |
 | T654 | The web pages draw at two dots to a point on a phone, not three (William, 2026-12-28) | On the board (H908) |
 | T655 | FreeCAD's side reads only the files with actions in them when it starts (William, 2026-... | On the board (H909) |

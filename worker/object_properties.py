@@ -1070,6 +1070,10 @@ def inspect(model, body, group=None, *, applied=(), frames=None):
     from plane_fit import cached_snapshot, snapshot as fresh
     snapshot = fresh if frames is None else lambda board: cached_snapshot(board, frames)
     names = ModelNames(model, applied)
+    return names.spoken_in(_inspect(model, body, group, names, snapshot))
+
+
+def _inspect(model, body, group, names, snapshot):
     if group is not None:
         return _inspect_group(model, body, group, names, snapshot)
     if body not in names.bodies and (drawing := names.drawings.get(body)) is not None:

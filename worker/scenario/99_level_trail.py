@@ -32,22 +32,22 @@ def run(ctx):
                   (base["label"], base["history"]) == ("Hexagonal prism", ["Hexagon", "Pull"]), base)
         shape = [hexagon, prism, rectangle, cut, copy]
         s.sync(shape)
-        name, history = "Hexagonal prism with a rectangular hole", ["Hexagon", "Pull", "Rectangle", "Cut"]
+        name, history = "Hexagonal prism", ["Hexagon", "Pull", "Rectangle", "Cut"]
         ctx.check("all five construction operations succeed", *ok(s.status(), 5)[1:])
         board, array = summary(), summary(compound=group)
-        ctx.check("cut prism names its rectangular hole", board["label"] == name and board["history"] == history, board)
+        ctx.check("a hole leaves the prism its name; the history says the cut", board["label"] == name and board["history"] == history, board)
         ctx.check("array title counts its original and history ends in Array",
-                  array["label"] == f"Array of 4 {name}" and array["history"] == history + ["Array"], array)
+                  array["label"] == f"{name} × 4" and array["history"] == history + ["Array"], array)
         member = summary("prism2")
         ctx.check("array copy reports its full array and component path",
-                  [x["label"] for x in member["path"]] == ["Model", f"Array of 4 {name}", name]
+                  [x["label"] for x in member["path"]] == ["Model", f"{name} × 4", name]
                   and member["history"] == history + ["Array"], member)
         op = dict(id="name", type="rename", **board["rename"], label="Spindle blank")
         s.sync(shape + [op])
         ctx.check("rename lives in the object's Label and appears in array and trail",
                   s.model.body("prism").Label == "Spindle blank" and summary()["label"] == "Spindle blank"
                   and summary()["path"][-1]["label"] == "Spindle blank"
-                  and summary(compound=group)["label"] == "Array of 4 Spindle blank", summary())
+                  and summary(compound=group)["label"] == "Spindle blank × 4", summary())
         s.save()
         s.close()
         s = Session(path)

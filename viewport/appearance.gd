@@ -23,11 +23,13 @@ var paint_material := "white-oak"
 var _body_material := {}            # board id -> material key
 var _wood_tex := {}                 # texture file -> ImageTexture
 var _document
+var _names                            # the document: what parts are called
 var _beside_project: Callable
 
 
 func _init(doc, beside_project := Callable()) -> void:
 	_beside_project = beside_project
+	_names = doc
 	_document = ToolContext.DocumentCapability.new({"doc": doc})
 
 
@@ -56,7 +58,7 @@ func apply(targets: Array) -> void:
 	_document.append({"type": "set_material",
 		"targets": targets, "material": paint_material})
 	_document._send_queued()
-	status.emit("%s: %s" % [", ".join(targets.map(func(b): return Document.board_name(b))), current_name()])
+	status.emit("%s: %s" % [", ".join(targets.map(func(b): return _names.board_name(b))), current_name()])
 
 
 func prepare_boards(data: Array, dir: String) -> void:
@@ -110,4 +112,4 @@ func turn_grain(bid: String) -> void:
 		status.emit("Point at a painted board to turn its grain"); return
 	_document.append({"type": "turn_grain", "targets": [bid]})
 	_document._send_queued()
-	status.emit("%s: grain turned 90°" % Document.board_name(bid))
+	status.emit("%s: grain turned 90°" % _names.board_name(bid))

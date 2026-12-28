@@ -427,6 +427,9 @@ func run_solid(kind: String) -> void:
 		return
 	if kind == "trim":                   # clicked boards (I129): every board but the last cuts the last, at once
 		var groups := _solid_role_groups(ids)      # a clicked row or group is one unit: the last unit loses material
+		if groups.size() >= 2 and _trim_apart(groups):      # nothing to cut: no cutter is picked for you (H905)
+			_open_trim_panel(kind, ids, [], "box", [])
+			return
 		var last_targets: Array = groups.back() if groups.size() >= 2 else ids.slice(ids.size() - 1)
 		var last_cutters: Array = ids.filter(func(id): return not last_targets.has(id))
 		var made := _apply_cut(kind, last_cutters, last_targets)
@@ -504,6 +507,9 @@ func cancel_solid_preview() -> void:
 
 func trim_point(id: String, click: bool) -> bool:
 	if _trim_panel.point_at(id, click): return true
+	if click and _trim_panel.apart and id != "":     # "select one that does overlap them": it joins the panel
+		_add_to_apart_trim(id)
+		return true
 	if click: reset_trim()
 	return false
 
@@ -562,15 +568,10 @@ func on_solid_answer(statuses: Array) -> void:
 		if not cut.ops.has(item.id) or item.status == "ok": continue
 		_open_trim_panel(cut.kind, cut.cutters, cut.targets, "box", cut.ops)
 		var about: Array = item.get("about", [])
-		var name := _trim_name(about.front() if not about.is_empty() else cut.targets.front())
+		var name := _board_label(about.front() if not about.is_empty() else cut.targets.front())
 		var why := String(item.get("message", "Cut refused"))
 		_trim_panel.show_error(why if why.contains(name) else "%s — %s" % [name, why])
 		return
-
-
-func _trim_name(id: String) -> String:
-	var name := _board_label(id)
-	return Document.board_name(id) if name == "Board" or name.begins_with("Rectangular board") else name
 
 
 func _open_trim_panel(kind: String, cutters: Array, targets: Array, mode: String, ops_made: Array) -> void:
@@ -593,11 +594,11 @@ func _open_trim_panel(kind: String, cutters: Array, targets: Array, mode: String
 		for level in _selection._level_paths.get(group.front(), []):
 			if level.kind != unit.kind or level.id != unit.id: continue
 			var title: String = level.get("label", "")
-			if not title.is_empty() and not title.begins_with("Array of ") and unit.kind in ["row", "assembly"]:
-				label = title
+			if not title.is_empty() and unit.kind in ["row", "assembly"]:
+				label = _without_count(title)          # a row is "Cylinder 2 × 3": the list counts its boards itself
 		var parts := {}
 		for id in group:
-			names[id] = _trim_name(id)
+			names[id] = _board_label(id)
 			bounds[id] = _mesh_aabb(_presenter.body_tris.get(id, PackedVector3Array()))
 			if unit.kind == "row":
 				var part: String = _selection.body_station.get(id, {}).get("part", "")
@@ -609,6 +610,9 @@ func _open_trim_panel(kind: String, cutters: Array, targets: Array, mode: String
 				var main_part: bool = members.has(unit.id)
 				children.append({"ids": members, "label": "Boards" if main_part else "Pieces"})
 		units.append({"ids": group, "label": label, "children": children})
+	# Clicked boards only: a box's boards wait to be sorted anyway, and Cut says why it can't (I128).
+	_trim_panel.apart = kind == "trim" and mode == "box" and ops_made.is_empty() and not _selection.selection_from_box \
+		and _trim_apart(_solid_role_groups(cutters + targets))
 	_trim_panel.open(kind, cutters, targets, mode, trim_panel_seconds, units, names, bounds)
 	_refresh_trim()
 
@@ -616,6 +620,48 @@ func _open_trim_panel(kind: String, cutters: Array, targets: Array, mode: String
 func _trim_panel_closed() -> void:
 	_solid_preview = {}
 	if _presenter != null: _presenter.selection_view.clear_solid_preview()
+
+
+## Whether no two of these units (a board, or a row or group whole) overlap: a Trim of them has nothing to cut.
+func _trim_apart(groups: Array) -> bool:
+	for i in groups.size():
+		for j in range(i + 1, groups.size()):
+			for a in groups[i]:
+				for b in groups[j]:
+					if _boards_overlap(a, b): return false
+	return true
+
+
+## Two boards share some wood, as they are drawn: touching along a face or an edge isn't overlapping.
+func _boards_overlap(a: String, b: String) -> bool:
+	var first: PackedVector3Array = _presenter.body_tris.get(a, PackedVector3Array())
+	var second: PackedVector3Array = _presenter.body_tris.get(b, PackedVector3Array())
+	var common := _mesh_aabb(first).intersection(_mesh_aabb(second))
+	if common.size[common.get_shortest_axis_index()] < 1e-5: return false     # metres: 0.01 mm
+	if _box_bounds(first).has_volume() and _box_bounds(second).has_volume(): return true
+	var both := _boolean(first, [second], CSGShape3D.OPERATION_INTERSECTION)
+	var volume := 0.0
+	var area := 0.0
+	for i in range(0, both.size(), 3):
+		var p := both[i] - both[0]
+		var q := both[i + 1] - both[0]
+		var r := both[i + 2] - both[0]
+		volume += p.dot(q.cross(r))
+		area += (q - p).cross(r - p).length()
+	# Thicker than 0.002 mm on average: a sliver where two faces meet is not an overlap.
+	return area > 0.0 and absf(volume) / 3.0 / area > 2e-6
+
+
+## The board clicked while the panel asks for one that overlaps: it joins, its whole row or group with it. One that
+## overlaps loses material, as the last board clicked does, and Cut turns on; nothing is cut until it is pressed.
+func _add_to_apart_trim(id: String) -> void:
+	var unit: Dictionary = _selection.unit_of(id)
+	var added: Array = unit.get("bodies", [id]).filter(func(b):
+		return _presenter.body_tris.has(b) and not _selection.is_hidden(b) and not _solid_preview.cutters.has(b))
+	if added.is_empty(): return
+	var cutters: Array = _solid_preview.cutters.duplicate()
+	var meets := added.any(func(a): return cutters.any(func(b): return _boards_overlap(a, b)))
+	_open_trim_panel(_solid_preview.kind, cutters + ([] if meets else added), added if meets else [], "box", [])
 
 
 func _trim_lists_changed(cutters: Array, targets: Array) -> void:
@@ -943,12 +989,18 @@ func _board_label(bid: String) -> String:
 		if level.get("kind", "") == "component" and level.get("id", "") == bid:
 			var lbl := String(level.get("label", ""))
 			if lbl != "": return lbl
-	return Document.board_name(bid)
+	return _document.board_name(bid)
+
+
+static func _without_count(title: String) -> String:
+	return RegEx.create_from_string(" × [0-9]+$").sub(title, "")
 
 
 static func _plural_board_name(label: String) -> String:
-	if label == "Board" or RegEx.create_from_string("^Board [0-9]+$").search(label) != null:
-		return "boards"
+	var shape := RegEx.create_from_string("^(Board|Cylinder|Sphere|Turning|[A-Za-z0-9-]+ prism)( [0-9]+)?$").search(label)
+	if shape != null:
+		var word := shape.get_string(1).to_lower()
+		return word + "s"
 	if RegEx.create_from_string("[0-9]$").search(label) != null:
 		return label
 	var lower := label.to_lower()
@@ -1038,7 +1090,7 @@ func _for_picked(ask: Callable) -> Variant:
 func untie_items(body: String) -> Array:
 	"""H699, H827: one "Untie from <what>" per link of `body`, from ties.gd's one list."""
 	var ties: Array = _presenter.ties.follows(body) if body != "" and _presenter != null else []
-	var named := func(t: Dictionary) -> String: return String(t.get("label", Document.board_name(String(t.get("target_board", "")))))
+	var named := func(t: Dictionary) -> String: return String(t.get("label", _document.board_name(String(t.get("target_board", "")))))
 	var count := {}
 	for t in ties: count[named.call(t)] = int(count.get(named.call(t), 0)) + 1
 	var out: Array = []

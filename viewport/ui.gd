@@ -698,6 +698,7 @@ func show_profile_strip(items: Array, current: String, on_pick: Callable, on_new
 			_profile_row.add_child(mb)
 	_profile_strip.reset_size()
 	_profile_strip.show()
+	_place_strips()
 
 
 func profile_strip_names() -> Array:
@@ -717,7 +718,7 @@ func _make_profile_strip(root: Control) -> void:
 	root.add_child(_profile_strip)
 	_profile_strip.hide()
 	var place := func():        # top right, level with the pick list
-		_profile_strip.position = Vector2(root.size.x - _profile_strip.size.x - 12, _bar.get_global_rect().end.y + 30)
+		_profile_strip.position = Vector2(_beside_properties(_profile_strip), _bar.get_global_rect().end.y + 30)
 	_bar.item_rect_changed.connect(place)
 	_profile_strip.resized.connect(place)
 	root.resized.connect(place)
@@ -767,6 +768,7 @@ func show_option_strip(title: String, rows: Array, on_pick: Callable) -> void:
 		_option_rows.add_child(line)
 	_option_strip.reset_size()
 	_option_strip.show()
+	_place_strips()                   # (the same size as last time emits no `resized`)
 
 
 func option_strip_state() -> Dictionary:
@@ -805,7 +807,7 @@ func _make_option_strip(root: Control) -> void:
 	var place := func():        # top right, as the profile strip, and under it when both show
 		var top := _bar.get_global_rect().end.y + 30
 		if _profile_strip != null and _profile_strip.visible: top += _profile_strip.size.y + 6
-		_option_strip.position = Vector2(root.size.x - _option_strip.size.x - 12, top)
+		_option_strip.position = Vector2(_beside_properties(_option_strip), top)
 	_bar.item_rect_changed.connect(place)
 	_option_strip.resized.connect(place)
 	if _profile_strip != null:
@@ -813,6 +815,19 @@ func _make_option_strip(root: Control) -> void:
 		_profile_strip.visibility_changed.connect(place)
 	root.resized.connect(place)
 	place.call()
+
+
+## Where a strip at the top right goes: at the window's edge, or beside Properties while that is open, never under it
+## (H905).
+func _beside_properties(strip: Control) -> float:
+	var right := root.size.x - 12
+	if properties_panel != null and properties_panel.visible: right = properties_panel.position.x - 8
+	return maxf(right - strip.size.x, 8.0)
+
+
+func _place_strips() -> void:
+	for strip in [_profile_strip, _option_strip]:
+		if strip != null and strip.visible: strip.position.x = _beside_properties(strip)
 
 
 func open_profile_editor(variant: String, entry: Dictionary, done: Callable, unit: String) -> void:
@@ -1060,6 +1075,8 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	root.move_child(key_overlay, 0)              # over the view, under everything else: a tip or a panel is never behind it
 	_status.item_rect_changed.connect(_place_key_overlay)
 	properties_panel.visibility_changed.connect(_place_key_overlay)
+	properties_panel.visibility_changed.connect(_place_strips)
+	properties_panel.item_rect_changed.connect(_place_strips)
 	root.resized.connect(_place_key_overlay)
 	_place_key_overlay()
 	properties_panel.history_steps_changed.connect(model_history_panel.set_related_steps)

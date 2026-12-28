@@ -411,3 +411,4 @@ One line per version, written by tools/number_protocol.py at merge (H643).
 - 133 (H898-joined-pieces): `summary.values` sections may carry `heading`, and a board gives the sections of the boards joined into it after its own, keys `piece<n>.…` (H898).
 - 134 (H878): `ungroup` takes `apart?: string[]`, groups taken apart one level with what is in them left whole; an EditLevel of a mirrored pair carries `mirror: true`, and the levels of a row in a group include the group.
 - 135 (H906): H906: `drawing_at` replies include `drawing.copies` (`[{body, origin, x, y, n}]`) for linked copies sharing the edited drawing.
+- 136 (H905): - bodies.json entries carry `name`, what the part is called everywhere (what a person typed, else its shape and number: "Cylinder 5"); a Trim's note names the boards left out of it (H905).

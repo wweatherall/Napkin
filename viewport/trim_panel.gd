@@ -13,6 +13,8 @@ const ROW_HEIGHT := 29
 var cutters: Array = []
 var targets: Array = []
 var mode := "box"
+var apart := false        # no two of its boards overlap, so there is nothing to trim until one that does is picked (H905)
+const APART := "These boards do not overlap. Please select one that does overlap them to enable trimming."
 var seconds := 8.0
 var seconds_left := 0.0
 var _ui
@@ -104,7 +106,7 @@ func _init(ui) -> void:
 		side.rows.size_flags_horizontal = SIZE_EXPAND_FILL
 		side.scroll.add_child(side.rows)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint.max_lines_visible = 2
+	_hint.max_lines_visible = 3
 	column.add_child(_hint)
 	apply_palette()
 
@@ -174,7 +176,7 @@ func is_open() -> bool:
 
 
 func can_cut() -> bool:
-	return visible and mode == "box" and not cutters.is_empty() and not targets.is_empty()
+	return visible and mode == "box" and not apart and not cutters.is_empty() and not targets.is_empty()
 
 
 func show_error(message: String) -> void:
@@ -238,6 +240,8 @@ func _rebuild() -> void:
 	_hint.text = "Click a board or row to switch sides.    Esc to close"
 	if mode == "clicked" and (cutters.is_empty() or targets.is_empty()):
 		_hint.text = "Fill both sides to change the previous cut."
+	if apart:
+		_hint.text = APART
 	_build_rows()
 
 

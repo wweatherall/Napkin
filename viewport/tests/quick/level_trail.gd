@@ -24,25 +24,25 @@ func run() -> void:
 	await harness._double_click_at(top)
 	var trail := m.level_trail
 	var rows := trail.get_child(0)
-	var array_path := ["Model", "Array of 4 Hexagonal prism"]
+	var array_path := ["Model", "Hexagonal prism 1 × 4"]
 	harness._ok("entering the array shows Model and the array name", _labels() == array_path
 			and rows.get_child(-1).get_child(0).text == "Editing · " + array_path.back(), _labels())
 	await harness._double_click_at(top)
-	harness._ok("entering the prism adds its full name to the trail", _labels() == array_path + ["Hexagonal prism"], _labels())
+	harness._ok("entering the prism adds its full name to the trail", _labels() == array_path + ["Hexagonal prism 1"], _labels())
 	await harness._double_click_at(Vector3(0, 0, 20))
-	harness._ok("entering the drawing adds its name after the prism", _labels() == array_path + ["Hexagonal prism", "Rectangle"], _labels())
+	harness._ok("entering the drawing adds its name after the prism", _labels() == array_path + ["Hexagonal prism 1", "Rectangle"], _labels())
 	await harness._key(KEY_ESCAPE)
-	harness._ok("Escape goes from drawing to prism", _labels() == array_path + ["Hexagonal prism"], _labels())
+	harness._ok("Escape goes from drawing to prism", _labels() == array_path + ["Hexagonal prism 1"], _labels())
 
 	m.sel.set_selection([m.sel.entered_board()])
 	var panel := m.properties_panel
 	panel.show()
 	panel.refresh_requested.emit()
 	await harness._wait_properties()
-	harness._ok("panel shows the prism name and read-only history", panel.piece_title.text == "Hexagonal prism"
+	harness._ok("panel shows the prism name and read-only history", panel.piece_title.text == "Hexagonal prism 1"
 			and panel.piece_history.text == "Hexagon → Pull", panel.piece_history.text)
 	var given := "Spindle blank for the front rail, with room for the shoulder and both mounting blocks"
-	var named_array := ["Model", "Array of 4 " + given]
+	var named_array := ["Model", given + " × 4"]
 	var title_click := InputEventMouseButton.new()
 	title_click.button_index = MOUSE_BUTTON_LEFT
 	title_click.pressed = true

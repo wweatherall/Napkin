@@ -32,6 +32,7 @@ PROFILES = {"rect": ("Rectangle", "rectangular"), "circle": ("Circle", "circular
 STEPS = {"resize_stock": "Pull", "fit": "Fit", "unfit": "Unfit", "untie": "Untie", "mirror": "Mirror",
          "make_assembly": "Group", "make_component": "Make Component", "make_unique": "Make Unique",
          "detach": "Detach", "set_material": "Paint", "turn_grain": "Turn Grain"}
+MADE_UP = re.compile(r"\bBoard \d+\b")     # FreeCAD's label for a board nobody named (common.board_label)
 # These groups organize the native feature tree but are not edit levels.
 COLLECTIONS = {"Boards", "ComponentDefinitions", "Rectangles", "Lines", "MirrorSources", "DeletedObjects"}
 
@@ -271,7 +272,7 @@ class ModelNames:
         self.order = {oid: pos for pos, oid in enumerate(self.ops)}
         self.renamed = {(op["kind"], op["object_id"]): op["label"].strip()
                         for op in self.ops.values() if op["type"] == "rename"}
-        self._geometry = {}
+        self._geometry, self._shapes = {}, {}
         self._path_cache = {}
         self._paths = None
         self._made_by = None
@@ -320,38 +321,60 @@ class ModelNames:
             return [rid]
         return target.get("region", {}).get("lines", [])
 
-    def _board_geometry(self, obj):
+    def _extrusions(self, definition):
+        found = {o.SSOp: o for o in getattr(definition, "Group", [])
+                 if o.TypeId in ("Part::Extrusion", "PartDesign::Pad", "PartDesign::Pocket") and getattr(o, "SSOp", "")
+                 and not getattr(o, "SSChamferToPoint", False)
+                 and not getattr(o, "SSStopped", False)}
+        return sorted(found.items(), key=lambda pair: self.order.get(pair[0], -1))
+
+    def _drawn_as(self, ext):
+        """(shape, adjective) of the drawing an extrusion pushes, and the op that drew it."""
+        profile_ids = self._profile_ids(self.ops.get(ext.SSOp, {}))
+        profile = self.ops.get(profile_ids[0], {}) if len(profile_ids) == 1 else {}
+        base = ext.Profile[0] if getattr(ext, "Profile", None) else getattr(ext, "Base", None)
+        return _profile(profile, base), profile_ids
+
+    def shape_word(self, definition):
+        """What a part is called for its shape (H905, William 2026-12-27): the shape it was first made as, so a later
+        cut, hole or flat doesn't change it. A drawing with no everyday name for its solid (a rectangle, lines and
+        arcs) makes a "Board"."""
+        if definition.Name in self._shapes:
+            return self._shapes[definition.Name]
+        word = "Board"
+        extrusions = self._extrusions(definition)
+        for oid, ext in extrusions:
+            op = self.ops.get(oid, {})
+            if not op or op["type"] == "new_board":
+                shape, adjective = self._drawn_as(ext)[0]
+                if shape == "Circle":
+                    word = "Cylinder"
+                elif shape == "Oval" or (shape, adjective) in POLYGONS.values() or shape.endswith("-sided polygon"):
+                    word = adjective.capitalize() + " prism"
+                else:
+                    continue
+                break
+        if not extrusions:
+            spun = next((o for o in getattr(definition, "Group", []) if o.TypeId == "PartDesign::Revolution"), None)
+            if spun is not None:
+                word = "Sphere" if getattr(spun, "SSRevolveKind", "") == "sphere" else "Turning"
+        self._shapes[definition.Name] = word
+        return word
+
+    def _board_steps_named(self, obj):
         definition = self.model.definition(obj)
         if definition.Name in self._geometry:
             return self._geometry[definition.Name]
-        extrusions = {o.SSOp: o for o in getattr(definition, "Group", [])
-                      if o.TypeId in ("Part::Extrusion", "PartDesign::Pad", "PartDesign::Pocket") and getattr(o, "SSOp", "")
-                      and not getattr(o, "SSChamferToPoint", False)
-                      and not getattr(o, "SSStopped", False)}
-        steps, features = {}, []
-        base_name = "Board"
-        for oid, ext in sorted(extrusions.items(), key=lambda pair: self.order.get(pair[0], -1)):
+        steps = {}
+        for oid, ext in self._extrusions(definition):
             op = self.ops.get(oid, {})
-            profile_ids = self._profile_ids(op)
-            if profile_ids:
-                for rid in profile_ids:
-                    steps[rid] = _profile(self.ops.get(rid, {}), self.drawings.get(rid))[0]
-            profile = self.ops.get(profile_ids[0], {}) if len(profile_ids) == 1 else {}
-            base_obj = ext.Profile[0] if getattr(ext, "Profile", None) else getattr(ext, "Base", None)
-            shape, adjective = _profile(profile, base_obj)
+            for rid in self._drawn_as(ext)[1]:
+                steps[rid] = _profile(self.ops.get(rid, {}), self.drawings.get(rid))[0]
             if not op or op["type"] == "new_board":
-                if base_name == "Board" and adjective:
-                    base_name = {"Rectangle": "Rectangular board", "Circle": "Cylinder"}.get(shape,
-                                                                                             adjective.capitalize() + " prism")
                 if op:
                     steps[oid] = "Pull"
             else:
-                cutting = op["distance"] < 0
-                steps[oid] = "Cut" if cutting else "Pull"
-                noun = ("hole" if op.get("through") else "recess") if cutting else "addition"
-                phrase = " ".join(filter(None, (adjective, noun)))
-                article = "an" if phrase[0].lower() in "aeiou" else "a"
-                features.append(f"{article} {phrase}")
+                steps[oid] = "Cut" if op["distance"] < 0 else "Pull"
         # Every other shape step (rounded or chamfered edges, an edge profile, a loft, a sweep) by Properties' name
         # for it (H415, G05).
         # (A row's pattern is in the chain too; the row's breadcrumb says Array for it.)
@@ -360,20 +383,21 @@ class ModelNames:
             label = step_of(feat, i)["label"] if oid and oid not in steps else ""
             if label in ("Round edges", "Chamfer edges", "Chamfer to a point", "Stopped chamfer", "Stopped fillet", "Edge profile", "Loft", "Sweep") or label.endswith(" & Scale"):
                 steps[oid] = label
-        description = base_name
-        if features:
-            description += " with " + " and ".join(features)
-        self._geometry[definition.Name] = (description, steps)
-        return description, steps
+        self._geometry[definition.Name] = steps
+        return steps
 
     def _given(self, obj, address, *defaults):
         label = obj.Label
-        if label and (label not in defaults or self.renamed.get(address) == label):
+        if label and (label not in defaults and not MADE_UP.fullmatch(label) or self.renamed.get(address) == label):
             return label
         return ""
 
     def board_name(self, obj):
-        return self.given_name(obj) or self._board_geometry(obj)[0]
+        """The one name a part has, everywhere (H905): what a person typed, else its shape and its number."""
+        if given := self.given_name(obj):
+            return given
+        word, number = self.shape_word(self.model.definition(obj)), board_label(obj.BodyId)
+        return f"{word} {number[6:]}" if number.startswith("Board ") else word
 
     def given_name(self, obj):
         """The name a person gave this board, or the board it is a copy of; "" for neither."""
@@ -386,14 +410,37 @@ class ModelNames:
             return label
         return ""
 
+    def spoken(self, text):
+        """Words on their way to a person, with each board's made-up "Board 5" said as its name. A message is written
+        with FreeCAD's labels, which stay as they are in the file."""
+        if not MADE_UP.search(text):
+            return text
+        boards = {board_label(bid): obj for bid, obj in self.bodies.items()}
+        typed = {self.given_name(obj) for obj in self.bodies.values()}
+
+        def say(match):
+            label = match[0]
+            obj = boards.get(label)
+            return label if obj is None or label in typed else self.board_name(obj)
+
+        return MADE_UP.sub(say, text)
+
+    def spoken_in(self, data):
+        """`spoken` for every piece of text in a reply."""
+        if isinstance(data, str):
+            return self.spoken(data)
+        if isinstance(data, dict):
+            return {key: self.spoken_in(value) for key, value in data.items()}
+        if isinstance(data, list):
+            return [self.spoken_in(value) for value in data]
+        return data
+
     def piece_name(self, piece):
         """What a board joined into another is called (H898). Make unique copies the hidden pieces and FreeCAD relabels
         the copies ("Board 001"), so a copy is called what the first of its kind is."""
         first = min((o for o in self.model.doc.findObjects(Type="PartDesign::Body")
                      if getattr(o, "BodyId", "") == piece.BodyId and getattr(o, "SSRole", "") == "deleted"),
                     key=lambda o: o.ID, default=piece)
-        if re.fullmatch(r"Board \d{3}", first.Label):     # the first is gone, and only FreeCAD's number is left
-            return self._board_geometry(first)[0]
         return self.board_name(first)
 
     def drawing_name(self, identity, obj):
@@ -442,7 +489,7 @@ class ModelNames:
         member = self._row_member(row)
         name = "Board" if member is None else (
             self.assembly_name(member) if is_assembly(member) else self.board_name(member))
-        return f"Array of {self.model.row_total_count(row)} {name}"
+        return f"{name} × {self.model.row_total_count(row)}"
 
     def row_for(self, source):
         rows = self.rows.get(source)
@@ -659,6 +706,7 @@ class ModelNames:
                 dfn = self.model.definition(obj)
                 if dfn is not None:
                     self._geometry.pop(dfn.Name, None)
+                    self._shapes.pop(dfn.Name, None)
                     for user_name in self._def_users.get(dfn.Name, ()):
                         mark(user_name)
                         user_id = self._id_of.get(user_name)
@@ -705,7 +753,7 @@ class ModelNames:
         for bid in bids:
             if bid not in self.bodies:
                 continue
-            steps.update(self._board_geometry(self.bodies[bid])[1])
+            steps.update(self._board_steps_named(self.bodies[bid]))
             lineage = set()
             before = len(self.order)
             while bid not in lineage:

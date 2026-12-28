@@ -59,7 +59,7 @@ from export import _ENTRY_CACHE
 from scale_base import window_facts as scale_facts
 from model import Model
 from drawing_sheets import format_length
-from naming import ModelNames
+from naming import ModelNames, _and
 from op_contracts import op_refs, untag
 from quantity import UnitMismatch
 from guide import JOURNAL_ONLY_OPS
@@ -985,10 +985,10 @@ class Session:
         undone, or only on another path, H431)."""
         if not keys:
             return
-        bodies = self.model.bodies()
+        names_now, bodies = self.names_now(), self.model.bodies()
         ops = dict(zip(tree["path"], (e["op"] for e in self.applied[self.undo_floor:])))
         for key in keys:
-            names = {i: bodies[i].Label for i in sorted(id_strings(ops.get(key, {}))) if i in bodies}
+            names = {i: names_now.board_name(bodies[i]) for i in sorted(id_strings(ops.get(key, {}))) if i in bodies}
             if names:
                 tree["labels"][key] = names
 
@@ -1531,6 +1531,7 @@ class Session:
         else:
             self.model._prior_ops = ()
         self.model._last_named = getattr(self, "_last_named", {})
+        self.model.trim_met = None
         self.model._op_index = getattr(self, "_op_index", -1)
         try:
             changed = self.model.apply(op)
@@ -1539,16 +1540,18 @@ class Session:
                 entry["undo_step"] = bool(self.doc.HasPendingTransaction)
                 self._close_transaction(abort=False)
             entry.update(status="ok", changed=changed)
+            if self.model.trim_met is not None:
+                entry["trim"] = self.model.trim_met
             if getattr(self.model, "_retired_lines", False):
                 entry["retired_lines"] = True
             if self.model.status_notes:
-                entry["message"] = lengths_in(self.units, "; ".join(self.model.status_notes))
+                entry["message"] = self._spoken(lengths_in(self.units, "; ".join(self.model.status_notes)))
         except Exception as e:
             if native:
                 self._close_transaction(abort=True)
                 self.doc.recompute()
             msg = str(e) if isinstance(e, (OpError, UnitMismatch)) or getattr(e, "plain", False) else f"{type(e).__name__}: {e}"
-            entry.update(status="failed", message=lengths_in(self.units, msg) if isinstance(e, OpError) else msg)
+            entry.update(status="failed", message=self._spoken(lengths_in(self.units, msg)) if isinstance(e, OpError) else msg)
             if isinstance(e, OpError) and e.about:
                 entry["about"] = list(e.about)
             print(f"WORKER op failed: {canon(op)} -> {msg}", flush=True)
@@ -1606,13 +1609,43 @@ class Session:
                     continue
                 self._last_named = last_named
                 self._op_index = i if use_index else -1
+                self.model.trim_may_miss = group is not None
                 self._apply(op)
                 if group is not None and self.applied[-1]["status"] != "ok":
                     refused[group] = {k: self.applied[-1][k] for k in ("status", "message", "about") if k in self.applied[-1]}
                     self._refuse_cuts_before(group, groups, refused[group])
+            self._say_skipped(groups)
         finally:
             self._last_named = {}
             self._op_index = -1
+            self.model.trim_may_miss = False
+
+    def _say_skipped(self, groups):
+        """A board a Trim's click picked that met nothing to cut, and nothing to be cut by, is left out of it, and the
+        answer says so (H905, William 2026-12-27). Refused only when nothing at all was cut."""
+        cuts = {}
+        for entry in self.applied:
+            if "trim" in entry:
+                cuts.setdefault(groups.get(entry["id"]) or entry["id"], []).append(entry)
+        for entries in cuts.values():
+            if all(entry.get("said") for entry in entries):
+                continue
+            picked = list(dict.fromkeys(bid for e in entries for bid in e["trim"][0]))
+            met = set().union(*(e["trim"][1] for e in entries))
+            for entry in entries:
+                entry["said"] = True
+            if not met:
+                for entry in entries:
+                    entry.update(status="failed", message=self._spoken(entry["trim"][2]), about=list(entry["trim"][0]))
+                continue
+            if skipped := [self.model.body(bid).Label for bid in picked if bid not in met and bid in self.model.bodies()]:
+                note = f"{_and(skipped)} {'is' if len(skipped) == 1 else 'are'} not included in the boolean"
+                last = entries[-1]
+                last["message"] = "; ".join(filter(None, (last.get("message"), self._spoken(note))))
+
+    def _spoken(self, text):
+        """A message with each board called by its name (naming.ModelNames.spoken)."""
+        return ModelNames(self.model, self.applied).spoken(text) if "Board " in text else text
 
     def _refuse_cuts_before(self, group, groups, why):
         """Take back the cuts of `group` made just before the last op, which was refused, and mark them refused too."""
@@ -1652,7 +1685,7 @@ class Session:
                     boards.append(dict(id=bid, mesh=self._previewed[-1], volume_mm3=round(shape.Volume, 1)))
             return dict(refused="", boards=boards, gone=[b for b in before if b not in now])
         except (OpError, UnitMismatch) as e:
-            return dict(refused=lengths_in(self.units, str(e)), boards=[], gone=[])
+            return dict(refused=self._spoken(lengths_in(self.units, str(e))), boards=[], gone=[])
         finally:
             self._close_transaction(abort=True)
             self.doc.recompute()
@@ -1919,6 +1952,11 @@ class Session:
         self._paths_memo = (self.doc, facts, paths, list(self.applied))
         return paths
 
+    def names_now(self):
+        """What everything is called now: the index the breadcrumbs keep up to date, so no reply builds a second one."""
+        self.level_paths()
+        return self._names_cache
+
     def _reuse_paths(self, memo, facts, names):
         """level_paths' incremental update (H478, H738): update only the touched boards, drawings, and their
         dependent rows/mirror groups/children in the live ModelNames index, or return None for a full rebuild."""
@@ -2054,6 +2092,10 @@ class Session:
             for e in bodies:                         # boards that share a definition: the viewport tints them while editing
                 if shared[e["family"]] < 2:
                     e["family"] = ""
+        names = self.names_now()
+        for entry in bodies:                        # what each part is called, everywhere (H905)
+            entry["name"] = names.board_name(doc_bodies[entry["id"]])
+            entry["ties"], entry["broken_ties"] = names.spoken_in(entry["ties"]), names.spoken_in(entry["broken_ties"])
         if write_boards:
             atomic_json(os.path.join(outdir, "bodies.json"), bodies)
         if outdir not in _MATERIALS["outdirs"]:             # the paint list, once per output folder
