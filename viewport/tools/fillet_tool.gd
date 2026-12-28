@@ -192,6 +192,13 @@ func accepts(ch: String) -> bool:
 	return super.accepts(ch) or (chamfer and ch == "°" and ctx.ui.typed_text().contains(","))
 
 
+func need_pick_first() -> bool:
+	"""Typing a size with no edges picked yet: say so right away (keys.gd swallows the unit letters that follow)."""
+	if not rows.is_empty() or ctx == null: return false
+	ctx.ui.show_rejection("%s: pick edges, faces or boards to %s first" % [_title(), _verb()])
+	return true
+
+
 func key(e: InputEventKey) -> bool:
 	"""F again switches Fillet and Chamfer; Tab (Chamfer) puts the first distance on the other face."""
 	if e.ctrl_pressed or e.meta_pressed or e.alt_pressed or not ctx.ui.typed_text().is_empty(): return false

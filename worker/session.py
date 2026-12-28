@@ -24,6 +24,7 @@ import tempfile
 import zipfile
 import xml.etree.ElementTree as ET
 import time
+import weakref
 import materials as wood
 from board_kinds import single_board_tip
 from common import OpError, exact_box, unit
@@ -738,6 +739,7 @@ class Session:
         self._unmodified_sha = None         # file_sha of a freshly opened Napkin file before any edit (H831)
         self._last_export = None            # (abs_outdir, boards) from the latest export of this document state
         self._index_written = None          # (abs_outdir, file_sha) already written to open_index.json
+        self._taken_back_ops = ()           # ops just taken back during sync, still known if a branch names them
         self.tree = empty_tree()   # the history tree past the floor (H431, U01): journal_file's format, saved with the ops
         if self.path and not fresh and os.path.exists(self.path):
             if (why := file_format_problem(self.path)) is not None:
@@ -1490,6 +1492,19 @@ class Session:
         j["tree"] = self.tree
         return j
 
+    def _known_ops(self):
+        """Ops from side branches, the tail taken back by this sync, then the current accepted path."""
+        branches = [node["op"] for node in self.tree.get("branches", ())
+                    if isinstance(node, dict) and isinstance(node.get("op"), dict)]
+        current = [e["op"] for e in self.applied if e.get("status") == "ok" and isinstance(e.get("op"), dict)]
+        return [*branches, *self._taken_back_ops, *current]
+
+    def _lend_known_ops(self):
+        """The model asks for the ops when it must name a deleted drawing. Weakly held: a closed session's model must go
+        with it, and the two holding each other kept both, shapes and all (H896)."""
+        session = weakref.ref(self)
+        self.model.known_ops = lambda: session()._known_ops()
+
     # ----- applying ops -----
     def _apply(self, op):
         t0 = time.perf_counter()
@@ -1505,6 +1520,7 @@ class Session:
             entry["txn"] = str(op.get("id", "op"))
             self.doc.openTransaction(entry["txn"])
         self.model.status_notes = []
+        self._lend_known_ops()
         try:
             changed = self.model.apply(op)
             if native:
@@ -1566,6 +1582,7 @@ class Session:
         for name in self._previewed:
             _remove(folder, name)
         self._previewed, notes = [], self.model.status_notes
+        self._lend_known_ops()
         before = self.model._shown_shapes()
         self.doc.openTransaction("preview")
         try:
@@ -1705,19 +1722,23 @@ class Session:
         need_before = bool(added and not n_undo)
         before_ties = (self._collect_ties() if self._live_ties is None else self._live_ties) if need_before else {}
         how = "nothing"
-        if n_undo and (native_tail[0] < self.session_base or n_undo > self.doc.UndoCount
-                       or not self._take_back([self.applied[i] for i in reversed(native_tail)])):
-            self._rebuild(ops, keys, cut_groups)
-            how = "rebuilt"
-        else:
-            if n_undo:
-                self._recompute_taken_back()
-            del self.applied[k:]
-            # A journal-only suffix can be removed even if it is already in the saved file.
-            self.session_base = min(k, self.session_base)
-            self._apply_all(added, cut_groups)
-            if tail or len(ops) > k:
-                how = f"undid {n_undo}, applied {len(ops) - k}"
+        self._taken_back_ops = tuple(e["op"] for e in tail if e.get("status") == "ok" and isinstance(e.get("op"), dict))
+        try:
+            if n_undo and (native_tail[0] < self.session_base or n_undo > self.doc.UndoCount
+                           or not self._take_back([self.applied[i] for i in reversed(native_tail)])):
+                self._rebuild(ops, keys, cut_groups)
+                how = "rebuilt"
+            else:
+                if n_undo:
+                    self._recompute_taken_back()
+                del self.applied[k:]
+                # A journal-only suffix can be removed even if it is already in the saved file.
+                self.session_base = min(k, self.session_base)
+                self._apply_all(added, cut_groups)
+                if tail or len(ops) > k:
+                    how = f"undid {n_undo}, applied {len(ops) - k}"
+        finally:
+            self._taken_back_ops = ()
         if leaving != entering:
             saved = self._saved_drawings.get(entering)
             if saved is not None:

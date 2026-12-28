@@ -639,6 +639,7 @@ func set_tool(t: String, from_shortcut := false) -> void:
 	for k in tools: tools[k].reset()
 	measure.vcb = ""
 	measure.clear_last()
+	if keys != null: keys.clear_idle_size()
 	pres.guide_layer.clear_guides()
 	if ui_tip: ui_tip.visible = false
 	if ui_badge: ui_badge.visible = false
@@ -1201,6 +1202,7 @@ func _make_keys() -> void:
 	keys.m = self
 	keys.bind_menu(menus.run)
 	keys.bind_camera_rig(camera_rig)
+	keys.bind_measure(measure)
 	add_child(keys)
 
 
@@ -1231,6 +1233,7 @@ func _input(e: InputEvent) -> void:
 		_sync_overlay_key(e)
 	elif e is InputEventMouseButton and e.pressed and e.button_index <= MOUSE_BUTTON_MIDDLE:
 		keys.cancel_hold()
+		keys.clear_idle_size()
 	feedback.record_input(e)
 	if feedback.is_open(): return
 	if keys.before_gui(e): get_viewport().set_input_as_handled()     # Tab / Option to the tool first (I40)

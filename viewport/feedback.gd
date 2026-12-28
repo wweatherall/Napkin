@@ -51,9 +51,13 @@ var _open := false
 var _snapshot := {}
 var _session_rejections: Array = []
 var _initial_mismatch_lines := -1
+var _startup_app_hash := ""
+var _log_marker := ""
 
 var output_dir := ""        # tests override this to save into a temp folder
 var last_bundle_dir := ""
+var test_cmdline_args = null
+var test_default_log := ""
 
 var _ui_root: Control
 var _overlay: ColorRect
@@ -84,6 +88,9 @@ func _init(main, doc, sel, measure, worker, ui, rejections, pick_fn: Callable, s
 	_keys.resize(MAX_KEYS)
 	_mouse.resize(MAX_MOUSE)
 	_initial_mismatch_lines = _count_mismatch_lines()
+	init_app_hash()
+	_log_marker = "NAPKIN window pid %d (%d)" % [OS.get_process_id(), Time.get_ticks_usec()]
+	print(_log_marker)
 
 
 func bind_ui(root: Control, frames = null) -> void:
@@ -378,7 +385,9 @@ func send() -> String:
 		"branches": _snapshot.get("branches", []),
 	})
 	_write_text(bundle_dir.path_join("worker.log"), _tail_file(_worker.worker_log if _worker != null else ""))
-	_write_text(bundle_dir.path_join("godot.log"), _tail_file(_godot_log_path()))
+	var log_args: PackedStringArray = OS.get_cmdline_args() if test_cmdline_args == null else PackedStringArray(test_cmdline_args)
+	var default_log: String = test_default_log if not test_default_log.is_empty() else ProjectSettings.globalize_path(str(ProjectSettings.get_setting("debug/file_logging/log_path", "user://logs/godot.log")))
+	_write_text(bundle_dir.path_join("godot.log"), _godot_log_text(log_args, default_log))
 	var rej_list := _session_rejections.duplicate()
 	if _rejections != null and _rejections.last_reject_note != "":
 		var last_msg := str(_rejections.last_reject_note)
@@ -793,30 +802,85 @@ func _next_bundle_dir() -> String:
 	return candidate
 
 
-func _app_hash() -> String:
-	var source_root := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
+func init_app_hash(repo_root := "") -> void:
+	"""Capture the running code's git/bundle version once at startup, never at feedback send time."""
+	_startup_app_hash = read_app_hash(repo_root)
+
+
+static func read_app_hash(repo_root := "") -> String:
+	var source_root := repo_root if not repo_root.is_empty() else ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
 	if FileAccess.file_exists(source_root.path_join("viewport/project.godot")):
 		var out := []
 		if OS.execute("git", ["-C", source_root, "rev-parse", "--short", "HEAD"], out) == OK and not out.is_empty():
 			var h := str(out[0]).strip_edges()
 			if not h.is_empty(): return h
-	var plist := OS.get_executable_path().get_base_dir().path_join("../Info.plist").simplify_path()
-	if FileAccess.file_exists(plist):
-		var out := []
-		if OS.execute("/usr/libexec/PlistBuddy", ["-c", "Print :CFBundleVersion", plist], out) == OK and not out.is_empty():
-			var v := str(out[0]).strip_edges()
-			if not v.is_empty(): return v
+	if repo_root.is_empty():
+		var plist := OS.get_executable_path().get_base_dir().path_join("../Info.plist").simplify_path()
+		if FileAccess.file_exists(plist):
+			var out := []
+			if OS.execute("/usr/libexec/PlistBuddy", ["-c", "Print :CFBundleVersion", plist], out) == OK and not out.is_empty():
+				var v := str(out[0]).strip_edges()
+				if not v.is_empty(): return v
 	return "unknown"
 
 
-func _godot_log_path() -> String:
-	var args := OS.get_cmdline_args()
+func _app_hash() -> String:
+	return _startup_app_hash
+
+
+static func _explicit_log_path(args: PackedStringArray) -> String:
 	for i in args.size():
 		if args[i].begins_with("--log-file="):
 			return args[i].substr(11)
 		if args[i] == "--log-file" and i + 1 < args.size():
 			return args[i + 1]
-	return ProjectSettings.globalize_path(str(ProjectSettings.get_setting("debug/file_logging/log_path", "user://logs/godot.log")))
+	return ""
+
+
+func _find_own_log(default_log: String) -> String:
+	"""Find this window's own log among the shared log file and any rotated siblings (Godot's RotatedFileLogger
+	renames godot.log to godot<timestamp>.log when another run starts). Returns the full file text, or ""."""
+	if _log_marker.is_empty() or default_log.is_empty(): return ""
+	var candidates: Array = []
+	if FileAccess.file_exists(default_log):
+		candidates.append(default_log)
+	var dir_path := default_log.get_base_dir()
+	var fname := default_log.get_file()
+	var stem := fname.get_basename()
+	var ext := "." + fname.get_extension() if not fname.get_extension().is_empty() else ""
+	var dir := DirAccess.open(dir_path)
+	if dir != null:
+		var rotated: Array = []
+		dir.list_dir_begin()
+		var entry := dir.get_next()
+		while not entry.is_empty():
+			if not dir.current_is_dir() and entry != fname and entry.begins_with(stem) and (ext.is_empty() or entry.ends_with(ext)):
+				var full := dir_path.path_join(entry)
+				rotated.append({"path": full, "mtime": FileAccess.get_modified_time(full)})
+			entry = dir.get_next()
+		dir.list_dir_end()
+		rotated.sort_custom(func(a, b): return a["mtime"] > b["mtime"])
+		for r in rotated:
+			candidates.append(r["path"])
+	for path in candidates:
+		var f := FileAccess.open(path, FileAccess.READ)
+		if f == null: continue
+		var text := f.get_as_text()
+		if text.contains(_log_marker):
+			return text
+	return ""
+
+
+func _godot_log_text(cmdline_args: PackedStringArray, default_log: String) -> String:
+	var explicit := _explicit_log_path(cmdline_args)
+	if not explicit.is_empty():
+		if FileAccess.file_exists(explicit): return _tail_file(explicit)
+		return "No Godot log for this window (log file not found: %s).\n" % explicit
+	var found := _find_own_log(default_log)
+	if not found.is_empty(): return _tail_text(found)
+	if FileAccess.file_exists(default_log):
+		return "No Godot log for this window (the shared log belongs to another run).\n"
+	return "No Godot log for this window (no log file found).\n"
 
 
 func _count_mismatch_lines() -> int:
@@ -843,14 +907,17 @@ func _session_mismatches() -> Array:
 	return out
 
 
+static func _tail_text(text: String) -> String:
+	var lines := text.split("\n", false)
+	if lines.size() <= LOG_TAIL_LINES: return text
+	return "\n".join(lines.slice(lines.size() - LOG_TAIL_LINES)) + "\n"
+
+
 static func _tail_file(path: String) -> String:
 	if path.is_empty() or not FileAccess.file_exists(path): return ""
 	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null: return ""
-	var text := f.get_as_text()
-	var lines := text.split("\n", false)
-	if lines.size() <= LOG_TAIL_LINES: return text
-	return "\n".join(lines.slice(lines.size() - LOG_TAIL_LINES)) + "\n"
+	return _tail_text(f.get_as_text())
 
 
 static func _write_text(path: String, text: String) -> void:

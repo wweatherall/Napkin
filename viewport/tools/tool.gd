@@ -251,6 +251,11 @@ func accepts(ch: String) -> bool:
 	return ch in "0123456789.,-+*/()^÷" or (ctx.ui.typed_text() != "" and ch.to_lower() in " \"'abcdefghijklmnopqrstuvwxyz")
 
 
+## Called when a digit is typed with nothing picked or under way (keys.gd): say what to pick first, if anything.
+func need_pick_first() -> bool:
+	return false
+
+
 ## a key the tool handles itself (modifiers, axis locks); true = handled
 func key(_e: InputEventKey) -> bool:
 	return false
@@ -351,6 +356,10 @@ func remember_last(id: String, before := {}) -> void:
 
 
 func forget_last() -> void:
+	if not last_action.is_empty() and ctx != null and ctx.ui != null:
+		var info: Dictionary = get_script().get_script_constant_map().get("TOOL", {})
+		if info.has("id") and ctx.ui.tool_active(info["id"]):
+			ctx.ui.clear_typed()
 	last_action = {}
 
 

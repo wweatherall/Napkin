@@ -576,7 +576,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T636 | One shared set of steps for the drawing tools: first click, follow, type a size, retype... | Open |
 | T638 | Napkin finds and opens other programs on Linux, and names that keyboard's keys (William... | On the board (H894) |
 | T639 | The speckle on the Linux box's screen is gone from every material (William's feedback, ... | On the board (H895) |
-| T640 | A size typed with nothing picked never starts another tool, and four small things (Will... | On the board (H896) |
 | T641 | Pulling a slice of a circle, rectangle or polygon takes away the lines only that slice ... | On the board (H897) |
 | T642 | After a Union, Properties lists the joined pieces under a heading of what they were (Wi... | On the board (H898) |
 | T645 | The tests without a window take 10 minutes on the Linux box, not 34 (William, 2026-12-27) | On the board (H901) |

@@ -13,7 +13,7 @@ import later_steps
 from board_kinds import (is_array_assembly, is_board, is_component, is_folder, is_row, linear_host_body, linear_row_of,
                          outside_dependents, outside_pieces, outside_tip, row_answers, row_host)
 from common import NORMAL_TOL, Frame, OpError, TOL, V, add_props, board_label, is_flat, is_line, rotation_from, unit, vec
-from naming import set_label
+from naming import missing_drawing_names, set_label
 from outside import is_outside_edit
 from feature_stack import insertion, insertion_for
 
@@ -238,8 +238,11 @@ class PushActions:
         if "region" in tgt:
             known = {getattr(o, "SSLineId", "") or getattr(o, "RectId", "") for o in self.doc.Objects}
             known.discard("")
-            if any(lid not in known for lid in tgt["region"].get("lines", [])):
-                raise OpError("region refers to a missing drawing")
+            missing = list(dict.fromkeys(lid for lid in tgt["region"].get("lines", []) if lid not in known))
+            if missing:
+                names = missing_drawing_names(missing, self.known_ops())
+                verb = "was" if len(missing) == 1 else "were"
+                raise OpError(f"this region needs {names}, which {verb} deleted", about=missing)
             source = world_face
             if "face" in tgt or "rect" in tgt:     # a region alone is already world_face, built above
                 world_face, region_n = self.region_face(tgt["region"])

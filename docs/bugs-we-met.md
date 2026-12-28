@@ -166,6 +166,12 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H900 | A dish drawn down into a round seat vanished in Revolve, missed its top line, and was refused by FreeCAD when Arc rounded its ends | `a_dish_with_a_rounded_arc_spins`, `a_dish_drawn_into_a_seat_cuts_with_revolve` (window) |
 | H893 | Two arcs drawn from centre to rim on a round top stopped 0.09 mm short of the true circle on the display chords, and FreeCAD refused the wedge pull | `a_wedge_with_arcs_on_a_round_top_pulls`, `a_wedge_with_arcs_on_a_round_top_pulls` (window) |
 | I168 | Four Escapes didn't get out of Rotate, or any other tool | `escape_leaves_every_tool`, `escape_lets_a_locked_plane_go_first` (window) |
+| H896 | In Fillet or Chamfer with no edge picked, typing `1mm` ignored `1` and `m` switched to Move | `a_size_typed_with_nothing_picked_never_switches_tools` (window) |
+| H896 | In Rotate right after a turned copy, `x2` dropped `x` and turned the copy to 2° | `rotate_x_count_works_after_a_turned_copy` (window) |
+| H896 | Going back to an old branch said "region refers to a missing drawing" without naming the deleted drawing | `missing_drawing_in_region_names_the_deleted_drawing` |
+| H896 | A feedback bundle's `app_hash` asked git at send time instead of startup | `feedback_app_hash_stays_at_startup_commit` (window) |
+| H896 | A feedback bundle's `godot.log` copied a test run's shared log instead of this window's own | `feedback_godot_log_never_takes_another_runs_log` (window) |
+| H896 | After a polygon finished, an unentered radius became the next polygon's sides at its centre click | `a_radius_typed_after_a_polygon_is_never_the_next_ones_sides` (window) |
 
 ## In, not checked yet
 

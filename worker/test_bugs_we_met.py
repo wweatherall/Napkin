@@ -1506,6 +1506,51 @@ def a_wedge_with_arcs_on_a_round_top_pulls(folder):
         (refused(s_over), volume(s_over, "b1")))
 
 
+@bug("H896", "going back to an old branch said 'region refers to a missing drawing' without naming the deleted drawing")
+def missing_drawing_in_region_names_the_deleted_drawing(folder):
+    c1 = dict(id="c1", type="circle", plane=dict(origin=[0.0, 0.0, 0.0], normal=Z), radius=20.0)
+    a1 = dict(id="a1", type="arc", plane=dict(origin=[0.0, 0.0, 0.0], normal=Z), mid=[10.0, 5.0, 0.0], end=[20.0, 0.0, 0.0])
+    a2 = dict(id="a2", type="arc", plane=dict(origin=[0.0, 0.0, 0.0], normal=Z), mid=[10.0, -5.0, 0.0], end=[0.0, -20.0, 0.0])
+    pull = dict(id="nb1", type="new_board", distance=10.0, body="b1",
+                target=dict(region=dict(outline=[[0.0, 0.0, 0.0], [20.0, 0.0, 0.0], [0.0, -20.0, 0.0]],
+                                        holes=[], normal=Z, lines=["c1", "a1", "a2"])))
+
+    # 1. Default drawing name (an unrenamed Arc deleted before the region pull).
+    s = Session(None)
+    s.sync([c1, a1, a2, dict(id="d1", type="delete", targets=["a1"]), pull])
+    ref = refused(s)
+    msg = ref[0][1] if ref else ""
+    see("missing unrenamed arc names Arc and says deleted, without raw ID",
+        bool(ref) and "missing drawing" not in msg and "Arc" in msg and "was deleted" in msg and "a1" not in msg, ref)
+
+    # 2. Renamed drawing (Napkin's given name).
+    s2 = Session(None)
+    s2.sync([c1, a1, a2, dict(id="rn1", type="rename", kind="drawing", object_id="a1", label="Rim arc"),
+             dict(id="d1", type="delete", targets=["a1"]), pull])
+    ref2 = refused(s2)
+    msg2 = ref2[0][1] if ref2 else ""
+    see("missing renamed arc uses its given name and says deleted",
+        bool(ref2) and "Rim arc" in msg2 and "was deleted" in msg2 and "a1" not in msg2, ref2)
+
+    # 3. Multiple missing drawings counted Napkin's way ("2 Arcs ... were deleted").
+    s3 = Session(None)
+    s3.sync([c1, a1, a2, dict(id="d2", type="delete", targets=["a1", "a2"]), pull])
+    ref3 = refused(s3)
+    msg3 = ref3[0][1] if ref3 else ""
+    see("two missing arcs are counted as 2 Arcs and say were deleted",
+        bool(ref3) and "2 Arcs" in msg3 and "were deleted" in msg3, ref3)
+
+    # 4. Old branch: drawing existed on an earlier branch, undone, then region pull replayed without it.
+    s4 = Session(None)
+    s4.sync([c1, a1, a2])
+    s4.sync([c1, a2])              # undoes a1 onto a side branch
+    s4.sync([c1, a2, pull])        # pull refers to a1 from that branch
+    ref4 = refused(s4)
+    msg4 = ref4[0][1] if ref4 else ""
+    see("drawing from an undone branch still gets named Arc when missing",
+        bool(ref4) and "Arc" in msg4 and "was deleted" in msg4 and "a1" not in msg4, ref4)
+
+
 def run_in_freecad():
     """Run the checks named in BUGS_TO_RUN, one after another. Each says when it starts, so the other side knows which
     one FreeCAD stopped in."""

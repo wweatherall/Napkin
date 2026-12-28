@@ -78,11 +78,17 @@ func _turning() -> Array:
 
 
 func busy() -> bool:
-	return stage != Stage.CENTRE or not last_action.is_empty()
+	return stage != Stage.CENTRE or retypable()
 
 
 func in_gesture() -> bool:
 	return stage != Stage.CENTRE
+
+
+func can_count() -> bool:
+	"""Typing x now starts a copy count: just after a turned copy, until something else is done. Not mid-turn: there the key
+	that prints x can be Each board's in the left-hand keys (Dvorak)."""
+	return stage == Stage.CENTRE and retypable() and last_action.get("before", {}).get("copy", false)
 
 
 func keys_now() -> Dictionary:
@@ -103,7 +109,7 @@ func takes() -> Array:
 
 
 func accepts(ch: String) -> bool:
-	return super.accepts(ch) or ch == "°"
+	return super.accepts(ch) or ch == "°" or (ch.to_lower() == "x" and can_count())
 
 
 func vcb_label() -> String:
@@ -119,7 +125,7 @@ func vcb_value() -> String:
 
 func tip() -> String:
 	if stage == Stage.CENTRE:
-		if last_action.get("before", {}).get("copy", false):
+		if retypable() and last_action.get("before", {}).get("copy", false):
 			return "type 5x or /5 for more copies"
 		return ("+ copy\n" if copy else "every copy\n" if each and _in_row() else "") + "centre"
 	if stage == Stage.START: return "start of the angle" + ("\n" + state.get("kind", "") if state.get("kind", "") != "" else "")

@@ -90,8 +90,10 @@ func run() -> void:
 	harness._ok("screenshot.png is the window's size", load_err == OK and shot.get_size() == win_size, [load_err, shot.get_size(), win_size])
 
 	var st = JSON.parse_string(FileAccess.get_file_as_string(bundle_dir.path_join("state.json")))
+	var fb_check = m.feedback
 	harness._ok("state.json records tool, units, model_path, and hashes",
-		st is Dictionary and st.has("tool") and st.has("units") and st.has("model_path") and st.has("app_hash") and st.has("worker_hash"), st)
+		st is Dictionary and st.has("tool") and st.has("units") and st.has("model_path") and st.has("app_hash") and st.has("worker_hash")
+		and st.get("app_hash", "") == fb_check._startup_app_hash, st)
 	harness._ok("state.json records the active red axis lock", st.get("lock") == "red axis (locked)", st)
 
 	# Re-open, check preview size (>= 520 px wide, aspect kept), draw a circle + extra stroke, undo extra, shot, and send.

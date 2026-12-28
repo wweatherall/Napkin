@@ -88,6 +88,22 @@ def _counted(names):
     return _and([name if names.count(name) == 1 else f"{names.count(name)} {name}s" for name in unique])
 
 
+def missing_drawing_names(ids, ops=()):
+    """Human names for drawings that are no longer in the document, using Napkin's own naming (given label if
+    renamed, else the profile kind from the op that made it, else 'Drawing'), counted with `_counted`."""
+    by_id = {}
+    renamed = {}
+    for op in ops:
+        oid = op.get("id")
+        if oid:
+            by_id[oid] = op
+        if op.get("type") == "rename" and op.get("kind") == "drawing" and op.get("object_id"):
+            label = op.get("label", "").strip()
+            if label:
+                renamed[op["object_id"]] = label
+    return _counted([renamed.get(lid) or _profile(by_id.get(lid, {}))[0] for lid in ids])
+
+
 def _length(q):
     return float(getattr(q, "Value", q))
 

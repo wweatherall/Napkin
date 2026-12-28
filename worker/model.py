@@ -167,6 +167,7 @@ class Model(*action_mixins()):
     def __init__(self, doc):
         self.doc = doc
         self.status_notes = []
+        self.known_ops = lambda: ()      # Session provides branch + current ops for naming deleted drawings on errors
         self.overlaps = {}               # BodyId -> a row copy's last overlap answer (H811, BoardRef._kept_overlap)
         self._touched = None             # H806: where the plane just asked for touches a curved face
         self._held_steps = {}           # per op: each Body's later steps as they were before it (later_steps.hold)

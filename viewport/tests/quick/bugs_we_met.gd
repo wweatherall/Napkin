@@ -49,6 +49,11 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"zoom_to_fit_forgets_a_deleted_board", "an_edge_can_be_picked_from_just_outside_its_board", "undone_steps_never_move_the_boxes",
 	"a_dish_drawn_into_a_seat_cuts_with_revolve", "a_wedge_with_arcs_on_a_round_top_pulls",
 	"escape_leaves_every_tool", "escape_lets_a_locked_plane_go_first",
+	"a_size_typed_with_nothing_picked_never_switches_tools",
+	"rotate_x_count_works_after_a_turned_copy",
+	"feedback_app_hash_stays_at_startup_commit",
+	"feedback_godot_log_never_takes_another_runs_log",
+	"a_radius_typed_after_a_polygon_is_never_the_next_ones_sides",
 ]
 
 
@@ -1884,4 +1889,308 @@ func escape_lets_a_locked_plane_go_first() -> void:
 		await harness._key(KEY_ESCAPE)
 		harness._ok("Escape lets %s's locked plane go, then leaves the tool" % id, locked and let_go and m.tool == "select",
 			[locked, let_go, m.tool])
+	await harness._tool("select")
+
+
+func a_size_typed_with_nothing_picked_never_switches_tools() -> void:
+	"""H896 1: in Fillet or Chamfer with no edge picked, typing '1mm' says to pick first and never switches to Move;
+	a lone 'm' or 'm' after a pause is still the Move shortcut."""
+	await _start(_plank())
+	var keys = m.keys
+	var rej = m.rejections
+	var fillet = m.tools["fillet"]
+	var fake_now := [10000]
+	var orig_clock: Callable = keys.clock
+	keys.clock = func() -> int: return fake_now[0]
+
+	# 1. Fillet with no edge picked: typing "1mm" says pick first and stays in Fillet.
+	m.set_tool("fillet")
+	fillet.set_variant("fillet")
+	rej.reject_note = ""
+	await harness._type("1")
+	fake_now[0] += 100
+	await harness._type("m")
+	fake_now[0] += 100
+	await harness._type("m")
+	harness._ok("H896: typing 1mm in idle Fillet stays in Fillet and says to pick first",
+		m.tool == "fillet" and fillet.variant() == "fillet" and rej.reject_note.to_lower().contains("pick"),
+		[m.tool, fillet.variant(), rej.reject_note])
+
+	# 2. Chamfer with no edge picked: typing "1mm" stays in Chamfer and says to pick first; "1ft" doesn't flip variant.
+	m.set_tool("fillet")
+	fillet.set_variant("chamfer")
+	rej.reject_note = ""
+	await harness._type("1mm")
+	var chamfer_ok: bool = m.tool == "fillet" and fillet.variant() == "chamfer" and rej.reject_note.to_lower().contains("pick")
+	await harness._key(KEY_ENTER)
+	await harness._type("1ft")
+	harness._ok("H896: typing 1mm or 1ft in idle Chamfer stays in Chamfer and says to pick first",
+		chamfer_ok and m.tool == "fillet" and fillet.variant() == "chamfer",
+		[chamfer_ok, m.tool, fillet.variant(), rej.reject_note])
+
+	# 3. A lone 'm' with no digit before it is still the Move shortcut.
+	m.set_tool("fillet")
+	fillet.set_variant("fillet")
+	await harness._key(KEY_M)
+	harness._ok("H896: pressing M alone in idle Fillet still switches to Move", m.tool == "move", m.tool)
+
+	# 4. Trap (What can fail): typing '1', waiting past the burst window, then pressing 'M' still switches to Move.
+	m.set_tool("fillet")
+	fillet.set_variant("fillet")
+	await harness._type("1")
+	fake_now[0] += keys.IDLE_SIZE_MS + 100
+	await harness._key(KEY_M)
+	harness._ok("H896: pressing 1, pausing, then M still switches to Move", m.tool == "move", m.tool)
+
+	# 5. Return ends the size burst right away, so M immediately after 1mm+Return switches to Move.
+	m.set_tool("fillet")
+	fillet.set_variant("fillet")
+	await harness._type("1mm\n")
+	await harness._key(KEY_M)
+	harness._ok("H896: M right after 1mm+Return switches to Move", m.tool == "move", m.tool)
+
+	# 6. Left-hand mode: typing 1mm in idle Fillet also stays in Fillet instead of triggering Move's place.
+	var prev_lh: bool = LeftHand.keys_enabled
+	LeftHand.keys_enabled = true
+	m.set_tool("fillet")
+	fillet.set_variant("fillet")
+	rej.reject_note = ""
+	await harness._type("1mm")
+	harness._ok("H896: typing 1mm in idle Fillet stays in Fillet in left-hand mode",
+		m.tool == "fillet" and rej.reject_note.to_lower().contains("pick"), [m.tool, rej.reject_note])
+	LeftHand.keys_enabled = prev_lh
+
+	keys.clock = orig_clock
+	keys.clear_idle_size()
+	await harness._tool("select")
+
+
+func rotate_x_count_works_after_a_turned_copy() -> void:
+	"""H896 2: in Rotate, right after a turned copy, 'x2' makes 2 copies just like '2x' and '*2';
+	Rotate answers can_count() like Move and Guide."""
+	await _start(_plank())
+	await harness._view(Vector3(50, 50, 0), -30, -50, 1.4)
+	var doc = m.doc
+	var rot = m.tools["rotate"]
+
+	# 1. Right after a turned copy: x2 makes 2 copies at 60° (not a 2° turn).
+	m.set_tool("rotate")
+	await harness._frames(1)
+	await harness._key(KEY_ALT)
+	await harness._click_at(Vector3(1, 1, 18))
+	await harness._click_at(Vector3(100, 0, 18))
+	await harness._type("60\n")
+	await harness._wait_wave()
+	var can_after_copy: bool = rot.has_method("can_count") and rot.can_count()
+	await harness._type("x2\n")
+	await harness._wait_wave()
+	var op: Dictionary = doc.ops.back()
+	harness._ok("H896: x2 right after a Rotate copy makes 2 turned copies at 60°",
+		can_after_copy and op.get("type") == "rotate" and op.get("copy", false)
+		and int(op.get("count", 1)) == 2 and is_equal_approx(float(op.get("angle", 0.0)), 60.0),
+		[can_after_copy, op])
+
+	# 2. Left-hand mode: x3 right after a turned copy also types and amends the copy count.
+	var prev_lh: bool = LeftHand.keys_enabled
+	LeftHand.keys_enabled = true
+	await harness._type("x3\n")
+	await harness._wait_wave()
+	LeftHand.keys_enabled = prev_lh
+	var op_lh: Dictionary = doc.ops.back()
+	harness._ok("H896: x3 right after a Rotate copy works in left-hand mode too",
+		int(op_lh.get("count", 1)) == 3 and is_equal_approx(float(op_lh.get("angle", 0.0)), 60.0), op_lh)
+
+	# 3. After a plain non-copy Rotate, can_count() is false (so x stays free for Hide in left-hand mode).
+	m.set_tool("rotate")
+	await harness._frames(1)
+	await harness._click_at(Vector3(1, 1, 18))
+	await harness._click_at(Vector3(100, 0, 18))
+	await harness._type("15\n")
+	await harness._wait_wave()
+	harness._ok("H896: Rotate can_count() is false after a plain non-copy turn",
+		not rot.can_count(), rot.can_count())
+
+	# 4. Move and Guide also accept x2 right after their action.
+	await _start(_plank())
+	await harness._view(Vector3(50, 30, 18), -30, -50, 0.8)
+	m.set_tool("move")
+	await harness._key(KEY_ALT)
+	await harness._click_at(Vector3(1, 1, 18))
+	await harness._drag_to(Vector3(150, 1, 18), 4)
+	await harness._type("120\n")
+	await harness._wait_wave()
+	await harness._type("x2\n")
+	await harness._wait_wave()
+	var mop: Dictionary = doc.ops.back()
+	harness._ok("H896: x2 right after a Move copy makes 2 copies",
+		mop.get("type") == "move" and mop.get("copy", false) and int(mop.get("count", 1)) == 2, mop)
+
+	m.set_tool("guide")
+	await harness._click_at(Vector3(50, 0, 18))
+	await harness._drag_to(Vector3(50, 20, 18), 4)
+	await harness._type("20\n")
+	await harness._wait_wave()
+	await harness._type("x2\n")
+	await harness._wait_wave()
+	var n_guides: int = doc.ops.filter(func(o): return o.type == "guide").size()
+	harness._ok("H896: x2 right after a Guide makes 2 guides", n_guides == 2, n_guides)
+	await harness._tool("select")
+
+
+func feedback_app_hash_stays_at_startup_commit() -> void:
+	"""H896 4: feedback's app_hash is read once at startup and stays at the running commit even when git HEAD moves."""
+	await _start()
+	var doc = m.doc
+	var fb = m.feedback
+	var repo: String = doc.out_dir.path_join("h896_git_repo")
+	DirAccess.make_dir_recursive_absolute(repo.path_join("viewport"))
+	var f := FileAccess.open(repo.path_join("viewport/project.godot"), FileAccess.WRITE)
+	f.store_string("[application]\nconfig/name=\"Napkin\"\n")
+	f.close()
+	var out := []
+	OS.execute("git", ["-C", repo, "init", "-q"], out)
+	OS.execute("git", ["-C", repo, "config", "user.email", "test@example.com"], out)
+	OS.execute("git", ["-C", repo, "config", "user.name", "Test"], out)
+	OS.execute("git", ["-C", repo, "add", "viewport/project.godot"], out)
+	OS.execute("git", ["-C", repo, "commit", "-q", "-m", "commit A"], out)
+	out.clear()
+	OS.execute("git", ["-C", repo, "rev-parse", "--short", "HEAD"], out)
+	var hash_a := str(out[0]).strip_edges() if not out.is_empty() else ""
+
+	var has_init: bool = fb.has_method("init_app_hash")
+	if has_init: fb.init_app_hash(repo)
+	var before_hash: String = str(fb._capture_state().get("app_hash", ""))
+
+	var f2 := FileAccess.open(repo.path_join("viewport/project.godot"), FileAccess.WRITE)
+	f2.store_string("[application]\nconfig/name=\"Napkin B\"\n")
+	f2.close()
+	OS.execute("git", ["-C", repo, "add", "viewport/project.godot"], out)
+	OS.execute("git", ["-C", repo, "commit", "-q", "-m", "commit B"], out)
+	out.clear()
+	OS.execute("git", ["-C", repo, "rev-parse", "--short", "HEAD"], out)
+	var hash_b := str(out[0]).strip_edges() if not out.is_empty() else ""
+	var after_hash: String = str(fb._capture_state().get("app_hash", ""))
+
+	if has_init: fb.init_app_hash()
+	harness._ok("H896: app_hash keeps the startup commit when git HEAD advances on disk",
+		has_init and hash_a != "" and hash_b != "" and hash_a != hash_b
+		and before_hash == hash_a and after_hash == hash_a,
+		[has_init, hash_a, hash_b, before_hash, after_hash])
+
+
+func feedback_godot_log_never_takes_another_runs_log() -> void:
+	"""H896 5: a feedback bundle takes this window's own godot.log (even if rotated), or none with a clear note —
+	never a test run's log written to the shared path."""
+	await _start()
+	var doc = m.doc
+	var fb = m.feedback
+	var logs_dir: String = doc.out_dir.path_join("h896_logs")
+	DirAccess.make_dir_recursive_absolute(logs_dir)
+	var shared_log := logs_dir.path_join("godot.log")
+	var rotated_log := logs_dir.path_join("godot2026-12-27T10.00.00.log")
+	var bundles_dir: String = doc.out_dir.path_join("h896_bundles")
+	var prev_out: String = fb.output_dir
+	fb.output_dir = bundles_dir
+
+	# 1. Another run overwrote godot.log with test output (and no rotated log has this window's marker):
+	#    bundle must NOT copy the test output and must say why no log was included.
+	var wf := FileAccess.open(shared_log, FileAccess.WRITE)
+	wf.store_string("QUICK 42 passed, 0 failed\n")
+	wf.close()
+	fb.test_cmdline_args = []
+	fb.test_default_log = shared_log
+	fb.open()
+	var b1: String = fb.send()
+	var got1 := FileAccess.get_file_as_string(b1.path_join("godot.log"))
+	harness._ok("H896: overwritten shared godot.log is never copied into a bundle and says so",
+		not got1.contains("QUICK 42 passed") and got1.to_lower().contains("another run"), got1)
+
+	# 2. Another run rotated this window's own log to godot<timestamp>.log and put test output in godot.log:
+	#    bundle finds and takes this window's own rotated log.
+	var rf := FileAccess.open(rotated_log, FileAccess.WRITE)
+	rf.store_string("%s\nthis window's own line\n" % fb._log_marker)
+	rf.close()
+	fb.open()
+	var b2: String = fb.send()
+	var got2 := FileAccess.get_file_as_string(b2.path_join("godot.log"))
+	harness._ok("H896: rotated own log is found instead of another run's shared godot.log",
+		got2.contains("this window's own line") and not got2.contains("QUICK 42 passed"), got2)
+
+	# 3. Dedicated --log-file passed on command line is taken directly.
+	var own_file := logs_dir.path_join("dedicated.log")
+	var df := FileAccess.open(own_file, FileAccess.WRITE)
+	df.store_string("dedicated window log line\n")
+	df.close()
+	fb.test_cmdline_args = ["--log-file=" + own_file]
+	fb.open()
+	var b3: String = fb.send()
+	var got3 := FileAccess.get_file_as_string(b3.path_join("godot.log"))
+	harness._ok("H896: explicit --log-file is taken directly", got3.contains("dedicated window log line"), got3)
+
+	fb.test_cmdline_args = null
+	fb.test_default_log = ""
+	fb.output_dir = prev_out
+
+
+func a_radius_typed_after_a_polygon_is_never_the_next_ones_sides() -> void:
+	"""H896 6: after a polygon is finished, typing a radius without Return (e.g. '25') must never become the next
+	polygon's sides at its centre click; a number typed for the last shape is never the next one's."""
+	await _start()
+	await harness._view(Vector3(50, 0, 0), -30, -50, 0.8)
+	var doc = m.doc
+	var measure = m.measure
+	var poly = m.tools["polygon"]
+
+	# 1. Finish a 6-sided polygon, type "25" without Return, click the next polygon's centre, then type radius 10.
+	m.set_tool("polygon")
+	poly.sides = 6
+	await harness._click_at(Vector3(0, 0, 0))
+	await harness._drag_to(Vector3(30, 0, 0), 4)
+	await harness._type("30\n")
+	await harness._wait_wave()
+	await harness._type("25")
+	await harness._click_at(Vector3(100, 0, 0))
+	var sides_after_click: int = poly.sides
+	var vcb_after_click: String = measure.vcb
+	await harness._drag_to(Vector3(110, 0, 0), 4)
+	await harness._type("10\n")
+	await harness._wait_wave()
+	var op: Dictionary = doc.ops.back()
+	harness._ok("H896: unentered radius '25' after a polygon never becomes the next polygon's sides",
+		sides_after_click == 6 and vcb_after_click == "" and op.get("type") == "polygon"
+		and int(op.get("sides", 0)) == 6 and is_equal_approx(float(op.get("radius", 0.0)), 10.0),
+		[sides_after_click, vcb_after_click, op])
+
+	# 2. Explicit "8s" right after a polygon still sets 8 sides at the next centre click.
+	await harness._type("8s")
+	await harness._click_at(Vector3(160, 0, 0))
+	var sides_8s: int = poly.sides
+	await harness._key(KEY_ESCAPE)
+	harness._ok("H896: explicit '8s' right after a polygon still sets 8 sides", sides_8s == 8, sides_8s)
+
+	# 3. Fresh Polygon (not retypable): bare "7" without Return still sets 7 sides at the centre click (I73).
+	m.set_tool("polygon")
+	poly.sides = 6
+	await harness._type("7")
+	await harness._click_at(Vector3(200, 0, 0))
+	var sides_fresh: int = poly.sides
+	await harness._key(KEY_ESCAPE)
+	harness._ok("H896: bare '7' on a fresh Polygon still sets 7 sides (I73)", sides_fresh == 7, sides_fresh)
+
+	# 4. Circle: unentered radius '25' typed after finishing a circle is cleared at the next circle's centre click.
+	m.set_tool("circle")
+	await harness._click_at(Vector3(0, 80, 0))
+	await harness._drag_to(Vector3(20, 80, 0), 4)
+	await harness._type("20\n")
+	await harness._wait_wave()
+	await harness._type("25")
+	await harness._click_at(Vector3(80, 80, 0))
+	var circle_vcb: String = measure.vcb
+	await harness._drag_to(Vector3(90, 80, 0), 4)
+	await harness._type("10\n")
+	await harness._wait_wave()
+	var cop: Dictionary = doc.ops.back()
+	harness._ok("H896: unentered radius '25' after a circle is cleared before the next circle",
+		circle_vcb == "" and cop.get("type") == "circle" and is_equal_approx(float(cop.get("radius", 0.0)), 10.0),
+		[circle_vcb, cop])
 	await harness._tool("select")

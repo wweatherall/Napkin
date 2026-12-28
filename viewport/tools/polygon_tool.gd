@@ -112,13 +112,16 @@ func retype_op(txt: String, op: Dictionary) -> Dictionary:
 
 
 ## A side count typed before the centre click and not entered yet still counts: the box said Sides (I73).
+## Right after a finished polygon the box says Radius, so a plain number there was for that last shape, not sides.
 func _take_typed_sides() -> void:
-	var pending := ctx.ui.typed_text().strip_edges().to_lower().trim_suffix("s").strip_edges()
+	var raw := ctx.ui.typed_text().strip_edges().to_lower()
+	if retypable() and not raw.ends_with("s"): return
+	var pending := raw.trim_suffix("s").strip_edges()
 	if pending.is_valid_int(): set_sides(pending)
 
 
 func shape_keep_typed() -> void:
-	if not retypable() or ctx.ui.typed_text().strip_edges().to_lower().ends_with("s"): _take_typed_sides()      # else it was a radius
+	_take_typed_sides()
 
 
 func set_sides(txt: String) -> void:

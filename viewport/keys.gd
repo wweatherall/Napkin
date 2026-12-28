@@ -10,11 +10,15 @@ extends Node
 
 const LeftHand := preload("res://left_hand.gd")
 const Commands := preload("res://commands.gd")
+const IDLE_SIZE_MS := 1000         # typing a size with nothing picked (e.g. 1mm): swallow size chars within this gap
 
 var m                               # main.gd: tools, tool, measure, sel, set_tool, _menu, ...
 
 var _run_menu: Callable
 var _camera_rig
+var _measure
+var clock: Callable = Time.get_ticks_msec
+var _idle_size_ms := 0             # timestamp of last char in an idle size burst (0 = none)
 var _held_phys := {}                # physical keycodes currently down (for held-across-action tracking)
 var _wasd_suppressed := {}          # W/A/S/D held across an action boundary; ignored until key-up
 var _was_wasd_mid := false
@@ -29,6 +33,22 @@ func bind_menu(fn: Callable) -> void:
 
 func bind_camera_rig(rig) -> void:
 	_camera_rig = rig
+
+
+func bind_measure(measure) -> void:
+	_measure = measure
+
+
+func clear_idle_size() -> void:
+	_idle_size_ms = 0
+
+
+func _in_idle_size() -> bool:
+	return _idle_size_ms > 0 and int(clock.call()) - _idle_size_ms < IDLE_SIZE_MS
+
+
+static func _is_size_char(ch: String) -> bool:
+	return ch in "0123456789.,-+*/()^÷ \"'°" or ch.to_lower() in "abcdefghijklmnopqrstuvwxyz"
 
 
 func track_key_event(e: InputEventKey) -> void:
@@ -73,7 +93,7 @@ func is_mid_action() -> bool:
 
 
 func can_type_copy_count() -> bool:
-	"""Whether typing x right now starts a copy count: mid-move or mid-guide, or just after one."""
+	"""Whether typing x right now starts a copy count (for any tool that answers `can_count`)."""
 	return m.tools.has(m.tool) and m.tools[m.tool].has_method("can_count") and m.tools[m.tool].can_count()
 
 
@@ -116,6 +136,7 @@ func poll_hold() -> void:
 
 func reset_held() -> void:
 	cancel_hold()
+	clear_idle_size()
 	_held_phys.clear()
 	_wasd_suppressed.clear()
 	_was_wasd_mid = false
@@ -141,13 +162,21 @@ func press(e: InputEventKey) -> void:
 	"""A key press the GUI didn't take (not an echo)."""
 	var cmd: bool = e.ctrl_pressed or e.meta_pressed
 	var command := Commands.for_key(e, true)      # here too: Godot's Mac menu doesn't answer every one (⌘, T284)
-	if command != "": _run_menu.call(command); return
+	if command != "": clear_idle_size(); _run_menu.call(command); return
+	var box = _measure if _measure != null else m.measure
+	var ch := char(e.unicode) if e.unicode > 0 else ""
+	var t = m.tools[m.tool]
+	if _in_idle_size():
+		if not t.busy() and box.vcb == "" and not cmd and not e.alt_pressed and ch != "" and _is_size_char(ch):
+			_idle_size_ms = int(clock.call())
+			return
+		clear_idle_size()
 	if LeftHand.keys_enabled and not cmd and not e.alt_pressed:
 		if _press_left_hand(e):
 			return
-	var box = m.measure
 	match e.keycode:
 		KEY_ESCAPE:                        # cancel active input first, then go up from the current level
+			clear_idle_size()
 			if m.taping_a_pull():
 				m.end_pull_tape()                                # H620: back to the pull; Esc again cancels it
 			elif m.tool == "guide" and not m.tools["guide"].tape_for.is_empty() and m.tools["guide"].state.is_empty():
@@ -166,7 +195,7 @@ func press(e: InputEventKey) -> void:
 			if m.tool != "rotate" and m.sel.context != "" and box.vcb == "" and not m.tools[m.tool].in_gesture():
 				if not m.tools[m.tool].key(e): m.sel.leave_context()     # Rectangle's Up locks its plane (H657)
 				return
-		KEY_ENTER, KEY_KP_ENTER: box.apply(); return
+		KEY_ENTER, KEY_KP_ENTER: clear_idle_size(); box.apply(); return
 		KEY_DELETE, KEY_BACKSPACE:              # in the measurements box they edit it; otherwise they delete (I48)
 			if box.vcb != "": box.backspace()
 			elif box.typing: pass                     # emptied the box: the next press doesn't delete boards
@@ -178,8 +207,6 @@ func press(e: InputEventKey) -> void:
 			elif not m.tools[m.tool].level().is_empty(): m.tools[m.tool].delete_picked()
 			else: m.menus.run("delete")
 			return
-	var ch := char(e.unicode) if e.unicode > 0 else ""
-	var t = m.tools[m.tool]
 	if e.keycode == KEY_T and m.taping_a_pull() and not cmd: return     # already measuring for the pull
 	if e.keycode == KEY_T and m.tool == "push" and box.vcb == "" and not cmd and not e.shift_pressed and not e.alt_pressed \
 			and t.can_tape():
@@ -191,6 +218,12 @@ func press(e: InputEventKey) -> void:
 	# Only a tool with accepts_idle takes characters before a gesture (e.g. Polygon's `8s`).
 	if not t.busy() and not cmd and ch != "" and t.has_method("accepts_idle") and t.accepts_idle(ch, box.vcb):
 		box.type_char(ch); return
+	# A size typed with nothing picked (e.g. `1mm` in Fillet): say what to pick first, and don't let its unit letters
+	# switch tools right after. A lone letter, or one typed after a pause, stays the shortcut.
+	if not t.busy() and box.vcb == "" and not cmd and not e.alt_pressed and ch != "" and ch in "0123456789.":
+		t.need_pick_first()
+		_idle_size_ms = int(clock.call())
+		return
 	command = Commands.for_key(e, false)          # before the tools: ⇧T turns grain, T is Guide
 	if command != "": _run_menu.call(command); return
 	if m.tool_keys.has(e.keycode): m.set_tool(m.tool_keys[e.keycode], true); return   # each tool's own key (its TOOL)
