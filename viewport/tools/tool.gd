@@ -261,6 +261,11 @@ func key(_e: InputEventKey) -> bool:
 	return false
 
 
+## Ctrl tapped by itself (keys.gd): Move and Rotate turn Copy on or off, as their Alt does on the press
+func ctrl_tapped() -> void:
+	pass
+
+
 ## a value typed into the measurement box, then Return
 func typed(_txt: String) -> void:
 	pass

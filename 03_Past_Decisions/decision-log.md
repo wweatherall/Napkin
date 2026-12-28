@@ -568,13 +568,21 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T606 | Scale: make things bigger or smaller, evenly or along one axis; holes and roundings kee... | Open |
 | T607 | Revolve: pick a drawing, put a dotted centre line across it and spin one side, joining ... | Open |
 | T614 | Pulling a hole's floor up joins it while the chip says Separate piece (the stacking toy... | Open |
-| T626 | Rotate turns the way you're pulling, shows its axis, and offers every copy (from the bu... | Open |
+| T626 | Rotate turns the way you're pulling, shows its axis, and offers every copy (from the bu... | On the board (H876) |
 | T632 | What the workers asked for: a new action's missing places, and tests that run the right... | Open |
 | T636 | One shared set of steps for the drawing tools: first click, follow, type a size, retype... | Open |
 | T641 | Pulling a slice of a circle, rectangle or polygon takes away the lines only that slice ... | On the board (H897) |
 | T646 | Your feedback from both computers lands in one place by itself (William, 2026-12-27) | Open |
 | T647 | The hopper, its watcher, the integrator and the night run move to the Linux box (Willia... | Open |
-| T648 | Ctrl+Z on Linux no longer turns Copy on or off in Move and Rotate (William, 2026-12-28) | Open |
+| T649 | In the kitten game, a pull that snaps to the ground is taken back, so you can't pull a ... | Open |
+| T650 | While placing a hole, show and type its distances from the two nearest edges, and chang... | Parked |
+| T651 | Trim skips a board that doesn't meet and says so, a part is called by its shape everywh... | On the board (H905) |
+| T652 | Clicking in with Select opens the outline on the copy you're in, and it shows on the ot... | On the board (H906) |
+| T653 | The web pages stop holding the program twice while loading, and sounds stop carrying a ... | On the board (H907) |
+| T654 | The web pages draw at two dots to a point on a phone, not three (William, 2026-12-28) | On the board (H908) |
+| T655 | FreeCAD's side reads only the files with actions in them when it starts (William, 2026-... | On the board (H909) |
+| T656 | The web pages bring FreeCAD's Python compiled and the worker's answers about its own co... | On the board (H910) |
+| T657 | One command measures the pages' and the app's memory and start time on this Mac (Willia... | On the board (H911) |
 
 ## Tunables
 
