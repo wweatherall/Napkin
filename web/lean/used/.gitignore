@@ -1,0 +1,3 @@
+# what record_used.mjs saw, run by run; merge_used.py makes the .bin files from them
+*.json
+!requests.json
