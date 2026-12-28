@@ -22,7 +22,12 @@ func run() -> void:
 		print("PIPSTEST replayed")
 		harness.get_tree().quit(0)
 		return
-	var only := OS.get_environment("PIPS_MOVES_ONLY")       # "crowds": just those; "no": just the levels; else the moves
+	var only := OS.get_environment("PIPS_MOVES_ONLY")       # "crowds" or "snaps": just those; "no": just the levels; else the moves
+	if only in ["", "snaps"]: await _snaps()
+	if only == "snaps":
+		print("PIPSTEST %d passed, %d failed" % [passed, failed])
+		harness.get_tree().quit(1 if failed else 0)
+		return
 	if not only in ["crowds", "no"]: await _moves()
 	if not only in ["no", "1"]:
 		await _crowds()
@@ -369,6 +374,35 @@ func _pull(at_m: Vector3, toward_m: Vector3, dist_txt: String) -> void:
 	await harness._drag_to(at_m, 10); await harness._press()
 	await harness._drag_to(toward_m, 10)
 	await harness._type(dist_txt + "\n")
+
+
+func _snaps() -> void:
+	"""A pull that ends on the ground stays (William, 2026-12-28: "you can't pull and snap to the landforms")."""
+	# [level index, the pulled end's x, the ground's x, the yaw it's aimed from, where on the ground the pointer ends]
+	for c in [[2, 1500.0, 1800.0, 50, Vector3(1800, 750, 0), "the far grass's edge"],
+			[6, 1200.0, 2200.0, -50, Vector3(2200, 650, 25), "the foot of a terrace"],
+			[6, 1200.0, 2200.0, -50, Vector3(2200, 650, 130), "the middle of a terrace's side"],
+			[6, 1200.0, 2200.0, -50, Vector3(2200, 650, 260), "a terrace's side near its top"]]:
+		p.load_level(c[0])
+		p.hold = true
+		for n in 600:
+			if p._opening == "": break
+			await harness._frames(1)
+		await harness._wait_until(func(): return not m.doc.busy(), 20000, "the level's boards are built", c[5])
+		await harness._view(Vector3((c[1] + c[2]) * 0.5, 750, 25), 50, -35, 2.6)
+		var before := m.doc.ops.size()
+		await _tool("push")
+		await harness._drag_to(Vector3(c[1], 700, 25), 10); await harness._press()
+		await harness._view(Vector3((c[1] + c[2]) * 0.5, 750, 25), c[3], -20, 2.6)
+		await harness._drag_to(c[4], 14)
+		await harness._press()
+		await harness._frames(6)
+		await harness._wait_until(func(): return not m.doc.busy(), 20000, "the pull is built", c[5])
+		await harness._shot("pips_snap_%d_%d" % [c[0] + 1, int(c[4].z)])
+		var box: Array = harness._bbox(_board())
+		_check(m.doc.ops.size() == before + 1 and box.size() == 6 and absf(box[3] - c[2]) < 0.1,
+			"a plank pulled to %s stays there: %s" % [c[5], [m.doc.ops.size() - before, box]])
+	p.hold = false
 
 
 func _board() -> String:

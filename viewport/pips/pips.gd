@@ -25,6 +25,7 @@ const SelectionView := preload("res://selection_view.gd")
 
 const TILE := Levels.TILE
 const GROUND_LAYER := 16
+const SNAPPED_TO := ["tie", "ties", "link", "links", "to_face", "fit", "reach", "target_body"]     # where an action names what it stopped at, not what it changes
 const STEP := 60.0          # mm a kitten walks up
 const BOUND := 130.0        # mm a kitten bounds up
 const CLIMB := 200.0        # mm a kitten can catch the top of and scramble up; higher can't be done
@@ -266,7 +267,7 @@ func _mentions(v, ids: Array) -> bool:
 	if v is Dictionary:
 		for k in v:
 			var key := String(k)
-			if key in ["tie", "ties", "link", "links"] or key.ends_with("_ties") or key.ends_with("_link"): continue     # snapping to the grass is fine
+			if key in SNAPPED_TO or key.ends_with("_ties") or key.ends_with("_link"): continue
 			if _mentions(v[k], ids): return true
 	if v is Array:
 		for x in v: if _mentions(x, ids): return true

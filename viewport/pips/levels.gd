@@ -6,7 +6,7 @@ extends RefCounted
 ## ent / exit: tiles where the kittens drop in and where they go home.
 
 const TILE := 200.0
-const GROUND_DEPTH := 100.0     # the ground's own boards are slabs this thick under the grass (they're what tools snap to)
+const GROUND_DEPTH := 100.0     # the ground's own boards (what tools snap to) go this far below the lowest grass
 
 
 static func all() -> Array:
@@ -64,8 +64,9 @@ static func model_ops(level: Dictionary) -> Dictionary:
 	var ground_ids: Array = []
 	var n := 0
 	var pieces: Array = []
+	var low: float = level.ground.map(func(g): return g[4]).min()      # a terrace is a board all the way down its side
 	for g in level.ground:
-		pieces.append(plank(g[0] * TILE, g[2] * TILE, g[1] * TILE, g[3] * TILE, g[4] - GROUND_DEPTH, g[4]))
+		pieces.append(plank(g[0] * TILE, g[2] * TILE, g[1] * TILE, g[3] * TILE, low - GROUND_DEPTH, g[4]))
 	var first_wood := pieces.size()
 	pieces.append_array(_split(level.wood))
 	for i in pieces.size():
