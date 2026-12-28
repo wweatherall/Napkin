@@ -82,7 +82,7 @@ console.log('after press-drag-release', JSON.stringify(await st()));
 await pg.evaluate(() => window.pipsHold(false)); await pg.evaluate(() => window.pipsGo());
 await pg.waitForTimeout(8000);
 await pg.screenshot({ path: '/tmp/ph_walking.png' });
-let s; for (let i = 0; i < 90; i++) { s = await st(); if (s.ended) break; await pg.waitForTimeout(1000); }
+let s; for (let i = 0; i < 300; i++) { s = await st(); if (s.ended) break; await pg.waitForTimeout(1000); }   // a 3x phone in software rendering runs the kittens slowly: about 2 minutes
 console.log('L1', JSON.stringify(s));
 await pg.setViewportSize({ width: 844, height: 390 }); await pg.waitForTimeout(2500); await pg.evaluate(() => window.pipsLevel(2)); await pg.waitForTimeout(6000); await tapRect('keys'); await pg.waitForTimeout(800);
 await pg.screenshot({ path: '/tmp/ph_landscape.png' });
