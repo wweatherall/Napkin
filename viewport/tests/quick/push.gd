@@ -145,16 +145,16 @@ func _last_pull_starts_the_next() -> void:
 	await harness._key(KEY_ESCAPE)
 	harness._ok("the next pull starts Joined; ⌥ flips it to Separate with the badge; Esc puts it back as it was",
 		start_tip.ends_with("Join into one solid · ⌥ separate piece") and str(flipped[0]).ends_with("Separate piece · ⌥ join into one solid")
-		and flipped[1] == "separate" and flipped[2] == "push" and not push.separate and not push.flip
-		and btn.get_meta("icon_id") == "push_join", [start_tip, flipped, push.separate, btn.get_meta("icon_id")])
+		and flipped[1] == "separate" and flipped[2] == "push" and push.how == "join" and not push.flip
+		and btn.get_meta("icon_id") == "push_join", [start_tip, flipped, push.how, btn.get_meta("icon_id")])
 	await harness._key(KEY_P)
 	await harness._drag_to(Vector3(40, 140, 18), 10); await harness._press()
 	await harness._drag_to(Vector3(40, 140, 30), 10)
 	harness._ok("after Esc the pull still starts Joined", push.tip().ends_with("Join into one solid · ⌥ separate piece"), push.tip())
 	await harness._key(KEY_ESCAPE)
 	push.set_variant("separate")
-	harness._ok("picking Separate from the menu sets it directly", push.separate and push.variant() == "separate" and btn.get_meta("icon_id") == "push",
-		[push.separate, btn.get_meta("icon_id")])
+	harness._ok("picking Separate from the menu sets it directly", push.how == "separate" and push.variant() == "separate" and btn.get_meta("icon_id") == "push",
+		[push.how, btn.get_meta("icon_id")])
 
 
 func _draft_vertices(id: String) -> PackedVector3Array:
@@ -943,7 +943,7 @@ func _check_tilted_face() -> void:
 	var all: PackedVector3Array = tool.ctx.model.triangles(harness.id("b1"))
 	for i in range(0, all.size(), 3):
 		if (all[i + 1] - all[i]).cross(all[i + 2] - all[i]).normalized().dot(t.n) > 0.99: top.append_array(all.slice(i, i + 3))
-	var sec: Dictionary = tool._connect_section({"tris": top, "n": t.n, "body": harness.id("b1"), "anchor": t.centre})
+	var sec: Dictionary = tool.ways.connect.section({"tris": top, "n": t.n, "body": harness.id("b1"), "anchor": t.centre})
 	var op: Dictionary = sec
 	var fn: Array = sec.get("op", {}).get("face", {}).get("normal", [9, 9, 9])
 	var want: Vector3 = t.n

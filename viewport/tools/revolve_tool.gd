@@ -513,7 +513,7 @@ func _work_out() -> void:
 	if state.get("side", 0) != 0 and not state.has("a"): _find_boards()
 	if not state.has("mode_set") and _step() == "ready":       # on a board's face it starts as Push/Pull would
 		state["mode_set"] = true
-		mode = "join" if drawing.on != "" and not PushTool.separate and _targets.has(drawing.on) else "new"
+		mode = "join" if drawing.on != "" and PushTool.how != "separate" and _targets.has(drawing.on) else "new"
 		if mode != "new": _target = drawing.on
 
 

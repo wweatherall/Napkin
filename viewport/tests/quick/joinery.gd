@@ -96,7 +96,7 @@ func tenon_at_both_ends() -> void:
 			and m.doc.ops.back().plane.has("on"), [_refused(), m.doc.ops.back()])
 		var plane: Dictionary = m.doc.ops.back().plane
 		var inside := Vector3(387, y, 45)
-		await harness._push(inside, inside + out * 15, "16", m.tools["push"].separate)
+		await harness._push(inside, inside + out * 15, "16", m.tools["push"].how == "separate")
 		await harness._wait_wave()
 		harness._ok("its pull joins the board", m.doc.ops.back().type == "push_pull" and harness._shown_ids() == [harness.id("b1")]
 			and absf(_volume("b1") - whole - (2 if far else 1) * 6 * 50 * 16) < 1.0, [m.doc.ops.back(), _volume("b1") - whole, plane])
@@ -130,7 +130,7 @@ func locked_rectangle() -> void:
 		harness._ok("%s locked to the plane of a board's end is on that end, and says so first" % name,
 			op.type == "rect" and op.plane.get("on", {}).get("body", "") == harness.id("b1") and tip.contains("on left face of")
 			and lo.is_equal_approx(Vector3(100, 0, 0)) and hi.is_equal_approx(Vector3(100, 80, 20)), [op, tip, lo, hi])
-		await harness._push(Vector3(100, 40, 10), Vector3(70, 40, 10), "30", m.tools["push"].separate)
+		await harness._push(Vector3(100, 40, 10), Vector3(70, 40, 10), "30", m.tools["push"].how == "separate")
 		await harness._wait_wave()
 		harness._ok("%s: Join into one solid joins it" % name, harness._shown_ids() == [harness.id("b1")]
 			and absf(_volume("b1") - 300 * 200 * 40 - 30 * 80 * 20) < 1.0, [m.doc.ops.back(), _volume("b1")])
@@ -156,7 +156,7 @@ func shoulder_pull() -> void:
 		await harness._rect(Vector3(100, 50, 10), Vector3(100, 100, 30), "50,20")
 		await harness._wait_confirm()
 		if quick: m.doc.test_delay_ms = 1500
-		await harness._push(Vector3(100, 75, 20), Vector3(70, 75, 20), "60", m.tools["push"].separate)
+		await harness._push(Vector3(100, 75, 20), Vector3(70, 75, 20), "60", m.tools["push"].how == "separate")
 		if not quick: await harness._wait_wave()
 		await m.get_tree().physics_frame
 		await harness._push(Vector3(100, 180, 20), Vector3(85, 180, 20), "12")

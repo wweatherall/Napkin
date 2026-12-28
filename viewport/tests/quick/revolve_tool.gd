@@ -284,14 +284,14 @@ func boards() -> void:
 	# on a board's face it starts as Push/Pull would
 	var on_face := {"id": "r2", "type": "rect", "plane": {"on": {"body": "b1", "normal": UP, "point": [0, 0, 18]}}, "corner": [-20, 0], "size": [40, 20]}
 	for apart in [true, false]:
-		PushTool.separate = apart
+		PushTool.how = "separate" if apart else "join"
 		await _start("on_face", harness._plank(1, Vector3(-60, -60, 0), Vector3(120, 120, 18)) + [on_face], Vector3(0, 0, 18), 0.4)
-		PushTool.separate = apart
+		PushTool.how = "separate" if apart else "join"
 		await harness._click(Vector3(10, 10, 18))
 		await _drag(Vector3(-40, 0, 18), Vector3(40, 0, 18))
 		harness._ok("on a face it starts as Push/Pull does (%s)" % ("separate" if apart else "join"), tool.mode == ("new" if apart else "join") and tool.mode_now().step == "ready", tool.mode_now())
 		await harness._key(KEY_ESCAPE)
-	PushTool.separate = true
+	PushTool.how = "separate"
 	# reaching two boards: the one under the pointer is cut
 	await _start("two_boards", harness._plank(1, Vector3(-60, -20, -10), Vector3(40, 40, 20)) + harness._plank(2, Vector3(20, -20, -10), Vector3(40, 40, 20)) + [_rect("r3", Vector3(-80, 0, 10), Vector2(160, 5))], Vector3(0, 0, 0), 0.4)
 	m.set_tool("select"); m.sel.set_selection(["r3"]); m.set_tool("revolve")
@@ -457,7 +457,7 @@ func in_group() -> void:
 	await _start("entered", pair + [on_face])
 	m.sel.enter_context_of(harness.id("b1"))
 	var group := m.sel.context_assembly()
-	PushTool.separate = true
+	PushTool.how = "separate"
 	await harness._click(Vector3(70, 0, 0))
 	harness._ok("picking the axis beyond the group box keeps the group open", group != "" and m.sel.context_assembly() == group and tool.mode_now().step == "ready", [tool.state, m.sel.context])
 	await harness._type("1 rad")

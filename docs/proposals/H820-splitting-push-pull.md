@@ -1,5 +1,9 @@
 # Is splitting Push/Pull easy now? (H820)
 
+**Since H892** Connect, Sweep and To a point are files of their own (`viewport/tools/push_way.gd` and the three that
+extend it), still one tool with one button: points 2 and 4 below are done, point 1 and the tool group are not. The rest of
+this page is as it was written.
+
 **Short answer:** it's easier than it was, but still a medium job. H820 cleared what stood in the way outside the tool.
 What's left is inside `push_tool.gd`, plus one new toolbar idea: several tools behind one arrow.
 

@@ -35,10 +35,10 @@ func run() -> void:
 	var push = tools["push"]
 
 	await harness._click_at(Vector3(10, 10, 0))
-	harness._ok("first click records first section", push.busy() and push.state.get("sections", []).size() == 1, push.state)
+	harness._ok("first click records first section", push.busy() and push.ways.connect.state.get("sections", []).size() == 1, push.ways.connect.state)
 	await harness._click_at(Vector3(40, 30, 90))
 	harness._ok("second click adds second section and shows amber loft draft at once",
-		push.state.get("sections", []).size() == 2 and not push.connect_ruled, push.state.get("sections", []).size())
+		push.ways.connect.state.get("sections", []).size() == 2 and not push.ways.connect.ruled, push.ways.connect.state.get("sections", []).size())
 	await harness._shot("connect_draft")
 	await harness._key(KEY_ENTER)
 	await harness._wait_wave()
@@ -59,11 +59,11 @@ func run() -> void:
 	await harness._view(Vector3(45, 25, 60), -35, -30, 0.7)
 	menus.pick_variant("push", "connect")
 	push = m.tools["push"]
-	push.connect_ruled = false
+	push.ways.connect.ruled = false
 	await harness._click_at(Vector3(30, 25, 0))
 	await harness._click_at(Vector3(75, 22, 60))
 	await harness._click_at(Vector3(30, 25, 120))
-	harness._ok("third click adds third section", push.state.get("sections", []).size() == 3, push.state.get("sections", []).size())
+	harness._ok("third click adds third section", push.ways.connect.state.get("sections", []).size() == 3, push.ways.connect.state.get("sections", []).size())
 	await harness._key(KEY_TAB)
 	await harness._double_click_at(Vector3(30, 25, 120))
 	await harness._wait_wave()
@@ -82,7 +82,7 @@ func run() -> void:
 	await harness._view(Vector3(50, 40, 40), -35, -35, 0.65)
 	menus.pick_variant("push", "connect")
 	push = m.tools["push"]
-	push.connect_ruled = false
+	push.ways.connect.ruled = false
 	var b1 := harness.id("b1")
 	await harness._click_at(Vector3(15, 15, 20))
 	await harness._click_at(Vector3(50, 40, 80))
@@ -107,8 +107,8 @@ func run() -> void:
 	await harness._click_at(Vector3(25, 25, 0))
 	await harness._click_at(Vector3(105, 25, 0))
 	harness._ok("coplanar second section is refused and not added",
-		push.state.get("sections", []).size() == 1 and m.doc.ops.size() == before_ops,
-		[push.state.get("sections", []).size(), m.doc.ops.size()])
+		push.ways.connect.state.get("sections", []).size() == 1 and m.doc.ops.size() == before_ops,
+		[push.ways.connect.state.get("sections", []).size(), m.doc.ops.size()])
 	menus.pick_variant("push", "join")
 
 	# 5. Sweep along a path: rect swept along line + arc, plus off-plane refusal
@@ -123,11 +123,11 @@ func run() -> void:
 	menus.pick_variant("push", "sweep")
 	push = m.tools["push"]
 	await harness._click_at(Vector3(10, 10, 0))
-	harness._ok("first click records profile for sweep", push.busy() and push.state.get("sweep", false), push.state)
+	harness._ok("first click records profile for sweep", push.busy() and push.variant() == "sweep", push.ways.sweep.state)
 	await harness._click_at(Vector3(10, 10, 25))
 	await harness._click_at(Vector3(27.57, 10, 92.43))
 	harness._ok("clicking line and arc builds 2-segment sweep path",
-		push.state.get("path", []).size() == 2, push.state.get("path", []))
+		push.ways.sweep.state.get("path", []).size() == 2, push.ways.sweep.state.get("path", []))
 	await harness._shot("sweep_draft")
 	await harness._key(KEY_ENTER)
 	await harness._wait_wave()
@@ -154,10 +154,16 @@ func run() -> void:
 
 	# 6a. Locked snap to a vertex on b1 (120, 0, 60)
 	await harness._click_at(Vector3(30, 30, 0))
-	harness._ok("first click records drawing for To a point", push.busy() and push.state.get("to_point", false), push.state)
+	harness._ok("first click records drawing for To a point", push.busy() and push.variant() == "to_point", push.ways.to_point.state)
+	await harness._key(KEY_RIGHT)
+	var held: Dictionary = m.keys.now()
+	await harness._key(KEY_RIGHT)
+	await harness._key(KEY_RIGHT)      # axis, plane, free
+	harness._ok("To a point's arrow lock shows in the key overlay, and goes when it's let go",
+		[held.lock_mode, held.lock_ax] == ["axis", 0] and m.keys.now().lock_mode == "free", [held, m.keys.now()])
 	await harness._drag_to(Vector3(120, 0, 60), 4)
 	harness._ok("To a point snaps apex to vertex and shows draft",
-		push.state.get("apex", Vector3.ZERO).distance_to(Vector3(120, 0, 60)) < 1.0, push.state.get("apex"))
+		push.ways.to_point.state.get("apex", Vector3.ZERO).distance_to(Vector3(120, 0, 60)) < 1.0, push.ways.to_point.state.get("apex"))
 	await harness._shot("to_point_draft")
 	await harness._click_at(Vector3(120, 0, 60))
 	await harness._wait_wave()

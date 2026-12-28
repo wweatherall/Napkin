@@ -570,7 +570,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T614 | Pulling a hole's floor up joins it while the chip says Separate piece (the stacking toy... | Open |
 | T626 | Rotate turns the way you're pulling, shows its axis, and offers every copy (from the bu... | Open |
 | T632 | What the workers asked for: a new action's missing places, and tests that run the right... | Open |
-| T635 | Push/Pull's five ways are one named value, not four flags (William, 2026-12-27) | On the board (H892) |
 | T636 | One shared set of steps for the drawing tools: first click, follow, type a size, retype... | Open |
 | T641 | Pulling a slice of a circle, rectangle or polygon takes away the lines only that slice ... | On the board (H897) |
 | T646 | Your feedback from both computers lands in one place by itself (William, 2026-12-27) | Open |

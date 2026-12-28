@@ -13,6 +13,7 @@ func _icon_of(id: String) -> String:
 
 
 func run() -> void:
+	await _the_way_changed_mid_pull()
 	await harness._fresh("variants")
 	var arrows: Array = m.ui.variant_arrows.keys()
 	arrows.sort()
@@ -49,7 +50,7 @@ func run() -> void:
 	# Push/Pull: Join / Separate piece stays until changed, and the toolbar names it
 	m.menus.pick_variant("push", "join")
 	harness._ok("Join is picked, shown on the button and named in the toolbar hint",
-		not m.tools.push.separate and _icon_of("push") == "push_join" and "Join into one solid" in m.tools.push.toolbar_hint(), m.tools.push.toolbar_hint())
+		m.tools.push.how == "join" and _icon_of("push") == "push_join" and "Join into one solid" in m.tools.push.toolbar_hint(), m.tools.push.toolbar_hint())
 	m.set_tool("select")
 	m.set_tool("push")
 	harness._ok("Push/Pull keeps Join until changed", m.tools.push.variant() == "join" and _icon_of("push") == "push_join", m.tools.push.variant())
@@ -79,3 +80,34 @@ func run() -> void:
 	await harness._frames(2)
 	await harness._shot("toolbar_variant_menu_arc")
 	m.ui._variant_menu.hide()
+
+
+func _the_way_changed_mid_pull() -> void:
+	"""H892: Join and Separate are one pull, which goes on; another way drops what was begun, either way round."""
+	await harness._fresh("variants_mid_pull", harness._plank(1, Vector3.ZERO, Vector3(100, 80, 20)))
+	await harness._view(Vector3(50, 40, 20), -35, -35, 0.6)
+	await harness._tool("push")
+	var push = m.tools["push"]
+	var ops := m.doc.ops.size()
+	m.menus.pick_variant("push", "separate")
+	await m.get_tree().physics_frame
+	await harness._click_at(Vector3(50, 40, 20))
+	push.set_variant("join")
+	harness._ok("Join set mid-pull: the pull goes on", push.busy() and push.state.get("active", false) and push.can_tape(), push.state.keys())
+	push.set_variant("connect")
+	harness._ok("Connect picked mid-pull: the pull is dropped, nothing is made and the tape has nothing to measure for",
+		not push.busy() and push.state.is_empty() and not push.can_tape() and not push.keys_now().tape and m.doc.ops.size() == ops,
+		[push.state.keys(), push.keys_now(), m.doc.ops.size()])
+	await m.get_tree().physics_frame
+	await harness._click_at(Vector3(50, 40, 20))
+	var begun: bool = push.busy() and push.ways.connect.busy() and push.state.is_empty() and push.keys_now().tab == "Ruled"
+	push.set_variant("sweep")
+	harness._ok("another way picked mid-Connect drops its sections", begun and not push.busy() and not push.ways.connect.busy(), [begun, push.ways.connect.state.keys()])
+	m.menus.pick_variant("push", "separate")
+	await m.get_tree().physics_frame
+	await harness._click_at(Vector3(50, 40, 20))
+	var pulling: bool = push.busy()
+	m.menus.pick_variant("push", "connect")
+	harness._ok("a way picked from the menu mid-pull drops the pull too", pulling and not push.busy() and m.doc.ops.size() == ops, [pulling, push.state.keys()])
+	m.menus.pick_variant("push", "separate")
+
