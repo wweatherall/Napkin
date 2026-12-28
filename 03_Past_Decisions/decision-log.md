@@ -580,6 +580,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T651 | Trim skips a board that doesn't meet and says so, a part is called by its shape everywh... | Open |
 | T652 | Clicking in with Select opens the outline on the copy you're in, and it shows on the ot... | Open |
 | T653 | The web pages stop holding the program twice while loading, and sounds stop carrying a ... | Open |
+| T654 | The web pages draw at two dots to a point on a phone, not three (William, 2026-12-28) | Open |
 
 ## Tunables
 
