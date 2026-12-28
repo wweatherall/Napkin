@@ -699,6 +699,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T630 | Nine small leftovers from the bookshelf and the stool (from the builds, William 2026-12... | Done |
 | T631 | Cut boards off level with the ground, for splayed legs (from the builds, William 2026-1... | Done |
 | T633 | Six bugs from the survey of hidden modes: stuck saving, a mirrored hole's board, a stuc... | Done |
+| T634 | Move knows what it's moving and how as two named values, not five flags (William, 2026-... | Done |
 | T637 | A wedge drawn with arcs on a round top can be pulled (William's feedback, 2026-12-27 09... | Done |
 | T638 | Napkin finds and opens other programs on Linux, and names that keyboard's keys (William... | Done |
 | T639 | The speckle on the Linux box's screen is gone from every material (William's feedback, ... | Done |

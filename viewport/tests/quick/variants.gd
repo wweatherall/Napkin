@@ -41,11 +41,11 @@ func run() -> void:
 	for pair in [["copy", true, false], ["mirror", false, true], ["mirror_copy", true, true], ["move", false, false]]:
 		m.menus.pick_variant("move", pair[0])
 		harness._ok("Move variant %s sets copy %s and mirror %s" % [pair[0], pair[1], pair[2]],
-			m.tools.move.copy == pair[1] and m.tools.move.mirror == pair[2] and _icon_of("move") == m.tool_info["move"]["variants"].filter(func(v): return v["id"] == pair[0])[0]["icon"],
-			[m.tools.move.copy, m.tools.move.mirror, _icon_of("move")])
+			m.tools.move.copying() == pair[1] and m.tools.move.mirroring() == pair[2] and _icon_of("move") == m.tool_info["move"]["variants"].filter(func(v): return v["id"] == pair[0])[0]["icon"],
+			[m.tools.move.copying(), m.tools.move.mirroring(), _icon_of("move")])
 	m.menus.pick_variant("move", "copy")
 	m.set_tool("select")
-	harness._ok("Move's Copy lasts only while Move is active, as before, and the button shows Move again", not m.tools.move.copy and _icon_of("move") == "move", _icon_of("move"))
+	harness._ok("Move's Copy lasts only while Move is active, as before, and the button shows Move again", not m.tools.move.copying() and _icon_of("move") == "move", _icon_of("move"))
 	# Push/Pull: Join / Separate piece stays until changed, and the toolbar names it
 	m.menus.pick_variant("push", "join")
 	harness._ok("Join is picked, shown on the button and named in the toolbar hint",

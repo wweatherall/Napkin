@@ -49,8 +49,8 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
   takes it back: by default the tool says in `retype_op(txt, op)` how a value changes the op (return its new prediction,
   or `{}`; a size goes through `size_ok` first, which says why a 0 can't be), as Rectangle, Circle, Polygon and a dragged Line segment do (not a chain's or a closed outline's). Move,
   Rotate and Push/Pull override `amend_last` and redo through their own commit from `before` (a fitted end changes kind,
-  so a pull redone from a fit gets a new ID); Guide removes its guides and places them again. Move keeps its last action
-  through `reset()` (main forgets every other tool's on a click, and switching models forgets them all).
+  so a pull redone from a fit gets a new ID); Guide removes its guides and places them again. A click in another tool
+  forgets the last action too (main.gd `tool_click`), as does switching models.
 - The box round boards and its handles (`box_of`, `point_of`, `handles`, `handle_at`) are tool.gd's: Scale's box, and the corners Move
   takes hold of (H878).
 - `busy()`: in the middle of an operation, so typed characters go to the measurements box; `accepts(ch)`: which
@@ -256,7 +256,9 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   After a copy: `5x` / `*5` for an array, `/5` to spread copies; a plain number right after a move changes its
   distance (its `amend_last`); an arrow first sends it along that axis, to the pointer's side (H788). Mirroring can use any face's plane (T27).
   A corner of the box round the selection can be grabbed too, where no wood hides it and no real corner is as near (`_box_corner`, H878).
-  A held hole can be copied but not mirrored, a held drawing neither: `_cant` says why, and a mode chosen before the grab is dropped (H886).
+  Its mode is a pair: what is held (`held_kind()`: board, hole, drawing) and how it moves (`how`, a `VARIANTS` id; `copying()`,
+  `mirroring()`). Ask those, not `state`'s `cut` or `drawing_ids`. `CANT` is the one table of pairs that aren't allowed, with the
+  words said: a held hole can be copied but not mirrored, a held drawing neither; a mode chosen before the grab is dropped (H886).
 - `rotate_tool.gd` (Q, T297, H370), SketchUp's protractor: click the centre (Move's snaps; the protractor lies on the
   face under the cursor, else the ground; Tab before the first click cycles the axis face / red / green / blue, the
   ring takes the axis's colour, graphite for a sloped face's), click the start of the angle (a snapped point, or a

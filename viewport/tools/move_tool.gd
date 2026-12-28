@@ -20,9 +20,17 @@ const VARIANTS := [
 	{"id": "mirror", "label": "Mirror", "keys": "{key} again", "icon": "move_mirror"},
 	{"id": "mirror_copy", "label": "Mirror copy", "keys": "{alt_sign} + {key} again", "icon": "move_mirror_copy"},
 ]   # T290: the toolbar arrow and the Tools submenu
+# The pair every question about the mode goes through: what is held (`held_kind`) and how it moves (`how`).
+const CANT_DRAWING := "Drawings can be moved. Copy and mirror require boards."
+const CANT_HOLE := "Holes can be moved and copied. Mirror requires boards."
+const CANT_COUNT := {"drawing": "Copy counts require boards."}
+const CANT := {                 # held -> how it can't move -> why; every other pair is allowed
+	"drawing": {"copy": CANT_DRAWING, "mirror": CANT_DRAWING, "mirror_copy": CANT_DRAWING},
+	"hole": {"mirror": CANT_HOLE, "mirror_copy": CANT_HOLE},
+}
+const BADGES := {"move": "", "copy": "+", "mirror": "mirror", "mirror_copy": "+ mirror"}
 var state := {}
-var copy := false
-var mirror := false
+var how := "move"               # a VARIANTS id
 var _pickup_pending := false
 var _amend_ax := -1     # an arrow pressed since that move ended: the axis a typed distance sends it along
 var _hover_key := []
@@ -39,8 +47,8 @@ var mirror_snap := "mirror_plane"  # "mirror_plane" | "inside" | "middle" | "out
 func reset() -> void:
 	state = {}
 	press_reset()
-	copy = false
-	mirror = false
+	how = "move"
+	forget_last()
 	_amend_ax = -1
 	_pickup_pending = false
 	_hover_key = []
@@ -65,7 +73,23 @@ func hint() -> String:
 
 
 func variant() -> String:
-	return _variant_of(copy, mirror)
+	return how
+
+
+func copying() -> bool:
+	return how in ["copy", "mirror_copy"]
+
+
+func mirroring() -> bool:
+	return how in ["mirror", "mirror_copy"]
+
+
+func held_kind() -> String:
+	"""What Move has hold of, or had in the move being retyped: "board", "hole" or "drawing" (any drawing among what's
+	held); "" for nothing."""
+	if state.is_empty(): return ""
+	if not state.get("cut", {}).is_empty(): return "hole"
+	return "board" if state.get("drawing_ids", []).is_empty() else "drawing"
 
 
 static func _variant_of(copying: bool, mirroring: bool) -> String:
@@ -79,8 +103,7 @@ func _toggle(copying: bool, mirroring: bool) -> void:
 
 
 func mode_badge() -> String:
-	if copy and mirror: return "+ mirror"
-	return "+" if copy else ("mirror" if mirror else "")
+	return BADGES[how]
 
 
 func refuses_variant(id: String) -> bool:
@@ -91,20 +114,17 @@ func refuses_variant(id: String) -> bool:
 
 
 func _cant(id: String) -> String:
-	if id == "move" or not state.get("active", false): return ""
-	if not state.get("drawing_ids", []).is_empty(): return "Drawings can be moved. Copy and mirror require boards."
-	if not state.get("cut", {}).is_empty() and id != "copy": return "Holes can be moved and copied. Mirror requires boards."
-	return ""
+	if not state.get("active", false): return ""
+	return CANT.get(held_kind(), {}).get(id, "")
 
 
 func set_variant(id: String) -> void:
-	copy = id in ["copy", "mirror_copy"]
-	mirror = id in ["mirror", "mirror_copy"]
+	how = id
 	_refresh_mode()
 
 
 func toolbar_hint() -> String:
-	return Computer.words("{alt} = %s (×N or /N)    %s = %s") % ["[Copy]" if copy else "copy", LeftHand.key_of(TOOL), "[Mirror]" if mirror else "mirror"]
+	return Computer.words("{alt} = %s (×N or /N)    %s = %s") % ["[Copy]" if copying() else "copy", LeftHand.key_of(TOOL), "[Mirror]" if mirroring() else "mirror"]
 
 
 func shortcut_started(screen: Vector2, over_view: bool) -> void:
@@ -124,12 +144,12 @@ func in_gesture() -> bool:
 
 func keys_now() -> Dictionary:
 	return {"axes": state.get("active", false), "tab": "Next snap" if state.get("active", false) else "", "option": "Copy",
-		"option_on": copy}
+		"option_on": copying()}
 
 
 func can_count() -> bool:
 	"""Typing x now starts a count: mid-move, or just after a copy, until something else is done."""
-	if state.get("active", false): return not mirror
+	if state.get("active", false): return not mirroring()
 	return not last_action.is_empty() and ctx.document.is_last(last_action.id) and ctx.document.op(last_action.id).get("copy", false)
 
 
@@ -167,7 +187,7 @@ func release(screen: Vector2) -> void:
 	# a long press in place would otherwise mirror the board where it stands.
 	var r := press_released()
 	if not r.get("drag", false) or not state.get("active", false): return
-	if mirror and not r["moved"]: return
+	if mirroring() and not r["moved"]: return
 	_move_move(screen)
 	_finish()
 
@@ -183,9 +203,9 @@ func key(e: InputEventKey) -> bool:
 	if e.keycode == KEY_TAB and state.get("active", false) and not e.ctrl_pressed and not e.meta_pressed and not e.alt_pressed:
 		var dir := -1 if e.shift_pressed else 1
 		var cursor := ctx.pick.cursor()
-		if mirror and _next_middle(dir):
+		if mirroring() and _next_middle(dir):
 			pass                             # two middles are close: Tab takes the other one first (T524)
-		elif mirror:
+		elif mirroring():
 			var order := _mirror_snap_order()
 			var idx := order.find(mirror_snap)
 			if idx < 0: idx = 0
@@ -206,15 +226,15 @@ func key(e: InputEventKey) -> bool:
 		ctx.ui.refresh_tip(cursor)
 		return true
 	if e.keycode in [KEY_CTRL, KEY_ALT]:
-		_toggle(not copy, mirror)      # SketchUp: tap Ctrl (Option on a Mac) to toggle copy
+		_toggle(not copying(), mirroring())      # SketchUp: tap Ctrl (Option on a Mac) to toggle copy
 		return true
 	if e.keycode == KEY_M and not e.ctrl_pressed and not e.meta_pressed and not e.alt_pressed:
 		if not ctx.ui.typed_text().is_empty(): return false
-		_toggle(copy, not mirror)
+		_toggle(copying(), not mirroring())
 		return true
-	if state.get("active", false) and (not mirror \
+	if state.get("active", false) and (not mirroring() \
 			and perp_lock_key(e, state, state.get("face_normal", Vector3.ZERO)) or axis_lock_key(e, state)):
-		if mirror and state.get("lock_mode", "free") == "plane":
+		if mirroring() and state.get("lock_mode", "free") == "plane":
 			# A mirror's arrow lock is its plane's axis (red: the plane square to red). A plane lock would change
 			# nothing and draw its grid at the grab point, read as left over (T433, 203226): the arrows go axis, free.
 			state["lock"] = -1
@@ -225,7 +245,7 @@ func key(e: InputEventKey) -> bool:
 		_move_move(ctx.pick.cursor())
 		ctx.ui.refresh_tip(ctx.pick.cursor())
 		return true
-	if not state.get("active", false) and not mirror and not last_action.is_empty() and e.keycode in ARROW_AXES \
+	if not state.get("active", false) and not mirroring() and not last_action.is_empty() and e.keycode in ARROW_AXES \
 			and not (e.keycode == KEY_UP and ctx.selection.context() != ""):      # there Up leaves the level
 		var ax: int = ARROW_AXES[e.keycode]
 		_amend_ax = -1 if _amend_ax == ax else ax
@@ -238,7 +258,7 @@ func typed(txt: String) -> void:
 	if not state.get("active", false):
 		amend_last(txt)
 		return
-	if mirror:
+	if mirroring():
 		if txt.is_valid_float() and state.get("mir_face", "") != "":
 			var fn: Vector3 = state["mir_n"]          # off the snapped face, on its outside (T27)
 			commit_mirror(state["mir_p"] + fn * float(txt), fn)
@@ -256,10 +276,10 @@ func typed(txt: String) -> void:
 		return
 	var parsed := Units.parse_array_count(txt)
 	if not parsed.is_empty():
-		if not state.get("drawing_ids", []).is_empty():
-			ctx.ui.show_status("Copy counts require boards.")
+		if CANT_COUNT.has(held_kind()):
+			ctx.ui.show_status(CANT_COUNT[held_kind()])
 			return
-		copy = true
+		how = "copy"
 		state["count"] = parsed["count"]
 		state["divide"] = parsed["divide"]
 		_preview_move()
@@ -291,17 +311,17 @@ static func _parse_vector_mm(txt: String) -> Variant:
 
 
 func vcb_label() -> String:
-	if mirror: return "Face to plane"
-	if copy and state.get("active", false) and state.get("count", 1) > 1:
+	if mirroring(): return "Face to plane"
+	if copying() and state.get("active", false) and state.get("count", 1) > 1:
 		return ("Divide /%d" if state.get("divide", false) else "Copy ×%d") % state["count"]
-	return "Copy distance" if copy else "Distance"
+	return "Copy distance" if copying() else "Distance"
 
 
 func vcb_value() -> String:
 	if not state.get("active", false): return ""
-	if mirror and state.get("mir_face", "") != "":
+	if mirroring() and state.get("mir_face", "") != "":
 		return ctx.ui.format_length(absf((state["ref"] - state["mir_p"]).dot(state["mir_n"])))
-	if mirror and state.has("mir_c"):
+	if mirroring() and state.has("mir_c"):
 		return ctx.ui.format_length(_mirror_face_gap(state["mir_ax"], state["mir_c"]))
 	return ctx.ui.format_length(state["vec"].length())
 
@@ -312,7 +332,7 @@ func copy_total() -> String:
 	if not LeftHand.keys_enabled: return ""
 	var cnt := 1
 	var divide := false
-	if state.get("active", false) and copy:
+	if state.get("active", false) and copying():
 		cnt = int(state.get("count", 1)); divide = bool(state.get("divide", false))
 	elif not last_action.is_empty():
 		var op: Dictionary = ctx.document.op(last_action.id)
@@ -329,15 +349,16 @@ func tip() -> String:
 
 
 func _tip_body() -> String:
+	var copy := copying()
 	var mirror_hold := ("\nHolding: " + _snap_label(mirror_snap)) if mirror_snap != "mirror_plane" else ""
-	if state.get("active", false) and mirror and state.get("mir_face", "") != "":
+	if state.get("active", false) and mirroring() and state.get("mir_face", "") != "":
 		if state.get("mir_middle", false):
 			var other := "\nTab = the other middle" if state.get("mir_middles", []).size() > 1 else ""
 			return "Mirror%s across the middle of %s (%s plane)%s\ntype a distance to stand the plane off it%s" % [
 				" + copy" if copy else "", state.get("mir_label", state["mir_face"]),
 				["red", "green", "blue"][state["mir_middle_ax"]], other, mirror_hold]
 		return "Mirror%s across %s's face\ntype a distance to stand the plane off it%s" % [" + copy" if copy else "", state["mir_face"], mirror_hold]
-	if state.get("active", false) and mirror and state.has("mir_c"):
+	if state.get("active", false) and mirroring() and state.has("mir_c"):
 		var g := _mirror_face_gap(state["mir_ax"], state["mir_c"])
 		var col: String = ["red", "green", "blue"][state["mir_ax"]]
 		return "Mirror%s (%s plane)\nface → plane  %s\nface → mirrored face  %s\npoint at another board's middle to mirror across it%s" % [
@@ -357,8 +378,8 @@ func _tip_body() -> String:
 		return "%s axis\ntype a distance to send that %s along it" % [AXIS_LOCK_AXES[_amend_ax], "copy" if ctx.document.op(last_action.id).get("copy", false) else "move"]
 	if not last_action.is_empty() and copy:
 		return "type 5x or /5 for more copies"
-	if copy or mirror:
-		return ("+ copy " if copy else "") + ("+ mirror" if mirror else "")
+	if how != "move":
+		return ("+ copy " if copy else "") + ("+ mirror" if mirroring() else "")
 	return ""
 
 
@@ -727,7 +748,7 @@ func commit_mirror(pp: Vector3, n: Vector3) -> void:
 	var targets: Array = state["mirror_targets"]
 	var op := {"type": "mirror", "targets": targets, "plane": Geo.face_ref("", n, pp)}
 	var made: Array = []
-	if copy:
+	if copying():
 		for b in targets:
 			made.append(ctx.document.next_id("b"))
 		op["new_ids"] = made
@@ -744,14 +765,14 @@ func commit_mirror(pp: Vector3, n: Vector3) -> void:
 		pieces.append(_board_piece(mirrored, made[i]))
 	var landed := Geo.reflect_point(state.get("mir_hold", state["ref"]), pp, n)
 	# The prediction goes with the action, so a redo draws it again before FreeCAD answers (H817).
-	ctx.document.append(op, {"pieces": pieces, "wave": {"origin": landed, "tris": all, "is_new": copy, "bodies": made, "attach": "drafts"}})
+	ctx.document.append(op, {"pieces": pieces, "wave": {"origin": landed, "tris": all, "is_new": copying(), "bodies": made, "attach": "drafts"}})
 	forget_last()
 	_end_commit()
 
 
 func _board_piece(tris: PackedVector3Array, id: String, from := "", by := Vector3.ZERO) -> Dictionary:
 	"""`moved`: the board these triangles are, moved by `by` (fitted ends aside), for the draft's exact box (H638)."""
-	var piece := {"tris": tris, "style": "draft", "line_color": Palette.DRAFT_EDGE, "body_id": id, "replace": not copy}
+	var piece := {"tris": tris, "style": "draft", "line_color": Palette.DRAFT_EDGE, "body_id": id, "replace": not copying()}
 	if from != "": piece["moved"] = {"from": from, "by": [by.x, by.y, by.z]}
 	return piece
 
@@ -939,16 +960,15 @@ func _begin_move(p: Dictionary) -> void:
 				  "cut": cut_ref, "unit": unit, "drawing_ids": drawing_ids, "segments": segments,
 				  "mirror_targets": mirror_targets, "mirror_tris": ctx.model.unit_triangles({"bodies": mirror_targets}),
 				  "starts_mirror_group": starts_mirror_group}
-	if refuses_variant(variant()):               # Copy or Mirror was on before the grab
-		mirror = false
-		copy = copy and drawing_ids.is_empty()
+	if refuses_variant(how):                     # Copy or Mirror was on before the grab: keep Copy if it can be
+		how = "copy" if copying() and _cant("copy") == "" else "move"
 		ctx.ui.refresh_tip(ctx.pick.cursor())
 	ctx.ui.set_cursor("closed")
 
 
 func _finish() -> void:
 	"""The second click, or the release of a drag: the move (or mirror) is made."""
-	if mirror:
+	if mirroring():
 		if state.get("mir_face", "") != "": commit_mirror(state["mir_p"], state["mir_n"])
 		elif state.has("mir_ax"): commit_mirror_move(state["mir_ax"], state["mir_c"])
 	else:
@@ -986,7 +1006,7 @@ func _move_move(screen: Vector2) -> void:
 	_hover_key = []; _hover_tris = PackedVector3Array()
 	var ref: Vector3 = state["ref"]
 	var body: String = state["body"]
-	var moving_cut: bool = not state.get("cut", {}).is_empty()
+	var moving_cut := held_kind() == "hole"
 	var mode: String = state.get("lock_mode", "free")
 	var lax: int = state["lock"]
 	var dest = null
@@ -1077,7 +1097,7 @@ func _move_move(screen: Vector2) -> void:
 			perp_lock_guides(state.get("hold", ref), state, -1)
 		return
 	var hold := ref
-	if not mirror:
+	if not mirroring():
 		var ax: int = _snap_ax if (_snap_mode != "grab" and _snap_ax >= 0) else _snap_axis(dest)
 		hold = _hold_point_on_axis(_snap_mode, ax, dest[ax])
 	state["hold"] = hold
@@ -1087,7 +1107,7 @@ func _move_move(screen: Vector2) -> void:
 	state["point_snap"] = point_snap
 	ctx.ui.set_cursor("closed")
 	perp_lock_guides(hold, state, guide_axis)
-	if mirror:
+	if mirroring():
 		_preview_mirror_move()
 		return
 	ctx.view.marker({"hit": true, "point": marker_pt if marker_pt != null else dest, "snap": _hold_marker_snap(_snap_mode, kind)})
@@ -1120,7 +1140,7 @@ func _followers_env() -> Dictionary:
 
 
 func _board_tris(bid: String, unit: Dictionary, body: String, src: PackedVector3Array) -> PackedVector3Array:
-	return src if bid == body and unit["kind"] == "board" and state.get("drawing_ids", []).is_empty() else ctx.model.triangles(bid)
+	return src if bid == body and unit["kind"] == "board" and held_kind() != "drawing" else ctx.model.triangles(bid)
 
 
 static func _tris_center(tris: PackedVector3Array) -> Vector3:
@@ -1149,17 +1169,19 @@ func _copy_preview_bodies(unit: Dictionary, body: String) -> Array:
 
 
 func _preview_move() -> void:
+	var copy := copying()
+	var hole := held_kind() == "hole"
 	ctx.view.clear_dashed()
 	var all := PackedVector3Array()
 	var src: PackedVector3Array = state["tris"]
 	var unit: Dictionary = state.get("unit", {"kind": "board", "bodies": [state.get("body", "")]})
 	var body: String = state.get("body", "")
-	var copy_bodies: Array = _copy_preview_bodies(unit, body) if copy and state.get("cut", {}).is_empty() else []
+	var copy_bodies: Array = _copy_preview_bodies(unit, body) if copy and not hole else []
 	if not copy_bodies.is_empty() and (copy_bodies.size() > 1 or unit.get("kind", "") == "row"):
 		src = ctx.model.unit_triangles({"bodies": copy_bodies})
 	var plan := {}
 	var sources := []
-	if not copy and state.get("cut", {}).is_empty():
+	if not copy and not hole:
 		sources = _moved_source_ids(unit, body)
 		plan = Followers.evaluate_move(sources, state["vec"], _followers_env())
 	var edges := PackedVector3Array()
@@ -1202,7 +1224,7 @@ func _preview_move() -> void:
 		if not state.has("src_edges") or state.get("src_edges_tris") != src:
 			state["src_edges_tris"] = src
 			var se := PackedVector3Array()
-			if state.get("cut", {}).is_empty():
+			if not hole:
 				var edge_bodies: Array = [body]
 				if copy_bodies.size() > 1:
 					edge_bodies = copy_bodies
@@ -1226,18 +1248,20 @@ func _preview_move() -> void:
 			var base_e := oi * n_edg
 			for i in n_edg: edges[base_e + i] = src_edges[i] + off
 	for p in state.get("segments", PackedVector3Array()): edges.append(p + state["vec"])
-	ctx.view.preview(all, "draft" if state.get("cut", {}).is_empty() else "cut", edges)
+	ctx.view.preview(all, "cut" if hole else "draft", edges)
 	ctx.ui.refresh_measurements()
 
 
 func commit_move(vec: Vector3, count := 1, divide := false, reuse_oid := "") -> void:
 	if vec.length() < GEOMETRY_TOLERANCE_MM: return
 	ctx.ui.clear_rejection()
-	if not state.get("cut", {}).is_empty():
+	if held_kind() == "hole":
 		_commit_cut_move(vec, count, divide, reuse_oid)
 		return
 	var body: String = state.get("body", "")
 	var unit: Dictionary = state.get("unit", {"kind": "board", "bodies": [body]})
+	var copy := copying()
+	var hole := held_kind() == "hole"
 	# Copying from an assembly row copies the pointed-at assembly, just as copying
 	# from a board row copies its pointed-at board.
 	var assembly := ctx.selection.assembly_of(body)
@@ -1284,7 +1308,7 @@ func commit_move(vec: Vector3, count := 1, divide := false, reuse_oid := "") -> 
 	var wave_bodies: Array = made if copy else []
 	if copy:
 		var preview_extra := []
-		if state.get("cut", {}).is_empty():
+		if not hole:
 			var copy_bodies := _copy_preview_bodies(unit, body)
 			if copy_bodies.size() > sources.size():
 				preview_extra = copy_bodies.filter(func(id): return not sources.has(id))
@@ -1321,6 +1345,7 @@ func commit_move(vec: Vector3, count := 1, divide := false, reuse_oid := "") -> 
 
 func _commit_cut_move(vec: Vector3, count: int, divide: bool, reuse_oid: String) -> void:
 	"""Move a hole, or copy it (FreeCAD makes the copies a Draft array of the cutter)."""
+	var copy := copying()
 	var cut: Dictionary = state["cut"]
 	var body: String = cut["body"]
 	var op := {"type": "move", "targets": [], "cut": {"body": body, "op": cut["op"]},
@@ -1390,6 +1415,6 @@ func amend_last(txt: String) -> void:
 	if was.is_empty(): return     # nothing to redo the move from: leave it as it is
 	var was_copy: bool = op["copy"]
 	if vec.length() < GEOMETRY_TOLERANCE_MM or not ctx.document.begin_amend(op.id): return
-	copy = was_copy
+	how = _variant_of(was_copy, mirroring())
 	state = {"active": false, "body": body, "tris": was["tris"], "ref": was["ref"], "cut": was.get("cut", {}), "unit": was.get("unit", {"id": body, "kind": "board", "bodies": [body]})}
 	commit_move(vec, count, divide, op["id"])

@@ -199,9 +199,9 @@ func press(e: InputEventKey) -> void:
 		KEY_DELETE, KEY_BACKSPACE:              # in the measurements box they edit it; otherwise they delete (I48)
 			if box.vcb != "": box.backspace()
 			elif box.typing: pass                     # emptied the box: the next press doesn't delete boards
-			elif m.tool == "move" and m.tools["move"].in_gesture():
-				var grabbed: Dictionary = m.tools["move"].state       # mid-move: what's being moved goes
-				if grabbed.get("cut", {}).is_empty():                 # (a hole being moved: deleting holes isn't built)
+			elif m.tool == "move" and t.in_gesture():
+				var grabbed: Dictionary = t.state                     # mid-move: what's being moved goes
+				if t.held_kind() != "hole":                           # (a hole being moved: deleting holes isn't built)
 					var ids: Array = grabbed.get("unit", {}).get("bodies", [grabbed.get("body", "")])
 					m.set_tool("move"); m.sel.set_selection(ids); m.sel.delete_selected()
 			elif not m.tools[m.tool].level().is_empty(): m.tools[m.tool].delete_picked()

@@ -326,7 +326,7 @@ func redone_mirror_draws_at_once() -> void:
 	var mv = m.tools["move"]
 	mv.state = {"active": true, "mirror_targets": [bid], "starts_mirror_group": true,
 		"mir_hold": Vector3(100, 50, 18), "ref": Vector3(100, 50, 18), "vec": Vector3.ZERO}
-	mv.copy = true
+	mv.how = "copy"
 	m.doc.test_delay_ms = 400
 	mv.commit_mirror(Vector3(0, 0, 0), Vector3(1, 0, 0))
 	var mir_id: String = m.doc.ops.back().id

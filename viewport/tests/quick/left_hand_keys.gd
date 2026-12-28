@@ -163,7 +163,7 @@ func each_place() -> void:
 		_tap_place(KEY_Q, layout)
 		_ok("each_place [%s]: Q picks Move" % lname, m.tool == "move", m.tool)
 		_tap_place(KEY_Q, layout)
-		_ok("each_place [%s]: Q again toggles Mirror" % lname, m.tools["move"].mirror)
+		_ok("each_place [%s]: Q again toggles Mirror" % lname, m.tools["move"].mirroring())
 		_tap_place(KEY_E, layout)
 		_ok("each_place [%s]: E picks Push/Pull" % lname, m.tool == "push", m.tool)
 		_tap_place(KEY_R, layout)
@@ -548,7 +548,7 @@ func count_total() -> void:
 	_enable_lh(true, LeftHand.QWERTY_LABELS)
 	var mv = m.tools["move"]
 	m.set_tool("move")
-	mv.copy = true
+	mv.how = "copy"
 	mv.state = {"active": true, "body": "b1", "ref": Vector3.ZERO, "dest": Vector3(300, 0, 0), "vec": Vector3(300, 0, 0), "face_normal": Vector3(0, 0, 1),
 		"lock": -1, "lock_mode": "free", "count": 1, "divide": false, "tris": PackedVector3Array(), "unit": {"id": "b1", "kind": "board", "bodies": ["b1"]}}
 	mv.commit_move(Vector3(300, 0, 0), 1, false)
@@ -720,7 +720,7 @@ func places_run_their_actions() -> void:
 	# Hide's place after a plain move hides, it does not count
 	_enable_lh(true, LeftHand.QWERTY_LABELS)
 	m.set_tool("move")
-	m.tools["move"].copy = false
+	m.tools["move"].how = "move"
 	m.tools["move"].commit_move(Vector3(10, 0, 0), 1, false) if false else null
 	m.sel.set_selection(["b1"])
 	m.set_tool("select")

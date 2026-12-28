@@ -246,11 +246,11 @@ func _check_move_variants() -> void:
 		ev.pressed = pressed
 		return ev
 	var ok: bool = move.variant() == "move"
-	ok = ok and move.key(make_key.call(KEY_M)) and move.variant() == "mirror" and move.mirror and not move.copy
-	ok = ok and move.key(make_key.call(KEY_ALT)) and move.variant() == "mirror_copy" and move.mirror and move.copy
-	ok = ok and move.key(make_key.call(KEY_M)) and move.variant() == "copy" and not move.mirror and move.copy
-	ok = ok and move.key(make_key.call(KEY_ALT)) and move.variant() == "move" and not move.mirror and not move.copy
-	var shift_ignored: bool = not move.key(make_key.call(KEY_SHIFT, true)) and not move.key(make_key.call(KEY_SHIFT, false)) and not move.mirror
+	ok = ok and move.key(make_key.call(KEY_M)) and move.variant() == "mirror" and move.mirroring() and not move.copying()
+	ok = ok and move.key(make_key.call(KEY_ALT)) and move.variant() == "mirror_copy" and move.mirroring() and move.copying()
+	ok = ok and move.key(make_key.call(KEY_M)) and move.variant() == "copy" and not move.mirroring() and move.copying()
+	ok = ok and move.key(make_key.call(KEY_ALT)) and move.variant() == "move" and not move.mirroring() and not move.copying()
+	var shift_ignored: bool = not move.key(make_key.call(KEY_SHIFT, true)) and not move.key(make_key.call(KEY_SHIFT, false)) and not move.mirroring()
 	check("Move M toggles Mirror, Option toggles Copy, together reach all four, and Shift is ignored",
 		ok and shift_ignored, [ok, shift_ignored, move.variant()])
 

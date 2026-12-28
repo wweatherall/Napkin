@@ -78,8 +78,8 @@ func run() -> void:
 			if absf(preview_xs[ci] - (ci + 1) * mv_vec.x) > 0.5:
 				preview_ok = false
 	harness._ok("typing x4 before clicking stays active, enables copy, and previews 4 shifted copies",
-		m.tools["move"].in_gesture() and m.tools["move"].copy and m.move_state.get("count", 0) == 4 and preview_ok,
-		[m.tools["move"].in_gesture(), m.tools["move"].copy, m.move_state.get("count", 0), preview_xs, mv_vec.x])
+		m.tools["move"].in_gesture() and m.tools["move"].copying() and m.move_state.get("count", 0) == 4 and preview_ok,
+		[m.tools["move"].in_gesture(), m.tools["move"].copying(), m.move_state.get("count", 0), preview_xs, mv_vec.x])
 	await harness._press()
 	await harness._wait_wave()
 	var ids_x4 := harness._shown_ids()
@@ -145,7 +145,7 @@ func run() -> void:
 		var length_id_before = m.measure.length_id
 		await _type_measurement(form)
 		var divide: bool = form == "/5"
-		var preview_ok_for_form: bool = m.tools["move"].in_gesture() and not m.tools["move"].mirror \
+		var preview_ok_for_form: bool = m.tools["move"].in_gesture() and not m.tools["move"].mirroring() \
 			and m.move_state.get("count") == 5 and m.move_state.get("divide") == divide and m.measure.length_id == length_id_before
 		await harness._press()
 		await _check_copies("%s during a copy-move previews and commits five copies" % form, divide, distance, preview_ok_for_form)
@@ -155,7 +155,7 @@ func run() -> void:
 		var copy_op: Dictionary = m.doc.ops.back()
 		length_id_before = m.measure.length_id
 		await _type_measurement(form)
-		var amended: bool = m.doc.ops.back()["id"] == copy_op["id"] and not m.tools["move"].mirror and m.measure.length_id == length_id_before
+		var amended: bool = m.doc.ops.back()["id"] == copy_op["id"] and not m.tools["move"].mirroring() and m.measure.length_id == length_id_before
 		await _check_copies("%s after a copy-move amends it to five copies" % form, divide, copy_op["vector"][0], amended)
 
 	await _begin_copy()
@@ -180,6 +180,7 @@ func run() -> void:
 	await _check_h720_snap_cues_and_divide()
 	await _axis_lock_still_edges_and_faces()
 	await _test_follower_predictions()
+	await _mode_and_hold()
 
 
 func _redo_draft() -> void:
@@ -264,7 +265,7 @@ func _shortcut_boards() -> void:
 	await harness._key_state(KEY_SHIFT, true)
 	await harness._drag_to(Vector3(120, 40, 18), 4)
 	await harness._key_state(KEY_SHIFT, false)
-	harness._ok("Holding and releasing Shift during a move leaves Mirror off", not m.tools["move"].mirror
+	harness._ok("Holding and releasing Shift during a move leaves Mirror off", not m.tools["move"].mirroring()
 		and not "[Mirror]" in hint.text and m.ui.tool_buttons["move"].get_meta("icon_id") == "move", hint.text)
 	await harness._key(KEY_M)
 	await harness._key(KEY_ESCAPE)
@@ -993,3 +994,45 @@ func _test_follower_predictions() -> void:
 		out_ok and _bounds_close(in_draft, harness._bbox(r1))
 		and _bounds_close(harness._bbox(r0), r0_before) and _bounds_close(harness._bbox(r2), r2_before),
 		[out_drafts, out_actual, in_draft, harness._bbox(r1), r0_before, harness._bbox(r0)])
+
+
+func _mode_and_hold() -> void:
+	"""H891: what is held and how it moves. Option and M mid-move, a count with a drawing held, and Move chosen again."""
+	await harness._fresh("move_mode_and_hold", harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18))
+		+ [{"id": "r2", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [200, 0, 0]}, "size": [60, 40]}])
+	m.pres.board_view.rebuild_history_drawings()
+	await harness._view(Vector3(150, 40, 0), -20, -55, 0.8)
+	await harness._tool("move")
+	var move = m.tools["move"]
+	await harness._grab(Vector3(0, 0, 18))
+	await harness._drag_to(Vector3(0, 100, 18), 4)
+	var seen := []
+	for k in [KEY_ALT, KEY_M, KEY_ALT, KEY_M]:
+		await harness._key(k)
+		seen.append([move.variant(), move.mode_badge(), move.held_kind(), move.in_gesture()])
+	harness._ok("H891: Option and M mid-move go copy, mirror copy, mirror, move, with the board still held",
+		seen == [["copy", "+", "board", true], ["mirror_copy", "+ mirror", "board", true],
+			["mirror", "mirror", "board", true], ["move", "", "board", true]], seen)
+	await harness._key(KEY_ESCAPE)
+	await harness._click_at(Vector3(230, 20, 0))
+	await harness._drag_to(Vector3(230, 100, 0), 4)
+	var ops := m.doc.ops.size()
+	await harness._type("3x\n")
+	harness._ok("H891: a count with a drawing held says it needs boards, and keeps hold", move.held_kind() == "drawing"
+		and move.in_gesture() and move.variant() == "move" and m.doc.ops.size() == ops
+		and m.status.label.text == "Copy counts require boards.", [move.held_kind(), move.variant(), m.status.label.text])
+	await harness._key(KEY_ESCAPE)
+	await harness._grab(Vector3(0, 0, 18))
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(Vector3(50, 0, 18), 4)
+	await harness._type("40\n")
+	await harness._wait_confirm()
+	ops = m.doc.ops.size()
+	var made: Dictionary = m.doc.ops.back()
+	await harness._tool("select")
+	await harness._tool("move")
+	await harness._type("70\n")
+	await harness._wait_confirm()
+	harness._ok("H891: Move chosen again has forgotten the last move: a typed distance leaves it as it was",
+		move.last_action.is_empty() and m.doc.ops.size() == ops and m.doc.ops.back().vector == made.vector
+		and absf(made.vector[0] - 40.0) < 0.01, [move.last_action, m.doc.ops.back()])

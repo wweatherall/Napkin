@@ -462,8 +462,8 @@ func _context_clicks_t433(b1: String, b2: String) -> void:
 	var first: String = move.state.get("lock_mode", "")
 	await harness._key(KEY_RIGHT)
 	harness._ok("T433 mirroring, the arrows go axis lock then free, never a plane lock with its grid",
-		move.mirror and move.in_gesture() and first == "axis" and move.state.get("lock_mode", "") == "free",
-		[move.mirror, move.in_gesture(), first, move.state.get("lock_mode", "")])
+		move.mirroring() and move.in_gesture() and first == "axis" and move.state.get("lock_mode", "") == "free",
+		[move.mirroring(), move.in_gesture(), first, move.state.get("lock_mode", "")])
 	await harness._key(KEY_ESCAPE)
 
 	# Delete says what it did (201529: Backspace on the selected rail deleted it, silently)
