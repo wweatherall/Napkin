@@ -579,6 +579,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T642 | After a Union, Properties lists the joined pieces under a heading of what they were (Wi... | On the board (H898) |
 | T643 | An arrow turns a circle or polygon already started, and the next shape starts fresh, Re... | On the board (H899) |
 | T645 | The tests without a window take 10 minutes on the Linux box, not 34 (William, 2026-12-27) | Open |
+| T646 | Your feedback from both computers lands in one place by itself (William, 2026-12-27) | Open |
 
 ## Tunables
 
