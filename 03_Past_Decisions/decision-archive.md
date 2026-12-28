@@ -710,6 +710,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T644 | A dish drawn down into a seat can be cut with Revolve (found trying H884 on the Mac, 20... | Done |
 | T645 | The tests without a window take 10 minutes on the Linux box, not 34 (William, 2026-12-27) | Done |
 | T648 | Ctrl+Z on Linux no longer turns Copy on or off in Move and Rotate (William, 2026-12-28) | Done |
+| T649 | In the kitten game, a pull that snaps to the ground is taken back, so you can't pull a ... | Done |
 
 ## Details
 
