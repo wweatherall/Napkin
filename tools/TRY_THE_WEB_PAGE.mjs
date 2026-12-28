@@ -1,5 +1,6 @@
 // Opens the page in a hidden Chrome with an empty profile, draws a rectangle, pulls it into a box, and waits for FreeCAD's
-// mesh of it. Then, when it has a tutorial/ folder, opens that and waits for the first level to stand, meshes and all.
+// mesh of it. Then, when it has a tutorial/ folder, opens that, waits for the first level to stand (meshes and all), and
+// checks that its sound worklet receives sliced chunks instead of whole-buffer views.
 // Exit 0 when all of it comes, 1 with the reason when it doesn't.
 //   node tools/TRY_THE_WEB_PAGE.mjs <dist/web or a link> [picture.png]
 import fs from 'node:fs';
@@ -45,11 +46,19 @@ async function click(x, y) {
 }
 
 await tab.init(`
-  window.heard = { meshes: 0, boxes: 0 };
+  window.heard = { meshes: 0, boxes: 0, chunks: 0, bigChunks: 0 };
   const Plain = Worker;
   window.Worker = class extends Plain { constructor(...a) { super(...a); this.addEventListener('message', ({ data }) => {
     if (data.path?.endsWith('.bin')) heard.meshes++;
-    if (typeof data === 'string' && heard.meshes && JSON.parse(data).cmd === 'sync' && JSON.parse(data).ok) heard.boxes++; }); } };`);
+    if (typeof data === 'string' && heard.meshes && JSON.parse(data).cmd === 'sync' && JSON.parse(data).ok) heard.boxes++; }); } };
+  const post = MessagePort.prototype.postMessage;
+  MessagePort.prototype.postMessage = function (msg, ...rest) {
+    if (msg?.cmd === 'chunk' && msg.data instanceof Float32Array) {
+      heard.chunks++;
+      if (msg.data.buffer.byteLength !== msg.data.byteLength) heard.bigChunks++;
+    }
+    return post.call(this, msg, ...rest);
+  };`);
 await tab.goto(url);
 await until("document.getElementById('loading')?.hidden", 60, 'Napkin never started');
 await until('napkinWorker.ready', FREECAD_S, 'FreeCAD never got ready');
@@ -69,6 +78,9 @@ if (tutorial && !tab.errors.length) {
   await tab.goto(url + 'tutorial/');
   await until("location.pathname.endsWith('/tutorial/') && document.getElementById('loading')?.hidden && window.pipsState", 90, 'The tutorial never started');
   await until("(pipsState(), JSON.parse(pipsOut).level === 1 && JSON.parse(pipsOut).ops >= 5 && heard.boxes > 0)", FREECAD_S, "The tutorial's first level never stood");
+  await click(1480, 120);      // wake the page's AudioContext so the tutorial's sound worklet runs
+  await until('heard.chunks > 0', 15, 'The tutorial sound worklet got no chunks');
+  if (await ask('heard.bigChunks > 0')) await end('The tutorial sound worklet posted whole-buffer views instead of sliced chunks');
   await sleep(1500);
   if (picture) await tab.shot(picture.replace(/(\.png)?$/, '-tutorial.png'));
 }

@@ -74,7 +74,12 @@ still save into its own memory; nothing shows it.
 
 `tools/BUILD_THE_WEB_PAGE.sh [FreeCAD folder]` makes `dist/web`, a folder to copy to a website.
 `viewport/page.html` is the page: a loading bar, then Napkin, with a small box saying how FreeCAD's own loading goes, so one can
-draw before FreeCAD is there. `web/about.html` has the licences.
+draw before FreeCAD is there. `web/about.html` has the licences. The build also makes two one-line edits to Godot's `index.js`
+(shared by `/napkin/tutorial/`): `new Response(response.body,` instead of `response.clone().body` (Godot's loader only reads the
+`.wasm` response once, on both `instantiateStreaming` and its `arrayBuffer()` fallback, so cloning held a second copy in memory
+until `Engine.unload()`), and `wbuf.slice(0,tot_sent)` instead of `wbuf.subarray(0,tot_sent)` in `GodotAudioWorklet` (so each
+sound chunk copies only the chunk instead of the whole 16 KB ring buffer behind it). Both use `put`, which stops the build if a
+Godot update changes either line.
 
 The FreeCAD folder must hold `worker.js`, started as `freecad/worker.js`, and `SOURCE.txt`, a link to the FreeCAD source it was
 built from. What it posts and receives is written at the top of `web/napkin_worker.js`. Napkin's own `worker/*.py` are not in
@@ -223,3 +228,7 @@ Pretend phone (`--phone`, `390×844 @ 3x`, touch, same Mac & build, 3 runs; 1m l
 | `/napkin/tutorial/` (all) | – | – | 916 (909–949) | 847 (845–855) |
 
 Tutorial level 1 stands in 3.07 (2.94–3.22) s on the pretend phone.
+
+With the two `index.js` swaps in `tools/BUILD_THE_WEB_PAGE.sh` (H907, same Mac, desktop browser `1280×800 @ 1x`, 3 runs):
+`/napkin/` tab peak dropped **439 (431–439) → 402 (402–404) MB (-37 MB)** and `/napkin/tutorial/` tab peak dropped
+**516 (514–517) → 465 (460–465) MB (-50 MB)**; settled memory, GPU memory and start times stayed within 0–4 MB and ±0.01 s.

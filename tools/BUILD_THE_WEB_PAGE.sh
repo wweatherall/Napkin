@@ -37,6 +37,10 @@ def put(name, old, new):
 json.dump(sorted(os.listdir(os.path.join(out, "worker"))), open(os.path.join(out, "worker/files.json"), "w"))
 put("index.html", "{/*FILES*/}", json.dumps(files))
 put("about.html", "<!--FREECAD_SOURCE-->", f'<a href="{html.escape(source)}">The source of this build</a>.' if source else "")
+# Godot's loader tees the .wasm download through response.clone(), holding a second copy until unload; nothing reads the original again.
+put("index.js", "new Response(response.clone().body,", "new Response(response.body,")
+# Each audio chunk posted a subarray view, so structured clone copied the whole ring buffer behind it instead of just the chunk.
+put("index.js", 'port.postMessage({cmd:"chunk",data:wbuf.subarray(0,tot_sent)})', 'port.postMessage({cmd:"chunk",data:wbuf.slice(0,tot_sent)})')
 PY
 if [ -n "$FREECAD" ]; then
   GAME="$PWD/dist/tutorial.pck"
