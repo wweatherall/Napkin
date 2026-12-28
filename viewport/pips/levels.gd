@@ -38,7 +38,7 @@ static func all() -> Array:
 		{"name": "Array: stairs", "cols": 16, "rows": 7, "count": 6, "need": 5, "ent": [1, 3], "exit": [14, 3],
 		 "ground": [[0, 0, 11, 7, 0], [11, 0, 16, 7, 300]],
 		 "wood": plank(1000, 1200, 500, 1000, 0, 50),
-		 "hint": "Kittens step up 50 at a time. Move (M) with Option for a copy: grab the tread, then type 200,0,50 for one step up and along. Then type x5 for five more."},
+		 "hint": "Kittens step up 50 at a time. Move (M), tap Option (or Ctrl) for a copy, grab the step's bottom corner and drop the copy on the step's own top corner on the far side, or type 200,0,50. Then type x5 for five more."},
 		{"name": "Everything together", "cols": 16, "rows": 9, "count": 8, "need": 6, "ent": [1, 1], "exit": [14, 7],
 		 "ground": [[0, 0, 5, 9, 0], [7, 0, 11, 9, 0], [11, 0, 16, 9, 300]],
 		 "wood": [],
