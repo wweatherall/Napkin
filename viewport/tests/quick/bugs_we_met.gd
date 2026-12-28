@@ -62,7 +62,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"select_all_takes_everything_here", "a_command_key_never_picks_a_tool", "select_all_in_a_text_box_selects_its_text",
 	"a_box_takes_a_linked_board_alone", "a_group_takes_the_pair_and_the_row", "a_click_on_a_shelf_selects_its_group",
 	"a_group_of_pairs_copies_and_comes_apart", "unique_takes_the_whole_selection", "copy_by_the_boxs_rounded_corner",
-	"the_whole_bookshelf_stays_whole_in_the_file",
+	"the_whole_bookshelf_stays_whole_in_the_file", "a_copy_snaps_to_the_board_it_was_copied_from",
 ]
 
 
@@ -2801,3 +2801,42 @@ func the_whole_bookshelf_stays_whole_in_the_file() -> void:
 	await harness._wait_model(path)
 	await harness._wait_confirm()
 	harness._ok("H878: and the same after saving and opening it again", seen.call() == want, seen.call())
+
+
+func a_copy_snaps_to_the_board_it_was_copied_from() -> void:
+	"""Making stairs from one step (William, 2026-12-27): the copy wouldn't catch the step's own top far corner."""
+	await _start(harness._plank(1, Vector3(1000, 500, 0), Vector3(200, 500, 50)))
+	await harness._view(Vector3(1200, 500, 25), -10, -3, 1.2)        # from low down, as in the note
+	var grab := Vector3(1000, 500, 0)
+	var drop := Vector3(1200, 500, 50)
+	var inside := Vector3(3, 0, 2)                                   # a press just on the wood: it takes the corner
+	await harness._tool("move")
+	var move = m.tools["move"]
+
+	# a plain move still leaves out its own points
+	await harness._click(grab + inside)
+	await harness._mouse_to(drop)
+	harness._ok("a plain move doesn't snap to the board being moved", move.state.get("active", false)
+		and move.state.get("kind", "") != "endpoint", [move.state.get("kind"), move.state.get("vec")])
+	await harness._key(KEY_ESCAPE)
+
+	await harness._tool("move")
+	await harness._key(KEY_ALT)
+	await harness._click(grab + inside)
+	await harness._click(grab + inside)
+	harness._ok("a copy dropped on the point it was taken by makes nothing", m.doc.ops.size() == 2, m.doc.ops.size())
+	await harness._mouse_to(drop)
+	harness._ok("a copy snaps to the original's own far corner", move.state.get("kind", "") == "endpoint"
+		and move.state.get("vec", Vector3.ZERO).distance_to(drop - grab) < 0.01, [move.state.get("kind"), move.state.get("vec")])
+	await harness._click(drop)
+	await harness._type("x5")
+	await harness._key(KEY_ENTER)
+	await harness._wait_confirm()
+	var lows := []
+	for b in m.pres.body_verts:
+		var lo := Vector3(INF, INF, INF)
+		for v in m.pres.body_verts[b]: lo = lo.min(v)
+		lows.append(Vector3i(lo.round()))
+	lows.sort()
+	var want := range(6).map(func(i): return Vector3i(1000 + 200 * i, 500, 50 * i))
+	harness._ok("and x5 then makes a flight of six stairs", lows == want, lows)

@@ -61,6 +61,7 @@ func current_units() -> String:
 
 var drawing_script := ""
 var test_mode := false
+var pips := false                 # --pips: the Pips walker game on top (pips/pips.gd)
 var shots_dir := ""
 
 var cam: Camera3D
@@ -177,6 +178,7 @@ func _read_args(args: PackedStringArray) -> int:
 		elif a.begins_with("--shared-port="): worker.SHARED_PORT = int(a.substr(14))
 		elif a.begins_with("--preload="): preload_path = a.substr(10)
 		elif a == "--play": Commands.start_play_only()
+		elif a == "--pips": pips = true              # the Pips game on top (pips/pips.gd, spike)
 		elif a == "--test": test_mode = true
 		elif a == "--assembly": files.assembly = true        # Napkin Assembly (A62); the app finds it by its own name
 		elif a == "--true-latency": true_latency = true
@@ -356,6 +358,7 @@ func _ready() -> void:
 	measure.waiting_for_startup_units = true
 	client.send({"cmd": "hello"})
 	doc.send_open()
+	if pips: add_child(load("res://pips/pips.gd").new(self))
 	if test_mode:                     # scripted tests live in tests.gd (T4)
 		var t: Node = load("res://tests.gd").new()
 		t.name = "Tests"

@@ -1,0 +1,33 @@
+// Counts what a page keeps on the graphics chip, by watching WebGL calls: self.glReport(). measure.mjs --gl puts it in before the page starts.
+(() => {
+  const mems = []; const inst = WebAssembly.instantiate, instS = WebAssembly.instantiateStreaming;
+  const note = (r) => { const i = r.instance || r; for (const v of Object.values(i.exports)) if (v instanceof WebAssembly.Memory) mems.push(v); return r; };
+  WebAssembly.instantiate = (...a) => inst.apply(WebAssembly, a).then(note); WebAssembly.instantiateStreaming = (...a) => instS.apply(WebAssembly, a).then(note);
+  self.memReport = () => JSON.stringify({ wasmMemMB: mems.map(m => m.buffer.byteLength / 1048576) });
+  if (!self.WebGL2RenderingContext) return;
+  const P = WebGL2RenderingContext.prototype; const tex = new Map(), buf = new Map(), rb = new Map(); const bound = { };
+  const W = (n, fn) => { const o = P[n]; P[n] = function (...a) { const r = o.apply(this, a); try { fn(this, a, r); } catch (e) {} return r; }; };
+  const B = { 0x8229:1,0x822B:2,0x8C41:3,0x8C43:4,0x8051:4,0x8058:4,0x1908:4,0x1907:4,0x881A:8,0x881B:8,0x8814:16,0x822D:2,0x822F:4,0x822E:4,0x8230:8,0x8C3A:4,0x8059:4,0x81A5:2,0x81A6:4,0x8CAC:4,0x88F0:4,0x8CAD:8,0x1903:1,0x8227:2,0x8D62:2,0x8056:2,0x9278:1,0x83F3:1,0x83F1:.5 };
+  const sz = (f) => B[f] || 4;
+  let unit = 0; W('activeTexture', (g, a) => unit = a[0]);
+  W('bindTexture', (g, a) => { bound[unit + ':' + (a[0] >= 0x8515 && a[0] <= 0x851A ? 0x8513 : a[0])] = a[1]; });
+  const cur = (t) => bound[unit + ':' + (t >= 0x8515 && t <= 0x851A ? 0x8513 : t)];
+  const add = (t, k, bytes, d) => { const o = cur(t); if (!o) return; let m = tex.get(o); if (!m) tex.set(o, m = { parts: {}, d: '' }); m.parts[k] = bytes; if (k.endsWith(':0') || k === 'st') m.d = d; };
+  W('texImage2D', (g, a) => add(a[0], a[0] + ':' + a[1], (typeof a[3] === 'number' ? a[3] * a[4] : 0) * sz(a[2]), `${a[3]}x${a[4]} f${a[2].toString(16)}`));
+  W('texImage3D', (g, a) => add(a[0], a[0] + ':' + a[1], a[3] * a[4] * a[5] * sz(a[2]), `${a[3]}x${a[4]}x${a[5]} f${a[2].toString(16)}`));
+  W('compressedTexImage2D', (g, a) => add(a[0], a[0] + ':' + a[1], typeof a[6] === 'number' ? a[6] : a[6].byteLength, `${a[3]}x${a[4]} c${a[2].toString(16)}`));
+  W('texStorage2D', (g, a) => { let s = 0; for (let l = 0; l < a[1]; l++) s += Math.max(1, a[3] >> l) * Math.max(1, a[4] >> l) * sz(a[2]); if (a[0] === 0x8513) s *= 6; add(a[0], 'st', s, `${a[3]}x${a[4]} f${a[2].toString(16)} st`); });
+  W('texStorage3D', (g, a) => add(a[0], 'st', a[3] * a[4] * a[5] * sz(a[2]), `${a[3]}x${a[4]}x${a[5]} st`));
+  W('deleteTexture', (g, a) => tex.delete(a[0]));
+  let rbo = null; W('bindRenderbuffer', (g, a) => rbo = a[1]);
+  W('renderbufferStorage', (g, a) => rb.set(rbo, { b: a[2] * a[3] * sz(a[1]), d: `${a[2]}x${a[3]} f${a[1].toString(16)}` }));
+  W('renderbufferStorageMultisample', (g, a) => rb.set(rbo, { b: a[1] * a[3] * a[4] * sz(a[2]), d: `${a[3]}x${a[4]} f${a[2].toString(16)} ms${a[1]}` }));
+  W('deleteRenderbuffer', (g, a) => rb.delete(a[0]));
+  const bb = {}; W('bindBuffer', (g, a) => bb[a[0]] = a[1]); for (const n of ['bindBufferBase', 'bindBufferRange']) W(n, (g, a) => bb[a[0]] = a[2]);
+  let vaoE = new Map(), vao = null; W('bindVertexArray', (g, a) => { if (vao !== a[0]) { vaoE.set(vao, bb[0x8893]); vao = a[0]; bb[0x8893] = vaoE.get(vao); } });
+  W('bufferData', (g, a) => { const o = bb[a[0]]; if (o) buf.set(o, typeof a[1] === 'number' ? a[1] : a[4] || (a[1] ? a[1].byteLength : 0)); });
+  W('deleteBuffer', (g, a) => buf.delete(a[0]));
+  self.glReport = () => { const T = [...tex.values()].map(m => ({ b: Object.values(m.parts).reduce((x, y) => x + y, 0), d: m.d })).sort((a, b) => b.b - a.b); const M = (x) => (x / 1048576).toFixed(1); const R = [...rb.values()].sort((a, b) => b.b - a.b); const sum = (l) => l.reduce((x, y) => x + y, 0);
+    const c = document.getElementById('canvas');
+    return `GL textures ${M(sum(T.map(t => t.b)))} MB (${T.length}), renderbuffers ${M(sum(R.map(t => t.b)))} MB, buffers ${M(sum([...buf.values()]))} MB (${buf.size}), canvas ${c.width}x${c.height}\n` + T.slice(0, 40).map(t => '  ' + M(t.b) + ' ' + t.d).join('\n') + '\n' + R.slice(0, 10).map(t => '  rb ' + M(t.b) + ' ' + t.d).join('\n') + '\nbig buffers: ' + [...buf.values()].sort((a, b) => b - a).slice(0, 20).map(M).join(' '); };
+})();

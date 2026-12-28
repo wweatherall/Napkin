@@ -28,6 +28,7 @@ from common import (
     Frame, NORMAL_TOL, OpError, PICK_TOL, TOL, V, add_props, board_label, is_line, mesh_sag, plane_of,
     rotation_from, unit, vec,
 )
+from op_contracts import ready_made
 from naming import board_shape_chain, rolled_back, set_label, step_name, step_of
 
 CONTRACTS = [
@@ -141,8 +142,9 @@ def action_mixins():
     are never imported. In file-name order; two mixins defining the same name is an error (so the order never
     decides which one runs)."""
     here = os.path.dirname(os.path.abspath(__file__))
-    found = []
-    for name in sorted(os.listdir(here)):
+    ready = ready_made()
+    found = [getattr(importlib.import_module(module), cls) for module, cls in ready["mixins"]] if ready else []
+    for name in [] if ready else sorted(os.listdir(here)):
         if not name.endswith(".py") or name.startswith("test_") or name == "model.py":
             continue
         with open(os.path.join(here, name), encoding="utf-8") as f:

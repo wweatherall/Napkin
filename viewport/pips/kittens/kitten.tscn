@@ -1,0 +1,5 @@
+[gd_scene load_steps=3 format=3]
+[ext_resource type="PackedScene" path="res://pips/kittens/kitten.glb" id="1"]
+[ext_resource type="Script" path="res://pips/kittens/kitten.gd" id="2"]
+[node name="Kitten" instance=ExtResource("1")]
+script = ExtResource("2")

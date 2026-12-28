@@ -1,5 +1,6 @@
 // Opens the page in a hidden Chrome with an empty profile, draws a rectangle, pulls it into a box, and waits for FreeCAD's
-// mesh of it. Exit 0 when that comes, 1 with the reason when it doesn't.
+// mesh of it. Then, when it has a tutorial/ folder, opens that and waits for the first level to stand, meshes and all.
+// Exit 0 when all of it comes, 1 with the reason when it doesn't.
 //   node tools/TRY_THE_WEB_PAGE.mjs <dist/web or a link> [picture.png]
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -9,16 +10,17 @@ import path from 'node:path';
 
 const [what, picture] = process.argv.slice(2);
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const LIMIT_S = 240, FREECAD_S = 150;      // a FreeCAD that takes longer than this to start is no use to a visitor
+const LIMIT_S = 480, FREECAD_S = 150;      // a FreeCAD that takes longer than this to start is no use to a visitor
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'napkin-page-'));
 let chrome, server;
+const tutorial = !/^https?:/.test(what) && fs.existsSync(path.join(what, 'tutorial', 'index.html'));
 
 async function end(why) {
   chrome?.kill('SIGKILL'); server?.close();
   await sleep(500);
   fs.rmSync(profile, { recursive: true, force: true });
-  console.log(why ? 'FAILED: ' + why : 'PASSED: the page drew a box and FreeCAD confirmed it');
+  console.log(why ? 'FAILED: ' + why : 'PASSED: the page drew a box and FreeCAD confirmed it' + (tutorial ? '; the tutorial\'s first level stands' : ''));
   process.exit(why ? 1 : 0);
 }
 setTimeout(() => end(`nothing after ${LIMIT_S} s`), LIMIT_S * 1000);
@@ -27,7 +29,7 @@ let url = what;
 if (!/^https?:/.test(what)) {
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json' };
   server = http.createServer((q, r) => {
-    const name = path.normalize(decodeURIComponent(q.url.split('?')[0])), file = path.join(what, name === '/' ? 'index.html' : name);
+    const name = path.normalize(decodeURIComponent(q.url.split('?')[0])), file = path.join(what, name.endsWith('/') ? name + 'index.html' : name);
     if (!fs.existsSync(file)) { r.statusCode = 404; r.end(); return; }
     r.setHeader('content-type', types[path.extname(file)] ?? 'application/octet-stream');
     fs.createReadStream(file).pipe(r);
@@ -81,4 +83,11 @@ await click(720, 610); await click(720, 480);
 await until('heard.boxes > 0', 30, "FreeCAD's mesh of the box never came");
 await sleep(1500);
 if (picture) fs.writeFileSync(picture, Buffer.from((await cdp('Page.captureScreenshot')).data, 'base64'));
+if (tutorial && !thrown.length) {
+  await cdp('Page.navigate', { url: url + 'tutorial/' });
+  await until("location.pathname.endsWith('/tutorial/') && document.getElementById('loading')?.hidden && window.pipsState", 90, 'The tutorial never started');
+  await until("(pipsState(), JSON.parse(pipsOut).level === 1 && JSON.parse(pipsOut).ops >= 5 && heard.boxes > 0)", FREECAD_S, "The tutorial's first level never stood");
+  await sleep(1500);
+  if (picture) fs.writeFileSync(picture.replace(/(\.png)?$/, '-tutorial.png'), Buffer.from((await cdp('Page.captureScreenshot')).data, 'base64'));
+}
 await end(thrown.length ? 'the page threw: ' + thrown[0].slice(0, 300) : '');
