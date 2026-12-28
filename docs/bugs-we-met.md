@@ -165,6 +165,7 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H880 | Undone steps in Properties pushed the boxes down, and for a row only on its first copy | `undone_steps_never_move_the_boxes` |
 | H900 | A dish drawn down into a round seat vanished in Revolve, missed its top line, and was refused by FreeCAD when Arc rounded its ends | `a_dish_with_a_rounded_arc_spins`, `a_dish_drawn_into_a_seat_cuts_with_revolve` (window) |
 | H893 | Two arcs drawn from centre to rim on a round top stopped 0.09 mm short of the true circle on the display chords, and FreeCAD refused the wedge pull | `a_wedge_with_arcs_on_a_round_top_pulls`, `a_wedge_with_arcs_on_a_round_top_pulls` (window) |
+| H897 | Pulling a slice of a divided shape either left its lines behind forever or removed them before other areas could be pulled | `pulled_slice_of_a_circle_takes_its_arcs`, `old_model_with_pulled_halves_rebuilds_same_boards`, `pulling_a_slice_of_a_circle_takes_its_arcs` (window) |
 | I168 | Four Escapes didn't get out of Rotate, or any other tool | `escape_leaves_every_tool`, `escape_lets_a_locked_plane_go_first` (window) |
 | H896 | In Fillet or Chamfer with no edge picked, typing `1mm` ignored `1` and `m` switched to Move | `a_size_typed_with_nothing_picked_never_switches_tools` (window) |
 | H896 | In Rotate right after a turned copy, `x2` dropped `x` and turned the copy to 2° | `rotate_x_count_works_after_a_turned_copy` (window) |

@@ -1363,22 +1363,35 @@ var _rejection_results := {}        # op id -> reject() result from the latest r
 var _deferred_rejections := {}      # op ids waiting for a view's red wave to finish
 
 
+static func _walk_path(cur: Variant, parts: PackedStringArray, idx: int) -> Variant:
+	if idx >= parts.size():
+		return cur
+	if cur is Array:
+		var items := []
+		for entry in cur:
+			var v = _walk_path(entry, parts, idx)
+			if v is Array: items.append_array(v)
+			elif v != null: items.append(v)
+		return items
+	if not cur is Dictionary:
+		return null
+	var part := parts[idx]
+	if part.ends_with("[]"):
+		part = part.substr(0, part.length() - 2)
+	if part == "*":
+		var items := []
+		for value in cur.values():
+			var v = _walk_path(value, parts, idx + 1)
+			if v is Array: items.append_array(v)
+			elif v != null: items.append(v)
+		return items
+	if not cur.has(part):
+		return null
+	return _walk_path(cur[part], parts, idx + 1)
+
+
 static func _read_dotted_path(d: Dictionary, dotted: String) -> Variant:
-	var cur: Variant = d
-	for part in dotted.split("."):
-		if part.ends_with("[]"):
-			part = part.substr(0, part.length() - 2)
-		if part == "*" and cur is Dictionary:
-			var items := []
-			for value in cur.values():
-				if value is Array: items.append_array(value)
-				else: items.append(value)
-			return items
-		if cur is Dictionary and cur.has(part):
-			cur = cur[part]
-		else:
-			return null
-	return cur
+	return _walk_path(d, dotted.split("."), 0)
 
 
 func _read_contract_paths(op: Dictionary, field: String, fallback: Array = []) -> Array:

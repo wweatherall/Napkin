@@ -248,16 +248,14 @@ static func _on_boundary(point: Vector2, outline: PackedVector2Array) -> bool:
 	return false
 
 
-static func find(source: PackedVector3Array, lines: Array, normal: Vector3, point: Vector3, edge_only := false) -> Dictionary:
-	var basis := Geo.plane_basis(normal)
-	# Physics hits have float noise. Reconstruct on the source geometry's plane, never the ray hit's plane.
-	var plane_point: Vector3 = source[0] if not source.is_empty() else (lines[0].a if not lines.is_empty() else point)
-	var origin := point - normal * (point - plane_point).dot(normal)
+static func _arrange(source: PackedVector3Array, lines: Array, normal: Vector3, origin: Vector3) -> Dictionary:
+	"""Project `source` and coplanar `lines` into the plane at `(origin, normal)`, snapping flagged ends onto `source`."""
+	var n := normal.normalized()
+	var basis := Geo.plane_basis(n)
 	var flat := func(p: Vector3) -> Vector2: return Vector2((p - origin).dot(basis[0]), (p - origin).dot(basis[1]))
 	var world := func(p: Vector2) -> Vector3: return origin + basis[0] * p.x + basis[1] * p.y
 	var source2 := PackedVector2Array()
 	for p in source: source2.append(flat.call(p))
-	if not _inside_source(Vector2.ZERO, source2): return {}
 	var boundary := {}
 	for i in range(0, source.size(), 3):
 		for pair in [[i, i + 1], [i + 1, i + 2], [i + 2, i]]:
@@ -267,63 +265,10 @@ static func find(source: PackedVector3Array, lines: Array, normal: Vector3, poin
 			var key: String = key_a + "/" + key_b if key_a < key_b else key_b + "/" + key_a
 			if boundary.has(key): boundary.erase(key)
 			else: boundary[key] = [flat.call(a), flat.call(b)]
-	var segments: Array = boundary.values()
+	var boundary_segs: Array = boundary.values()
+	var segments: Array = boundary_segs.duplicate()
 	var boundary_count := segments.size()
-	for line in lines:
-		var points: PackedVector3Array = line.get("pts", PackedVector3Array([line.a, line.b]))
-		var projected := PackedVector2Array()
-		for p in points:
-			if absf((p - point).dot(normal)) > EPS: break
-			projected.append(flat.call(p))
-		if projected.size() != points.size() or projected.size() < 2: continue
-		# Explicit geometry snaps may land on a different tessellation of the same native curved edge.
-		# Only drawing ends bridge the export's existing 0.1 mm deflection; internal facets keep EPS.
-		var last := projected.size() - 1
-		var gap := snap_gap()
-		if line.get("snap_start", false): projected[0] = _snap_boundary(projected[0], boundary.values(), gap)
-		if line.get("snap_end", false): projected[last] = _snap_boundary(projected[last], boundary.values(), gap)
-		for i in range(1, projected.size()):
-			if projected[i - 1].distance_to(projected[i]) >= EPS:
-				segments.append([projected[i - 1], projected[i]])
-	var cycles := _cycles(segments, source2, boundary_count)
-	var chosen := PackedVector2Array()
-	for cycle in cycles:
-		var contains := _on_boundary(Vector2.ZERO, cycle) if edge_only else Geometry2D.is_point_in_polygon(Vector2.ZERO, cycle)
-		if contains and (chosen.is_empty() or _area(cycle) < _area(chosen)):
-			chosen = cycle
-	if chosen.is_empty(): return {}
-	var holes := []
-	for cycle in cycles:
-		if not _contains(chosen, cycle): continue
-		var nested := false
-		for other in cycles:
-			if _contains(chosen, other) and _contains(other, cycle): nested = true; break
-		if not nested: holes.append(cycle)
-	var flat_tris := _triangulate(_bridge(chosen, holes))
-	if flat_tris.is_empty(): return {}
-	var tris := PackedVector3Array(); var outline := PackedVector3Array(); var world_holes := []
-	var area := 0.0
-	for i in range(0, flat_tris.size(), 3): area += absf((flat_tris[i + 1] - flat_tris[i]).cross(flat_tris[i + 2] - flat_tris[i])) * 0.5
-	var wanted := _area(chosen)
-	for hole in holes: wanted -= _area(hole)
-	if absf(area - wanted) > maxf(0.001, wanted * 1e-5): return {}
-	for p in flat_tris: tris.append(world.call(p))
-	for p in chosen: outline.append(world.call(p))
-	for hole in holes:
-		var points := PackedVector3Array()
-		for p in hole: points.append(world.call(p))
-		world_holes.append(points)
-	return {"outline": outline, "holes": world_holes, "tris": tris, "area": area}
-
-
-static func all_faces(lines: Array, normal: Vector3) -> Array:
-	if lines.is_empty(): return []
-	var n := normal.normalized()
-	var basis := Geo.plane_basis(n)
-	var origin: Vector3 = lines[0].a
-	var flat := func(p: Vector3) -> Vector2: return Vector2((p - origin).dot(basis[0]), (p - origin).dot(basis[1]))
-	var world := func(p: Vector2) -> Vector3: return origin + basis[0] * p.x + basis[1] * p.y
-	var segments := []
+	var gap := snap_gap()
 	for line in lines:
 		var points: PackedVector3Array = line.get("pts", PackedVector3Array([line.a, line.b]))
 		var projected := PackedVector2Array()
@@ -331,34 +276,78 @@ static func all_faces(lines: Array, normal: Vector3) -> Array:
 			if absf((p - origin).dot(n)) > EPS: break
 			projected.append(flat.call(p))
 		if projected.size() != points.size() or projected.size() < 2: continue
+		# Explicit geometry snaps may land on a different tessellation of the same native curved edge.
+		# Only drawing ends bridge the export's existing 0.1 mm deflection; internal facets keep EPS.
+		if boundary_count > 0:
+			var last := projected.size() - 1
+			if line.get("snap_start", false): projected[0] = _snap_boundary(projected[0], boundary_segs, gap)
+			if line.get("snap_end", false): projected[last] = _snap_boundary(projected[last], boundary_segs, gap)
 		for i in range(1, projected.size()):
 			if projected[i - 1].distance_to(projected[i]) >= EPS:
 				segments.append([projected[i - 1], projected[i]])
-	if segments.is_empty(): return []
-	var cycles := _cycles(segments, PackedVector2Array(), 0)
+	return {"segments": segments, "source2": source2, "boundary_count": boundary_count, "world": world}
+
+
+static func _face_from_cycle(cycle: PackedVector2Array, cycles: Array, world: Callable) -> Dictionary:
+	var holes := []
+	for inner in cycles:
+		if not _contains(cycle, inner): continue
+		var nested := false
+		for other in cycles:
+			if _contains(cycle, other) and _contains(other, inner): nested = true; break
+		if not nested: holes.append(inner)
+	var flat_tris := _triangulate(_bridge(cycle, holes))
+	if flat_tris.is_empty(): return {}
+	var area := 0.0
+	for i in range(0, flat_tris.size(), 3):
+		area += absf((flat_tris[i + 1] - flat_tris[i]).cross(flat_tris[i + 2] - flat_tris[i])) * 0.5
+	var wanted := _area(cycle)
+	for hole in holes: wanted -= _area(hole)
+	if absf(area - wanted) > maxf(0.001, wanted * 1e-5): return {}
+	var tris := PackedVector3Array(); var outline := PackedVector3Array(); var world_holes := []
+	for p in flat_tris: tris.append(world.call(p))
+	for p in cycle: outline.append(world.call(p))
+	for hole in holes:
+		var points := PackedVector3Array()
+		for p in hole: points.append(world.call(p))
+		world_holes.append(points)
+	return {"outline": outline, "holes": world_holes, "tris": tris, "area": area}
+
+
+static func _faces_from_cycles(cycles: Array, world: Callable) -> Array:
 	var faces := []
 	for cycle in cycles:
-		var holes := []
-		for inner in cycles:
-			if not _contains(cycle, inner): continue
-			var nested := false
-			for other in cycles:
-				if _contains(cycle, other) and _contains(other, inner): nested = true; break
-			if not nested: holes.append(inner)
-		var flat_tris := _triangulate(_bridge(cycle, holes))
-		if flat_tris.is_empty(): continue
-		var area := 0.0
-		for i in range(0, flat_tris.size(), 3):
-			area += absf((flat_tris[i + 1] - flat_tris[i]).cross(flat_tris[i + 2] - flat_tris[i])) * 0.5
-		var wanted := _area(cycle)
-		for hole in holes: wanted -= _area(hole)
-		if absf(area - wanted) > maxf(0.001, wanted * 1e-5): continue
-		var tris := PackedVector3Array(); var outline := PackedVector3Array(); var world_holes := []
-		for p in flat_tris: tris.append(world.call(p))
-		for p in cycle: outline.append(world.call(p))
-		for hole in holes:
-			var points := PackedVector3Array()
-			for p in hole: points.append(world.call(p))
-			world_holes.append(points)
-		faces.append({"outline": outline, "holes": world_holes, "tris": tris, "area": area})
+		var face := _face_from_cycle(cycle, cycles, world)
+		if not face.is_empty(): faces.append(face)
 	return faces
+
+
+static func find(source: PackedVector3Array, lines: Array, normal: Vector3, point: Vector3, edge_only := false) -> Dictionary:
+	var n := normal.normalized()
+	# Physics hits have float noise. Reconstruct on the source geometry's plane, never the ray hit's plane.
+	var plane_point: Vector3 = source[0] if not source.is_empty() else (lines[0].a if not lines.is_empty() else point)
+	var origin := point - n * (point - plane_point).dot(n)
+	var arranged := _arrange(source, lines, n, origin)
+	if not _inside_source(Vector2.ZERO, arranged.source2): return {}
+	var cycles := _cycles(arranged.segments, arranged.source2, arranged.boundary_count)
+	var chosen := PackedVector2Array()
+	for cycle in cycles:
+		var contains := _on_boundary(Vector2.ZERO, cycle) if edge_only else Geometry2D.is_point_in_polygon(Vector2.ZERO, cycle)
+		if contains and (chosen.is_empty() or _area(cycle) < _area(chosen)):
+			chosen = cycle
+	if chosen.is_empty(): return {}
+	return _face_from_cycle(chosen, cycles, arranged.world)
+
+
+static func split_faces(source: PackedVector3Array, lines: Array, normal: Vector3) -> Array:
+	"""All bounded faces inside `source` partitioned by `lines` (same snapping and cycle rules as `find`)."""
+	if source.is_empty(): return all_faces(lines, normal)
+	var arranged := _arrange(source, lines, normal, source[0])
+	return _faces_from_cycles(_cycles(arranged.segments, arranged.source2, arranged.boundary_count), arranged.world)
+
+
+static func all_faces(lines: Array, normal: Vector3) -> Array:
+	if lines.is_empty(): return []
+	var arranged := _arrange(PackedVector3Array(), lines, normal, lines[0].a)
+	if arranged.segments.is_empty(): return []
+	return _faces_from_cycles(_cycles(arranged.segments, arranged.source2, 0), arranged.world)

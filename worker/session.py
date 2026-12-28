@@ -60,9 +60,10 @@ from scale_base import window_facts as scale_facts
 from model import Model
 from drawing_sheets import format_length
 from naming import ModelNames
-from op_contracts import untag
+from op_contracts import op_refs, untag
 from quantity import UnitMismatch
 from guide import JOURNAL_ONLY_OPS
+from line import divided_pull_rect
 
 # Ops that change no board's name or place in the tree (level_paths) and no tie (sync), H478: the diff between two op
 # lists made only of these reuses what the last sync computed. PATH_LOCAL ones change names of the boards they list.
@@ -1521,6 +1522,16 @@ class Session:
             self.doc.openTransaction(entry["txn"])
         self.model.status_notes = []
         self._lend_known_ops()
+        if native:
+            last_native = next((e["op"] for e in reversed(self.applied)
+                                if e["status"] == "ok" and e["type"] not in JOURNAL_ONLY_OPS), None)
+            pending_rid = divided_pull_rect(last_native)
+            self.model._prior_ops = ([e["op"] for e in self.applied if e["status"] == "ok"]
+                                     if pending_rid and divided_pull_rect(op) != pending_rid else ())
+        else:
+            self.model._prior_ops = ()
+        self.model._last_named = getattr(self, "_last_named", {})
+        self.model._op_index = getattr(self, "_op_index", -1)
         try:
             changed = self.model.apply(op)
             if native:
@@ -1528,6 +1539,8 @@ class Session:
                 entry["undo_step"] = bool(self.doc.HasPendingTransaction)
                 self._close_transaction(abort=False)
             entry.update(status="ok", changed=changed)
+            if getattr(self.model, "_retired_lines", False):
+                entry["retired_lines"] = True
             if self.model.status_notes:
                 entry["message"] = lengths_in(self.units, "; ".join(self.model.status_notes))
         except Exception as e:
@@ -1539,22 +1552,67 @@ class Session:
             if isinstance(e, OpError) and e.about:
                 entry["about"] = list(e.about)
             print(f"WORKER op failed: {canon(op)} -> {msg}", flush=True)
+        finally:
+            self.model._prior_ops = ()
+            self.model._last_named = {}
+            self.model._op_index = -1
         entry["ms"] = round((time.perf_counter() - t0) * 1000, 1)
         self.applied.append(entry)
+
+    def _needs_line_lookahead(self, ops):
+        """Whether any op in `ops` can flush a divided pull or retire a loose line."""
+        if not ops:
+            return False
+        last_native = next((e["op"] for e in reversed(self.applied)
+                            if e["status"] == "ok" and e["type"] not in JOURNAL_ONLY_OPS), None)
+        if divided_pull_rect(last_native):
+            return True
+        can_pull = False
+        for op in ops:
+            t = op.get("type")
+            if t in ("push_pull", "new_board"):
+                can_pull = True
+                tgt = op.get("target")
+                if isinstance(tgt, dict) and "region" in tgt:
+                    return True
+            elif t == "revolve":
+                can_pull = True
+                prof = op.get("profile")
+                if isinstance(prof, dict) and "region" in prof:
+                    return True
+            elif t in ("loft", "sweep"):
+                can_pull = True
+            elif t == "line" and op.get("outline"):
+                return True
+        return can_pull and any(
+            e["status"] == "ok" and e["type"] == "line" and e["op"].get("outline") for e in self.applied
+        )
 
     def _apply_all(self, ops, groups):
         """Apply `ops` in order. A Trim or Subtract by several pieces is one `solid` op per piece, in one undo group
         (`groups`, {op ID: group}): when FreeCAD refuses one of them the whole cut is refused, for that op's reason (G10)."""
+        last_named = {}
+        use_index = self._needs_line_lookahead(ops)
+        if use_index:
+            for i, op in enumerate(ops):
+                for ref in op_refs(op):
+                    last_named[ref] = i
         refused = {}
-        for op in ops:
-            group = groups.get(op.get("id")) if op.get("type") == "solid" else None
-            if group in refused:
-                self.applied.append({"op": op, "key": canon(op), "id": op.get("id"), "type": "solid", "ms": 0.0, **refused[group]})
-                continue
-            self._apply(op)
-            if group is not None and self.applied[-1]["status"] != "ok":
-                refused[group] = {k: self.applied[-1][k] for k in ("status", "message", "about") if k in self.applied[-1]}
-                self._refuse_cuts_before(group, groups, refused[group])
+        try:
+            for i, op in enumerate(ops):
+                group = groups.get(op.get("id")) if op.get("type") == "solid" else None
+                if group in refused:
+                    self.applied.append({"op": op, "key": canon(op), "id": op.get("id"), "type": "solid", "ms": 0.0, **refused[group]})
+                    continue
+                self._last_named = last_named
+                self._op_index = i if use_index else -1
+                self._apply(op)
+                if group is not None and self.applied[-1]["status"] != "ok":
+                    refused[group] = {k: self.applied[-1][k] for k in ("status", "message", "about") if k in self.applied[-1]}
+                    self._refuse_cuts_before(group, groups, refused[group])
+        finally:
+            self._last_named = {}
+            self._op_index = -1
 
     def _refuse_cuts_before(self, group, groups, why):
         """Take back the cuts of `group` made just before the last op, which was refused, and mark them refused too."""
@@ -1815,7 +1873,7 @@ class Session:
     def _can_increment_paths(self, names, entries):
         """Whether `entries` (removed tail + added suffix) can update `names` incrementally without a full rebuild."""
         for e in entries:
-            if e["status"] != "ok":
+            if e["status"] != "ok" or e.get("retired_lines"):
                 return False
             t = e["op"]["type"]
             if t in PATH_NEUTRAL or t in PATH_LOCAL:

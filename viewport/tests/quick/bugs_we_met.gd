@@ -50,6 +50,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"an_unlinked_pair_isnt_named_by_its_id", "a_long_refusal_can_be_read_to_its_end", "zoom_to_fit_stays_between_the_bars", "zoom_to_fit_frames_a_round_board",
 	"zoom_to_fit_forgets_a_deleted_board", "an_edge_can_be_picked_from_just_outside_its_board", "undone_steps_never_move_the_boxes",
 	"a_dish_drawn_into_a_seat_cuts_with_revolve", "a_wedge_with_arcs_on_a_round_top_pulls",
+	"pulling_a_slice_of_a_circle_takes_its_arcs",
 	"escape_leaves_every_tool", "escape_lets_a_locked_plane_go_first",
 	"a_size_typed_with_nothing_picked_never_switches_tools",
 	"rotate_x_count_works_after_a_turned_copy",
@@ -1863,6 +1864,249 @@ func a_wedge_with_arcs_on_a_round_top_pulls() -> void:
 	await harness._tool("select")
 
 
+func pulling_a_slice_of_a_circle_takes_its_arcs() -> void:
+	"""H897: circle on the ground, two arcs from centre to rim, pull the wedge: the lines stay while pulling areas of
+	the same shape, then go with the next non-area-pull action (keeping lines while >= 2 areas stay unpulled)."""
+	var r := 12.7
+	await _start([{"id": "c1", "type": "circle", "plane": {"origin": [0.0, 0.0, 0.0], "normal": [0, 0, 1]}, "radius": r}])
+	var pres = m.pres
+	var profiles = pres.profiles
+	var drafts = pres.draft_layer.drafts
+	var board_view = pres.board_view
+	var doc = m.doc
+	var sel = m.sel
+	var tools = m.tools
+	var rejections = m.rejections
+	var c1: String = harness.id("c1")
+	board_view.rebuild_history_drawings()
+	await harness._view(Vector3(0, 0, 0), 0, -80, 0.09)
+	var tree := m.get_tree()
+	await tree.physics_frame
+	# 1. William's steps: draw two arcs from centre to rim on the ground circle, then pull the wedge up 30 mm.
+	await harness._tool("arc")
+	var centre := Vector3(0.0, 0.0, 0.0)
+	var rim1 := Vector3(r * cos(deg_to_rad(60.0)), r * sin(deg_to_rad(60.0)), 0.0)
+	var rim2 := Vector3(r * cos(deg_to_rad(-30.0)), r * sin(deg_to_rad(-30.0)), 0.0)
+	await harness._click(centre)
+	await harness._click(rim1)
+	await harness._click(Vector3(7.0, 3.5, 0.0))
+	var a1_id: String = doc.ops.back().id
+	await harness._click(centre)
+	await harness._click(rim2)
+	await harness._click(Vector3(3.7, -5.8, 0.0))
+	var a2_id: String = doc.ops.back().id
+	await harness._wait_confirm()
+	await harness._tool("push")
+	await harness._click(Vector3(7.9, -2.5, 0.0))
+	await harness._mouse_to(Vector3(7.9, -2.5, 30.0))
+	await harness._type("30\n")
+	await harness._wait_confirm()
+	var wedge_id: String = doc.ops.back().get("body", "")
+	harness._ok("H897: right after pulling the wedge, both arcs stay so the other half stays pullable",
+		rejections.reject_note == "" and profiles.loose_lines.has(a1_id) and profiles.loose_lines.has(a2_id)
+		and drafts.has("line:" + a1_id) and drafts.has("line:" + a2_id)
+		and drafts.has(c1) and harness._bodies().has(wedge_id),
+		[rejections.reject_note, profiles.loose_lines.keys(), drafts.keys()])
+	# Measuring (guide) is not an action: arcs still stay.
+	doc.add_op("guide", {"point": [10.0, 0.0, 0.0], "direction": [0.0, 1.0, 0.0]})
+	await harness._wait_confirm()
+	harness._ok("H897: measuring (guide) keeps both arcs",
+		profiles.loose_lines.has(a1_id) and profiles.loose_lines.has(a2_id), profiles.loose_lines.keys())
+	# Moving the wedge is the next action: both arcs go and the circle stays to pull whole.
+	doc.add_op("move", {"targets": [wedge_id], "vector": [40.0, 0.0, 0.0], "copy": false, "selection": false})
+	await harness._wait_confirm()
+	harness._ok("H897: moving the wedge retires both arcs and keeps the circle",
+		rejections.reject_note == "" and profiles.loose_lines.is_empty()
+		and not drafts.has("line:" + a1_id) and not drafts.has("line:" + a2_id) and drafts.has(c1),
+		[rejections.reject_note, profiles.loose_lines.keys(), drafts.keys()])
+	# Undo of that move brings both arcs back; redo takes them again.
+	m.undo()
+	await harness._wait_confirm()
+	harness._ok("H897: undoing the move brings both arcs back",
+		profiles.loose_lines.has(a1_id) and profiles.loose_lines.has(a2_id) and drafts.has(c1),
+		[profiles.loose_lines.keys(), drafts.keys()])
+	m.redo()
+	await harness._wait_confirm()
+	harness._ok("H897: redoing the move retires both arcs again",
+		profiles.loose_lines.is_empty() and drafts.has(c1),
+		[profiles.loose_lines.keys(), drafts.keys()])
+	# Hide and rebuild keep the arcs gone; the remaining circle pulls whole.
+	doc.add_op("hide", {"targets": [wedge_id], "hidden": true})
+	await harness._wait_confirm()
+	sel.show_hidden = true
+	pres.apply_context()
+	board_view.rebuild_history_drawings()
+	harness._ok("H897: hide and rebuild keep arcs gone and circle ready",
+		profiles.loose_lines.is_empty() and drafts.has(c1), [profiles.loose_lines.keys(), drafts.keys()])
+	sel.show_hidden = false
+	pres.apply_context()
+	await tree.physics_frame
+	await harness._tool("push")
+	await harness._mouse_to(Vector3(-5.0, 0.0, 0.0))
+	var whole_hover: Dictionary = tools.push.hover
+	await harness._click(Vector3(-5.0, 0.0, 0.0))
+	await harness._mouse_to(Vector3(-5.0, 0.0, 20.0))
+	await harness._type("20\n")
+	await harness._wait_confirm()
+	var whole_id: String = doc.ops.back().get("body", "")
+	var whole_vol := float(harness._bodies().get(whole_id, {}).get("volume_mm3", 0.0))
+	harness._ok("H897: the remaining circle pulls whole",
+		whole_hover.get("rect", "") == c1 and not whole_hover.has("region")
+		and absf(whole_vol - PI * r * r * 20.0) < 0.2 and not drafts.has(c1),
+		[whole_hover, whole_vol, drafts.keys()])
+
+	# 2. A circle divided into three wedges by three spokes: all three pull one after another.
+	var s1_end := [r, 0.0, 0.0]
+	var s2_end := [r * cos(deg_to_rad(120.0)), r * sin(deg_to_rad(120.0)), 0.0]
+	var s3_end := [r * cos(deg_to_rad(240.0)), r * sin(deg_to_rad(240.0)), 0.0]
+	await _start([
+		{"id": "c3", "type": "circle", "plane": {"origin": [0.0, 0.0, 0.0], "normal": [0, 0, 1]}, "radius": r},
+		{"id": "s1", "type": "line", "plane": {"origin": [0.0, 0.0, 0.0], "normal": [0, 0, 1]}, "end": s1_end, "snap_start": true, "snap_end": true},
+		{"id": "s2", "type": "line", "plane": {"origin": [0.0, 0.0, 0.0], "normal": [0, 0, 1]}, "end": s2_end, "snap_start": true, "snap_end": true},
+		{"id": "s3", "type": "line", "plane": {"origin": [0.0, 0.0, 0.0], "normal": [0, 0, 1]}, "end": s3_end, "snap_start": true, "snap_end": true},
+	])
+	var c3: String = harness.id("c3")
+	board_view.rebuild_history_drawings()
+	await harness._view(Vector3(0, 0, 0), 0, -80, 0.09)
+	await tree.physics_frame
+	await harness._tool("push")
+	var w_ids := []
+	var picks := [
+		[Vector3(r * 0.55 * cos(deg_to_rad(60.0)), r * 0.55 * sin(deg_to_rad(60.0)), 0.0), "10"],
+		[Vector3(r * 0.55 * cos(deg_to_rad(180.0)), r * 0.55 * sin(deg_to_rad(180.0)), 0.0), "20"],
+		[Vector3(r * 0.55 * cos(deg_to_rad(300.0)), r * 0.55 * sin(deg_to_rad(300.0)), 0.0), "30"],
+	]
+	for item in picks:
+		var pt: Vector3 = item[0]
+		await harness._click(pt)
+		await harness._mouse_to(pt + Vector3(0.0, 0.0, 15.0))
+		await harness._type(String(item[1]) + "\n")
+		await harness._wait_confirm()
+		w_ids.append(doc.ops.back().get("body", ""))
+	var third := PI * r * r / 3.0
+	var b3 := harness._bodies()
+	harness._ok("H897: three-spoke circle pulls all three wedges one after another",
+		rejections.reject_note == "" and profiles.loose_lines.size() == 3
+		and absf(float(b3.get(w_ids[0], {}).get("volume_mm3", 0.0)) - third * 10.0) < 0.2
+		and absf(float(b3.get(w_ids[1], {}).get("volume_mm3", 0.0)) - third * 20.0) < 0.2
+		and absf(float(b3.get(w_ids[2], {}).get("volume_mm3", 0.0)) - third * 30.0) < 0.2,
+		[rejections.reject_note, profiles.loose_lines.keys(), b3])
+	doc.add_op("move", {"targets": [w_ids[0]], "vector": [40.0, 0.0, 0.0], "copy": false, "selection": false})
+	await harness._wait_confirm()
+	harness._ok("H897: next action after pulling three wedges retires all three spokes",
+		profiles.loose_lines.is_empty() and drafts.has(c3), [profiles.loose_lines.keys(), drafts.keys()])
+
+	# 3. Rectangle's two halves pulled 20 and 40, plus old model with work between them, plus 2x2 grid.
+	await _start([
+		{"id": "r1", "type": "rect", "plane": {"origin": [0.0, 0.0, 0.0], "normal": [0, 0, 1]}, "size": [100.0, 60.0]},
+		{"id": "div", "type": "line", "plane": {"origin": [50.0, 0.0, 0.0], "normal": [0, 0, 1]}, "end": [50.0, 60.0, 0.0]},
+	])
+	var r1: String = harness.id("r1")
+	board_view.rebuild_history_drawings()
+	await harness._view(Vector3(50, 30, 0), 0, -80, 0.35)
+	await tree.physics_frame
+	await harness._tool("push")
+	await harness._click(Vector3(25.0, 30.0, 0.0))
+	await harness._mouse_to(Vector3(25.0, 30.0, 20.0))
+	await harness._type("20\n")
+	await harness._wait_confirm()
+	var left_id: String = doc.ops.back().get("body", "")
+	await harness._click(Vector3(75.0, 30.0, 0.0))
+	await harness._mouse_to(Vector3(75.0, 30.0, 40.0))
+	await harness._type("40\n")
+	await harness._wait_confirm()
+	var right_id: String = doc.ops.back().get("body", "")
+	var b2 := harness._bodies()
+	harness._ok("H897: rectangle two halves pull 20 and 40 one after another",
+		rejections.reject_note == "" and profiles.loose_lines.size() == 1
+		and absf(float(b2.get(left_id, {}).get("volume_mm3", 0.0)) - 60000.0) < 0.2
+		and absf(float(b2.get(right_id, {}).get("volume_mm3", 0.0)) - 120000.0) < 0.2,
+		[rejections.reject_note, profiles.loose_lines.keys(), b2])
+	doc.add_op("move", {"targets": [left_id], "vector": [-40.0, 0.0, 0.0], "copy": false, "selection": false})
+	await harness._wait_confirm()
+	harness._ok("H897: moving after both halves retires the divider and keeps the rectangle",
+		profiles.loose_lines.is_empty() and drafts.has(r1), [profiles.loose_lines.keys(), drafts.keys()])
+
+	# Old model with other work between the two half pulls rebuilds both boards cleanly.
+	await _start([
+		{"id": "ro", "type": "rect", "plane": {"origin": [0.0, 0.0, 0.0], "normal": [0, 0, 1]}, "size": [100.0, 60.0]},
+		{"id": "do", "type": "line", "plane": {"origin": [50.0, 0.0, 0.0], "normal": [0, 0, 1]}, "end": [50.0, 60.0, 0.0]},
+		{"id": "po1", "type": "new_board", "target": {"rect": "ro", "region": {
+			"outline": [[0.0, 0.0, 0.0], [50.0, 0.0, 0.0], [50.0, 60.0, 0.0], [0.0, 60.0, 0.0]], "holes": [], "normal": [0, 0, 1], "lines": ["do"]}},
+			"distance": 20.0, "body": "ol"},
+		{"id": "mo", "type": "move", "targets": ["ol"], "vector": [-40.0, 0.0, 0.0], "copy": false, "selection": false},
+		{"id": "po2", "type": "new_board", "target": {"rect": "ro", "region": {
+			"outline": [[50.0, 0.0, 0.0], [100.0, 0.0, 0.0], [100.0, 60.0, 0.0], [50.0, 60.0, 0.0]], "holes": [], "normal": [0, 0, 1], "lines": ["do"]}},
+			"distance": 40.0, "body": "or"},
+	])
+	board_view.rebuild_history_drawings()
+	var bo := harness._bodies()
+	harness._ok("H897: old model with work between two half pulls keeps both boards",
+		rejections.reject_note == ""
+		and absf(float(bo.get(harness.id("ol"), {}).get("volume_mm3", 0.0)) - 60000.0) < 0.2
+		and absf(float(bo.get(harness.id("or"), {}).get("volume_mm3", 0.0)) - 120000.0) < 0.2,
+		[rejections.reject_note, bo])
+
+	# Window grid (2x2): pulling one pane then moving keeps both grid lines so other panes stay pickable.
+	await _start([
+		{"id": "gr", "type": "rect", "plane": {"origin": [0.0, 0.0, 0.0], "normal": [0, 0, 1]}, "size": [100.0, 100.0]},
+		{"id": "gv", "type": "line", "plane": {"origin": [50.0, 0.0, 0.0], "normal": [0, 0, 1]}, "end": [50.0, 100.0, 0.0]},
+		{"id": "gh", "type": "line", "plane": {"origin": [0.0, 50.0, 0.0], "normal": [0, 0, 1]}, "end": [100.0, 50.0, 0.0]},
+	])
+	var gr: String = harness.id("gr")
+	board_view.rebuild_history_drawings()
+	await harness._view(Vector3(50, 50, 0), 0, -80, 0.4)
+	await tree.physics_frame
+	await harness._tool("push")
+	await harness._click(Vector3(25.0, 25.0, 0.0))
+	await harness._mouse_to(Vector3(25.0, 25.0, 15.0))
+	await harness._type("15\n")
+	await harness._wait_confirm()
+	var gp1: String = doc.ops.back().get("body", "")
+	doc.add_op("move", {"targets": [gp1], "vector": [-60.0, 0.0, 0.0], "copy": false, "selection": false})
+	await harness._wait_confirm()
+	await harness._mouse_to(Vector3(75.0, 75.0, 0.0))
+	var pane_hover: Dictionary = tools.push.hover
+	harness._ok("H897: window grid with one pane pulled keeps its grid after a move",
+		profiles.loose_lines.size() == 2 and drafts.has(gr)
+		and pane_hover.get("rect", "") == gr and pane_hover.has("region")
+		and absf(float(pane_hover.get("region", {}).get("area", 0.0)) - 2500.0) < 0.2,
+		[profiles.loose_lines.keys(), pane_hover])
+
+	# Sweep along the dividing line: keeps its path both live and when rebuilt from an older model.
+	var sw_setup := [
+		{"id": "rs", "type": "rect", "plane": {"origin": [0.0, 0.0, 0.0], "normal": [0, 0, 1]}, "size": [100.0, 60.0]},
+		{"id": "ds", "type": "line", "plane": {"origin": [50.0, 0.0, 0.0], "normal": [0, 0, 1]}, "end": [50.0, 60.0, 0.0]},
+		{"id": "cs", "type": "circle", "plane": {"origin": [50.0, 0.0, 0.0], "normal": [0, -1, 0]}, "radius": 5.0},
+		{"id": "ps", "type": "new_board", "target": {"rect": "rs", "region": {
+			"outline": [[0.0, 0.0, 0.0], [50.0, 0.0, 0.0], [50.0, 60.0, 0.0], [0.0, 60.0, 0.0]], "holes": [], "normal": [0, 0, 1], "lines": ["ds"]}},
+			"distance": 20.0, "body": "sl"},
+	]
+	await _start(sw_setup)
+	board_view.rebuild_history_drawings()
+	var rod_vol := PI * 25.0 * 60.0
+	var ds_id: String = harness.id("ds")
+	var cs_id: String = harness.id("cs")
+	var sl_id: String = harness.id("sl")
+	var rod_live := doc.next_id("b")
+	doc.add_op("sweep", {"profile": {"rect": cs_id}, "path": [ds_id], "body": rod_live})
+	await harness._wait_confirm()
+	var bl := harness._bodies()
+	harness._ok("H897: sweeping along the dividing line works live and keeps left, rod and path",
+		rejections.reject_note == "" and profiles.loose_lines.has(ds_id)
+		and absf(float(bl.get(sl_id, {}).get("volume_mm3", 0.0)) - 60000.0) < 0.2
+		and absf(float(bl.get(rod_live, {}).get("volume_mm3", 0.0)) - rod_vol) < 0.5,
+		[rejections.reject_note, profiles.loose_lines.keys(), bl])
+
+	await _start(sw_setup + [{"id": "sws", "type": "sweep", "profile": {"rect": "cs"}, "path": ["ds"], "body": "srod"}])
+	board_view.rebuild_history_drawings()
+	var br := harness._bodies()
+	harness._ok("H897: sweeping along the dividing line rebuilds left, rod and path cleanly",
+		rejections.reject_note == "" and profiles.loose_lines.has(harness.id("ds"))
+		and absf(float(br.get(harness.id("sl"), {}).get("volume_mm3", 0.0)) - 60000.0) < 0.2
+		and absf(float(br.get(harness.id("srod"), {}).get("volume_mm3", 0.0)) - rod_vol) < 0.5,
+		[rejections.reject_note, profiles.loose_lines.keys(), br])
+	await harness._tool("select")
 func escape_leaves_every_tool() -> void:
 	"""William, 2026-12-27: stuck on Rotate, Escape four times didn't leave it. The first Escape cancels what's under way, the
 	next goes back to Select, in every tool."""

@@ -10,8 +10,26 @@ import FreeCAD as App
 import Part
 import Sketcher
 from common import OpError, PICK_TOL, SNAP_GAP, TOL, V, add_props, is_line, rotation_from, unit, vec
+from guide import JOURNAL_ONLY_OPS
+from op_contracts import op_refs
 
 CURVED_PICK_TOL = 1.0   # mm: how far off a tangent plane a later point of a run may come
+
+
+def divided_pull_rect(op):
+    """The profile RectId when `op` pulls one area of a divided shape (rect/circle/polygon + region), else ''."""
+    if not isinstance(op, dict) or op.get("type") not in ("push_pull", "new_board"):
+        return ""
+    tgt = op.get("target")
+    if isinstance(tgt, dict) and tgt.get("rect") and "region" in tgt:
+        return str(tgt["rect"])
+    return ""
+
+
+def _boxes_overlap(a, b, pad):
+    return (a.XMin - pad <= b.XMax and b.XMin <= a.XMax + pad
+            and a.YMin - pad <= b.YMax and b.YMin <= a.YMax + pad
+            and a.ZMin - pad <= b.ZMax and b.ZMin <= a.ZMax + pad)
 
 
 CONTRACT = {
@@ -232,14 +250,20 @@ class LineActions:
             return all(compound.distToShape(Part.Vertex(p))[0] <= TOL for p in pts)
         return any(compound.distToShape(Part.Vertex(p))[0] <= TOL for p in pts[1:-1])
 
-    def retire_pulled_lines(self, world_face, n, on, tgt, is_cut=False):
-        """Remove loose line/arc/curve sketches that bound `world_face` and aren't used by another closed shape (T573)."""
-        if "held" in tgt or ("rect" in tgt and "region" in tgt):
-            return
-        if not world_face.Vertexes or not world_face.Edges:
-            return
-        n = unit(n)
-        anchor = world_face.Vertexes[0].Point
+    @staticmethod
+    def _unpulled_cells_keeping_lines(unpulled_cells, divided_shape):
+        """Which unpulled areas keep the lines bounding them (H897, William 2026-12-28).
+
+        Divided shape (circle/rect/polygon + region): when at most one area is still unpulled, every dividing
+        line inside it goes; while two or more areas are still unpulled, the lines bounding any of them stay.
+        Loose shape (H804, no outer profile): every remaining closed loose area keeps its lines.
+        """
+        if divided_shape and len(unpulled_cells) <= 1:
+            return []
+        return unpulled_cells
+
+    def _plane_loose_lines(self, anchor, n, on):
+        """All live, free loose line/arc/curve sketches on `on` coplanar with `(anchor, n)`."""
         plane_objs = []
         for obj in list(self.doc.Objects):
             if not getattr(obj, "SSLineId", "") or getattr(obj, "OnBody", "") != on:
@@ -251,15 +275,63 @@ class LineActions:
                 continue
             if all(abs((v.Point - anchor).dot(n)) <= TOL for v in sh.Vertexes):
                 plane_objs.append((obj, list(sh.Edges)))
+        return plane_objs
+
+    def _retire_matching_lines(self, candidates, kept_unpulled, is_protected):
+        """Remove candidate sketches not overlapping `kept_unpulled` and not protected by a current or later op."""
+        if kept_unpulled:
+            keep_boundary = Part.Compound([e for f in kept_unpulled for e in f.Edges])
+            to_remove = [obj for obj, edges in candidates
+                         if not is_protected(getattr(obj, "SSLineId", ""))
+                         and not any(self._edge_on_compound(e, keep_boundary, wholly=False) for e in edges)]
+        else:
+            to_remove = [obj for obj, _ in candidates if not is_protected(getattr(obj, "SSLineId", ""))]
+        for obj in to_remove:
+            self._remove_loose_drawing(obj)
+        if to_remove:
+            self._retired_lines = True
+        return bool(to_remove)
+
+    def _is_line_protected_after(self):
+        idx = self._op_index
+        if idx < 0:
+            return lambda _lid: False
+        last_named = self._last_named
+        return lambda lid: last_named.get(lid, -1) > idx
+
+    def _is_line_protected_at(self, op):
+        idx = self._op_index
+        if idx >= 0:
+            last_named = self._last_named
+            return lambda lid: last_named.get(lid, -1) >= idx
+        own = set(op_refs(op))
+        return own.__contains__
+
+    def retire_pulled_lines(self, world_face, n, on, tgt, is_cut=False):
+        """Remove loose line/arc/curve sketches that bound a loose pulled shape and aren't used by another closed shape (T573).
+        Divided profiles (`rect` + `region`) keep their lines during the pull and flush on the next non-area-pull action (H897)."""
+        if "held" in tgt or ("rect" in tgt and "region" in tgt):
+            return
+        if not world_face.Vertexes or not world_face.Edges:
+            return
+        n = unit(n)
+        plane_objs = self._plane_loose_lines(world_face.Vertexes[0].Point, n, on)
         if not plane_objs:
             return
         face_boundary = Part.Compound(world_face.Edges)
-        candidates = [(obj, edges) for obj, edges in plane_objs
-                      if all(self._edge_on_compound(e, face_boundary, wholly=True) for e in edges)]
+        all_edges = [e for _, edges in plane_objs for e in edges]
+
+        def _on_face(e):
+            if self._edge_on_compound(e, face_boundary, wholly=True):
+                return True
+            return (not is_line(e) and not e.isClosed()
+                    and self._edge_on_compound(self._reaching(e, world_face, all_edges), face_boundary, wholly=True))
+
+        candidates = [(obj, edges) for obj, edges in plane_objs if all(_on_face(e) for e in edges)]
         if not candidates:
             return
         if "face" in tgt and "region" in tgt:
-            all_compound = Part.Compound([e for _, edges in plane_objs for e in edges])
+            all_compound = Part.Compound(all_edges)
             closed_by_drawings = all(
                 self._edge_on_compound(be, all_compound, wholly=True) for be in world_face.OuterWire.Edges
             )
@@ -269,16 +341,97 @@ class LineActions:
             other_faces = []
         else:
             from BOPTools.SplitAPI import slice
-            all_edges = [e for _, edges in plane_objs for e in edges]
             sheet = self.ground_region_sheet(world_face, n, all_edges)
             pieces = slice(sheet, all_edges, "Split", TOL).Faces
             bounded = [f for f in pieces if all(sheet.OuterWire.distToShape(e)[0] > TOL for e in f.Edges)]
             other_faces = [f for f in bounded if f.common(world_face).Area <= f.Area * 0.5]
-        if other_faces:
-            other_boundary = Part.Compound([e for f in other_faces for e in f.Edges])
-            to_remove = [obj for obj, edges in candidates
-                         if not any(self._edge_on_compound(e, other_boundary, wholly=False) for e in edges)]
-        else:
-            to_remove = [obj for obj, _ in candidates]
-        for obj in to_remove:
-            self._remove_loose_drawing(obj)
+        kept = self._unpulled_cells_keeping_lines(other_faces, divided_shape=False)
+        self._retire_matching_lines(candidates, kept, self._is_line_protected_after())
+
+    def flush_divided_pulls(self, op, prior_ops):
+        """Retire a divided shape's lines on the next action that isn't a pull of another area of the same shape (H897)."""
+        last_native = next((p for p in reversed(prior_ops) if p.get("type") not in JOURNAL_ONLY_OPS), None)
+        pending_rid = divided_pull_rect(last_native)
+        if not pending_rid or divided_pull_rect(op) == pending_rid:
+            return False
+        pl = self.rect_obj(pending_rid)
+        if pl is None:
+            return False
+        try:
+            shape_face, n, on, _, _, _ = self._resolve_push_target({"rect": pending_rid})
+        except OpError:
+            return False
+        if not shape_face.Vertexes or not shape_face.Edges:
+            return False
+        n = unit(n)
+        plane_objs = self._plane_loose_lines(shape_face.Vertexes[0].Point, n, on)
+        if not plane_objs:
+            return False
+        shape_bb = shape_face.BoundBox
+        near_objs = [(obj, edges) for obj, edges in plane_objs
+                     if any(_boxes_overlap(shape_bb, e.BoundBox, SNAP_GAP + TOL) for e in edges)]
+        if not near_objs:
+            return False
+        live_ids = {getattr(obj, "SSLineId", "") for obj, _ in near_objs}
+        last_draw = max((i for i, p in enumerate(prior_ops) if p.get("type") in ("line", "arc", "curve")), default=-1)
+        pulled_faces = []
+        anchor = shape_face.Vertexes[0].Point
+        for idx, p in enumerate(prior_ops):
+            if divided_pull_rect(p) != pending_rid:
+                continue
+            region = p["target"]["region"]
+            p_lines = region.get("lines", [])
+            if idx <= last_draw and not any(lid in live_ids for lid in p_lines):
+                continue
+            try:
+                pf, _ = self.region_face(region)
+            except (OpError, Part.OCCError):
+                continue
+            off = (pf.Vertexes[0].Point - anchor).dot(n)
+            if 0 < abs(off) <= TOL:
+                pf = pf.copy()
+                pf.translate(n * -off)
+            pulled_faces.append(pf)
+        if not pulled_faces:
+            return False
+        all_near_edges = [e for _, edges in near_objs for e in edges]
+        reached_objs = [
+            (obj, [e if e.isClosed() else self._reaching(e, shape_face, all_near_edges) for e in edges])
+            for obj, edges in near_objs
+        ]
+        tools = [e for _, edges in reached_objs for e in edges]
+        from BOPTools.SplitAPI import slice
+        cells = list(slice(shape_face, tools, "Split", TOL).Faces)
+        pulled_cells, unpulled_cells = [], []
+        for c in cells:
+            uncovered = c
+            for pf in pulled_faces:
+                if uncovered.common(pf).Area > TOL * TOL:
+                    uncovered = uncovered.cut(pf)
+            if uncovered.Area < c.Area * 0.5:
+                pulled_cells.append(c)
+            else:
+                unpulled_cells.append(c)
+        if not pulled_cells:
+            return False
+        pulled_boundary = Part.Compound([e for f in pulled_cells for e in f.Edges])
+        outer_wire = Part.Compound(shape_face.OuterWire.Edges) if getattr(pl, "SSRole", "") == "line-profile" else None
+        candidates = []
+        for obj, edges in reached_objs:
+            if not all(self._edge_on_compound(e, pulled_boundary, wholly=True) for e in edges):
+                continue
+            if outer_wire is not None and all(self._edge_on_compound(e, outer_wire, wholly=True) for e in edges):
+                continue
+            candidates.append((obj, edges))
+        if not candidates:
+            return False
+        kept = list(self._unpulled_cells_keeping_lines(unpulled_cells, divided_shape=True))
+        if len(candidates) < len(plane_objs):
+            all_edges = [e for _, edges in plane_objs for e in edges]
+            sheet = self.ground_region_sheet(shape_face, n, all_edges)
+            pieces = slice(sheet, all_edges, "Split", TOL).Faces
+            for f in pieces:
+                if (all(sheet.OuterWire.distToShape(e)[0] > TOL for e in f.Edges)
+                        and f.cut(shape_face).Area > f.Area * 0.5):
+                    kept.append(f)
+        return self._retire_matching_lines(candidates, kept, self._is_line_protected_at(op))

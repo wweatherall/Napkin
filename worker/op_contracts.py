@@ -12,6 +12,7 @@ from quantity import KINDS, describe, parse_tag
 WORKER_DIR = Path(__file__).resolve().parent
 
 _CONTRACTS = None
+_REFERS_TO_PATHS = None
 MIN_DIRECTION_LENGTH = 1e-9
 # The viewport sends plane/face normals rounded to 0.001 per component.
 # Rounding a unit vector can change its length by up to sqrt(3) * 0.0005.
@@ -517,6 +518,71 @@ def contract_paths(worker_dir=WORKER_DIR):
         }
         for op_type, contract in contracts.items()
     }
+
+
+def _get_refers_to_paths():
+    global _REFERS_TO_PATHS
+    if _REFERS_TO_PATHS is None:
+        _REFERS_TO_PATHS = {
+            op_type: tuple(tuple(p.split(".")) for p in contract.get("refers_to", ()))
+            for op_type, contract in _get_contracts().items()
+        }
+    return _REFERS_TO_PATHS
+
+
+def _walk_path(cur, parts, idx=0):
+    if idx >= len(parts):
+        return cur
+    if isinstance(cur, (list, tuple)):
+        out = []
+        for item in cur:
+            val = _walk_path(item, parts, idx)
+            if isinstance(val, (list, tuple)):
+                out.extend(val)
+            elif val is not None:
+                out.append(val)
+        return out
+    if not isinstance(cur, dict):
+        return None
+    part = parts[idx]
+    if part.endswith("[]"):
+        part = part[:-2]
+    if part == "*":
+        out = []
+        for value in cur.values():
+            val = _walk_path(value, parts, idx + 1)
+            if isinstance(val, (list, tuple)):
+                out.extend(val)
+            elif val is not None:
+                out.append(val)
+        return out
+    if part not in cur:
+        return None
+    return _walk_path(cur[part], parts, idx + 1)
+
+
+def op_refs(op, contracts=None):
+    """Non-empty ID strings that `op` refers to, read from its contract's `refers_to`."""
+    if not isinstance(op, dict):
+        return []
+    op_type = op.get("type")
+    if not isinstance(op_type, str):
+        return []
+    if contracts is None:
+        paths = _get_refers_to_paths().get(op_type, ())
+    else:
+        contract = contracts.get(op_type)
+        paths = tuple(tuple(p.split(".")) for p in contract.get("refers_to", ())) if contract is not None else ()
+    out = []
+    for parts in paths:
+        val = _walk_path(op, parts)
+        if isinstance(val, (list, tuple)):
+            for item in val:
+                if isinstance(item, str) and item:
+                    out.append(item)
+        elif isinstance(val, str) and val:
+            out.append(val)
+    return out
 
 
 def result_checks(op_type):

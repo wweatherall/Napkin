@@ -656,6 +656,12 @@ for op_type, contract in sorted(contracts.items()):
 
 _check_rotation_kind()
 _check_moved_plane_transforms()
+check("op contracts: op_refs reads sweep path list, loft sections, revolve drawings/region, and region lines",
+      op_contracts.op_refs({"id": "sw1", "type": "sweep", "profile": {"rect": "c1"}, "path": ["div"]}) == ["c1", "div"]
+      and op_contracts.op_refs({"id": "lf1", "type": "loft", "sections": [{"rect": "r1"}, {"face": {"body": "b1"}}]}) == ["r1", "b1"]
+      and op_contracts.op_refs({"id": "rv1", "type": "revolve", "profile": {"drawing": ["l1", "l2"]}}) == ["l1", "l2"]
+      and op_contracts.op_refs({"id": "rv2", "type": "revolve", "profile": {"region": {"lines": ["l3"]}}}) == ["l3"]
+      and op_contracts.op_refs({"id": "nb1", "type": "new_board", "target": {"rect": "r1", "region": {"lines": ["div"]}}}) == ["r1", "div"])
 import tempfile
 with tempfile.TemporaryDirectory(prefix="h841-refused-") as td:
     # A refused (failed) op saved in a journal is dropped on reopen while keeping the valid body intact.

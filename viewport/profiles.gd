@@ -15,6 +15,7 @@ var pres                            # presenter.gd
 var rects := {}                     # profile id (rectangle, circle or polygon) -> {"tris","n","on","pts"}
 var _drawing_edits := {}
 var _move_owners := {}              # drawing move history key -> predicted or confirmed owner
+var _has_pending_divided := false   # a divided profile was just pulled and waits for a non-area-pull action (H897)
 var loose_lines := {}               # line id -> {a, b, n, on}; rebuilt from journal
 var _profile_from_op := {"rect": rect_profile, "circle": circle_profile, "polygon": polygon_profile}
 var _stroke_from_op := {"line": line_prediction, "arc": arc_prediction, "curve": curve_prediction}
@@ -262,8 +263,9 @@ func _point_in_ground_line_draft(pt: Vector3, normal: Vector3) -> bool:
 
 
 func region_pushed(op: Dictionary) -> void:
-	"""A push/pull took a shape (or its undo gave it back): retire any lines only it used and refresh fills (H510, T573)."""
-	if op.get("type", "") in ["push_pull", "new_board", "loft", "sweep", "revolve"]:
+	"""A push/pull took a shape (or a later action closed a divided shape's pull run): retire lines and refresh fills (H510, T573, H897)."""
+	var t: String = op.get("type", "")
+	if t in ["push_pull", "new_board", "loft", "sweep", "revolve"] or (_has_pending_divided and t not in ["guide", "delete_guides"]):
 		apply_drawing_edits(pres.document.ops, pres.document.consumed_rects())
 		if op.get("target", {}).has("region"): _refresh_loop_drafts()
 
@@ -537,6 +539,7 @@ func rebuild_rect_drafts(ops: Array, used: Dictionary) -> void:
 func reset_drawing_edits() -> void:
 	_drawing_edits.clear()
 	_move_owners.clear()
+	_has_pending_divided = false
 
 
 static func _segment_on_rings(a: Vector3, b: Vector3, rings: Array, wholly := true) -> bool:
@@ -570,11 +573,41 @@ static func _segment_on_rings(a: Vector3, b: Vector3, rings: Array, wholly := tr
 	return reached >= length - Regions.EPS
 
 
-static func _stroke_on_rings(points: PackedVector3Array, rings: Array, wholly := true) -> bool:
+static func _snap_point_to_rings(p: Vector3, rings: Array, limit: float) -> Vector3:
+	var best := limit
+	var out := p
+	for ring in rings:
+		var count: int = ring.size()
+		if count < 2: continue
+		for i in count:
+			var q := Geometry3D.get_closest_point_to_segment(p, ring[i], ring[(i + 1) % count])
+			var d := q.distance_to(p)
+			if d < best:
+				best = d
+				out = q
+	return out
+
+
+static func _snapped_ends(points: PackedVector3Array, rings: Array, snap_start: bool, snap_end: bool) -> PackedVector3Array:
+	if points.size() < 2 or (not snap_start and not snap_end): return points
+	var out := points.duplicate()
+	var gap := Regions.snap_gap()
+	if snap_start: out[0] = _snap_point_to_rings(out[0], rings, gap)
+	if snap_end: out[out.size() - 1] = _snap_point_to_rings(out[out.size() - 1], rings, gap)
+	return out
+
+
+static func _stroke_on_rings(points: PackedVector3Array, rings: Array, wholly := true,
+		snap_start := false, snap_end := false) -> bool:
 	"""Whether a stroke's polyline lies wholly on (wholly=true) or overlaps (wholly=false) the edges of `rings`."""
 	if points.size() < 2: return false
-	for i in range(1, points.size()):
-		var hit := _segment_on_rings(points[i - 1], points[i], rings, wholly)
+	var pts := points
+	if wholly and (snap_start or snap_end):
+		# Regions.find bridges snapped ends by up to snap_gap onto a curved profile's facets; match the same ends.
+		if _stroke_on_rings(pts, rings, true): return true
+		pts = _snapped_ends(pts, rings, snap_start, snap_end)
+	for i in range(1, pts.size()):
+		var hit := _segment_on_rings(pts[i - 1], pts[i], rings, wholly)
 		if wholly and not hit: return false
 		if not wholly and hit: return true
 	return wholly
@@ -614,15 +647,142 @@ func _live_plane_strokes(sources: Dictionary, edits: Dictionary, owner: String, 
 				coplanar = false
 				break
 		if not coplanar: continue
-		var entry := {"id": id, "type": src.type, "a": pts[0], "b": pts[pts.size() - 1], "n": (xf.basis * stroke.n).normalized(), "on": on}
+		var entry := {"id": id, "type": src.type, "a": pts[0], "b": pts[pts.size() - 1], "n": (xf.basis * stroke.n).normalized(), "on": on,
+			"snap_start": stroke.get("snap_start", false), "snap_end": stroke.get("snap_end", false)}
 		if src.type != "line": entry["pts"] = pts
 		out.append({"id": id, "type": src.type, "pts": pts, "stroke": entry})
 	return out
 
 
+static func _divided_pull_rect(op: Dictionary) -> String:
+	"""The profile id when `op` pulls one area of a divided shape (rect/circle/polygon + region), else ''."""
+	if op.get("type", "") not in ["push_pull", "new_board"]: return ""
+	var tgt: Dictionary = op.get("target", {})
+	if tgt.has("rect") and tgt.has("region"): return String(tgt.rect)
+	return ""
+
+
+static func _unpulled_cells_keeping_lines(unpulled_cells: Array, divided_shape: bool) -> Array:
+	"""Which unpulled areas keep the lines bounding them (H897, William 2026-12-28).
+	Divided shape (circle/rect/polygon + region): when at most one area is still unpulled, every dividing
+	line inside it goes; while two or more areas are still unpulled, the lines bounding any of them stay.
+	Loose shape (H804, no outer profile): every remaining closed loose area keeps its lines."""
+	if divided_shape and unpulled_cells.size() <= 1:
+		return []
+	return unpulled_cells
+
+
+static func _cell_is_pulled(cell: Dictionary, owner: String, pulled_shapes: Array) -> bool:
+	var tris: PackedVector3Array = cell.get("tris", PackedVector3Array())
+	if tris.size() < 3: return false
+	var pulled_area := 0.0
+	for i in range(0, tris.size(), 3):
+		var a := tris[i]; var b := tris[i + 1]; var c := tris[i + 2]
+		var sample := (a + b + c) / 3.0
+		var hit := false
+		for ps in pulled_shapes:
+			if ps.owner == owner and _point_in_shape(sample, ps.normal, ps.outline, ps.holes):
+				hit = true
+				break
+		if hit: pulled_area += (b - a).cross(c - a).length() * 0.5
+	return pulled_area > float(cell.get("area", 0.0)) * 0.5
+
+
+static func _transformed_source_op(source: Dictionary, edit: Dictionary) -> Dictionary:
+	var op: Dictionary = source.duplicate(true)
+	var line: bool = op.type in ["line", "arc", "curve"]
+	if edit.has("xf"): op = turned_op(op, edit.xf)
+	var translation: Vector3 = Vector3.ZERO if edit.has("xf") else edit.get("offset", Vector3.ZERO)
+	var plane: Dictionary = op.plane.get("on", op.plane)
+	var key := "point" if op.plane.has("on") else "origin"
+	for axis in 3:
+		plane[key][axis] += translation[axis]
+		if line and op.has("end"): op.end[axis] += translation[axis]
+		if op.has("mid"): op.mid[axis] += translation[axis]
+		for q in op.get("poles", []): q[axis] += translation[axis]
+	if edit.has("on") and op.plane.has("on"):
+		if edit.on == "":
+			op.plane = {"origin": plane.point, "normal": plane.normal}
+		else:
+			plane.body = edit.on
+	return op
+
+
+func _flush_divided_pulls(rid: String, sources: Dictionary, edits: Dictionary, pulled_by_rect: Dictionary,
+		last_draw_index: int, last_named: Dictionary, op_index: int) -> void:
+	"""Retire a divided shape's lines on the next action that isn't a pull of another area of the same shape (H897)."""
+	var src: Dictionary = sources.get(rid, {})
+	if src.is_empty(): return
+	var edit = edits.get(rid, {})
+	if edit == null: return
+	var moved := _transformed_source_op(src, edit)
+	var profile: Dictionary = {}
+	if src.type == "line" and src.has("outline"):
+		profile = _outline_profile(moved)
+	elif _profile_from_op.has(src.type):
+		profile = _profile_from_op[src.type].call(moved)
+	if profile.is_empty() or profile.tris.size() < 3: return
+	var n: Vector3 = profile.n.normalized()
+	var owner: String = profile.on
+	var plane_items := _live_plane_strokes(sources, edits, owner, profile.tris[0], n)
+	if plane_items.is_empty(): return
+	var live_ids := {}
+	for item in plane_items: live_ids[item.id] = true
+	var pulled_entries := []
+	for entry in pulled_by_rect.get(rid, []):
+		var any_live := false
+		for lid in entry.lines:
+			if live_ids.has(lid):
+				any_live = true
+				break
+		if entry.op_index > last_draw_index or any_live:
+			pulled_entries.append(entry)
+	if pulled_entries.is_empty(): return
+	var plane_strokes := plane_items.map(func(item): return item.stroke)
+	var cells := Regions.split_faces(profile.tris, plane_strokes, n)
+	var pulled_cells := []
+	var unpulled_cells := []
+	for cell in cells:
+		if _cell_is_pulled(cell, owner, pulled_entries):
+			pulled_cells.append(cell)
+		else:
+			unpulled_cells.append(cell)
+	if pulled_cells.is_empty(): return
+	var pulled_rings := []
+	for cell in pulled_cells:
+		pulled_rings.append(cell.outline)
+		for h in cell.holes: pulled_rings.append(h)
+	var profile_rings := [profile.pts]
+	var is_line_profile: bool = src.type == "line"
+	var candidates := []
+	for item in plane_items:
+		var snapped := _snapped_ends(item.pts, profile_rings, item.stroke.snap_start, item.stroke.snap_end)
+		if not _stroke_on_rings(snapped, pulled_rings, true): continue
+		if is_line_profile and _stroke_on_rings(snapped, profile_rings, true): continue
+		candidates.append({"id": item.id, "pts": snapped})
+	if candidates.is_empty(): return
+	var kept_unpulled := _unpulled_cells_keeping_lines(unpulled_cells, true)
+	var keep_rings := []
+	for cell in kept_unpulled:
+		keep_rings.append(cell.outline)
+		for h in cell.holes: keep_rings.append(h)
+	if candidates.size() < plane_items.size():
+		for f in Regions.all_faces(plane_strokes, n):
+			if f.tris.size() < 3: continue
+			var sample: Vector3 = (f.tris[0] + f.tris[1] + f.tris[2]) / 3.0
+			if not _point_in_shape(sample, n, profile.pts, []):
+				keep_rings.append(f.outline)
+				for h in f.holes: keep_rings.append(h)
+	for c in candidates:
+		if int(last_named.get(c.id, -1)) >= op_index: continue
+		if keep_rings.is_empty() or not _stroke_on_rings(c.pts, keep_rings, false):
+			edits[c.id] = edits.get(c.id, {}).merged({"rim": true})
+
+
 func _retire_pulled_strokes(sources: Dictionary, edits: Dictionary, pulled_shapes: Array,
-		owner: String, normal: Vector3, rings: Array, face_region: bool, is_cut: bool) -> void:
-	"""Retire lines/arcs/curves that bound a pulled shape and are not used by any remaining unpulled shape (T573)."""
+		owner: String, normal: Vector3, rings: Array, face_region: bool, is_cut: bool,
+		last_named := {}, op_index := -1) -> void:
+	"""Retire lines/arcs/curves that bound a pulled loose shape and are not used by any remaining unpulled shape (T573)."""
 	if rings.is_empty() or rings[0].size() < 3: return
 	var n := normal.normalized()
 	var outer: PackedVector3Array = rings[0]
@@ -631,7 +791,8 @@ func _retire_pulled_strokes(sources: Dictionary, edits: Dictionary, pulled_shape
 	pulled_shapes.append(shape)
 	var plane_items := _live_plane_strokes(sources, edits, owner, outer[0], n)
 	if plane_items.is_empty(): return
-	var candidates := plane_items.filter(func(item): return _stroke_on_rings(item.pts, rings, true))
+	var candidates := plane_items.filter(func(item):
+		return _stroke_on_rings(item.pts, rings, true, item.stroke.snap_start, item.stroke.snap_end))
 	if candidates.is_empty(): return
 	var plane_strokes := plane_items.map(func(item): return item.stroke)
 	var all_faces := Regions.all_faces(plane_strokes, n)
@@ -647,10 +808,10 @@ func _retire_pulled_strokes(sources: Dictionary, edits: Dictionary, pulled_shape
 		if not closed_by_drawings:
 			if is_cut:
 				for c in candidates:
-					if c.type == "arc":
+					if c.type == "arc" and (op_index < 0 or int(last_named.get(c.id, -1)) <= op_index):
 						edits[c.id] = edits.get(c.id, {}).merged({"rim": true})
 			return
-	var remaining_rings := []
+	var unpulled_faces := []
 	for f in all_faces:
 		if f.tris.size() < 3: continue
 		var sample: Vector3 = (f.tris[0] + f.tris[1] + f.tris[2]) / 3.0
@@ -659,15 +820,19 @@ func _retire_pulled_strokes(sources: Dictionary, edits: Dictionary, pulled_shape
 			if ps.owner == owner and _point_in_shape(sample, ps.normal, ps.outline, ps.holes):
 				already_pulled = true
 				break
-		if already_pulled: continue
+		if not already_pulled: unpulled_faces.append(f)
+	var remaining_rings := []
+	for f in _unpulled_cells_keeping_lines(unpulled_faces, false):
 		remaining_rings.append(f.outline)
 		for h in f.holes: remaining_rings.append(h)
 	for c in candidates:
+		if op_index >= 0 and int(last_named.get(c.id, -1)) > op_index: continue
 		if remaining_rings.is_empty() or not _stroke_on_rings(c.pts, remaining_rings, false):
 			edits[c.id] = edits.get(c.id, {}).merged({"rim": true})
 
 
-func _retire_line_profile(sources: Dictionary, edits: Dictionary, pulled_shapes: Array, rid: String) -> void:
+func _retire_line_profile(sources: Dictionary, edits: Dictionary, pulled_shapes: Array, rid: String,
+		last_named := {}, op_index := -1) -> void:
 	var src: Dictionary = sources.get(rid, {})
 	if src.get("type", "") != "line" or not src.has("outline") or edits.get(rid, {}) == null: return
 	var prior: Dictionary = edits.get(rid, {})
@@ -676,7 +841,7 @@ func _retire_line_profile(sources: Dictionary, edits: Dictionary, pulled_shapes:
 	for q in src.outline: ring.append(xf * _point(q))
 	var owner: String = prior.get("on", src.plane.get("on", {}).get("body", ""))
 	var normal := (xf.basis * _op_normal(src)).normalized()
-	_retire_pulled_strokes(sources, edits, pulled_shapes, owner, normal, [ring], false, false)
+	_retire_pulled_strokes(sources, edits, pulled_shapes, owner, normal, [ring], false, false, last_named, op_index)
 
 
 func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false, native_owners := {},
@@ -685,32 +850,71 @@ func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false, nati
 	var sources := {}
 	var edits := {}
 	var pulled_shapes := []
+	var pulled_by_rect := {}
+	var pending_rect := ""
+	var last_draw_index := -1
 	var changed_lines := false
+	var needs_lookahead := false
 	for op in ops:
+		var t: String = op.type
+		if (t == "push_pull" or t == "new_board") and op.get("target", {}).has("region"):
+			needs_lookahead = true
+			break
+		if t == "line" and op.has("outline"):
+			needs_lookahead = true
+			break
+	var last_named := {}
+	if needs_lookahead:
+		for i in ops.size():
+			for ref in pres.document._op_refs(ops[i]):
+				last_named[String(ref)] = i
+	for i in ops.size():
+		var op: Dictionary = ops[i]
+		if op.type not in ["guide", "delete_guides"]:
+			var cur_div := _divided_pull_rect(op)
+			if pending_rect != "" and cur_div != pending_rect:
+				_flush_divided_pulls(pending_rect, sources, edits, pulled_by_rect, last_draw_index, last_named, i)
+				pending_rect = ""
 		match op.type:
-			"rect", "circle", "polygon", "line", "arc", "curve": sources[op.id] = op
+			"rect", "circle", "polygon": sources[op.id] = op
+			"line", "arc", "curve":
+				sources[op.id] = op
+				last_draw_index = i
 			"push_pull", "new_board":
 				var target: Dictionary = op.get("target", {})
 				if target.has("region"):
-					if target.has("rect"): continue
 					var region: Dictionary = target.region
 					if region.get("outline", []).size() < 3 or not region.has("normal"): continue
 					var rings := [_ring_points(region.get("outline", []))]
 					for hole in region.get("holes", []): rings.append(_ring_points(hole))
-					var owner: String = target.face.body if target.has("face") else ""
+					var owner := ""
+					if target.has("face"):
+						owner = target.face.body
+					elif target.has("rect") and sources.has(target.rect):
+						var prior = edits.get(target.rect, {})
+						owner = prior.get("on", sources[target.rect].plane.get("on", {}).get("body", "")) if prior != null else ""
 					var normal := _point(region.normal).normalized()
-					_retire_pulled_strokes(sources, edits, pulled_shapes, owner, normal, rings,
-						target.has("face"), op.type == "push_pull" and float(op.get("distance", 0.0)) < 0.0)
+					if target.has("rect"):
+						var rid: String = String(target.rect)
+						if not pulled_by_rect.has(rid): pulled_by_rect[rid] = []
+						pulled_by_rect[rid].append({
+							"owner": owner, "normal": normal, "outline": rings[0], "holes": rings.slice(1),
+							"lines": region.get("lines", []), "op_index": i,
+						})
+						pending_rect = rid
+					else:
+						_retire_pulled_strokes(sources, edits, pulled_shapes, owner, normal, rings,
+							target.has("face"), op.type == "push_pull" and float(op.get("distance", 0.0)) < 0.0, last_named, i)
 				elif target.has("rect"):
-					_retire_line_profile(sources, edits, pulled_shapes, target.rect)
+					_retire_line_profile(sources, edits, pulled_shapes, target.rect, last_named, i)
 			"loft":
 				for sec in op.get("sections", []):
 					if sec is Dictionary and sec.has("rect"):
-						_retire_line_profile(sources, edits, pulled_shapes, sec.rect)
+						_retire_line_profile(sources, edits, pulled_shapes, sec.rect, last_named, i)
 			"sweep":
 				var prof = op.get("profile", {})
 				if prof is Dictionary and prof.has("rect"):
-					_retire_line_profile(sources, edits, pulled_shapes, prof.rect)
+					_retire_line_profile(sources, edits, pulled_shapes, prof.rect, last_named, i)
 			"revolve":
 				for id in pres.document.spun_drawings(op):      # the whole drawing is used up, its loose ends too
 					if sources.get(id, {}).get("type", "") in ["line", "arc", "curve"] and edits.get(id, {}) != null:
@@ -758,6 +962,7 @@ func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false, nati
 								if not stays: on = ""
 								_move_owners[key] = on
 						edits[id] = {"offset": offset + delta, "on": on, "key": key}
+	_has_pending_divided = pending_rect != ""
 	for id in native_owners:
 		var edit = edits.get(id)
 		if edit == null or not edit.has("key"): continue
@@ -775,25 +980,11 @@ func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false, nati
 		drop_draft("line:" + id)
 		rects.erase(id)
 		loose_lines.erase(id)
-		var op: Dictionary = sources[id].duplicate(true)
-		var line: bool = op.type in ["line", "arc", "curve"]
-		changed_lines = changed_lines or line
 		var edit = edits.get(id, {})
+		var line: bool = sources[id].type in ["line", "arc", "curve"]
+		changed_lines = changed_lines or line
 		if edit == null or edit.has("rim"): continue
-		if edit.has("xf"): op = turned_op(op, edit.xf)
-		var translation: Vector3 = Vector3.ZERO if edit.has("xf") else edit.get("offset", Vector3.ZERO)
-		var plane: Dictionary = op.plane.get("on", op.plane)
-		var key := "point" if op.plane.has("on") else "origin"
-		for axis in 3:
-			plane[key][axis] += translation[axis]
-			if line and op.has("end"): op.end[axis] += translation[axis]
-			if op.has("mid"): op.mid[axis] += translation[axis]
-			for q in op.get("poles", []): q[axis] += translation[axis]
-		if edit.has("on") and op.plane.has("on"):
-			if edit.on == "":
-				op.plane = {"origin": plane.point, "normal": plane.normal}
-			else:
-				plane.body = edit.on
+		var op := _transformed_source_op(sources[id], edit)
 		if line:
 			register_line(op, false)
 		else:
@@ -1071,6 +1262,8 @@ func forget_op(op: Dictionary, ops: Array, used: Dictionary) -> void:
 					break
 		apply_drawing_edits(ops, used)
 		if tg.has("region") or not rids.is_empty(): _refresh_loop_drafts()
+	elif not _drawing_edits.is_empty():
+		apply_drawing_edits(ops, used)
 
 
 func drop_confirmed_drafts(used: Dictionary) -> void:

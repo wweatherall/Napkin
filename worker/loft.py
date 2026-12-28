@@ -38,7 +38,7 @@ CONTRACTS = [
                 "description": "New BodyId when the first section is not on a board.",
             },
         },
-        "refers_to": ["assembly"],
+        "refers_to": ["assembly", "sections[].rect", "sections[].face.body"],
         "creates": ["id", "body"],
         "tool": "viewport/tools/push_tool.gd",
     },

@@ -1484,6 +1484,12 @@ func _init() -> void:
 				elif v != null: expected_refs.append(v)
 			check("_op_refs matches contract.refers_to for %s" % op_type,
 				d._op_refs(built_op) == expected_refs)
+		check("_op_refs reads sweep path list, loft sections, revolve drawings/region, and region lines",
+			d._op_refs({"id": "sw1", "type": "sweep", "profile": {"rect": "c1"}, "path": ["div"]}) == ["c1", "div"]
+			and d._op_refs({"id": "lf1", "type": "loft", "sections": [{"rect": "r1"}, {"face": {"body": "b1"}}]}) == ["r1", "b1"]
+			and d._op_refs({"id": "rv1", "type": "revolve", "profile": {"drawing": ["l1", "l2"]}}) == ["l1", "l2"]
+			and d._op_refs({"id": "rv2", "type": "revolve", "profile": {"region": {"lines": ["l3"]}}}) == ["l3"]
+			and d._op_refs({"id": "nb1", "type": "new_board", "target": {"rect": "r1", "region": {"lines": ["div"]}}}) == ["r1", "div"])
 
 	for n in made: n.free()
 	# H776 (T551, A74): outside_conflict signal, deferred merge_outside, and switch_to_freecad

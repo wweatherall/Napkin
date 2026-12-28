@@ -174,6 +174,10 @@ class Model(*action_mixins()):
         self._touched = None             # H806: where the plane just asked for touches a curved face
         self._held_steps = {}           # per op: each Body's later steps as they were before it (later_steps.hold)
         self._dressup_face_shifts = {}   # per-op pushed face shifts in each edited Body's frame
+        self._prior_ops = ()
+        self._last_named = {}
+        self._op_index = -1
+        self._retired_lines = False
 
     def add_status_note(self, note):
         """Record an informational note for the current op's status entry (e.g. a dropped dress-up edge, H394)."""
@@ -885,6 +889,8 @@ class Model(*action_mixins()):
         p0, p1 = edge.valueAt(u0), edge.valueAt(u1)
         if (q0 - p0).Length <= 1e-9 and (q1 - p1).Length <= 1e-9:
             return edge
+        if is_line(edge):
+            return Part.makeLine(q0, q1) if (q1 - q0).Length > TOL else edge
         curve = edge.Curve
         if isinstance(curve, Part.Circle):
             pm = edge.valueAt(0.5 * (u0 + u1))
@@ -1267,6 +1273,8 @@ class Model(*action_mixins()):
         import plane_fit
         from guide import JOURNAL_ONLY_OPS
         native = op["type"] not in JOURNAL_ONLY_OPS
+        self._retired_lines = False
+        prior_ops = self._prior_ops if native else ()
         steps = self._held_steps = later_steps.hold(self) if native else {}
         face_before = later_steps.hold_faces(self) if native else None
         fit_inputs = plane_fit.refit_inputs(self, faces=face_before) if native else None
@@ -1287,6 +1295,8 @@ class Model(*action_mixins()):
         sitting = self.hold_sitting() if native else None
         self._touched, drawn_before = None, {o.Name for o in self.doc.Objects}
         try:
+            if native and prior_ops:
+                self.flush_divided_pulls(op, prior_ops)
             with self.outside_edits_lifted(op) if native else nullcontext(), \
                     self.row_trims_kept(op) if native else nullcontext(), \
                     self.copies_keep_trims(op) if native else nullcontext():

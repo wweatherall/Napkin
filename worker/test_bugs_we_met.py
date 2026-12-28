@@ -443,6 +443,320 @@ def pulled_lines_go(folder):
     see("Undo brings the lines back", drawn_lines(s) == ["l0", "l1", "l2"], drawn_lines(s))
 
 
+@bug("H897", "pulling a slice of a circle left its arcs behind, or took lines before other areas could be pulled")
+def pulled_slice_of_a_circle_takes_its_arcs(folder):
+    r = 12.7
+    r_chord = r * math.cos(math.pi / 64.0)      # a rim snap on a 64-sided circle chord sits 0.015 mm inside the true circle
+    rim1 = [r_chord * math.cos(math.radians(60)), r_chord * math.sin(math.radians(60)), 0.0]
+    rim2 = [r * math.cos(math.radians(-30)), r * math.sin(math.radians(-30)), 0.0]
+    a1_mid, a2_mid = [7.0, 3.5, 0.0], [3.7, -5.8, 0.0]
+
+    def arc_pts(a, mid, b):
+        from common import V
+        va, vm, vb = V(*a), V(*mid), V(*b)
+        half = (vb - va).Length * 0.5
+        along = (vb - va) * (1.0 / (2.0 * half))
+        cm = (va + vb) * 0.5
+        sag = vm - cm
+        sag -= along * sag.dot(along)
+        h = sag.Length
+        side = sag * (1.0 / h)
+        hs = 2.0 * math.atan2(h, half)
+        rad = (half * half + h * h) / (2.0 * h)
+        cnt = max(2, math.ceil(64 * hs / math.pi))
+        pts = [list(a)]
+        for i in range(1, cnt):
+            ang = (2.0 * i / cnt - 1.0) * hs
+            rise = 2.0 * rad * math.sin((hs + ang) * 0.5) * math.sin((hs - ang) * 0.5)
+            p = cm + along * (rad * math.sin(ang)) + side * rise
+            pts.append([p.x, p.y, p.z])
+        pts.append(list(b))
+        return pts
+
+    c_pts = [[r * math.cos(math.radians(-30 + 90 * k / 16.0)), r * math.sin(math.radians(-30 + 90 * k / 16.0)), 0.0]
+             for k in range(1, 16)]
+    wedge_outline = arc_pts([0, 0, 0], a2_mid, rim2)[:-1] + [rim2] + c_pts + list(reversed(arc_pts([0, 0, 0], a1_mid, rim1)))[:-1]
+    draw = [
+        dict(id="c1", type="circle", plane=dict(origin=[0, 0, 0], normal=Z), radius=r),
+        dict(id="a1", type="arc", plane=dict(origin=[0, 0, 0], normal=Z), mid=a1_mid, end=rim1),
+        dict(id="a2", type="arc", plane=dict(origin=[0, 0, 0], normal=Z), mid=a2_mid, end=rim2),
+    ]
+    pull_wedge = dict(id="nb1", type="new_board",
+                      target=dict(rect="c1", region=dict(outline=wedge_outline, holes=[], normal=Z, lines=["a1", "a2"])),
+                      distance=30.0, body="w")
+    guide_op = dict(id="g1", type="guide", point=[10.0, 0.0, 0.0], direction=[0.0, 1.0, 0.0])
+    mv_wedge = move("mv", "w", 50, 0, 0)
+    pull_whole = dict(id="nb2", type="new_board", target=dict(rect="c1"), distance=20.0, body="whole")
+
+    # 1. William's steps: after pulling the wedge, arcs stay (and measuring/saving+reopening keeps them pullable).
+    s = Session(os.path.join(folder, "Circle.FCStd"), fresh=True)
+    s.sync(draw + [pull_wedge])
+    see("right after pulling the wedge, both arcs and the circle stay",
+        not refused(s) and boards(s) == ["w"] and drawn_lines(s) == ["a1", "a2"] and s.model.rect_obj("c1") is not None,
+        (refused(s), drawn_lines(s), s.model.rect_obj("c1")))
+    s.sync(draw + [pull_wedge, guide_op])
+    see("measuring (a guide) is not an action: arcs still stay",
+        not refused(s) and drawn_lines(s) == ["a1", "a2"], (refused(s), drawn_lines(s)))
+    s.save()
+    path = s.path
+    s.close()
+    s = Session(path)
+    see("saving and reopening right after the pull keeps both arcs pullable",
+        boards(s) == ["w"] and drawn_lines(s) == ["a1", "a2"] and s.model.rect_obj("c1") is not None,
+        (boards(s), drawn_lines(s)))
+    # The next action (moving the wedge) retires both arcs and keeps the circle to pull whole.
+    s.sync(draw + [pull_wedge, guide_op, mv_wedge])
+    see("moving the wedge retires both arcs and keeps the circle",
+        not refused(s) and drawn_lines(s) == [] and s.model.rect_obj("c1") is not None,
+        (refused(s), drawn_lines(s), s.model.rect_obj("c1")))
+    # Undo of that next action brings both arcs back; redo takes them again.
+    s.sync(draw + [pull_wedge, guide_op])
+    see("undoing the move brings both arcs back",
+        not refused(s) and drawn_lines(s) == ["a1", "a2"], (refused(s), drawn_lines(s)))
+    s.sync(draw + [pull_wedge, guide_op, mv_wedge])
+    see("redoing the move takes both arcs again",
+        not refused(s) and drawn_lines(s) == [], (refused(s), drawn_lines(s)))
+    s.sync(draw + [pull_wedge, guide_op, mv_wedge, pull_whole])
+    see("the circle still pulls whole after the arcs go",
+        not refused(s) and boards(s) == ["w", "whole"] and abs(volume(s, "whole") - math.pi * r * r * 20.0) < 0.05,
+        (refused(s), volume(s, "whole") if "whole" in boards(s) else None))
+    # Hide + reopen keeps arcs gone and circle ready.
+    s.sync(draw + [pull_wedge, mv_wedge, dict(id="hd", type="hide", targets=["w"], hidden=True)])
+    w_vol = volume(s, "w")
+    s.save()
+    s.close()
+    s = Session(path)
+    see("reopened moved+hidden wedge keeps arcs gone and circle ready",
+        boards(s) == ["w"] and drawn_lines(s) == [] and s.model.rect_obj("c1") is not None and volume(s, "w") == w_vol,
+        (drawn_lines(s), s.model.rect_obj("c1"), volume(s, "w")))
+    s.close()
+
+    # 2. A circle divided into three wedges by three spokes: all three pull one after another.
+    def spoke_wedge(a0_deg, a1_deg):
+        arc = [[r * math.cos(math.radians(a0_deg + (a1_deg - a0_deg) * k / 16.0)),
+                r * math.sin(math.radians(a0_deg + (a1_deg - a0_deg) * k / 16.0)), 0.0] for k in range(17)]
+        return [[0.0, 0.0, 0.0]] + arc
+
+    spokes = [
+        dict(id="c3", type="circle", plane=dict(origin=[0, 0, 0], normal=Z), radius=r),
+        dict(id="s1", type="line", plane=dict(origin=[0, 0, 0], normal=Z), end=[r, 0.0, 0.0]),
+        dict(id="s2", type="line", plane=dict(origin=[0, 0, 0], normal=Z),
+             end=[r * math.cos(math.radians(120)), r * math.sin(math.radians(120)), 0.0]),
+        dict(id="s3", type="line", plane=dict(origin=[0, 0, 0], normal=Z),
+             end=[r * math.cos(math.radians(240)), r * math.sin(math.radians(240)), 0.0]),
+    ]
+    w1 = dict(id="pw1", type="new_board",
+              target=dict(rect="c3", region=dict(outline=spoke_wedge(0, 120), holes=[], normal=Z, lines=["s1", "s2", "s3"])),
+              distance=10.0, body="w1")
+    w2 = dict(id="pw2", type="new_board",
+              target=dict(rect="c3", region=dict(outline=spoke_wedge(120, 240), holes=[], normal=Z, lines=["s1", "s2", "s3"])),
+              distance=20.0, body="w2")
+    w3 = dict(id="pw3", type="new_board",
+              target=dict(rect="c3", region=dict(outline=spoke_wedge(240, 360), holes=[], normal=Z, lines=["s1", "s2", "s3"])),
+              distance=30.0, body="w3")
+    s2 = Session(None)
+    s2.sync(spokes + [w1, w2, w3])
+    third = math.pi * r * r / 3.0
+    see("three-spoke circle pulls all three wedges one after another",
+        not refused(s2) and boards(s2) == ["w1", "w2", "w3"]
+        and abs(volume(s2, "w1") - third * 10.0) < 0.05
+        and abs(volume(s2, "w2") - third * 20.0) < 0.05
+        and abs(volume(s2, "w3") - third * 30.0) < 0.05
+        and drawn_lines(s2) == ["s1", "s2", "s3"],
+        (refused(s2), boards(s2), drawn_lines(s2)))
+    s2.sync(spokes + [w1, w2, w3, move("m3", "w1", 40, 0, 0)])
+    see("next action after pulling all three wedges retires all three spokes",
+        not refused(s2) and drawn_lines(s2) == [] and s2.model.rect_obj("c3") is not None,
+        (refused(s2), drawn_lines(s2)))
+    # Pulling only one wedge and moving leaves two unpulled wedges, so all three spokes stay; pulling a second and moving retires them.
+    s2.sync(spokes + [w1, move("m1", "w1", 40, 0, 0)])
+    see("two unpulled wedges keep all three spokes after a move",
+        not refused(s2) and drawn_lines(s2) == ["s1", "s2", "s3"], (refused(s2), drawn_lines(s2)))
+    s2.sync(spokes + [w1, move("m1", "w1", 40, 0, 0), w2, move("m2", "w2", -40, 0, 0)])
+    see("leaving one unpulled wedge retires all three spokes on the next move",
+        not refused(s2) and drawn_lines(s2) == [] and s2.model.rect_obj("c3") is not None,
+        (refused(s2), drawn_lines(s2)))
+    s2.close()
+
+    # 3. Rectangle's two halves pulled 20 and 40; and a 2x2 window grid keeps its lines while >= 2 panes are unpulled.
+    s3 = Session(None)
+    rect_ops = [
+        rect("r1", 0, 0, 100, 60),
+        dict(id="div", type="line", plane=dict(origin=[50, 0, 0], normal=Z), end=[50, 60, 0]),
+    ]
+    left_half = dict(id="nr1", type="new_board",
+                     target=dict(rect="r1", region=dict(outline=[[0, 0, 0], [50, 0, 0], [50, 60, 0], [0, 60, 0]], holes=[], normal=Z, lines=["div"])),
+                     distance=20, body="left")
+    right_half = dict(id="nr2", type="new_board",
+                      target=dict(rect="r1", region=dict(outline=[[50, 0, 0], [100, 0, 0], [100, 60, 0], [50, 60, 0]], holes=[], normal=Z, lines=["div"])),
+                      distance=40, body="right")
+    s3.sync(rect_ops + [left_half, right_half])
+    see("rectangle two halves pull 20 and 40 one after another",
+        not refused(s3) and boards(s3) == ["left", "right"]
+        and abs(volume(s3, "left") - 60000.0) < 0.05 and abs(volume(s3, "right") - 120000.0) < 0.05
+        and drawn_lines(s3) == ["div"],
+        (refused(s3), boards(s3), drawn_lines(s3)))
+    s3.sync(rect_ops + [left_half, right_half, move("mr", "left", -30, 0, 0)])
+    see("next action after pulling both halves retires the divider and keeps the rectangle",
+        not refused(s3) and drawn_lines(s3) == [] and s3.model.rect_obj("r1") is not None,
+        (refused(s3), drawn_lines(s3)))
+    # 2x2 window grid: 1 pane pulled + move keeps both grid lines; 3 panes pulled + move retires both.
+    grid = [
+        rect("g_r", 0, 0, 100, 100),
+        dict(id="gv", type="line", plane=dict(origin=[50, 0, 0], normal=Z), end=[50, 100, 0]),
+        dict(id="gh", type="line", plane=dict(origin=[0, 50, 0], normal=Z), end=[100, 50, 0]),
+    ]
+    pane = lambda pid, bid, x0, y0: dict(
+        id=pid, type="new_board",
+        target=dict(rect="g_r", region=dict(outline=[[x0, y0, 0], [x0 + 50, y0, 0], [x0 + 50, y0 + 50, 0], [x0, y0 + 50, 0]],
+                                            holes=[], normal=Z, lines=["gv", "gh"])),
+        distance=15, body=bid)
+    p1, p2, p3 = pane("gp1", "p1", 0, 0), pane("gp2", "p2", 50, 0), pane("gp3", "p3", 0, 50)
+    s3.sync(grid + [p1, move("mg1", "p1", 0, 0, 30)])
+    see("window grid with one pane pulled keeps its grid after a move",
+        not refused(s3) and drawn_lines(s3) == ["gh", "gv"], (refused(s3), drawn_lines(s3)))
+    s3.sync(grid + [p1, move("mg1", "p1", 0, 0, 30), p2, p3, move("mg2", "p2", 0, 0, 30)])
+    see("window grid with one pane left retires both grid lines after a move",
+        not refused(s3) and drawn_lines(s3) == [] and s3.model.rect_obj("g_r") is not None,
+        (refused(s3), drawn_lines(s3)))
+    # Same rule for polygon, curve, and circle slice on a board face.
+    s3.sync([
+        dict(id="p1", type="polygon", plane=dict(origin=[200, 0, 0], normal=Z), radius=40, sides=6),
+        dict(id="pl1", type="line", plane=dict(origin=[200, 0, 0], normal=Z), end=[240, 0, 0]),
+        dict(id="pl2", type="line", plane=dict(origin=[200, 0, 0], normal=Z), end=[220, 40 * math.sin(math.pi / 3), 0]),
+        dict(id="np", type="new_board",
+             target=dict(rect="p1", region=dict(outline=[[200, 0, 0], [240, 0, 0], [220, 40 * math.sin(math.pi / 3), 0]],
+                                                holes=[], normal=Z, lines=["pl1", "pl2"])),
+             distance=15, body="slice"),
+        move("mp", "slice", 50, 0, 0),
+    ])
+    see("polygon slice retires its lines on the next action and keeps the polygon",
+        not refused(s3) and drawn_lines(s3) == [] and s3.model.rect_obj("p1") is not None,
+        (refused(s3), drawn_lines(s3)))
+    s3.sync([
+        rect("rc", 0, 0, 100, 60),
+        dict(id="cv", type="curve", plane=dict(origin=[50, 0, 0], normal=Z),
+             poles=[[50, 0, 0], [60, 20, 0], [40, 40, 0], [50, 60, 0]]),
+        dict(id="nc", type="new_board",
+             target=dict(rect="rc", region=dict(outline=[[0, 0, 0], [50, 0, 0], [55, 20, 0], [45, 40, 0], [50, 60, 0], [0, 60, 0]],
+                                                holes=[], normal=Z, lines=["cv"])),
+             distance=15, body="curved_half"),
+        move("mc", "curved_half", 0, 100, 0),
+    ])
+    see("curve dividing a rectangle retires on the next action",
+        not refused(s3) and drawn_lines(s3) == [] and s3.model.rect_obj("rc") is not None,
+        (refused(s3), drawn_lines(s3)))
+    on_top = dict(on=dict(body="base", normal=Z, point=[50, 30, 20]))
+    s3.sync(board("base", 0, 0, 100, 60, 20) + [
+        dict(id="cf", type="circle", plane=on_top, radius=20),
+        dict(id="fl1", type="line", plane=on_top, end=[70, 30, 20]),
+        dict(id="fl2", type="line", plane=on_top, end=[50, 50, 20]),
+        dict(id="fp", type="push_pull",
+             target=dict(rect="cf", region=dict(
+                 outline=[[50, 30, 20], [70, 30, 20]] + [[50 + 20 * math.cos(math.radians(a)), 30 + 20 * math.sin(math.radians(a)), 20]
+                                                        for a in range(10, 90, 10)] + [[50, 50, 20]],
+                 holes=[], normal=Z, lines=["fl1", "fl2"])),
+             distance=-5),
+        move("mb", "base", 20, 0, 0),
+    ])
+    see("circle slice cut on a board face retires its lines on the next action and keeps the circle",
+        not refused(s3) and drawn_lines(s3) == [] and s3.model.rect_obj("cf") is not None,
+        (refused(s3), drawn_lines(s3)))
+    s3.close()
+
+
+@bug("H897", "rebuilding a saved model with two halves pulled lost the second board")
+def old_model_with_pulled_halves_rebuilds_same_boards(folder):
+    rect_ops = [
+        rect("r1", 0, 0, 100, 60),
+        dict(id="div", type="line", plane=dict(origin=[50, 0, 0], normal=Z), end=[50, 60, 0]),
+    ]
+    left_half = dict(id="nr1", type="new_board",
+                     target=dict(rect="r1", region=dict(outline=[[0, 0, 0], [50, 0, 0], [50, 60, 0], [0, 60, 0]], holes=[], normal=Z, lines=["div"])),
+                     distance=20, body="left")
+    right_half = dict(id="nr2", type="new_board",
+                      target=dict(rect="r1", region=dict(outline=[[50, 0, 0], [100, 0, 0], [100, 60, 0], [50, 60, 0]], holes=[], normal=Z, lines=["div"])),
+                      distance=40, body="right")
+    # 1. Both halves pulled back-to-back, saved, reopened and rebuilt fresh.
+    back_to_back = rect_ops + [left_half, right_half]
+    s = Session(os.path.join(folder, "BackToBack.FCStd"), fresh=True)
+    s.sync(back_to_back)
+    s.save()
+    path = s.path
+    s.close()
+    reopened = Session(path)
+    fresh = Session(None)
+    fresh.sync(back_to_back)
+    see("old model with back-to-back half pulls rebuilds both boards identically",
+        not refused(fresh) and boards(reopened) == ["left", "right"] and boards(fresh) == ["left", "right"]
+        and abs(volume(fresh, "left") - 60000.0) < 0.05 and abs(volume(fresh, "right") - 120000.0) < 0.05,
+        (refused(fresh), boards(reopened), boards(fresh)))
+    reopened.close()
+    fresh.close()
+
+    # 2. Both halves pulled WITH other work between them: div is named by the later pull so it is never gone before it.
+    with_work_between = rect_ops + [left_half, move("m_mid", "left", -40, 0, 0), right_half]
+    s2 = Session(os.path.join(folder, "WorkBetween.FCStd"), fresh=True)
+    s2.sync(with_work_between)
+    see("rebuilding a model with other work between two half pulls keeps both boards",
+        not refused(s2) and boards(s2) == ["left", "right"]
+        and abs(volume(s2, "left") - 60000.0) < 0.05 and abs(volume(s2, "right") - 120000.0) < 0.05,
+        (refused(s2), boards(s2)))
+    s2.save()
+    p2 = s2.path
+    s2.close()
+    s2 = Session(p2)
+    see("reopened model with work between half pulls keeps both boards",
+        boards(s2) == ["left", "right"]
+        and abs(volume(s2, "left") - 60000.0) < 0.05 and abs(volume(s2, "right") - 120000.0) < 0.05,
+        boards(s2))
+    # A later action after the second half pull (not named by anything further) now retires div.
+    s2.sync(with_work_between + [move("m_end", "right", 40, 0, 0)])
+    see("an action after the last pull retires the divider",
+        not refused(s2) and drawn_lines(s2) == [], (refused(s2), drawn_lines(s2)))
+    s2.close()
+
+    # 3. Sweep along the dividing line keeps its path both live and when rebuilt from an older model.
+    sweep_setup = rect_ops + [
+        dict(id="c1", type="circle", plane=dict(origin=[50, 0, 0], normal=[0, -1, 0]), radius=5.0),
+    ]
+    sweep_op = dict(id="sw1", type="sweep", profile=dict(rect="c1"), path=["div"], body="rod")
+    rod_vol = math.pi * 25.0 * 60.0
+    s_live = Session(None)
+    s_live.sync(sweep_setup + [left_half])
+    s_live.sync(sweep_setup + [left_half, sweep_op])
+    see("sweep along the dividing line succeeds live and keeps left and rod",
+        not refused(s_live) and boards(s_live) == ["left", "rod"]
+        and abs(volume(s_live, "left") - 60000.0) < 0.05 and abs(volume(s_live, "rod") - rod_vol) < 0.2
+        and drawn_lines(s_live) == ["div"],
+        (refused(s_live), boards(s_live), drawn_lines(s_live)))
+    s_live.close()
+
+    s_rebuilt = Session(os.path.join(folder, "SweepDivider.FCStd"), fresh=True)
+    s_rebuilt.sync(sweep_setup + [left_half, sweep_op])
+    see("sweep along the dividing line rebuilds left and rod cleanly",
+        not refused(s_rebuilt) and boards(s_rebuilt) == ["left", "rod"]
+        and abs(volume(s_rebuilt, "left") - 60000.0) < 0.05 and abs(volume(s_rebuilt, "rod") - rod_vol) < 0.2
+        and drawn_lines(s_rebuilt) == ["div"],
+        (refused(s_rebuilt), boards(s_rebuilt), drawn_lines(s_rebuilt)))
+    s_rebuilt.save()
+    sp = s_rebuilt.path
+    s_rebuilt.close()
+    s_rebuilt = Session(sp)
+    see("reopened sweep along the dividing line keeps left and rod",
+        boards(s_rebuilt) == ["left", "rod"] and drawn_lines(s_rebuilt) == ["div"],
+        (boards(s_rebuilt), drawn_lines(s_rebuilt)))
+    s_rebuilt.close()
+
+    s_between = Session(None)
+    s_between.sync(sweep_setup + [left_half, move("m_mid2", "left", -40, 0, 0), sweep_op])
+    see("sweep along the dividing line after other work rebuilds left and rod",
+        not refused(s_between) and boards(s_between) == ["left", "rod"]
+        and abs(volume(s_between, "rod") - rod_vol) < 0.2,
+        (refused(s_between), boards(s_between)))
+    s_between.close()
+
+
 @bug("H817", "a pull that ended on a tenon jumped to another face when the tenon was cut off")
 def cut_off_face_leaves_the_length(folder):
     ops = (board("a", 0, 0, 200, 100, 18) + board("tall", 300, 0, 40, 40, 60)

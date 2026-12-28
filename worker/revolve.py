@@ -102,7 +102,7 @@ CONTRACTS = [{
             "description": "New BodyId for the revolved object (every revolve that isn't into a board).",
         },
     },
-    "refers_to": ["assembly", "profile.rect", "profile.face.body", "profile.drawing[]", "into", "support"],
+    "refers_to": ["assembly", "profile.rect", "profile.face.body", "profile.drawing[]", "profile.region.lines[]", "into", "support"],
     "creates": ["id", "body", "new_ids[]"],
     "tool": "viewport/tools/revolve_tool.gd",
 }]

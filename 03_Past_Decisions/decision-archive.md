@@ -705,6 +705,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T638 | Napkin finds and opens other programs on Linux, and names that keyboard's keys (William... | Done |
 | T639 | The speckle on the Linux box's screen is gone from every material (William's feedback, ... | Done |
 | T640 | A size typed with nothing picked never starts another tool, and four small things (Will... | Done |
+| T641 | Pulling a slice of a circle, rectangle or polygon takes away the lines only that slice ... | Done |
 | T642 | After a Union, Properties lists the joined pieces under a heading of what they were (Wi... | Done |
 | T643 | An arrow turns a circle or polygon already started, and the next shape starts fresh, Re... | Done |
 | T644 | A dish drawn down into a seat can be cut with Revolve (found trying H884 on the Mac, 20... | Done |

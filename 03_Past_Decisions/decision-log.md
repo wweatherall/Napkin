@@ -571,7 +571,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T626 | Rotate turns the way you're pulling, shows its axis, and offers every copy (from the bu... | On the board (H876) |
 | T632 | What the workers asked for: a new action's missing places, and tests that run the right... | Open |
 | T636 | One shared set of steps for the drawing tools: first click, follow, type a size, retype... | Open |
-| T641 | Pulling a slice of a circle, rectangle or polygon takes away the lines only that slice ... | On the board (H897) |
 | T646 | Your feedback from both computers lands in one place by itself (William, 2026-12-27) | Open |
 | T647 | The hopper, its watcher, the integrator and the night run move to the Linux box (Willia... | Open |
 | T650 | While placing a hole, show and type its distances from the two nearest edges, and chang... | Parked |
