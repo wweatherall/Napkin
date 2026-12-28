@@ -59,7 +59,7 @@ def refusals(ctx):
     slab = board("t", (0, 0, 0), (200, 100), 20.0) + [round_all("f", "t", 200, 100, 20, 6.35)]
     with closing(Look(ctx, "a rounded slab in inches", slab, "in-frac:1/16")) as m:
         before = m.facts("t")
-        m.refused("too thin for its fillet", m.type("t", 1, "Length", "3/8", unit="in"), before, "t", 'Fillet 1/4"', "Make it smaller")
+        m.refused("too thin for its fillet", m.type("t", 1, "Length", "3/8", unit="in"), before, "t", 'Round edges (radius 1/4")', "Make it smaller")
         m.check("and says no millimetres", " mm" not in m.s.status()[-1]["message"], m.s.status()[-1])
     told = lengths_in("in-frac:1/16", "can't be 1.7 mm on a 25.4 mm board. The largest that fits is 1.6 mm")
     ctx.check("two sizes that would both read ~1/16\" are told apart in mm",

@@ -20,7 +20,7 @@ import Sketcher
 
 from feature_stack import board_shape_chain
 from common import OpError, TOL, V, add_props, rotation_from
-from naming import set_label
+from naming import set_label, step_name
 
 NUMBERS, EGG, OVAL, STEP = "numbers", "egg", "oval", "step"
 PULLS = ("PartDesign::Pad", "PartDesign::Pocket")
@@ -182,13 +182,35 @@ def step_axes(base):
     return [s for s in sets if way_of(base, [2.0 if a in s else 1.0 for a in "xyz"]) == STEP]
 
 
+def others_shown(base, live):
+    """The boards in the model that a board made from another shape shows: its trims' cutters, the board it is a copy of."""
+    if base.TypeId != "PartDesign::FeatureBase" or base.BaseFeature is None:
+        return []
+    ids = [getattr(o, p, "") for o in (base.BaseFeature, *base.BaseFeature.OutListRecursive)
+           for p in ("SSStationBody", "SSTrimBy", *(("BodyId",) if getattr(o, "SSRole", "") == "body" else ()))]
+    return [i for i in dict.fromkeys(ids) if i in live]
+
+
+def _cut_by(model, obj, chain):
+    """The boards that shape this one: `others_shown`, and those that trim it, in its own steps or on this copy alone."""
+    from board_kinds import outside_dependents
+    live, scope = model.bodies(), model.outside_scope(obj)
+    trims = [f for f in chain if f.TypeId == "PartDesign::Boolean"]
+    trims += [f for f in (outside_dependents(scope) if scope is not None else ()) if f.TypeId == "Part::Cut"]
+    ids = [getattr(link, "SSTrimBy", "") for step in trims for used in step.OutList for link in (used, *used.OutList)]
+    return sorted({*others_shown(chain[0], live), *(i for i in ids if i in live)})     # FreeCAD lists them in another order once reopened
+
+
 def window_facts(model, obj):
     """What the window needs to draw a board while it is scaled, and to say beforehand that FreeCAD's Scale will do it;
-    None for a plain rectangular board, whose corners say it all. World mm along the board's own `axes` (world
+    None for plain axis-aligned stock, whose corners say it all. World mm along the board's own `axes` (world
     directions): `box` the shape it is made from, `steps` the stretches that take the Scale (`step_axes`), `keeps` the
     drawings of its later steps, which keep their size: the part of the board each reaches (`lo`, `hi`), the axis it
-    faces (`n`, -1 for none), where its plane is on that axis (`at`), and `touch` for one lying on a curved face. `foot`: where a ball or an egg touches what it stands on (world)."""
-    from scale import _bounds, _clusters, _local_box, _touches
+    faces (`n`, -1 for none), where its plane is on that axis (`at`), and `touch` for one lying on a curved face. `foot`: where a ball or an egg
+    touches what it stands on (world). For several boards at once (scale_together.py): `joint` on a pull ("tenon") or a cut ("housing"), which grows with the
+    boards when another of them is in it, `round` on one that can't take an uneven stretch; `origin`, the point (world) the
+    board grows about when only its copies are scaled; `cut_by`, the boards that shape it, which are scaled themselves."""
+    from scale import _adds, _bounds, _clusters, _local_box, _touches
     from feature_stack import HOLE
     from sitting import ball_size, foot_below
     dfn, frame = model.board(obj).definition_frame()
@@ -198,10 +220,12 @@ def window_facts(model, obj):
     if not chain or chain[0].Shape.isNull():
         return None
     base, sk = chain[0], sketch_of(chain[0])
-    if base.TypeId in PULLS and getattr(sk, "SSRole", "") == "rect-profile" and _is_rectangle(sk) \
-            and aligned(sk.Placement.Rotation.multVec(V(1, 0, 0))) is not None and aligned(sk.Placement.Rotation.multVec(V(0, 0, 1))) is not None:
-        return None
+    rectangular = base.TypeId in PULLS and getattr(sk, "SSRole", "") == "rect-profile" and _is_rectangle(sk) \
+            and aligned(sk.Placement.Rotation.multVec(V(1, 0, 0))) is not None and aligned(sk.Placement.Rotation.multVec(V(0, 0, 1))) is not None
     turned = [frame.dir(V(*(float(i == j) for j in range(3)))) for i in range(3)]
+    cut_by = _cut_by(model, obj, chain)
+    if rectangular and len(chain) == 1 and not cut_by and all(aligned(a) is not None for a in turned):
+        return None
     zero = frame.pt(V())
     to = lambda p: [round(p[i] - zero[i], 6) + 0.0 for i in range(3)]
     keeps = []
@@ -219,12 +243,19 @@ def window_facts(model, obj):
             elif reach is not None and n is not None:
                 lo[n], hi[n] = reach[0][n], reach[1][n]
             keep = dict(lo=to(lo), hi=to(hi), n=-1 if n is None else n, at=round(at - (zero[n] if n is not None else 0.0), 6))
+            if feat.TypeId in PULLS:
+                keep["joint"] = "tenon" if _adds(feat) else "housing"
+                if not _drawing_stretches(drawn, (1.0, 2.0, 3.0)):
+                    keep["round"] = True
             if _touches(drawn):
                 keep["touch"] = to(drawn.AttachmentSupport[1][0].Placement.Base)
             keeps.append(keep)
     lo, hi = _bounds(base.Shape)
     return dict(axes=[[round(turned[j][i], 9) + 0.0 for j in range(3)] for i in range(3)], box=[to(lo), to(hi)],
-                steps=[] if scale_step(base) else step_axes(base), keeps=keeps,
+                steps=[] if rectangular or scale_step(base) else step_axes(base), keeps=keeps,
+                origin=[round(v, 6) + 0.0 for v in frame.back().pt(V())],
+                **({"rectangular": True} if rectangular else {}),
+                **({"cut_by": cut_by} if cut_by else {}),
                 **({"foot": [round(v, 6) + 0.0 for v in frame.back().pt(V(0, 0, -foot_below(obj)))]} if ball_size(obj) else {}))
 
 
@@ -261,7 +292,7 @@ class ScaleBaseActions:
             return self._scale_by_step(body, base, k, c, label)
         if is_joined(base):
             for i, feat in enumerate(built_on(base), 1):
-                self._remap(sketch_of(feat), whole, label, f"step {i}, {feat.Label},")
+                self._remap(sketch_of(feat), whole, label, f"step {i}, {step_name(feat)},")
                 if feat.TypeId in PULLS and str(feat.Type) != "ThroughAll":
                     self._scale_pull(feat, k, whole, label)
         elif base.TypeId == ELLIPSOID:
@@ -462,7 +493,9 @@ class ScaleBaseActions:
             for sk in parts:
                 change(sk)
             return
-        here, copies = body.getGlobalPlacement().inverse(), []
+        # Older sweeps used a relative binder. New ones remember the frame at creation.
+        here = body.getGlobalPlacement().inverse() if binder.Relative else binder.Placement
+        copies = []
         for i, obj in enumerate(parts, 1):
             if obj.TypeId != "Sketcher::SketchObject":
                 raise OpError("its path isn't a drawing Scale can change", about=[])
@@ -510,5 +543,5 @@ class ScaleBaseActions:
             body.Tip = new
         left = [u for u in dict.fromkeys(old.InList) if u != body and u not in skip and u != new]
         if left:
-            raise OpError(f"{label} can't be stretched like that: {left[0].Label} takes a size from it by a formula. "
+            raise OpError(f"{label} can't be stretched like that: {step_name(left[0])} takes a size from it by a formula. "
                           "Clear that first", about=[])

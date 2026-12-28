@@ -11,6 +11,7 @@ import FreeCAD as App
 import Part
 
 from common import OpError
+from edit_drawing import drawing_at
 from export import _mesh_bytes
 import object_properties
 from session import Session
@@ -20,6 +21,15 @@ def _sphere_op(oid="rv1", bid="sph1", center=(0, 0, 50), diameter=100.0, **extra
     op = {"id": oid, "type": "revolve", "kind": "sphere", "center": list(center), "diameter": diameter, "body": bid}
     op.update(extra)
     return op
+
+
+def _coved_leg(length, r, half, depth):
+    """A cylinder's volume less a cove: an arc `depth` deep over a chord of 2 * `half`, spun (Pappus, the slice summed)."""
+    big = (half ** 2 + depth ** 2) / (2 * depth)
+    n = 20000
+    xs = (-half + 2 * half * (i + 0.5) / n for i in range(n))
+    left = sum((r - (math.sqrt(big ** 2 - x ** 2) - (big - depth))) ** 2 for x in xs) * 2 * half / n
+    return math.pi * (r ** 2 * (length - 2 * half) + left)
 
 
 def run(ctx):
@@ -43,6 +53,8 @@ def run(ctx):
     err = sync([_sphere_op("rv1", "sph1", (0, 0, 50), 100.0)])
     check("sphere: builds cleanly", err is None, err)
     b = s.model.body("sph1")
+    opened = drawing_at(s.model, "sph1")
+    check("a sphere opens its diameter step", (opened["step"] or {}).get("kind") == "sized", opened["reason"])
     ws = s.model.world_shape(b)
     exact_vol = (4.0 / 3.0) * math.pi * 50.0 ** 3
     check("sphere: valid solid with one Sphere face",
@@ -314,6 +326,19 @@ def run(ctx):
         ("a drawing on a sloped plane", [rect("r", (0, 0, 0), (50, 40), (0, -0.6, 0.8)),
          spin(["r"], [(25, 16, 12)], (0, 0, 0), X, (0, -0.6, 0.8), body="n1")], {"n1": pi * 40 ** 2 * 50}),
     ]
+    # H874: a stool's leg as the window recorded it: lines in single precision, arcs rounded, one line drawn backwards.
+    leg = [(457.20001220703125, -25.399999618530273, 0), (863.5999755859375, -25.399999618530273, 0), (863.5999755859375, -15.875, 0),
+           (749.2999877929688, -15.875, 0)]
+    drawn.append(("lines and an arc that meet a hair apart, one line the other way round",
+                  [line("end", leg[0], (457.20001220703125, -15.875, 0)), *(line(f"l{i}", a, b) for i, (a, b) in enumerate(zip(leg, leg[1:]))),
+                   {"id": "cove", "type": "arc", "plane": {"origin": [749.3, -15.875, 0], "normal": list(Z)}, "mid": [739.775, -20.6375, 0],
+                    "end": [730.25, -15.875, 0]},
+                   line("rest", (730.2500366210938, -15.875, 0), (457.20001220703125, -15.875, 0)),
+                   spin(["end", "l0", "l1", "l2", "cove", "rest"], [(600, -20, 0)], leg[0], X, body="n1")],
+                  {"n1": _coved_leg(406.4, 9.525, 9.525, 4.7625)}))
+    for size in (0.2, 5000):
+        drawn.append((f"{size} mm cylinder", [rect("r", (0, 0, 0), (size, size)),
+                      spin(["r"], [(size / 2, size / 2, 0)], (0, 0, 0), X, body="n1")], {"n1": pi * size ** 3}))
     for name, steps, want in drawn:
         s5.sync(steps)
         got = volumes(s5)
@@ -322,6 +347,9 @@ def run(ctx):
         check(f"revolve a drawing: {name}", s5.applied[-1].get("status") == "ok" and got.keys() == want.keys()
               and all(abs(got[b] - v) < 1e-5 * v for b, v in want.items()), (s5.applied[-1], got, want))
         check(f"revolve a drawing: used up ({name})", gone)
+        for bid in got:
+            opened = drawing_at(s5.model, bid, name=s5.model.body(bid).Tip.Name)
+            check(f"open the spun outline again ({name}, {bid})", bool((opened["drawing"] or {}).get("spin")), opened["reason"])
     for name, steps, word in (
             ("both sides of the centre line", [rect("r", (0, 0, 0), (50, 40)),
              spin(["r"], [(20, 30, 0), (20, 10, 0)], (0, 20, 0), X, body="n1")], "side"),
@@ -421,6 +449,15 @@ def run(ctx):
                     check(f"revolve {'cut' if cut else 'joined'} in {family}, {'one copy alone' if alone else 'every copy'}, "
                           "turned the way it was drawn", s6.applied[-1].get("status") == "ok" and right
                           and abs(shared - (0 if cut else wedge.Volume)) < 1e-2, (s6.applied[-1], after, shared))
+                    feature = next(f for f in s6.doc.Objects if getattr(f, "SSOp", "") == "rv"
+                                   and f.TypeId in ("PartDesign::Revolution", "PartDesign::Groove", "Part::Cut", "Part::Fuse"))
+                    opened = drawing_at(s6.model, "b", name=feature.Name)
+                    if feature.TypeId.startswith("PartDesign::"):
+                        check(f"open the quarter {'cut' if cut else 'joined'} in {family}, one copy={alone}",
+                              (opened["drawing"] or {}).get("spin", {}).get("angle") == 90, opened["reason"])
+                    else:
+                        check(f"the separate cut or join in {family} explains why it can't open",
+                              opened["drawing"] is None and "copy" in opened["reason"], opened["reason"])
                     if alone:                       # the copy leaves: its own spin goes with it
                         s6.sync(block + steps + into + [{"id": "u", "type": "make_unique", "targets": ["b"]}])
                         shared = s6.model.world_shape(s6.model.body("b")).common(there).Volume
@@ -487,6 +524,10 @@ def run(ctx):
         bead = Part.Face(Part.Wire(Part.makeCircle(r, App.Vector(70, 36, 0), App.Vector(0, 0, 1))))
         check(f"a cove's radius typed as {r} is cut right", s7.applied[-1].get("status") == "ok"
               and abs(cove / turned(outline.common(bead)) - 1) < 4e-3, (s7.applied[-1], cove))
+    before = volumes(s7)
+    s7.sync(ops + [dict(ops[-1], id="miss", value="1")])
+    check("a typed radius that misses refuses the edit and keeps the cove", s7.applied[-1].get("status") != "ok"
+          and "miss" in s7.applied[-1].get("message", "") and abs(volumes(s7)["leg"] - before["leg"]) < .01, s7.applied[-1])
     ring = [{"id": "rr", "type": "rect", "plane": {"origin": [0, 30, 0], "normal": [0, 0, 1]}, "size": [40, 20]},
             {"id": "rv", "type": "revolve", "kind": "profile", "axis": x_axis, "body": "leg",
              "profile": {"drawing": ["rr"], "normal": [0, 0, 1], "areas": [[10, 40, 0]]}}]
@@ -513,10 +554,119 @@ def run(ctx):
     for y, r in ((38, 13), (30, 5)):
         bead = Part.Face(Part.Wire(Part.makeCircle(r, App.Vector(70, y, 0), App.Vector(0, 0, 1))))
         with ctx.affects("leg", "leg2", "leg3"):
-            s7.sync(row + [{"id": "cc", "type": "circle", "plane": {"origin": [70, y, 0], "normal": [0, 0, 1]}, "radius": r},
-                           {"id": "cv", "type": "revolve", "kind": "profile", "axis": x_axis, "into": "leg", "cut": True, "outside": True,
-                            "profile": {"drawing": ["cc"], "normal": [0, 0, 1], "areas": [[70, y, 0]]}}])
+            one = row + [{"id": "cc", "type": "circle", "plane": {"origin": [70, y, 0], "normal": [0, 0, 1]}, "radius": r},
+                         {"id": "cv", "type": "revolve", "kind": "profile", "axis": x_axis, "into": "leg", "cut": True, "outside": True,
+                          "profile": {"drawing": ["cc"], "normal": [0, 0, 1], "areas": [[70, y, 0]]}}]
+            s7.sync(one)
         cove = whole - s7.model.world_shape(s7.model.body("leg")).Volume
         other = whole - s7.model.world_shape(s7.model.body("leg2")).Volume
         check(f"a cove round one copy's leg, {r} mm at {y}", ok and s7.applied[-1].get("status") == "ok" and abs(other) < 1e-2
               and abs(cove / turned(outline.common(bead)) - 1) < 4e-3, (s7.applied[-4:], cove, other))
+
+    fields = object_properties.inspect(s7.model, "leg")["summary"]["values"]
+    dims = {f["label"]: f for f in fields[0]["fields"]}
+    check("the curved leg shows its length and outer radius from the outline", abs(dims.get("Length", {}).get("value", 0) - 220) < .01
+          and abs(dims.get("Outer radius", {}).get("value", 0) - outline.optimalBoundingBox(False, False).YMax) < .01, dims)
+    radius = next((f["edit"] for section in fields for f in section["fields"] if f["label"] == "Radius"), None)
+    check("a one-copy cove offers its radius", bool(radius), [section["fields"] for section in fields])
+    if radius:
+        resize = dict(id="one", type="property_edit", body="leg", object=radius["object"], property=radius["property"],
+                      expected=radius["expected"], value="8", mode="value")
+        others = volumes(s7)
+        others.pop("leg")
+        s7.sync(one + [resize])
+        bead = Part.Face(Part.Wire(Part.makeCircle(8, App.Vector(70, 30, 0), App.Vector(0, 0, 1))))
+        after = volumes(s7)
+        check("a typed radius changes only the picked leg", s7.applied[-1].get("status") == "ok"
+              and abs((whole - after["leg"]) / turned(outline.common(bead)) - 1) < .004
+              and all(abs(after[bid] - v) < .01 for bid, v in others.items()), (s7.applied[-1], after))
+        s7.sync(one)
+        check("undo restores the first cove", abs(whole - volumes(s7)["leg"] - cove) < .01)
+        s7.sync(one + [resize])
+        check("redo restores the typed cove", abs(volumes(s7)["leg"] - after["leg"]) < .01)
+        s7.save(out_dir)
+        reopened = Session(os.path.join(tmp, "coves.FCStd"))
+        check("one-copy cove reopens at its edited size", abs(volumes(reopened)["leg"] - after["leg"]) < .01
+              and "Constraints.Radius" in str(object_properties.inspect(reopened.model, "leg")["summary"]["values"]))
+    s7.sync([])
+    additions = [ring[0], dict(ring[1], body="turned", assembly="gl"), _sphere_op(assembly="gl"),
+                 rect("low", (0, 60, 0), (20, 20)), rect("high", (0, 60, 30), (10, 10)),
+                 {"id": "lf", "type": "loft", "sections": [{"rect": "low"}, {"rect": "high"}],
+                  "body": "taper", "assembly": "gl"}]
+    s7.sync(row[:-1] + additions)
+    for bid in ("turned", "sph1", "taper"):
+        board = s7.model.bodies().get(bid)
+        check(f"{bid} joins the entered group", board is not None and s7.model.assembly_of(board) == s7.model.assemblies()["gl"],
+              s7.applied[-6:])
+    s7.sync([])
+    cylinder = [rect("rim", (0, 0, 0), (140, 30)), spin(["rim"], [(60, 15, 0)], (0, 0, 0), X, body="leg")]
+    coves = cylinder + row[2:] + [circle("arc", (70, 32, 0), 5),
+                                  spin(["arc"], [(70, 32, 0)], (0, 0, 0), X, id="groove", into="leg", cut=True, outside=True)]
+    s7.sync(coves)
+    before = volumes(s7)
+    sk = next(f.Profile[0] for f in s7.model.doc.Objects if f.TypeId == "PartDesign::Revolution")
+    edit = {"id": "resizeleg", "type": "property_edit", "body": "leg", "object": sk.Name,
+            "property": "Constraints.Width", "mode": "value", "value": "25"}
+    with ctx.affects(*before):
+        s7.sync(coves + [dict(edit, value="29")])
+    check("a narrower leg still has its one-copy cove", s7.applied[-1].get("status") == "ok"
+          and 0 < pi * 29**2 * 140 - volumes(s7)["leg"] < pi * 30**2 * 140 - before["leg"], s7.applied[-1])
+    with ctx.affects(*before):
+        s7.sync(coves)
+        s7.sync(coves + [edit])
+    check("resizing a leg past its one-copy cove refuses and keeps both", s7.applied[-1].get("status") != "ok"
+          and "miss" in s7.applied[-1].get("message", "") and abs(volumes(s7)["leg"] - before["leg"]) < .01, s7.applied[-1])
+
+    # A ball whose pole is beside a curved face of the board it cuts (H871): FreeCAD's boolean finds nothing there.
+    s8 = Session(os.path.join(tmp, "ball.FCStd"), fresh=True)
+    from boolean_check import ball_tilt, is_ball_step
+    from test_load import ball_on, bitten, half_turned_board
+    base = half_turned_board()
+    for r, where, pole in ((100, "in", (754.97, -289.64, -45.23)), (100, "out of", (645.69, -381.52, -159.2)),
+                           (6000, "in", (374.7, -161.52, -231.15)), (6000, "out of", (645.69, -381.52, -159.2))):
+        s8.sync(base)
+        whole, want = volumes(s8)["b"], bitten(s8, pole, r)
+        both = base + [ball_on(pole, r)]
+        for kind in ("subtract", "union"):
+            s8.sync(both)
+            shapes = {b: s8.model.world_shape(o) for b, o in s8.model.bodies().items()}
+            skin = sum(x.Area for x in shapes.values())
+            side = Part.makeSphere(r, App.Vector(pole[0], pole[1], pole[2] + r), App.Vector(1, 0, 0))
+            s8.sync(both + [dict(id="join", type="solid", kind=kind, targets=["ball", "b"])])
+            left = s8.model.world_shape(s8.model.body("b" if kind == "subtract" else "ball"))
+            right = abs(whole - left.Volume - want) < .01 * want if kind == "subtract" else \
+                abs(skin - side.common(shapes["b"]).Area - left.Area) < 1e-3 * shapes["b"].Area
+            check(f"{kind} of a ball of {r}, its pole {where} the board", s8.applied[-1].get("status") == "ok" and right
+                  and len(left.Solids) == 1, (s8.applied[-1], whole - left.Volume, want))
+    pole = (754.97, -289.64, -45.23)
+    cut = base + [ball_on(pole, 100), dict(id="cut", type="solid", kind="trim", targets=["ball", "b"], cutters=1)]
+    s8.sync(cut)
+    tilt = lambda s: next(ball_tilt(o) for o in s.doc.Objects if is_ball_step(o))
+    foot = lambda s: (lambda b: (round(b.ZMin, 3), round(b.ZLength, 3)))(s.model.world_shape(s.model.body("ball")).BoundBox)
+    check("the ball's half circle leans, out of the cut's way", tilt(s8) != 0 and foot(s8) == (pole[2], 200), (tilt(s8), foot(s8)))
+    sizes = object_properties.inspect(s8.model, "ball")["summary"]["values"]
+    edit = next(f["edit"] for section in sizes for f in section["fields"] if f["key"] == "shape.diameter")
+    with ctx.affects("b"):                      # the trim follows its cutter
+        s8.sync(cut + [dict(id="dia", type="property_edit", body="ball", object=edit["object"], property=edit["property"], value="300", mode="value")])
+    check("a leaning ball takes a new diameter and keeps its foot", s8.applied[-1].get("status") == "ok" and foot(s8) == (pole[2], 300), foot(s8))
+    with ctx.affects("b"):
+        s8.sync(cut + [dict(id="big", type="scale", targets=["ball"], anchor=list(pole), factors=[2, 2, 2])])
+    check("a leaning ball scales", s8.applied[-1].get("status") == "ok" and foot(s8) == (pole[2], 400), (s8.applied[-1], foot(s8)))
+    s8.sync(cut[:-1])
+    check("undo stands it up again", tilt(s8) == 0, tilt(s8))
+    s8.sync(cut)
+    s8.save(out_dir)
+    reopened = Session(os.path.join(tmp, "ball.FCStd"))
+    for o in reopened.doc.Objects:
+        o.touch()
+    reopened.doc.recompute()
+    check("a leaning ball and its cut reopen", tilt(reopened) == tilt(s8) and all(
+        abs(v - volumes(s8)[b]) < .01 for b, v in volumes(reopened).items()), (volumes(reopened), volumes(s8)))
+    apart = (5000, 5000, 3000)
+    s8.sync(base + [ball_on(apart, 100), dict(id="join", type="solid", kind="subtract", targets=["ball", "b"])])
+    check("a ball beside the board is told it doesn't overlap", "doesn't overlap" in str(s8.applied[-1].get("message")), s8.applied[-1])
+    boards = [op for i, at in enumerate(((0, 0), (50, 0), (0, 60))) for op in (
+        rect(f"q{i}", (*at, 0), (100, 100)), dict(id=f"p{i}", type="new_board", target=dict(rect=f"q{i}"), distance=20, body=f"o{i}"))]
+    s8.sync(boards + [dict(id="join", type="solid", kind="intersect", targets=["o0", "o1", "o2"])])
+    check("three boards that share room aren't told they don't", s8.applied[-1].get("status") == "ok"
+          or "two at a time" in s8.applied[-1].get("message", ""), s8.applied[-1])

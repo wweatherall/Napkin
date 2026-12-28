@@ -6,7 +6,7 @@ extends RefCounted
 ## (its first point again at the end). A drawing is {ids, on, n, p, strokes}: strokes of one plane and owner that touch.
 ## An area is regions.gd's {outline, holes, tris, area} with `side` (+1 toward n x axis, -1 the other way) and `inside`.
 ## worker/revolve.py splits the same way with FreeCAD's own edges.
-## Entry points: drawings, coplanar, split, closing_lines, bodies, solid, volume.
+## Entry points: stroke, drawings, coplanar, split, closing_lines, bodies, solid, volume.
 const Regions := preload("res://regions.gd")
 const Geo := preload("res://tool_geometry.gd")
 const EPS := Regions.EPS
@@ -16,38 +16,101 @@ const CORNER := 0.966             # an outline turning more than about 15 degree
 
 # ---------------- drawings ----------------
 static func drawings(strokes: Array) -> Array:
-	"""The strokes sorted into drawings: those that touch or cross, in one plane, on one board."""
+	"""The strokes sorted into drawings: those that touch or cross in one plane, not split across two different boards."""
 	var boxes := strokes.map(func(s): return box(s.pts).grow(EPS * 2.0))
 	var root := range(strokes.size())
+	var groups := {}
+	var owners := {}
+	for i in strokes.size():
+		groups[i] = [strokes[i]]
+		owners[i] = strokes[i].on
 	var find := func(i: int) -> int:
 		while root[i] != i: i = root[i]
 		return i
 	for i in strokes.size():
 		for j in range(i + 1, strokes.size()):
-			var a: Dictionary = strokes[i]
-			var b: Dictionary = strokes[j]
-			if a.on != b.on or not boxes[i].intersects(boxes[j]) or find.call(i) == find.call(j): continue
-			if not coplanar(b.pts, a.n, a.pts[0]) or not _touch(a.pts, b.pts): continue
-			root[find.call(j)] = find.call(i)
-	var by_root := {}
+			var ri: int = find.call(i)
+			var rj: int = find.call(j)
+			if ri == rj or not boxes[i].intersects(boxes[j]): continue
+			var oa: String = owners[ri]
+			var ob: String = owners[rj]
+			if oa != "" and ob != "" and oa != ob: continue
+			if not _touch(strokes[i].pts, strokes[j].pts): continue
+			var both: Array = groups[ri] + groups[rj]
+			if _plane_of(both) == Vector3.ZERO: continue
+			root[rj] = ri
+			groups[ri] = both
+			owners[ri] = oa if oa != "" else ob
+			groups.erase(rj)
+			owners.erase(rj)
+	var out := []
 	for i in strokes.size():
-		var r: int = find.call(i)
-		if not by_root.has(r):
-			var s: Dictionary = strokes[i]
-			by_root[r] = {"ids": [], "on": s.on, "n": _canonical(s.n), "p": s.pts[0], "strokes": []}
-		by_root[r].ids.append(strokes[i].id)
-		by_root[r].strokes.append(strokes[i])
-	return by_root.values()
+		if not groups.has(i): continue
+		var gs: Array = groups[i]
+		var n := _plane_of(gs)
+		var owner: String = owners[i]
+		var on := owner if owner != "" and gs.all(func(s): return s.on == owner and absf(s.n.dot(n)) > 0.999) else ""
+		out.append({"ids": gs.map(func(s): return s.id), "on": on, "n": n, "p": gs[0].pts[0], "strokes": gs})
+	return out
+
+
+static func stroke(id: String, drawing: Dictionary, profile: Dictionary) -> Dictionary:
+	"""One drawn thing as a stroke, from profiles.gd's `drawing` and its outline; {} for one with no line of its own (a
+	filled chain's lines are there themselves)."""
+	if drawing.is_empty(): return {}
+	var pts := PackedVector3Array()
+	if not drawing.segments.is_empty():
+		pts.append(drawing.segments[0])
+		for i in range(1, drawing.segments.size(), 2): pts.append(drawing.segments[i])
+	else:
+		if profile.get("kind", "rect") == "line" or profile.get("pts", []).is_empty(): return {}
+		pts = PackedVector3Array(profile.pts)
+		pts.append(pts[0])
+	return {"id": id, "on": drawing.on, "n": drawing.normal, "pts": pts} if pts.size() > 1 else {}
 
 
 static func merged(parts: Array) -> Dictionary:
 	"""Several drawings of one plane as one (a selection of them)."""
 	var out: Dictionary = parts[0].duplicate(true)
+	var owner := _owner_of(out.strokes)
 	for part in parts.slice(1):
-		if part.on != out.on or not in_plane(part, out.n, out.p): continue
+		var other := _owner_of(part.strokes)
+		if owner != "" and other != "" and owner != other: continue
+		var both: Array = out.strokes + part.strokes
+		var n := _plane_of(both)
+		if n == Vector3.ZERO: continue
 		out.ids.append_array(part.ids)
-		out.strokes.append_array(part.strokes)
+		out.strokes = both
+		out.n = n
+		if owner == "": owner = other
+		out.on = owner if owner != "" and both.all(func(s): return s.on == owner and absf(s.n.dot(n)) > 0.999) else ""
 	return out
+
+
+static func _owner_of(group: Array) -> String:
+	for s in group:
+		if s.on != "": return s.on
+	return ""
+
+
+static func _plane_of(group: Array) -> Vector3:
+	"""The canonical normal of the one plane holding every stroke in `group`, or Vector3.ZERO when no one plane does.
+	Collinear strokes alone keep their first stroke's normal."""
+	var anchor: Vector3 = group[0].pts[0]
+	var far := anchor
+	for s in group:
+		for q: Vector3 in s.pts:
+			if q.distance_squared_to(anchor) > far.distance_squared_to(anchor): far = q
+	var along := (far - anchor).normalized()
+	var off := Vector3.ZERO
+	for s in group:
+		for q: Vector3 in s.pts:
+			var o: Vector3 = (q - anchor).slide(along) if along != Vector3.ZERO else Vector3.ZERO
+			if o.length_squared() > off.length_squared(): off = o
+	var n: Vector3 = _canonical(along.cross(off)) if off.length() > 0.01 else _canonical(group[0].n)
+	for s in group:
+		if not coplanar(s.pts, n, anchor): return Vector3.ZERO
+	return n
 
 
 static func box(points: PackedVector3Array) -> AABB:

@@ -11,6 +11,7 @@ All run in one FreeCAD, each with its own Session. If one crashes FreeCAD, that 
 another. BUGS=<function name>,... runs only those (wildcards work).
 
   python3 worker/test_bugs_we_met.py        (TESTDIR=<folder> for its files)"""
+import math
 import os
 import queue
 import shutil
@@ -48,7 +49,7 @@ def see(what, cond, detail=""):
 
 
 if App is not None:
-    import test_load  # noqa: F401  (FreeCAD's settings for a test)
+    from test_load import ball_on, bitten, half_turned_board, solids_freecad_shows      # test_load: FreeCAD's settings for a test
     import project_files
     import serve
     from session import Session
@@ -308,6 +309,44 @@ def freecads_save_found_by_our_own(folder):
     see("the two sides are compared", not err and reply.get("merge_kind"), (err, reply.get("merge_kind")))
 
 
+def drawn_beside_freecads_save(folder, restarted):
+    """Board b was drawn and never reached the worker, or did and the worker stopped; FreeCAD made board a 35 thick."""
+    w, window = serve.Worker(), Heard()
+    w.connect(window)
+    path = os.path.join(folder, "Model.FCStd")
+    s = w.session_for(path, fresh=True)
+    s.sync(board("a"))
+    s.save()
+    edit_in_freecad(path, pad("a", 35))
+    if restarted:
+        s.close()
+        w = serve.Worker()
+        w.connect(window)
+    ops = board("a") + board("b", 300)
+    req = dict(cmd="reload", model=path, branch=True, outdir=folder, seq=1, oplog={"ops": ops, "groups": {o["id"]: "g" for o in ops[2:]}})
+    reply, after = serve.on_reload(w, window, req, 0)
+    if after:
+        after[0].save(folder)
+    w.sessions[path].close()                     # FreeCAD hands an open document back for its own path
+    return reply, Session(path), {o["id"] for o in ops[2:]}
+
+
+@bug("H885", "after the worker stopped, FreeCAD's save couldn't be taken in, however often you asked")
+def a_new_worker_keeps_both_versions(folder):
+    reply, again, drawn = drawn_beside_freecads_save(folder, restarted=True)
+    see("FreeCAD's version is the line", box(again, "a")[5] == 35 and "b" not in again.model.bodies(), reply.get("merge_kind"))
+    branch = {b["id"] for b in again.tree["branches"]}
+    see("what Napkin had not saved is a branch, in the file", drawn <= branch and {d["id"] for d in reply["dropped"]} == drawn, again.tree)
+    see("and one step to undo, as it was", {again.tree["groups"].get(i) for i in drawn} == {"g"}, again.tree["groups"])
+
+
+@bug("H885", "an action whose sync failed was left out when FreeCAD's save was taken in")
+def an_action_left_out_of_a_sync_is_kept(folder):
+    reply, again, _ = drawn_beside_freecads_save(folder, restarted=False)
+    see("both sides are in", reply.get("merge_kind") == "auto_merged" and box(again, "a")[5] == 35 and "b" in again.model.bodies(),
+        (reply.get("merge_kind"), reply.get("clash_reason")))
+
+
 @bug("H842", "a model with a Plans page could never merge with a FreeCAD save")
 def plans_page_doesnt_stop_a_merge(folder):
     s = Session(os.path.join(folder, "Model.FCStd"), fresh=True)
@@ -358,6 +397,38 @@ def trim_a_board_beside_its_neighbour(folder):
     s.sync(ops + [dict(id="t", type="solid", kind="trim", targets=["k", "b"], follow=True)])
     want = 300 * 50 * 20 - 20 * 50 * 10 - 20 * 40 * 10
     see("it loses its end and what crosses it, no more", not refused(s) and volume(s, "b") == want, (refused(s), volume(s, "b"), want))
+
+
+@bug("H873", "a refused Trim by several boards had already made some of its cuts, and saved them")
+def a_refused_cut_leaves_nothing(folder):
+    # sides: one with a linked copy (c), and a mirrored pair (l and r); a row of shelves; a back that only touches
+    ops = (board("l", 0, 0, 20, 200, 100) + [move("copy", "l", 150, 0, 0, copy=True, count=1, new_ids=["c"]),
+            dict(id="mir", type="mirror", targets=["l"], new_ids=["r"], plane=dict(point=[160, 0, 0], normal=[1, 0, 0]))]
+            + board("s", 10, 0, 300, 180, 10, 10) + [row("s", ["s2"], 0, 0, 40)] + board("back", 0, 200, 320, 10, 100))
+    shelves, back = ["s", "s2"], ["back"]
+    for name, kind, pieces, on in (("last", "trim", [shelves, back], "lrc"), ("first", "trim", [back, shelves], "lrc"),
+                                   ("subtract", "subtract", [["s"], back], "l")):
+        s = saved(folder, ops, name)
+        look = lambda s: {b: (volume(s, b), box(s, b)) for b in boards(s)}
+        before, objects = look(s), sorted(o.Name for o in s.doc.Objects)
+        cuts = [dict(id=f"cut{i}", type="solid", kind=kind, targets=[*by, *on], **(dict(follow=True, cutters=len(by)) if kind == "trim" else {}))
+                for i, by in enumerate(pieces)]
+        group = {c["id"]: "cut0" for c in cuts}
+        s.sync(ops + cuts, groups=group)
+        why = refused(s)
+        see(f"{name}: every cut is refused, for the same reason", [oid for oid, _ in why] == list(group)
+            and len({text for _, text in why}) == 1 and "back doesn't overlap" in why[0][1], why)
+        see(f"{name}: the boards and the file's objects are as they were", look(s) == before
+            and sorted(o.Name for o in s.doc.Objects) == objects, (before, look(s)))
+        s.save()
+        again = Session(s.path)
+        see(f"{name}: so is the saved file", look(again) == before and len(again.applied) == len(ops), (look(again), len(again.applied)))
+        again.close()
+        s.sync(ops + cuts + [move("later", "back", 0, 50, 0)], groups=group)
+        see(f"{name}: what you did next still happens", box(s, "back")[1] == before["back"][1][1] + 50, refused(s))
+        s.sync(ops[:-2], removed=list(group))
+        see(f"{name}: and Undo goes on from there", boards(s) == sorted(set(before) - {"back"}) and not refused(s), (boards(s), refused(s)))
+        s.close()
 
 
 @bug("H804", "the lines of a pulled drawing stayed behind")
@@ -913,7 +984,383 @@ def stretched_loft_keeps_its_sizes(folder):
         and not any(o.TypeId == "Part::Scale" for o in s.doc.Objects), (refused(s), long))
 
 
+@bug("H871", "Subtract said a big ball doesn't overlap the board under it")
+def a_big_ball_cuts_the_board_under_it(folder):
+    size = lambda s: s.model.world_shape(s.model.body("b")).Volume
+    # his ball, its bottom pole beside a curved face; then a small one whose Trim follows it there
+    for pole, r, by in (((374.7, -161.52, -231.15), 6391.4, None), ((754.97, -289.64, -45.23), 100, [7, 5, 30])):
+        s = Session(None)
+        ops = half_turned_board()
+        s.sync(ops)
+        whole, want = size(s), bitten(s, pole, r)
+        if by is None:
+            ops += [ball_on(pole, r), dict(id="cut", type="solid", kind="subtract", targets=["ball", "b"])]
+        else:
+            ops += [ball_on([a + b for a, b in zip(pole, by)], r), dict(id="cut", type="solid", kind="trim", targets=["ball", "b"], cutters=1),
+                    move("mv", "ball", *(-b for b in by))]
+        s.sync(ops)
+        see(f"a ball of {r} cuts", not refused(s), refused(s))
+        see(f"a ball of {r} takes off what it covers", abs(whole - size(s) - want) < 0.01 * want, (whole - size(s), want))
+        s.close()
+
+
+@bug("H871", "a boolean that FreeCAD got wrong was shown as done, or called no overlap")
+def a_wrong_boolean_is_refused(folder):
+    import boolean_check
+    tilts, boolean_check.TILTS = boolean_check.TILTS, ()          # nothing that would mend it
+    try:
+        for kind in ("subtract", "intersect"):
+            s = Session(None)
+            s.sync(half_turned_board() + [ball_on((754.97, -289.64, -45.23), 100)])
+            before = {bid: s.model.world_shape(b).Volume for bid, b in s.model.bodies().items()}
+            s.sync(half_turned_board() + [ball_on((754.97, -289.64, -45.23), 100), dict(id="cut", type="solid", kind=kind, targets=["ball", "b"])])
+            see(f"{kind} says FreeCAD got it wrong", "wrong shape" in str(refused(s)), refused(s))
+            see(f"a refused {kind} leaves both", before == {bid: s.model.world_shape(b).Volume for bid, b in s.model.bodies().items()})
+            s.close()
+    finally:
+        boolean_check.TILTS = tilts
+
+
+@bug("H850", "a typed size could make a cove disappear")
+def a_size_keeps_the_cove(folder):
+    axis = dict(point=[0, 0, 0], direction=[1, 0, 0])
+    leg = [rect("rim", 0, 0, 140, 30), dict(id="turn", type="revolve", kind="profile", axis=axis, body="leg",
+           profile=dict(drawing=["rim"], normal=Z, areas=[[60, 15, 0]]))]
+    group = board("rail", y=-100) + [
+        dict(id="g", type="make_assembly", targets=["leg", "rail"], new_id="gl"),
+        dict(id="cp", type="move", targets=["leg", "rail"], vector=[0, 300, 0], copy=True, count=2,
+             new_ids=["leg2", "rail2", "leg3", "rail3"], groups={"gl": ["gl2", "gl3"]})]
+    for one in (False, True):
+        s = Session(None)
+        ops = leg + (group if one else []) + [
+            dict(id="cc", type="circle", plane=dict(origin=[70, 32, 0], normal=Z), radius=5),
+            dict(id="cv", type="revolve", kind="profile", axis=axis, into="leg", cut=True, outside=one,
+                 profile=dict(drawing=["cc"], normal=Z, areas=[[70, 32, 0]]))]
+        s.sync(ops)
+        see("the cove was made", not refused(s), refused(s))
+        kind = "PartDesign::Revolution" if one else "PartDesign::Groove"
+        sketch = next(f.Profile[0] for f in s.doc.Objects if f.TypeId == kind)
+        before = s.model.world_shape(s.model.body("leg")).Volume
+        ops.append(dict(id="shrink", type="property_edit", body="leg", object=sketch.Name, mode="value",
+                        property="Constraints.Width" if one else "Constraints.Radius", value="25" if one else "1"))
+        s.sync(ops)
+        see("the size is refused and the cove stays", s.applied[-1]["status"] != "ok" and
+            abs(s.model.world_shape(s.model.body("leg")).Volume - before) < .01, (one, s.applied[-1]))
+
+
+@bug("H874", "Revolve refused a filled outline whose lines and arcs meet a hair apart: a leg, or an arc beside a tangent arc or a curve")
+def a_filled_outline_spins(folder):
+    def drawn(kind, oid, *points):
+        points = [list(p) for p in points]
+        end = dict(poles=points) if kind == "curve" else dict(end=points[-1], **(dict(mid=points[1]) if kind == "arc" else {}))
+        return dict(id=oid, type=kind, plane=dict(origin=points[0], normal=Z), snap_start=True, snap_end=True, **end)
+
+    def spun(what, ops, at, inside, size):
+        s = Session(None)
+        s.sync(ops + [dict(id="spin", type="revolve", kind="profile", body="leg", axis=dict(point=at, direction=[1, 0, 0]),
+                           profile=dict(drawing=[o["id"] for o in ops], normal=Z, areas=[inside]))])
+        see(f"{what} spins", not refused(s), refused(s))
+        see(f"{what} is one solid of its size", "leg" in s.model.bodies() and abs(volume(s, "leg") - size) < size * 1e-4,
+            (size, [volume(s, b) for b in s.model.bodies()]))
+        s.close()
+
+    # The stool's leg as the window recorded it: lines in single precision, arcs rounded, the first line drawn the
+    # other way round from the rest (probes/builds/three-legged-stool/leg-refused-2.FCStd).
+    foot, top = (457.20001220703125, -25.399999618530273, 0), (457.20001220703125, -12.699999809265137, 0)
+    line = [foot, (863.5999755859375, -25.399999618530273, 0), (863.5999755859375, -15.875, 0), (844.5499877929688, -15.875, 0),
+            (844.5499877929688, -3.1750001907348633, 0), (749.2999877929688, -3.1750001907348633, 0)]
+    leg = [drawn("line", "end", foot, top)] + [drawn("line", f"l{i}", a, b) for i, (a, b) in enumerate(zip(line, line[1:]))] + [
+        drawn("arc", "cove", (749.3, -3.175, 0), (730.25, -12.7, 0), (711.2, -3.175, 0)),
+        drawn("line", "fillet", (711.2000122070312, -3.174999952316284, 0), (704.8500366210938, -3.174999952316284, 0)),
+        drawn("arc", "bead", (704.85, -3.175, 0), (695.325, 6.35, 0), (685.8, -3.175, 0)),
+        drawn("line", "taper", (685.7999877929688, -3.174999952316284, 0), top)]
+    spun("the leg", leg, foot, (600, -20, 0), 470495.6)
+
+    # A plain arc is rounded to 0.001 mm; a tangent arc or a curve starting from its end isn't.
+    sides = [drawn("line", "l1", (0, 0, 0), (0, 20, 0)), drawn("line", "l2", (0, 0, 0), (40, 0, 0)),
+             drawn("line", "l3", (40, 0, 0), (40, 20, 0)), drawn("arc", "a1", (0, 20, 0), (10, 30, 0), (20, 20, 0))]
+    half = math.pi * 50
+    size = 2 * math.pi * (800 * 10 + half * (20 + 40 / (3 * math.pi)) - half * (20 - 40 / (3 * math.pi)))
+    spun("an arc into a tangent arc", sides + [drawn("arc", "a2", (20.0003, 20, 0), (30, 10, 0), (40, 20, 0))], (0, 0, 0), (20, 5, 0), size)
+    # The curve's hump, y = 20 + 60 t(1-t)(1-2t) over x = 20 to 40, evenly: as much above 20 as below.
+    third = 20 / 3
+    hump = 2 * math.pi * 0.5 * 20 * sum((20 + 60 * t * (1 - t) * (1 - 2 * t)) ** 2 for t in ((i + .5) / 2000 for i in range(2000))) / 2000
+    size = 2 * math.pi * (400 * 10 + half * (20 + 40 / (3 * math.pi))) + hump
+    spun("an arc into a curve", sides + [drawn("curve", "c", (20.0003, 20, 0), (20 + third, 40, 0), (20 + 2 * third, 0, 0), (40, 20, 0))],
+         (0, 0, 0), (20, 5, 0), size)
+
+
+@bug("H852", "an edge stretch of a group refused a turned board even though the stretch kept it square")
+def turned_board_in_scaled_group(folder):
+    s = Session(None)
+    s.sync(board("a") + board("b", x=150) + [
+        dict(id="t", type="rotate", targets=["a"], centre=[0, 0, 0], axis=Z, angle=30),
+        dict(id="g", type="make_assembly", targets=["a", "b"], new_id="A1"),
+        dict(id="sc", type="scale", targets=["A1"], anchor=[0, 0, 0], factors=[2, 2, 1])])
+    a, b = [s.model.world_shape(s.model.body(bid)) for bid in ("a", "b")]
+    see("both footprints and the gap grew, both thicknesses stayed", not refused(s) and abs(a.Volume - 400000) < 0.01
+        and abs(a.BoundBox.XMin + 50) < 1e-6 and abs(b.BoundBox.XMin - 300) < 1e-6
+        and abs(b.BoundBox.ZLength - 20) < 1e-6, (refused(s), a.BoundBox, b.BoundBox))
+
+
+@bug("H852", "shrinking a board let a hole miss it entirely and still reported success")
+def scale_keeps_hole(folder):
+    from scenario.later_steps import hole
+    s = Session(None)
+    ops = board("a", w=200, d=60, h=18) + [hole("h", "a", Z, (70, 30, 18))]
+    s.sync(ops)
+    before = volume(s, "a")
+    s.sync(ops + [dict(id="sc", type="scale", targets=["a"], anchor=[0, 0, 0], factors=[0.25, 1, 1])])
+    see("Scale names the lost step and restores the drilled board", len(refused(s)) == 1 and refused(s)[0][0] == "sc"
+        and "step" in refused(s)[0][1].lower() and volume(s, "a") == before < 216000, (refused(s), volume(s, "a")))
+
+
+@bug("H852", "turning a sweep left its path behind and Scale enlarged the bent result")
+def turn_sweep_path(folder):
+    from importlib import import_module
+    s = Session(None)
+    ops = import_module("scenario.99_scale_anything").shapes()["a sweep"][0]
+    s.sync(ops + [dict(id="t", type="rotate", targets=["a"], centre=[0, 0, 0], axis=Z, angle=90),
+                  dict(id="sc", type="scale", targets=["a"], anchor=[0, 0, 0], factors=[2, 2, 2])])
+    b = box(s, "a")
+    see("the bend turns from red to green", not refused(s) and b[0] == -10 and b[3] == 10 and b[4] == 120, (refused(s), b))
+
+
+@bug("H852", "a sweep along a single line or curve lost the path's position and made an empty solid")
+def sweep_along_one_piece(folder):
+    s = Session(None)
+    s.sync([dict(id="r", type="rect", plane=dict(origin=[0, 0, 0], normal=Z), size=[20, 20]),
+            dict(id="l", type="line", plane=dict(origin=[10, 10, 0], normal=[0, 1, 0]), end=[10, 10, 50]),
+            dict(id="n", type="sweep", profile=dict(rect="r"), path=["l"], body="a"),
+            dict(id="t", type="rotate", targets=["a"], centre=[0, 0, 0], axis=Z, angle=90)])
+    see("a 20 x 20 x 50 bar, turned with its board", not refused(s) and abs(volume(s, "a") - 20000) < .01
+        and all(abs(p - q) < 1e-6 for p, q in zip(box(s, "a"), [-20, 0, 0, 0, 20, 50])), (refused(s), box(s, "a")))
+
+
+@bug("H852", "saving a board crashed once a hole of a run had been copied into a row")
+def copied_hole_in_a_run_exports(folder):
+    from scenario.later_steps import hole
+    s = Session(None)
+    top = lambda x, y: dict(on=dict(body="a", normal=Z, point=[x, y, 20]))
+    s.sync(board("a", w=300, d=100) + [op for i, x in enumerate((40, 120)) for op in (
+        dict(id=f"q{i}", type="rect", plane=top(x, 20), size=[10, 10]),
+        dict(id=f"c{i}", type="push_pull", target=dict(rect=f"q{i}"), distance=-20))]
+        + [dict(id="m", type="move", targets=[], cut=dict(body="a", op="c1"), vector=[0, 25, 0], copy=True, count=2)])
+    listed = [c["op"] for c in s.export(folder)[0][0]["cuts"]]
+    see("four holes, three of them the second one's", not refused(s) and sorted(listed) == ["c0", "c1", "c1", "c1"],
+        (refused(s), listed))
+
+
+def rounded(oid, bid, x, w, h, radius=6.35):
+    """A board's top front edge, from (x, 0), rounded."""
+    return dict(id=oid, type="fillet", radius=radius, targets=[dict(body=bid, a=[x, 0, h], b=[x + w, 0, h])])
+
+
+@bug("H880", "refusals named a step by FreeCAD's label: Fillet 6.35 mm005")
+def a_refusal_names_a_step_in_napkins_words(folder):
+    s = Session(os.path.join(folder, "Model.FCStd"), fresh=True)
+    s.units = "in-frac:1/16"
+    ops = board("a") + board("b", x=200) + [rounded("f1", "a", 0, 100, 20), rounded("f2", "b", 200, 100, 20)]
+    s.sync(ops)
+    second = [o for o in s.doc.Objects if o.TypeId == "PartDesign::Fillet"][-1]
+    second.Label = "Fillet 6.35 mm005"        # as FreeCAD numbers it in a file from before
+    s.sync(ops + [dict(id="thin", type="property_edit", body="b", object=pad_of(s, "b"), property="Length", value="4", mode="value")])
+    said = str(dict(refused(s)).get("thin", ""))
+    see("the refusal names it, its size in inches", 'Round edges (radius 1/4")' in said and "005" not in said and " mm" not in said, refused(s))
+
+
+@bug("H880", "after U on one side of a mirrored pair, the group was named by its board's id")
+def an_unlinked_pair_is_a_group(folder):
+    from naming import ModelNames
+    s = Session(os.path.join(folder, "Model.FCStd"), fresh=True)
+    pair = board("b1" + LONG) + [dict(id="m", type="mirror", targets=["b1" + LONG], new_ids=["b2" + LONG], group="g1" + LONG,
+                                      plane=dict(point=[300, 0, 0], normal=[1, 0, 0]))]
+
+    def name():
+        return ModelNames(s.model, s.applied).assembly_name(s.model.assemblies()["g1" + LONG])
+
+    s.sync(pair)
+    before = name()
+    s.sync(pair + [dict(id="u", type="make_unique", targets=["b2" + LONG])])
+    after = name()
+    s.sync(pair + [dict(id="d", type="delete", targets=["b2" + LONG])])
+    see("the pair's name while mirrored, after Make unique, after Delete", (before, after) == ("Mirrored Rectangular board", "Assembly")
+        and "_0" not in str(name()), (before, after, name()))
+
+
+@bug("H880", "a small hole's edge was drawn as a triangle or a diamond")
+def a_small_hole_is_drawn_round(folder):
+    import Part
+    import export
+    from common import EDGE_SIDES
+    for r in (0.2, 0.5, 1.5, 3, 10):
+        shape = Part.makeBox(60, 60, 3).cut(Part.makeCylinder(r, 3, App.Vector(30, 30, 0)))
+        counts = export._mesh_bytes(shape)
+        runs = array_at_end(counts, len(shape.Edges))
+        rims = [n for n, e in zip(runs, shape.Edges) if isinstance(e.Curve, Part.Circle)]
+        see(f"the sides of a hole of radius {r}", len(rims) == 2 and min(rims) >= EDGE_SIDES, rims)
+
+
+def array_at_end(data, count):
+    import struct
+    return struct.unpack(f"<{count}i", data[-4 * count:])
+
+
 # ---------------- running them ----------------
+@bug("H856", "a bookcase wouldn't stretch: its sides are a mirrored pair, and its shelves a row let into them")
+def bookcase_stretches(folder):
+    s = Session(None)
+    s.sync(board("side", w=20, d=100, h=300) + [
+        dict(id="m", type="mirror", targets=["side"], new_ids=["other"], plane=dict(point=[150, 0, 0], normal=[1, 0, 0]))]
+        + board("shelf", x=10, w=280, d=100, h=20, z=50) + [
+        row("shelf", ["shelf2"], 0, 0, 150),
+        dict(id="tr", type="solid", kind="trim", targets=["shelf", "shelf2", "side", "other"], cutters=2, follow=True),
+        dict(id="sc", type="scale", targets=["side", "other", "shelf", "shelf2"], anchor=[0, 0, 0], factors=[1.5, 1, 1])])
+    solid = {b: s.model.world_shape(s.model.body(b)) for b in ("side", "other", "shelf", "shelf2")}
+    lost = max(solid[a].common(solid[b]).Volume for a in ("side", "other") for b in ("shelf", "shelf2"))
+    see("both sides and both shelves are half as wide again, the shelves still in their dados", not refused(s)
+        and box(s, "other")[0::3] == [420, 450] and box(s, "shelf2") == [15, 0, 200, 435, 100, 220] and lost < 0.01
+        and volume(s, "side") == volume(s, "other") == 30 * 100 * 300 - 2 * 15 * 100 * 20, (refused(s), box(s, "other"), box(s, "shelf2"), lost))
+
+
+@bug("H856", "a copy of a piece drawn on a face stopped the action once that face had gone: a link has no place of its own to put back")
+def copy_of_a_piece_on_a_lost_face(folder):
+    s = Session(None)
+    s.sync(board("a") + [rect("r", 10, 10, 30, 20, z=20, on="a"),
+                         dict(id="p", type="new_board", target=dict(rect="r"), distance=15, body="b", support="a"),
+                         move("cp", "b", 200, 0, 0, copy=True, count=1, new_ids=["c"])])
+    link = next((o for o in s.model.bodies().values() if o.TypeId == "App::Link"), None)
+    piece = link.LinkedObject if link is not None else None
+    if piece is not None:
+        piece.AttachmentSupport = [(s.model.body("a"), "?Face99")]
+    try:
+        said = s.model.reseat_riders() is not None
+    except AttributeError as e:
+        said = str(e)
+    see("the copy is left alone", link is not None and said is True, (link, said))
+
+
+def copied_row():
+    return board("a") + [row("a", ["b", "c"], 0, 0, 60), dict(id="cp", type="move", targets=["a", "b", "c"], vector=[300, 0, 0], copy=True,
+                                                              count=1, new_ids=["d", "e", "f"])]
+
+
+@bug("H872", "copying a row of 3 shelves left 9 in the FreeCAD file, where the window showed 3")
+def copied_row_is_the_same_in_freecad(folder):
+    s = saved(folder, copied_row())
+    see("6 boards in the window and 6 solids in the file", len(boards(s)) == solids_freecad_shows(s) == 6, (refused(s), boards(s), solids_freecad_shows(s)))
+    s.sync(copied_row() + [dict(id="u", type="make_unique", targets=["e"])])
+    see("make unique on one copied shelf gives that one shelf", volume(s, "e") == 100 * 50 * 20 and box(s, "e") == [300, 0, 60, 400, 50, 80]
+        and solids_freecad_shows(s) == 6, (refused(s), volume(s, "e"), box(s, "e"), solids_freecad_shows(s)))
+    s.sync(copied_row() + [dict(id="x", type="delete", targets=["a", "b", "c"])])
+    see("with the first row deleted its copies are still 3", boards(s) == ["d", "e", "f"] and solids_freecad_shows(s) == 3
+        and volume(s, "d") == 100 * 50 * 20, (refused(s), boards(s), solids_freecad_shows(s)))
+
+
+@bug("H872", "a file saved with those extra shelves kept them")
+def extra_shelves_go_when_the_file_opens(folder):
+    s = saved(folder, copied_row())
+    for link in s.doc.findObjects(Type="App::Link"):            # as it was saved before
+        if (whole := getattr(link, "SSCopyOf", None)) is not None:
+            link.SSCopyOf = None
+            link.LinkTransform, link.LinkedObject = False, whole
+    s.doc.recompute()
+    before = solids_freecad_shows(s)
+    s.close()
+    s = Session(s.path)
+    see("12 solids in the old file, 6 once it is opened", (before, solids_freecad_shows(s), len(boards(s))) == (12, 6, 6), (before, solids_freecad_shows(s), boards(s)))
+
+
+@bug("H872", "copying a bookshelf stopped the joints of both: a moved shelf left its dado behind")
+def copied_joints_follow_their_own_shelf(folder):
+    ops = board("side", w=20, d=100, h=300) + board("shelf", x=10, w=190, d=100, h=20, z=50) + [
+        dict(id="tr", type="solid", kind="trim", targets=["shelf", "side"], cutters=1, follow=True),
+        dict(id="cp", type="move", targets=["side", "shelf"], vector=[500, 0, 0], copy=True, count=1, new_ids=["side2", "shelf2"])]
+    s = Session(None)
+    s.sync(ops)
+    s.sync(ops + [move("m1", "shelf", 0, 0, 60), move("m2", "shelf2", 0, 0, 130)])
+    solid = {b: s.model.world_shape(s.model.body(b)) for b in ("side", "side2", "shelf", "shelf2")}
+    lost = [solid["side" + n].common(solid["shelf" + n]).Volume for n in ("", "2")]
+    left = [solid[b].isInside(App.Vector(x, 50, z), 0.01, False) for b, x, z in (("side", 15, 60), ("side2", 515, 60), ("side2", 515, 120))]
+    see("each side has one dado, where its own shelf is now", not refused(s) and max(lost) < 0.01 and all(left)
+        and volume(s, "side") == volume(s, "side2") == 20 * 100 * 300 - 10 * 100 * 20, (refused(s), lost, left, volume(s, "side"), volume(s, "side2")))
+    s.sync(ops[:-1])
+    see("the copy undoes in one step", boards(s) == ["shelf", "side"] and volume(s, "side") == 20 * 100 * 300 - 10 * 100 * 20, boards(s))
+
+
+@bug("H875", "double-clicking the leg's taper or ring said it was made on that copy alone, or opened another step's outline")
+def a_picked_curved_face_opens_its_own_outline(folder):
+    from common import mesh_sag
+    from edit_drawing import drawing_at
+    front = [0, -1, 0]
+    side = [[0, 0], [12, 0], [20, 90], [20, 120], [0, 120]]
+    lines = [dict(id=f"l{i}", type="line", plane=dict(origin=[a[0], 0, a[1]], normal=front), end=[b[0], 0, b[1]])
+             for i, (a, b) in enumerate(zip(side, side[1:]))]
+    spin = dict(type="revolve", kind="profile", axis=dict(point=[0, 0, 0], direction=Z))
+    s = Session(None)
+    s.sync(lines + [dict(spin, id="rv", body="a", profile=dict(drawing=["l0", "l1", "l2", "l3"], normal=front, areas=[[5, 0, 30]])),
+                    dict(id="c", type="circle", plane=dict(normal=front, origin=[20, 0, 105]), radius=6),
+                    dict(spin, id="cv", cut=True, into="a", profile=dict(drawing=["c"], normal=front, areas=[[20, 0, 105]])),
+                    dict(id="row", type="rotate", targets=["a"], centre=[-80, 0, 0], axis=Z, angle=120, copy=True, count=2, new_ids=["b", "c3"])])
+    wrong = []
+    for bid in ("a", "b", "c3"):
+        for f in s.model.board(bid).world_shape().Faces:
+            kind = "circle" if type(f.Surface).__name__ == "Toroid" else "line"
+            points, triangles = f.tessellate(mesh_sag(f))
+            for a, b, c in triangles[::max(1, len(triangles) // 4)]:            # as the window picks: on the mesh, not the true face
+                p = (points[a] + points[b] + points[c]) / 3
+                found = drawing_at(s.model, bid, dict(point=list(p), normal=list(f.normalAt(*f.Surface.parameter(p)))))
+                kinds = {g["kind"] for g in (found["drawing"] or {}).get("geometry", [])}
+                if kind not in kinds:
+                    wrong.append((bid, type(f.Surface).__name__, [round(v, 1) for v in p], sorted(kinds), found["reason"]))
+    see("every face of the three legs opens the outline that made it", not refused(s) and not wrong, (refused(s), len(wrong), wrong[:3]))
+
+
+@bug("H900", "a dish whose arc sat within tolerance across the revolve axis was refused by FreeCAD")
+def a_dish_with_a_rounded_arc_spins(folder):
+    # Exact coordinates from the stool's dish (05_Jobs/Napkin/feedback/2026-12-27-dish): Line stored float32
+    # 357.3840026855469 while Arc rounded to 357.384, leaving the arc's end a hair across the upright spin axis.
+    x, y = 357.3840026855469, 287.44500732421875
+    front = [0.0, -1.0, 0.0]
+    seat = [
+        dict(id="r1", type="circle", plane=dict(origin=[357.384, 287.445, 0.0], normal=Z), radius=127.0),
+        dict(id="nb1", type="new_board", target=dict(rect="r1"), distance=38.0, body="b1"),
+        dict(id="r2", type="line", plane=dict(origin=[x, y, 38.0], normal=front), end=[x, y, 28.0]),
+        dict(id="r3", type="line", plane=dict(on=dict(body="b1", normal=Z, point=[x, y, 38.0])), end=[x + 80.0, y, 38.0]),
+        dict(id="r4", type="arc", plane=dict(origin=[357.384, 287.445, 28.0], normal=front),
+             mid=[397.756, 287.445, 30.023], end=[437.384, 287.445, 38.0]),
+    ]
+    cyl_vol = math.pi * 127.0 ** 2 * 38.0
+    for label, profile in (
+        ("saved model closed with dashes", dict(drawing=["r2", "r4"], normal=front, areas=[[x + 30.0, y, 33.0]],
+                                                close=[[[437.3840026855469, y, 38.0], [x, y, 38.0]]])),
+        ("all three strokes including top line on seat", dict(drawing=["r2", "r3", "r4"], normal=front, areas=[[x + 30.0, y, 33.0]])),
+    ):
+        rev = dict(id="rv1", type="revolve", kind="profile", profile=profile,
+                   axis=dict(point=[x, y, 38.0], direction=Z), angle=360.0, into="b1", cut=True)
+        s = Session(None)
+        s.sync(seat + [rev])
+        cut_vol = cyl_vol - volume(s, "b1")
+        see(f"{label} cuts the dish", not refused(s) and 107000.0 < cut_vol < 108500.0, (refused(s), cut_vol))
+        s.sync(seat)
+        see(f"{label} undoes cleanly", not refused(s) and abs(volume(s, "b1") - cyl_vol) < 1.0, (refused(s), volume(s, "b1")))
+    # Worst-case 0.001 mm rounding (0.0005 mm across the axis) also spins; a genuine crossing (0.5 mm) is still refused.
+    shifted = list(seat[:-1]) + [
+        dict(id="r4", type="arc", plane=dict(origin=[x - 0.0005, y, 28.0], normal=front),
+             mid=[x + 40.3715, y, 30.023], end=[x + 79.9995, y, 38.0])]
+    s = Session(None)
+    s.sync(shifted + [dict(id="rv1", type="revolve", kind="profile",
+                           profile=dict(drawing=["r2", "r3", "r4"], normal=front, areas=[[x + 30.0, y, 33.0]]),
+                           axis=dict(point=[x, y, 38.0], direction=Z), angle=360.0, into="b1", cut=True)])
+    see("arc 0.0005 mm across axis spins", not refused(s) and cyl_vol - volume(s, "b1") > 107000.0, (refused(s), volume(s, "b1")))
+    s2 = Session(None)
+    s2.sync([dict(id="r1", type="rect", plane=dict(origin=[-0.5, 0.0, 0.0], normal=front), size=[20.0, 10.0]),
+             dict(id="rv1", type="revolve", kind="profile", profile=dict(rect="r1"),
+                  axis=dict(point=[0.0, 0.0, 0.0], direction=Z), angle=360.0, body="b1")])
+    see("genuine 0.5 mm axis crossing is still refused", bool(refused(s2)) and "crosses" in refused(s2)[0][1], refused(s2))
+
+
+
 def run_in_freecad():
     """Run the checks named in BUGS_TO_RUN, one after another. Each says when it starts, so the other side knows which
     one FreeCAD stopped in."""

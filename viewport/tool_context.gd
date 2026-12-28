@@ -27,6 +27,7 @@ var document: DocumentCapability
 var view: ViewCapability
 var ui: UiCapability
 var paint: PaintCapability
+var draw_plane: RefCounted    # the drawing tools' one plane (draw_plane.gd), made by the first of them (I166)
 
 
 func _init(parts := {}) -> void:
@@ -115,6 +116,10 @@ class PickCapability extends _Capability:
 		"""A tool's first click that takes hold of a point: `snap(hit(screen))`, a ball's top, bottom and centre too (H861)."""
 		return _infer.snap_point(screen)
 
+	func edge_or_point(screen: Vector2) -> Dictionary:
+		"""`snap_point`, but a press just outside a board takes the edge or corner beside it, not the ground behind (H879)."""
+		return _infer.edge_or_point(screen)
+
 	func draw_start(screen: Vector2) -> Dictionary:
 		"""Where a flat drawing's first click would go, and on what plane: `snap(hit(screen))`, except on a curved face,
 		where it is the true surface's point and normal (the plane touching it there, H806), put on the face's grid.
@@ -155,6 +160,10 @@ class PickCapability extends _Capability:
 		if not p.has("refused"): return p
 		var raw := hit(screen)
 		return {"hit": true, "point": raw["point"], "normal": raw["normal"], "body": raw["body"], "rect": "", "snap": "on face", "curved": true}
+
+	func drawn_end(screen: Vector2) -> Dictionary:
+		"""The end of a drawn line, arc or curve under the pointer, in any plane: {point, id}, or {} (H884)."""
+		return _infer.drawn_end(screen) if _infer.has_method("drawn_end") else {}
 
 	func on_grid(p: Dictionary) -> Dictionary:
 		"""A point on a plane put on the grid along it (unchanged while grid snap is off). p is left as it was."""
@@ -317,6 +326,10 @@ class ModelCapability extends _Capability:
 	func drawing_ids() -> Array:
 		return _profiles.rects.keys() + _profiles.loose_lines.keys().filter(func(id): return not _profiles.rects.has(id))
 
+	func sides_of(id: String) -> PackedVector3Array:
+		"""The sides of a drawn rectangle or polygon, as pairs of ends (H884)."""
+		return _profiles.sides_of(id)
+
 	func drawing(id: String) -> Dictionary:
 		return _profiles.drawing(id) if _profiles != null else {}
 
@@ -395,6 +408,9 @@ class SelectionCapability extends _Capability:
 		"""The other boards linked to this one (its row's other copies, a loose copy's twins)."""
 		return _sel.siblings_of(board).duplicate()
 
+	func is_mirror_image(board: String) -> bool:
+		return _sel.body_mirror_plane.has(board)
+
 	func attached_descendants(sources: Array) -> Array:
 		return _sel.attached_descendants(sources)
 
@@ -439,6 +455,10 @@ class SelectionCapability extends _Capability:
 	func enter(body: String) -> void:
 		"""Enter the assembly or array this board is in (Select's double-click)."""
 		_sel.enter_context_of(body)
+
+	func in_drawing() -> bool:
+		"""Whether the level entered is a drawing, where one line or side is picked at a time (H884)."""
+		return _sel.in_drawing()
 
 	func leave(levels := 1) -> void:
 		"""Leave the entered assembly, row or component: one level (Esc), or several (a click outside them all, T433)."""
@@ -547,6 +567,7 @@ class ViewCapability extends _Capability:
 			if _light != null and style == "hover" and not tris.is_empty(): _light.hover(tris)
 		if is_instance_valid(_overlay_lines):
 			_overlay_lines.mesh = null if lines.size() < 2 else _call(_line_mesh, [lines, line_color])
+		if _pres != null and _pres.get("in_wood") != null: _pres.in_wood.preview(lines if style == "profile" else PackedVector3Array())
 
 	func pull(tris: PackedVector3Array, marks: PackedVector2Array, style: String, length_mm: float, lines: PackedVector3Array,
 			rim: PackedVector3Array) -> void:
@@ -570,6 +591,11 @@ class ViewCapability extends _Capability:
 		if _light != null and is_instance_valid(_overlay): _light.leave()
 		if is_instance_valid(_overlay): _overlay.mesh = null
 		if is_instance_valid(_overlay_lines): _overlay_lines.mesh = null
+		if _pres != null and _pres.get("in_wood") != null: _pres.in_wood.preview(PackedVector3Array())
+
+	func drawings_in_wood(on: bool) -> void:
+		"""Show the drawings that run inside a board, faint through its wood, while a drawing tool is on (H884, in_wood.gd)."""
+		if _pres != null and _pres.get("in_wood") != null: _pres.in_wood.show_saved(on)
 
 	func marker(hit: Dictionary) -> void:
 		"""The snap marker at hit.point, coloured by hit.snap; hidden when hit.hit is false."""

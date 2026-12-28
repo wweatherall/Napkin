@@ -382,10 +382,13 @@ def copied_afterwards(ctx):
     with closing(Look(ctx, "a trimmed board copied")) as m:
         m.do(ops + [copy("c1", "a", (0, 500, 0), ["c"])])
         m.sound("sound")
-        m.check("the copy has the trim, and it says the cut no longer follows", (m.vol("a"), m.vol("c")) == (want, want)
-                and "no longer follows" in m.notes() and m.ties("a") == [], (m.vol("a"), m.vol("c"), m.notes(), m.ties("a")))
+        m.check("both have the trim, and the board's own still follows (H872)", (m.vol("a"), m.vol("c")) == (want, want)
+                and not m.notes() and m.ties("a") == ["trim"], (m.vol("a"), m.vol("c"), m.notes(), m.ties("a")))
         m.do(ops + [copy("c1", "a", (0, 500, 0), ["c"]), dict(id="mu", type="make_unique", targets=["c"])])
         m.check("made unique, it still has it", m.vol("c") == want, (m.vol("c"), m.notes()))
+        m.do(ops + [copy("c1", "a", (0, 500, 0), ["c"]), move("mv", "b", (-10, 0, 0))], "a")
+        m.check("the cutter moved: the board follows it, the copy without one keeps the shape it had",
+                (m.vol("a"), m.vol("c")) == (want - 10 * 50 * 20, want), (m.vol("a"), m.vol("c"), m.notes()))
         m.do(ops + [copy("c1", "a", (0, 500, 0), ["c", "d"])])
         m.sound("a row made of it is sound")
         m.check("every copy of the row has it", {m.vol(b) for b in "acd"} == {want}, {b: m.vol(b) for b in "acd"})

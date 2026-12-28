@@ -9,8 +9,16 @@ import sys
 import time
 
 
+def computer_factor():
+    """NAPKIN_TEST_SLACK: how many times longer than the M1 Mac this computer may take (1 to 4, default 1)."""
+    try:
+        return min(4.0, max(1.0, float(os.environ.get("NAPKIN_TEST_SLACK", "") or 1)))
+    except ValueError:
+        return 1.0
+
+
 def factor_for_load(load, cores):
-    return min(4.0, max(1.0, load / cores))
+    return min(4.0, max(computer_factor(), load / cores))
 
 
 def sample():
@@ -20,6 +28,24 @@ def sample():
     except OSError:
         load = 0.0
     return load, factor_for_load(load, os.cpu_count() or 1)
+
+
+def wait_for_calm(seconds=120):
+    """Give the window a chance to draw after a severe load spike."""
+    load, _ = sample()
+    if load <= 130:
+        return True
+    print(f"window checks: waiting for load {load:.1f} to fall to 130 or below", flush=True)
+    deadline = Deadline(seconds, fixed=True)
+    while load > 130:
+        remaining = deadline.remaining()
+        if not remaining:
+            print(f"FAIL window checks: load still {load:.1f} after {seconds}s")
+            return False
+        time.sleep(min(2, remaining))
+        load, _ = sample()
+    print(f"window checks: resuming at load {load:.1f}")
+    return True
 
 
 @lru_cache(maxsize=1)
@@ -232,6 +258,8 @@ def watch_viewport(path, watched):
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "watch-viewport":
         watch_viewport(Path(sys.argv[2]), sys.argv[3:])
+    elif sys.argv[1:] == ["wait-for-calm"]:
+        sys.exit(not wait_for_calm())
     elif len(sys.argv) > 2 and sys.argv[1] == "kill-lane":
         kill_lane(lane_dir=sys.argv[2])
     else:

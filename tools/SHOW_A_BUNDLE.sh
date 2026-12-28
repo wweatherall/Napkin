@@ -5,7 +5,8 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-GD="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
+. tools/find_programs.sh
+GD="${GODOT:-$GD}"
 FEEDBACK_DIR="${HOME}/Documents/Napkin/Feedback"
 SHOTS_DIR=""
 TARGET=""

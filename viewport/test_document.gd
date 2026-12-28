@@ -539,6 +539,7 @@ func _init() -> void:
 	_test_refused_requests_let_actions_go()
 	_test_add_op()
 	_test_saved_during_recording_delay()
+	_test_a_hold_ends()
 	_test_held_answer()
 
 	# --- identities survive undo, abandoned futures and a journal round trip ---
@@ -928,7 +929,7 @@ func _init() -> void:
 
 	# Group metadata on a reload's saved path and on actions drawn while the reply was out.
 	t = make(); d = t[0]; c = t[1]
-	d.on_opened({"ok": true, "rev": 2, "ops": own_ops}, true)
+	d.on_opened({"ok": true, "rev": 2, "ops": own_ops.duplicate()}, true)
 	d.on_outside_save(outside_save(d))
 	var grouped_req: Dictionary = c.last_of("reload")
 	d.begin_undo_group()
@@ -1565,6 +1566,96 @@ func _init() -> void:
 
 	print("DOCUMENT TESTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
+
+
+func _held(why: String) -> Array:
+	"""A document whose syncs are held by a FreeCAD save, one way or another: [document, client, times it was told]."""
+	var t := make()
+	var d: Document = t[0]
+	var c: FakeClient = t[1]
+	var told := [0]
+	d.outside_waiting.connect(func(): told[0] += 1 if d.holding() else 0)
+	d.on_opened({"ok": true, "rev": 2, "ops": [op("r1"), op("r2")]}, true)
+	var save := outside_save(d, false, {"freecad": true, "branch": true})
+	match why:
+		"a failed sync":
+			d.ops.append(op("r3")); d.sync()
+			d.on_outside_save(save)
+			d.on_sync_reply(error_reply(c.last_of("sync"), "OSError: disk full"))
+		"a lost worker":
+			d.ops.append(op("r3")); d.sync()
+			d.on_outside_save(save)
+			d.on_link_up()
+		"a failed reload":
+			d.on_outside_save(save)
+			d.on_reload_reply(error_reply(c.last_of("reload"), "Invalid project file"))
+	c.drain()
+	return [d, c, told]
+
+
+func _ids(list: Array) -> Array:
+	return list.map(func(o): return o["id"])
+
+
+func _test_a_hold_ends() -> void:
+	"""H885: a FreeCAD save that syncs are held for always has something on its way to settle it, and no action is lost."""
+	for why in ["a failed sync", "a lost worker"]:
+		var t := _held(why)
+		var d: Document = t[0]
+		var c: FakeClient = t[1]
+		check("H885: %s holds syncs and says so, so the save is settled now" % why, d.holding() and t[2][0] == 1 and d.outside.has("held_because"))
+		d.send_reload()
+		var req: Dictionary = c.last_of("reload")
+		check("H885: after %s the reload carries Napkin's actions" % why, _ids(req.oplog.ops) == ["r1", "r2", "r3"])
+		d.ops.append(op("r4")); d.sync()
+		if why == "a lost worker":
+			var branch := {"id": "r3", "parent": "", "op": op("r3")}
+			d.on_reload_reply(reload_reply(req, [op("r1"), op("r2")], {"undo_floor": 0, "dropped": [op("r3")],
+				"tree": {"path": ["r1", "r2"], "branches": [branch]}}))
+			check("H885: FreeCAD's version is the line, the unsaved action a branch, a later one on top",
+				_ids(d.ops) == ["r1", "r2", "r4"] and d.model_history_tree.nodes.has("r3"))
+		else:
+			d.on_reload_reply(reload_reply(req, [op("r1"), op("r2")], {"undo_floor": 0, "branched": true, "merge_kind": "clash",
+				"tree": {"path": ["r1", "r2"], "branches": []}}))
+			check("H885: Napkin's line keeps an action the worker couldn't take in", _ids(d.ops) == ["r1", "r2", "r3", "r4"])
+		check("H885: after %s the next sync goes, with every action of the line" % why, not d.holding()
+			and c.last().cmd == "sync" and _ids(c.last().oplog.ops) == _ids(d.ops))
+	# Undo while the question about a failed reload is open, and what the retry makes of it.
+	var t := _held("a failed reload")
+	var d: Document = t[0]
+	var c: FakeClient = t[1]
+	check("H885: nothing is loading after a failed reload, so history isn't blocked", d.holding() and not d.history_blocked())
+	d.undo()
+	check("H885: Undo works after a failed reload, and still nothing is sent", _ids(d.ops) == ["r1"] and c.drain().is_empty())
+	d.redo()
+	check("H885: so does Redo", _ids(d.ops) == ["r1", "r2"])
+	d.undo()
+	d.ops.append(op("r3")); d.sync()
+	d.send_reload()
+	var retry: Dictionary = c.last_of("reload")
+	check("H885: the retry says what is left of the actions from before the first reload", d.history_blocked() and _ids(retry.oplog.ops) == ["r1"])
+	d.on_reload_reply(reload_reply(retry, [op("r1")], {"undo_floor": 0, "branched": true, "tree": {"path": ["r1"], "branches": []}}))
+	check("H885: an action drawn after an Undo stays, on top", _ids(d.ops) == ["r1", "r3"] and c.last().cmd == "sync")
+	# A second FreeCAD save, and closing, while held.
+	t = _held("a failed reload"); d = t[0]; c = t[1]
+	d.ops.append(op("r3")); d.sync()
+	d.on_outside_save(outside_save(d, true, {"freecad": true, "branch": true}))
+	check("H885: a second FreeCAD save is told of too, and nothing is sent before it is settled", t[2][0] == 1 and d.holding() and c.drain().is_empty())
+	var closed := [0]
+	d.close_ready.connect(func(): closed[0] += 1)
+	check("H885: closing waits while syncs are held", not d.begin_close() and c.drain().is_empty())
+	d.send_reload()
+	d.on_reload_reply(reload_reply(c.last_of("reload"), [op("r1"), op("r2")], {"undo_floor": 0, "branched": true,
+		"tree": {"path": ["r1", "r2"], "branches": []}}))
+	d.on_sync_reply(reply(d, ["r1", "r2", "r3"], d.seq, {"rev": 2}))
+	d.on_saved({"cmd": "saved", "model": d.model_path, "rev": 2})
+	d.on_flush_reply({"ok": true, "seq": c.last_of("flush").get("seq"), "saved": [], "failed": []})
+	check("H885: once settled, the held action goes and the window closes", closed[0] == 1)
+	# A refused action waiting for its red wave isn't brought along.
+	t = _held("a failed reload"); d = t[0]; c = t[1]
+	d.op_statuses["r2"] = {"id": "r2", "status": "failed"}
+	d.send_reload()
+	check("H885: a refused action isn't sent along", _ids(c.last_of("reload").oplog.ops) == ["r1"])
 
 
 static func _build_op_from_contract(contract: Dictionary) -> Dictionary:

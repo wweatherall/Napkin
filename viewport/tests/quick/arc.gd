@@ -384,7 +384,7 @@ func _arrow_locks() -> void:
 		tool.state.lock_mode == "plane" and tool.state.lock == 1 and absf(tool.state.n.y) > 0.999 and tool.state.on == "", tool.state)
 	await harness._key(KEY_LEFT)
 	harness._ok("the third press frees it and restores the starting plane",
-		tool.state.lock_mode == "free" and tool.state.n.is_equal_approx(tool.state.n0), tool.state)
+		tool.state.lock_mode == "free" and tool.state.n.is_equal_approx(tool.state.start.n), tool.state)
 	await harness._key(KEY_RIGHT)
 	await harness._key(KEY_RIGHT)
 	await harness._drag_to(Vector3(60, 0, 40), 6)

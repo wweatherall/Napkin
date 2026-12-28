@@ -18,7 +18,7 @@ A key the tool handles only while active stays in its `key(e)`; any other shortc
 Variants (T290, H354): a tool whose modes you pick before using it declares `const VARIANTS := [{"id", "label", "keys", "icon"}, ...]`
 beside `TOOL` (first = default; `{key}` in `keys` stands for the tool's key) and answers `variant()` and `set_variant(id)`. `tool_registry.gd` adds them to the TOOL dictionary
 (`t["variants"]`); `ui.gd` puts a down arrow after the tool's button (menu, current one ticked), `menus.gd` a "<Tool> Variants" Tools
-submenu (tags `variant:<tool>:<id>`), and the button wears the current variant's `icon` (`ui.sync_variant_faces`, run with the toolbar hint). Keys
+submenu (tags `variant:<tool>:<id>`; they ask `refuses_variant(id)` first, so what's held stays held when it can't work that way, H886), and the button wears the current variant's `icon` (`ui.sync_variant_faces`, run with the toolbar hint). Keys
 that toggle a mode call `set_variant` so the icon follows. Gesture keys (axis lock, Tab, the fit end) are not variants. Rectangle, Arc, Fillet and
 Push/Pull keep the last pick between tools; Move's Copy and Mirror last only while Move is active, as before. Variant icons are made by
 `icons/build_icons.py` like the rest.
@@ -40,7 +40,7 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
   itself; return true when handled), `typed(txt)` (a value from the measurements box, after Return), `reset()`
   (switching tools, Esc). Status: `hint()`, `tip()` (by the cursor), `vcb_label()`, `vcb_value()`. Shared arrow-key
   axis locks (`axis_lock_key`, `axis_lock_label`, `axis_lock_axes`, `axis_lock_plane_normal`, `axis_lock_guides`,
-  `AXIS_LOCK_HINT`) live in `tool.gd` and are used by Move, Push/Pull (To a point), Guide, Line and the 2-Point Arc's chord (G05, T314, H617, H630);
+  `AXIS_LOCK_HINT`), for an action under way, live in `tool.gd` and are used by Move, Push/Pull (To a point), Guide, Line and the 2-Point Arc's chord (G05, T314, H617, H630);
   `lock_dir(state, normal)` is the locked axis' direction in a drawing's plane.
 - The last action, retyped after finishing (T525, I14, I65), as SketchUp: one record, `last_action` = {id, before},
   the action just made and what the tool held before making it. A tool calls `remember_last(id, before)` when its
@@ -57,6 +57,9 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
   pair / `r` / angle / vector; tool.gd lists them). `measure_box.gd` `read` takes the first form that fits; no list of
   tool names anywhere says which tool takes what. Asked afresh each time: Polygon's plain number is sides before a
   gesture and a radius during one.
+- `drawing_plane()` (T621): from a shape's first click until it is done, its plane, {points: the shape so far, start first;
+  normal; on; round}; grid.gd puts the faint grid there, with no other word from the tool. A new drawing tool answers it.
+  `ctx.view.guides` with a plane axis (an arrow's plane lock) is that same grid, tinted.
 - For the left-hand keys (T569): `holding()`, an action is under way from its first click (not a lock or tilt chosen
   before it, nor a finished action you can still retype), so WASD locks axes instead of flying; `keys_now()`, what the
   arrows, Tab, Option and the tool's own key do at this moment, which the key overlay draws; `can_count()`, typing x
@@ -101,34 +104,45 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
 
 ## The tools
 - `select_tool.gd` (Space; context-only, H071): click selects boards or drawings (from outside, an assembly or array row whole), Shift-click adds or
-  removes, empty space clears; drag right selects enclosed units, left selects crossing units, Shift adds.
+  removes, empty space clears; inside a drawing a click takes one line or side (`_side_at`, H884); drag right selects enclosed units, left selects crossing units, Shift adds.
   Double-click enters an edit level or isolates the clicked linked instance (I69). Inside a board (I93), a click
   picks an edge within the edge snap radius or the face under the cursor. A second quick click on a face opens the drawing that
   made it (H864; `../open_drawing.gd`), as a double-click on a spun board's dotted centre line does from outside. Quick repeats on an edge pick
   its two faces, then the whole board; with the preference "Double-click a face" on the old way a face grows too. Cmd-click toggles a pick. Esc cancels a box or clears geometry before
   leaving, and a plain click on empty space outside the entered level's screen rectangle clears and leaves: every level it falls outside of at once (T433, `levels_outside`; `leave_outside` does the same for another tool's unused click). Delete acts on the reusable board and drawing selection (T34).
 - `paint_tool.gd` (no key yet, Q14; context-only, H065): paints the Wood menu's wood; a linked board paints its family. T turns grain.
+- The drawing plane (`drawing.gd`, `../draw_plane.gd`; H877, I166): one plane, shared by every tool that extends
+  `drawing.gd` (Rectangle, Circle, Polygon, Line with Curve, Arc). Before the first click, Right / Left / Up lock it
+  square to red / green / blue (the axis plane tint at the pointer, "green plane (locked)" in the tip) and Down sticks
+  it to the face under the pointer (the face in the hover tint); the same key unlocks. Tab starts "Tilt plane" (routed
+  in `before_gui`, `keys.gd`): pick a board edge, drawn line/profile edge, or ground axis as the hinge, drag or type
+  degrees (`30`, `30deg`; 15° snap, Shift frees), click or Return sets the amber plane, and the shape starts in it
+  (`{origin, normal, xdir}`, `on` empty); Tab again drops the tilt. Until it is set or dropped the measurements box is the
+  angle's: a number never reaches the shape (H890; `shape_keep_typed` takes what was typed before Tab). Tilting drops the lock and the reverse. The plane
+  stays through finished shapes and a change of drawing tool; Esc with something unfinished ends that and keeps it, Esc
+  with nothing unfinished lets it go (only the next Esc goes up a level, I160); a tool that doesn't draw (`chosen`) and
+  opening another model let it go. A shape on an axis-locked plane that lies on a board's face is on that board, as if
+  drawn there (`board_for` / `stand_on`, said in the tip), so its pull joins (H788). A shape under way can turn off
+  its plane (H884, `drawing.gd` `turn_to_lock` / `turn_shape`, `draw_plane.gd` `through` / `turned`): Line and Arc when an
+  arrow's axis points straight out of it, Arc also to hold both its ends. The tip says "plane turned to hold ...", and the
+  turn ends with that shape (a Line chain: the whole chain); the plane locked before comes back as it was. A plane stuck to
+  a face that moves or goes lets go and says so. Two typed sizes are read by `typed_pair`, on the plane's `pair_axes`.
+  Inside an entered level Up is the
+  lock, not leaving (keys.gd asks the tool first). A new drawing tool extends `drawing.gd`, answers the shape's half
+  (`started`, `reset_shape`, `shape_*`; the list is at the top of the file), picks its first point with `start_pick`,
+  and gets a row in `tests/quick/drawing_planes.gd`.
 - `rect_tool.gd` (R): click a face or the ground, then click or type `width, height` (or press-and-drag, I43). Its
-  second corner ignores snaps that would leave a side at zero (I44). Its plane (H657, SketchUp's keys): Right / Left / Up
-  lock it square to red / green / blue (the axis plane tint at the pointer, "red plane (locked)" in the tip); Down sticks
-  it to the face under the pointer (the face in the hover tint), so the pointer can leave the face; the same key again,
-  or Esc, unlocks; a lock lasts one rectangle. After the first click an arrow stands the rectangle up through its first
-  corner (Down: back to its first plane). One locked to an axis plane that lies on a board's face is on that board, as if
-  drawn there (`_locked_face`, said in the tip), so its pull joins (H788). Inside an entered level Up is the lock, not leaving (keys.gd asks the tool
-  first). A first click a few pixels off the face you were just on starts on that face at its edge (`_keep_face`).
-- Tilt plane (`../tilt_plane.gd`, T296, H372): shared by `rect_tool.gd`, `circle_tool.gd`, `polygon_tool.gd`, and
-  `line_tool.gd`. Before the first click, Tab starts "Tilt plane" (routed in `before_gui`, `keys.gd`): pick a board
-  edge, drawn line/profile edge, or ground axis as the hinge, drag or type degrees (`30`, `30deg`; 15° snap, Shift
-  frees), click or Return sets the amber plane, and the next click starts the shape in it (`{origin, normal, xdir}`,
-  `on` empty); Tab again or Esc drops the tilt.
+  second corner ignores snaps that would leave a side at zero (I44). After the first click an arrow stands the rectangle
+  up through its first corner (Down: back to its first plane). A first click a few pixels off the face you were just on
+  starts on that face at its edge (`_keep_face`).
 - `push_tool.gd` (P, A52/A61, H373): an outward face-profile pull makes a separate board attached to its support face. Option flips Join and Separate; the way a pull off a face is made becomes the next pull's start (I123). A hole's floor (`_hole_depth`: walls all round it) joins up to the
   hole's face, putting the wood back; past it the choice holds, and a separate piece stands on the floor (H863). B makes a free
   board. Outside a row or component the op carries `outside: true` and the preview shows one place. After entering,
   the preview and the definition edit reach the linked copies. Variant Connect (T295): click two or more drawings or
   faces for an amber loft draft, Tab toggles Smooth/Ruled, Return or double-click commits a `loft` op.
-- `line_tool.gd` (L, T82): context-only click-click chains and single press-drag-release segments; typed lengths follow the cursor, or the locked axis (arrows: axis, plane, free; a chain keeps its first plane, H630). Esc ends a chain, clicking its start closes a polygon profile. Each segment is a saved `line` op, with world-mm endpoint and plane; explicit snap flags distinguish edge snaps from free endpoints; the closing op also holds the ordered outline. The closing prediction carries the filled outline; polygon profiles share `target.rect` Push/Pull. `regions.gd` finds the cell under Push/Pull from the source face and coplanar saved lines, including holes; the op carries `target.region` with its outline and holes. Unsplit profiles retain their exact native path. Curved boundary cells are refined against native arcs by FreeCAD.
-- Curve (H363, `line_tool.gd` variant, L again or the toolbar arrow): click control points on the plane (Line's snapping), amber dashed control polygon and the cubic B-spline drawn live (`profiles.gd bspline_points`, P21-checked against FreeCAD by `tests/curve_cases.json`); Return (`enter_pressed`, called by measure_box with nothing typed) or a double-click finishes (a last point on the start closes it), Esc cancels, fewer than four points is refused. From the third point on the start is a snap of its own (H807: within `ctx.pick.snap_radius()` pixels at any zoom, ahead of the grid and any point near it; the no-snap key, `ctx.pick.snapping_off()`, lets a click through): a ring marks it for the whole gesture (larger while it holds the pointer), the tip says "Click to close" and the preview is the closed curve as made. A closed curve is `closed: true` with the poles clicked, one periodic B-spline, smooth all the way round (`profiles.gd periodic_bspline_points`); the preference `view.closed_curves` set to Corner makes the old clamped curve with its start repeated. One `curve` op (`poles`, plane origin = first pole), with a tessellated stroke prediction; worker/curve.py keeps one Sketcher B-spline. L on the active Line tool flips the variant, so a test starts from `m.set_tool("select")`.
-- `arc_tool.gd` (A, T83, I60): A toggles 2-Point (start, end, then the bulge) and Centre (centre, start, then the
+- `line_tool.gd` (L, T82): context-only click-click chains and single press-drag-release segments; typed lengths follow the cursor, or the locked axis (arrows: axis, plane, free; a chain keeps its plane, H630), and `along,up` works as Rectangle's pair. An axis that points out of the plane turns it, if one plane holds the chain so far and the axis; else nothing shows or draws (`refused`, H884). Within 3° of an axis the tip says how far off (`off_axis`). Esc ends a chain, clicking its start closes a polygon profile. Each segment is a saved `line` op, with world-mm endpoint and plane; explicit snap flags distinguish edge snaps from free endpoints; the closing op also holds the ordered outline. The closing prediction carries the filled outline; polygon profiles share `target.rect` Push/Pull. `regions.gd` finds the cell under Push/Pull from the source face and coplanar saved lines, including holes; the op carries `target.region` with its outline and holes. Unsplit profiles retain their exact native path. Curved boundary cells are refined against native arcs by FreeCAD.
+- Curve (H363, `line_tool.gd` variant, L again or the toolbar arrow): click control points on the plane (Line's snapping), amber dashed control polygon and the cubic B-spline drawn live (`profiles.gd bspline_points`, P21-checked against FreeCAD by `tests/curve_cases.json`); Return (`enter_pressed`, called by measure_box with nothing typed) or a double-click finishes (a last point on the start closes it); Esc finishes too and goes to Select (`esc_finishes`, I160's exception). Two points make a `line` op, three a curve of one bend; with one, Return says so and Esc drops it. From the third point on the start is a snap of its own (H807: within `ctx.pick.snap_radius()` pixels at any zoom, ahead of the grid and any point near it; the no-snap key, `ctx.pick.snapping_off()`, lets a click through): a ring marks it for the whole gesture (larger while it holds the pointer), the tip says "Click to close" and the preview is the closed curve as made. A closed curve is `closed: true` with the poles clicked, one periodic B-spline, smooth all the way round (`profiles.gd periodic_bspline_points`); the preference `view.closed_curves` set to Corner makes the old clamped curve with its start repeated. One `curve` op (`poles`, plane origin = first pole), with a tessellated stroke prediction; worker/curve.py keeps one Sketcher B-spline. L on the active Line tool flips the variant, so a test starts from `m.set_tool("select")`.
+- `arc_tool.gd` (A, T83, I60): it catches the ends of drawn lines on any plane (`ctx.pick.drawn_end`, H884) and turns its plane to go through both. A toggles 2-Point (start, end, then the bulge) and Centre (centre, start, then the
   sweep). Typed: chord, then bulge; a radius with `r`; Centre's sweep in degrees (`takes`: degrees). One `arc` op (start
   as the plane's point, `mid`, `end`, snap flags), with a tessellated stroke prediction, so it splits
   faces for Push/Pull; FreeCAD keeps an exact Block-constrained sketch arc (worker/arc.py).
@@ -223,6 +237,7 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
 - `guide_tool.gd` (T, I90): drag from a face edge, model axis or saved straight line for a parallel construction line,
   or from a point (including the origin) or along the picked edge (within `ALONG_EDGE_DEG` = 15°) for a guide point.
   Arrows cycle axis lock → plane lock → free (shared `tool.gd` lock, T314).
+  A press just outside a board takes the edge or corner beside it, not the ground behind (`ctx.pick.edge_or_point`, H879).
   Use a second click, a drag release or a typed Distance to finish. Double-click an edge to extend it as a guide.
   The tool previews through `ctx.view.preview_guide` and appends one journal op with a guide prediction through `ctx.document`.
 - `move_tool.gd` (M), SketchUp style: grabbing a selected board transforms the whole selection (T34; move/copy/mirror
@@ -235,6 +250,7 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   lock is the mirror plane's axis and a plane lock would change nothing, T433).
   After a copy: `5x` / `*5` for an array, `/5` to spread copies; a plain number right after a move changes its
   distance (its `amend_last`); an arrow first sends it along that axis, to the pointer's side (H788). Mirroring can use any face's plane (T27).
+  A held hole can be copied but not mirrored, a held drawing neither: `_cant` says why, and a mode chosen before the grab is dropped (H886).
 - `rotate_tool.gd` (Q, T297, H370), SketchUp's protractor: click the centre (Move's snaps; the protractor lies on the
   face under the cursor, else the ground; Tab before the first click cycles the axis face / red / green / blue, the
   ring takes the axis's colour, graphite for a sloped face's), click the start of the angle (a snapped point, or a
@@ -248,11 +264,13 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   The ring is drawn with `ctx.view.see_through`.
 - `scale_tool.gd` (S, T606, H846), SketchUp's Scale: handles on the box of the selection (else what a click on a board stands
   for; a click off the handles picks it): one board's own box (its stock frame), several boards' shared one if they turn alike,
-  else red, green and blue. A corner scales evenly, thickness too; a side stretches along that one axis; the opposite one stays
-  put. Press and drag, or click and click; the tip shows the factor and the new sizes, and says when linked copies scale too.
-  Typed (`takes`: factor, then length): `2x`, `x2`, `50%`, or the finished size (along the side, or the longest side from a
-  corner); a value typed right after redoes it (`retype_op`). The draft (`scaled_points`) keeps each vertex's distance from the
-  nearer end of its board, as worker/scale.py does (P21, `tests/quick/scale_tool.gd`); a board that isn't a plain rectangle goes whole, only its later cuts and pulls keeping their size
+  else red, green and blue. A square corner scales evenly, thickness too. A diamond on an edge scales across its two axes.
+  A round side handle stretches along one axis. The opposite handle stays put. Press and drag, or click and click.
+  The tip shows the factor, new sizes, which size typing sets, and when thickness or linked copies change.
+  Typed (`takes`: factor, then length): `2x`, `x2`, `50%`, or the finished size (along the side, or the longest affected side from an edge
+  or corner). A value typed right after redoes it (`retype_op`). The draft (`scaled_points`) keeps later cuts and pulls
+  together at their distance from the nearer end
+  (P21, `tests/quick/scale_tool.gd`). Rectangular stock keeps its edge details. Other shapes scale whole
   (`ctx.model.scale_facts`, `_scaled_shape`, H858, `tests/quick/scale_anything.gd`), and the tip says beforehand when the stretch will be FreeCAD's own Scale; a ball tied to what it sits on (H861) grows from its seat; the preference `view.scale_features`
   ("Scale holes and roundings as well", off) scales everything and goes in the op as `features`. One `scale` op. The box and
   handles are drawn with `ctx.view.see_through`.

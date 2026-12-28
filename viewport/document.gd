@@ -9,8 +9,8 @@ extends Node
 ## `next_id(prefix)` is the only ID allocator (`<prefix><friendly serial>_<32 hex>`, checked against `reserved_ids`,
 ## which outlive undo, rejection, reload and reopen and are cleared only by `reset`). `board_name`/`readable_ids` strip
 ## the random hex. Owns rejection bookkeeping (REJECT_WINDOW_MS, _rejected cleared in reset, _op_refs, _op_makes,
-## _op_touches) and outside-save state (outside, dropped, _ops_at_reload; sync stays held after failed reload, sync
-## or keep_mine). `on_sync_reply` shows a reply only for the latest state with nothing newer waiting. After an outside
+## _op_touches) and outside-save state (outside, dropped, _at_reload; sync stays held after failed reload, sync
+## or keep_mine: `_hold`, `holding`). `on_sync_reply` shows a reply only for the latest state with nothing newer waiting. After an outside
 ## save, only a sync that succeeds triggers A39. `save_error` holds failed-save reasons until `saved`.
 ## Entry points: sync, on_sync_reply, accept_open, on_saved, on_save_check, on_outside_save, on_link_up, reset, open, remove_op(s),
 ## undo, redo, restore, add_op, scrub_board, merge_board_scrubs, next_id, reserve_values, restore_counters, reject, rejected_ids.
@@ -23,6 +23,7 @@ signal history_notice(message: String)
 signal undo_floor_reached
 signal redone
 signal sync_started                 # a new desired state is on its way to FreeCAD (sync())
+signal drawing_sent(seq: int)       # the sync numbered `seq` asks for the drawing
 signal answered(resp: Dictionary)   # accepted sync or reload; last_answer is ready to display
 signal sync_failed(error: String)   # the worker couldn't run the sync
 signal steps_refused(ids: Array)    # it couldn't, because of steps brought back from another path: they go (H862)
@@ -36,7 +37,7 @@ signal op_removed(op: Dictionary)   # one op left the list (undo, rejection): dr
 signal removed                      # done removing (one or several): show the state before resyncing
 signal idle                         # nothing in flight and nothing waiting
 signal reload_started                # FreeCAD's save is being read (H639, A70): the window says it is working
-signal outside_waiting              # FreeCAD saved the model while actions were on their way (A36): main waits, then asks
+signal outside_waiting              # FreeCAD saved the model while actions were on their way (A36): main waits, or settles it now if syncs are held
 signal outside_conflict(info: Dictionary) # Both sides changed with a clash or untranslatable edit (H776, A74)
 signal outside_failed(error: String) # FreeCAD's save couldn't be opened: ask what to do with both versions
 signal outside_keep_failed(error: String) # Napkin's version could not be saved
@@ -53,7 +54,7 @@ const OP_PREFIXES := {
 	"property_edit": "pr", "rename": "rn", "fit": "ft", "unfit": "uf",
 	"rect": "r", "circle": "r", "polygon": "r", "line": "r", "arc": "r", "curve": "r",
 	"new_board": "nb", "untie": "ut", "push_pull": "pp", "resize_stock": "rs", "loft": "lf", "sweep": "sw", "revolve": "rv",
-	"mirror": "m", "move": "mv", "make_unique": "mu", "detach": "dt", "make_assembly": "as", "ungroup": "ug", "array_number": "an", "array_spacing": "av", "fillet": "fl", "chamfer": "ch", "profile_cut": "pc", "profile_add": "pa", "solid": "sb", "rotate": "rt", "hole": "hl", "scale": "sc", "edit_drawing": "ed",
+	"mirror": "m", "move": "mv", "make_unique": "mu", "make_component": "mc", "detach": "dt", "make_assembly": "as", "ungroup": "ug", "array_number": "an", "array_spacing": "av", "fillet": "fl", "chamfer": "ch", "profile_cut": "pc", "profile_add": "pa", "solid": "sb", "rotate": "rt", "hole": "hl", "scale": "sc", "edit_drawing": "ed",
 	"set_material": "sm", "turn_grain": "tg", "hide": "hd", "delete": "del", "set_board_tip": "st",
 	"board_apply_step": "ap", "bake": "bk", "delete_step": "ds",
 }
@@ -103,9 +104,9 @@ var closing := false                # begin_close(): waiting for the latest revi
 var test_delay_ms := 0              # test hook (P02): ask the worker to sit on its next answer
 # Outside saves (A36, T64): FreeCAD saved this model. Once nothing is on its way the worker reloads it; while a
 # reload is out, syncs wait (they'd build on the old file) and actions drawn meanwhile go on top of the reloaded one.
-var outside := {}                   # {"rev", "unsaved", optional "hold_sync"}: a save awaiting resolution
+var outside := {}                   # {"rev", "unsaved", optional "hold_sync" and "held_because" (`_hold`)}: a save awaiting resolution
 var _next_outside := {}            # newer notice received while a choice is in flight
-var _ops_at_reload := -1             # ops past this were drawn after the reload left
+var _at_reload = null               # op id -> true: the ops there were when the reload first left (null: none has); later ones go on top of its answer
 var _merging_branch := ""            # the branch a Merge that is out is taking in: no FreeCAD save waits on it (H838)
 var _pending_merge_branch := ""      # deferred Merge click waiting for an in-flight sync to finish (H776)
 var in_freecad := {}               # op id -> true: the ops read back from a FreeCAD save; the history says "in FreeCAD" (H639)
@@ -166,10 +167,11 @@ func request_drawing() -> void:
 
 
 func _send() -> void:
-	if outside.get("hold_sync", false):
+	if holding():
 		requests.dirty = true
 		return
 	model_history_tree.note_sent(seq, undo_floor)
+	if requests.drawing: drawing_sent.emit(seq)
 	requests.send("sync", {"oplog": oplog(), "outdir": out_dir, "delay_ms": test_delay_ms})
 	model_history_tree.erased.clear()        # the worker has them now (H431: it takes those nodes out of its tree too)
 	test_delay_ms = 0
@@ -192,7 +194,8 @@ func on_sync_reply(resp: Dictionary) -> void:
 			if _deferred_rejections.is_empty(): sync_failed.emit(str(resp.get("error", "?")))   # else it's on its way out, red
 		if not outside.is_empty():
 			requests.dirty = true
-			outside["hold_sync"] = true
+			_hold("FreeCAD couldn't take Napkin's last actions")
+			outside_waiting.emit()
 			return
 	elif not requests.dirty and (Requests.seq_of(resp) == seq or requests.awaiting.has("keep_mine")):
 		var res: Dictionary = resp["result"]
@@ -234,7 +237,7 @@ func _after_answer(landed := false) -> void:
 	if requests.dirty:
 		_send()
 	elif not outside.is_empty():
-		if landed and not resolving() and not outside.get("hold_sync", false):
+		if landed and not resolving() and not holding():
 			send_reload()           # everything landed: now FreeCAD's save can be the model (A36)
 			outside_actions_landed.emit()
 	elif _pending_merge_branch != "":
@@ -341,7 +344,7 @@ func on_link_down() -> void:
 
 func on_link_up() -> void:
 	"""A new worker (or the same one back): whatever was in flight is gone, so send the model again."""
-	requests.awaiting.erase("sync")
+	model_history_tree.erased.append_array(requests.lost_sync())
 	var reloading := requests.awaiting.erase("reload")
 	if reloading and _merging_branch != "":
 		_merge_failed("the FreeCAD worker stopped")
@@ -355,7 +358,7 @@ func on_link_up() -> void:
 		elif reloading:
 			send_reload()
 		else:
-			outside["hold_sync"] = true
+			_hold("the FreeCAD worker stopped")
 			requests.dirty = true      # a sync would build on FreeCAD's file before the choice (A36)
 			outside_waiting.emit()
 	else:
@@ -374,6 +377,19 @@ func resolving() -> bool:
 	return requests.awaiting.has("reload") or requests.awaiting.has("keep_mine")
 
 
+func holding() -> bool:
+	"""Syncs are kept back until FreeCAD's save is settled."""
+	return outside.get("hold_sync", false)
+
+
+func _hold(why: String) -> void:
+	"""Keep syncs back: one would build on FreeCAD's file before its save is settled (A36). Only an outside save's
+	answer ends it, so whoever calls this leaves one on its way: a request, a question, or outside_waiting (H885)."""
+	outside["hold_sync"] = true
+	outside["held_because"] = why
+	save_changed.emit()
+
+
 func on_outside_save(resp: Dictionary) -> void:
 	"""The worker says FreeCAD saved this model. Nothing on its way: reload now; else wait for it to land (main
 	gives it OUTSIDE_SAVE_WAIT, then asks)."""
@@ -383,9 +399,10 @@ func on_outside_save(resp: Dictionary) -> void:
 	if resolving():
 		_next_outside = notice
 		return
-	notice["hold_sync"] = outside.get("hold_sync", false)
+	for field in ["hold_sync", "held_because"]:
+		if outside.has(field): notice[field] = outside[field]
 	outside = notice
-	if busy() or outside["hold_sync"]:
+	if busy() or holding():
 		outside_waiting.emit()
 	else:
 		send_reload()
@@ -403,9 +420,11 @@ func _should_branch_outside() -> bool:
 
 func send_reload(merge_branch := "") -> void:
 	"""Take FreeCAD's save as the model (also 'Use FreeCAD's version'): syncs wait for it, and one still out is
-	answered too late to count. When `merge_branch` is set (H776), merges that recorded branch onto the live ops."""
-	if _ops_at_reload < 0:
-		_ops_at_reload = ops.size()  # retry from the original boundary, including after an error
+	answered too late to count. When `merge_branch` is set (H776), merges that recorded branch onto the live ops.
+	Otherwise Napkin's actions go along: the worker may not have them all, and keeps those the answer leaves out (H885)."""
+	if _at_reload == null:           # a retry keeps the first one's, including after an error
+		_at_reload = {}
+		for o in ops: _at_reload[o.id] = true
 	var fields := {"outdir": out_dir}
 	_merging_branch = merge_branch
 	if merge_branch != "":
@@ -414,9 +433,15 @@ func send_reload(merge_branch := "") -> void:
 		if not outside.has("send_branch"):
 			outside["send_branch"] = _should_branch_outside()
 		if outside.get("send_branch", false): fields["branch"] = true
+		fields["oplog"] = oplog().merged({"ops": ops.filter(func(o): return _at_reload.has(o.id) and not _refused(o.id))}, true)
 	if confirmed_boards != null: fields["previous_boards"] = confirmed_boards
 	reload_started.emit()
 	requests.send("reload", fields)
+
+
+func _refused(id: String) -> bool:
+	"""FreeCAD refused this action: it is only here until its red wave ends."""
+	return op_statuses.get(id, {}).get("status", "ok") != "ok"
 
 
 func merge_outside(branch_id: String) -> void:
@@ -438,7 +463,7 @@ func switch_to_freecad(branch_id: String) -> bool:
 
 func send_keep_mine(retry := false) -> void:
 	"""Copy FreeCAD's file aside before saving ours. Wait for the save before sending more edits."""
-	outside["hold_sync"] = true
+	_hold("Napkin's version is being saved")
 	if not retry or String(outside.get("keep_token", "")) == "":
 		outside["keep_token"] = _crypto.generate_random_bytes(16).hex_encode()
 	var fields := {"outdir": out_dir, "keep_token": outside["keep_token"], "retry": retry}
@@ -468,29 +493,34 @@ func on_reload_reply(resp: Dictionary) -> void:
 	_merging_branch = ""
 	var newer_save := _finish_outside_request("reload")
 	if not resp.get("ok", false):
-		outside["hold_sync"] = true
+		_hold("FreeCAD's save couldn't be opened")
 		outside_failed.emit(str(resp.get("error", "?")))
 		return
 	if not newer_save: outside = {}
 	var accepted_ops: Array = resp.get("ops", [])
 	_record_answer(resp.get("boards", []), accepted_ops, resp.get("outdir", out_dir))
-	var later: Array = ops.slice(_ops_at_reload)
+	var keep := {}
+	for o in accepted_ops: keep[o["id"]] = true
+	# Drawn since the reload left; and where Napkin's line was kept (A74), what the worker couldn't take in with it.
+	var ours: bool = resp.get("branched", false) or String(resp.get("merge_kind", "")) != ""
+	var at_reload: Dictionary = _at_reload
+	var later: Array = ops.filter(func(o): return not keep.has(o.id) and (not at_reload.has(o.id) or (ours and not _refused(o.id))))
+	var on_top := {}
+	for o in later: on_top[o.id] = true
 	var later_predictions := {}
 	var later_groups := {}
 	for op in later:
 		var node: Dictionary = model_history_tree.nodes.get(op.id, {})
 		if node.has("prediction"): later_predictions[op.id] = node.prediction
 		if node.has("group"): later_groups[op.id] = node.group
-	var keep := {}
-	for o in accepted_ops: keep[o["id"]] = true
-	for o in ops.slice(0, _ops_at_reload):
-		if not keep.has(o["id"]):
+	for o in ops:
+		if not keep.has(o["id"]) and not on_top.has(o["id"]):
 			confirmed_ids.erase(o["id"])
 			op_removed.emit(o)
 	reserve_values(resp.get("reserved_ids", []))
 	ops = accepted_ops.duplicate(true)
 	_reserved_ops_count = 0
-	_ops_at_reload = ops.size() if newer_save else -1
+	_at_reload = keep if newer_save else null
 	ops.append_array(later)
 	if resp.has("session_id"):
 		session_id = String(resp["session_id"])
@@ -530,7 +560,7 @@ func _merge_failed(error: String) -> bool:
 	waits on it, so nothing new is held; one that was already in question stays so. True when one came meanwhile."""
 	var branch_id := _merging_branch
 	_merging_branch = ""
-	_ops_at_reload = -1
+	_at_reload = null
 	var newer_save := _finish_outside_request("reload")
 	outside_conflict.emit({"merge_kind": "cannot_merge", "branch_id": branch_id, "clashes": [],
 		"clash_reason": "The merge failed: %s. Your version is unchanged." % error})
@@ -541,14 +571,14 @@ func on_keep_mine_reply(resp: Dictionary) -> void:
 	if not requests.current("keep_mine", resp): return
 	var newer_save := _finish_outside_request("keep_mine")
 	if not resp.get("ok", false):
-		outside["hold_sync"] = true
+		_hold("Napkin's version couldn't be saved")
 		if not resp.get("recoverable", true):
 			outside["keep_unrecoverable"] = true
 			outside["keep_uncertain"] = bool(resp.get("uncertain", false))
 		outside_keep_failed.emit(str(resp.get("error", "?")))
 		return
 	if not newer_save: outside = {}
-	_ops_at_reload = -1
+	_at_reload = null
 	if resp.has("session_id"):
 		session_id = String(resp["session_id"])
 	saved_rev = maxi(saved_rev, int(resp.get("rev", 0)))
@@ -621,7 +651,7 @@ func reset() -> void:
 	_next_outside = {}
 	_merging_branch = ""
 	_pending_merge_branch = ""
-	_ops_at_reload = -1
+	_at_reload = null
 	dropped = []
 	last_answer = {}
 	_accepted_ops.clear()
@@ -1080,7 +1110,8 @@ func at_undo_floor() -> bool:
 
 
 func history_blocked() -> bool:
-	return _ops_at_reload >= 0
+	"""FreeCAD's saved version is loading: it may replace the path."""
+	return requests.awaiting.has("reload")
 
 
 func undo() -> Dictionary:
@@ -1327,7 +1358,7 @@ static func spun_drawings(op: Dictionary) -> Array:
 # face it changed. Those later actions fail too (what they refer to is gone): they join the first rejection,
 # go red with it and are removed together, with one message. Independent work stays.
 const REJECT_WINDOW_MS := 15000     # a rejection collects its dependents for this long
-var _rejected := {}                 # root op id -> {"ids", "bodies", "deps", "at", "note"}
+var _rejected := {}                 # root op id -> {"ids", "bodies", "deps", "at", "group", "note"}
 var _rejection_results := {}        # op id -> reject() result from the latest reply
 var _deferred_rejections := {}      # op ids waiting for a view's red wave to finish
 
@@ -1416,9 +1447,10 @@ func reject(oid: String, msg: String, now_ms: int, still_playing: Callable = Cal
 		step["failed"] = true
 		step["reason"] = readable_ids(msg if not msg.is_empty() else "FreeCAD refused this action")
 	var root := ""
+	var group := model_history_tree.group_of(oid)      # a cut by several pieces is refused whole: one refusal (H873)
 	for r in _rejected:
 		var e: Dictionary = _rejected[r]
-		if _op_refs(op).any(func(ref): return e["ids"].has(ref)) or about.any(func(b): return e["bodies"].has(b)):
+		if (group != "" and e["group"] == group) or _op_refs(op).any(func(ref): return e["ids"].has(ref)) or about.any(func(b): return e["bodies"].has(b)):
 			root = r
 			break
 	var joined := root != ""
@@ -1426,13 +1458,13 @@ func reject(oid: String, msg: String, now_ms: int, still_playing: Callable = Cal
 		root = oid
 		# The action's name, never its raw op id (H702): "Trim: Board 41 doesn't overlap Board 2".
 		var action := "Sphere" if op.type == "revolve" and op.get("kind", "") == "sphere" else str(op.get("type", "action")).capitalize()
-		_rejected[root] = {"ids": {}, "bodies": {}, "deps": [], "at": now_ms, "note": "%s: %s" % [action, msg]}
+		_rejected[root] = {"ids": {}, "bodies": {}, "deps": [], "at": now_ms, "group": group, "note": "%s: %s" % [action, msg]}
 	var e: Dictionary = _rejected[root]
 	if joined and not e["deps"].has(oid): e["deps"].append(oid)
 	for x in _op_makes(op): e["ids"][x] = true
 	for b in _op_touches(op): e["bodies"][b] = true
-	var n: int = e["deps"].size()
-	var note: String = e["note"] if not joined else "%s (and %d action%s that built on it)" % [e["note"], n, "" if n == 1 else "s"]
+	var n: int = e["deps"].filter(func(id): return e["group"] == "" or model_history_tree.group_of(id) != e["group"]).size()
+	var note: String = e["note"] if n == 0 else "%s (and %d action%s that built on it)" % [e["note"], n, "" if n == 1 else "s"]
 	return {"root": root, "joined": joined, "note": note}
 
 

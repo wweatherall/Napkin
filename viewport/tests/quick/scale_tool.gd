@@ -108,6 +108,14 @@ func run() -> void:
 	await harness._click(Vector3(800, 100, 18))
 	harness._ok("a corner's handle scales evenly", tool.in_gesture()
 		and tool.state.get("handle", Vector3i.ZERO) == Vector3i(1, 1, 1), tool.state.get("handle"))
+	harness._ok("before committing a corner, the tip names thickness and the typed axis",
+		tool.tip().contains("Thickness") and tool.tip().contains("red"), tool.tip())
+	await harness._mouse_to(Vector3(900, 125, 22))
+	await harness._key(KEY_ESCAPE)
+	harness._ok("Escape halfway leaves the first stretch intact", not tool.in_gesture() and _scales().size() == 1
+		and harness._bbox("b1")[3] == 800, _scales())
+	m.sel.set_selection(["b1"])
+	await harness._click(Vector3(800, 100, 18))
 	await harness._type("50%\n")
 	await harness._wait_confirm()
 	await harness._frames(4)
@@ -120,5 +128,39 @@ func run() -> void:
 	want = (800.0 * 100.0 * 18.0 - 40.0 * 40.0 * 10.0) / 8.0
 	harness._ok("its pocket halves with it", absf(got - want) < 1.0, [got, want])
 
+	Tool.scale_features = false
+	await _group_edge()
 	Tool.scale_features = was_features
 	m.set_tool("select")
+
+
+func _group_edge() -> void:
+	"""H852: two boards in different directions share a box. One has a hole right in the middle."""
+	var ops := harness._plank(1, Vector3.ZERO, Vector3(200, 100, 18)) + [
+		{"id": "h1", "type": "hole", "face": {"body": "b1", "normal": [0, 0, 1], "point": [100, 50, 18]},
+			"center": [100, 50, 18], "diameter": 20, "depth_type": "through", "cut_type": "plain"},
+		{"id": "t1", "type": "rotate", "targets": ["b1"], "centre": [0, 0, 0], "axis": [0, 0, 1], "angle": 30}]
+	ops += harness._plank(2, Vector3(300, 0, 0), Vector3(100, 100, 18))
+	ops.append({"id": "g1", "type": "make_assembly", "targets": ["b1", "b2"], "new_id": "A1"})
+	await harness._fresh("scale_edge", ops)
+	await harness._view(Vector3(200, 100, 0), -30, -35, 1.2)
+	m.set_tool("scale")
+	m.sel.set_selection(["A1"])
+	await harness._frames(2)
+	var tool = m.tools["scale"]
+	var box: Dictionary = tool.box_of(tool._unit_at("b1"))
+	var h := Vector3i(1, 1, 0)
+	await harness._click(ScaleTool.point_of(box, h))
+	harness._ok("an edge takes two axes, leaving thickness alone", tool.state.get("handle") == h
+		and not tool.tip().contains("Thickness"), tool.tip())
+	var predicted: Dictionary = tool._prediction(box, ScaleTool.point_of(box, -h), [2.0, 2.0, 1.0], tool._sources(box))
+	await harness._type("2x\n")
+	await harness._wait_confirm()
+	var made := _scales()
+	harness._ok("one stretch of the whole group from the opposite edge",
+		made.size() == 1 and made[0].targets == ["A1"] and made[0].factors == [2.0, 2.0, 1.0], made)
+	for piece in predicted.pieces:
+		var got: PackedVector3Array = m.pres.body_tris[piece.body_id]
+		harness._ok("group edge: draft agrees with the finished %s including its cuts" % piece.body_id,
+			_bounds(piece.tris) == _bounds(got) and absf(_volume(piece.tris) - _volume(got)) < 2.0,
+			[_bounds(piece.tris), _bounds(got), _volume(piece.tris), _volume(got)])

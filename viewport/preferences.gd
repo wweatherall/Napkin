@@ -61,6 +61,7 @@ const DEFAULTS := {
 	},
 	# group: View
 	"view": {
+		"drawing_grid": true,  # tunable [view.drawing_grid; Preferences]: A faint grid on the plane you're drawing on, when it isn't the ground, from the first click until the shape is done; a plane locked with an arrow is that grid with a hint of its axis's colour. Off, a locked plane is strong lines. (T621)
 		"frame_rate": false,  # tunable [view.frame_rate; Preferences]: Frames a second and the slowest frame of the last second, in the status bar; "idle" when nothing is being drawn. (H803)
 		"shading": "carved",  # tunable [view.shading; Preferences]: Carved: bevels, chamfers and mouldings are toned by which way they slope, so they read without their lines. Plain: every face nearly the same white. (T577)
 		"axes": "quiet",  # tunable [view.axes; Preferences]: The red, green and blue axes through the model: Quiet (thin and dusty) or Bright. Locks, guides and snaps along an axis are bright either way. (T577)

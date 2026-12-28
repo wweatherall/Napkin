@@ -26,7 +26,7 @@ def run(ctx):
     for case in cases:
         closed = case.get("closed", False)
         c = (periodic_bspline if closed else bspline)([App.Vector(*p) for p in case["poles"]])
-        count = (len(case["poles"]) if closed else len(case["poles"]) - 3) * case["per_span"]
+        count = (len(case["poles"]) if closed else max(1, len(case["poles"]) - 3)) * case["per_span"]
         for i, want in enumerate(case["points"]):
             t = c.FirstParameter + (c.LastParameter - c.FirstParameter) * i / count
             worst = max(worst, (c.value(t) - App.Vector(*want)).Length)
@@ -67,7 +67,15 @@ def run(ctx):
     def refuses(name, poles, why):
         ctx.step("curve: " + name, ctx.FIX + [dict(curve, id="bad", poles=poles)],
                  lambda st, a, b: [("rejected: " + why, st[-1]["status"] != "ok" and why in st[-1].get("message", ""), st[-1])])
-    refuses("three points are refused", POLES[:3], "at least four")
+    refuses("two points are refused", POLES[:2], "at least three")
+    refuses("out and back to the start is refused", [POLES[0], POLES[1], POLES[0]], "three distinct")
+
+    def three(st, a, b):
+        obj = _sketch(ctx, "c3")
+        g = obj.Geometry[0]
+        return [ok(st, 1), ("three points make one bend through the first and last", g.Degree == 2 and len(g.getPoles()) == 3
+                            and Part.getShape(obj).isValid() and obj.solve() == 0 and obj.DoF == 0, (g.Degree, obj.solve(), obj.DoF))]
+    ctx.step("curve: three points make a curve", ctx.FIX + [dict(curve, id="c3", poles=POLES[:3])], three)
     refuses("a point off the plane is refused", POLES[:3] + [[1300, 0, 5]], "drawing plane")
     refuses("a repeated point is refused", [POLES[0], POLES[1], POLES[1], POLES[3]], "must not repeat")
 

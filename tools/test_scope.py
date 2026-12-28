@@ -10,6 +10,7 @@ import ast
 import fnmatch
 import json
 import os
+from pathlib import Path
 import re
 import subprocess
 import sys
@@ -20,6 +21,8 @@ EXCLUDED_TOOLS = {
     "tools/fulltest.sh",
     "tools/featuretest.sh",
     "tools/parsecheck.sh",
+    "tools/find_programs.py",
+    "tools/find_programs.sh",
     "tools/build_app.sh",
     "tools/compare_suites.py",
     "tools/length_cases.py",
@@ -185,6 +188,14 @@ def data_readers(root, path, tests):
     return found
 
 
+def module_reference(path):
+    """Direct imports and references by filename, including a worker launched as a script."""
+    name = Path(path).name
+    stem = re.escape(Path(path).stem)
+    return re.compile(rf"^\s*(?:from\s+{stem}\s+import|import\s+(?:\w+\s*,\s*)*{stem}\b)"
+                      rf"|(?<![\w-]){re.escape(name)}(?!\w)", re.M)
+
+
 def new_module_tests(root, path, by_file, tests):
     """The tests for a worker module the coverage record doesn't hold yet (H826): those covering the modules that
     import or load it, through other new ones if need be, and every test that names the file (replay.py is started by name).
@@ -197,7 +208,7 @@ def new_module_tests(root, path, by_file, tests):
     found, seen, queue = set(), {path}, [path]
     while queue:
         stem = queue.pop().rpartition("/")[2][:-3]
-        imports = re.compile(rf"^\s*(?:from\s+{re.escape(stem)}\s+import|import\s+(?:\w+\s*,\s*)*{re.escape(stem)}\b)", re.M)
+        imports = module_reference(f"worker/{stem}.py")
         # model.py loads every module with a class named *Actions, so no import names one (model.action_mixins)
         is_action = re.search(r"^class \w+Actions\b", texts.get(f"worker/{stem}.py", ""), re.M)
         for source, text in texts.items():
@@ -208,7 +219,7 @@ def new_module_tests(root, path, by_file, tests):
                 found |= by_file[source]
             else:
                 queue.append(source)
-    named = re.compile(r"(?<![\w-])" + re.escape(path.rpartition("/")[2]) + r"(?!\w)")
+    named = module_reference(path)
     for test in tests:
         try:
             with open(os.path.join(root, test), errors="replace") as handle:
@@ -346,12 +357,107 @@ def same_code(root, ref, changed):
     return same
 
 
+# ---------------- the actions a change touches, and the scenario models that use them (H882) ----------------
+def _code_units(text):
+    """{name: [its code]} for every function and value a worker file defines, at the top or in a class. An action's
+    entry in CONTRACTS counts as part of the action."""
+    tree, units = ast.parse(text), {}
+    _strip_docstrings(tree)
+    for owner in [tree, *(node for node in tree.body if isinstance(node, ast.ClassDef))]:
+        for node in owner.body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                units.setdefault(node.name, []).append(node)
+            elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+                names = [t.id for t in getattr(node, "targets", None) or [node.target] if isinstance(t, ast.Name)]
+                if names == ["CONTRACTS"] and isinstance(node.value, ast.List):
+                    for entry in node.value.elts:
+                        for key, value in zip(getattr(entry, "keys", ()), getattr(entry, "values", ())):
+                            if getattr(key, "value", None) == "type" and isinstance(value, ast.Constant):
+                                units.setdefault(f"op_{value.value}", []).append(entry)
+                    continue
+                for name in names:
+                    units.setdefault(name, []).append(node)
+    return units
+
+
+def _names_in(nodes):
+    return {getattr(n, "id", None) or getattr(n, "attr", None) for node in nodes for n in ast.walk(node)
+            if isinstance(n, (ast.Name, ast.Attribute))}
+
+
+def changed_actions(before, after):
+    """The actions whose code differs between two versions of a worker file (before None: a new file). A changed helper
+    counts for the nearest actions that use it: its callers in the file, or theirs when none of them is an action."""
+    new = _code_units(after)
+    old = _code_units(before) if before is not None else {}
+    code = lambda nodes: [ast.dump(node) for node in nodes]
+    uses = {name: _names_in(nodes) for name, nodes in new.items()}
+    found = set()
+    for changed in (name for name, nodes in new.items() if name not in old or code(old[name]) != code(nodes)):
+        level, seen = {changed}, {changed}
+        while level:
+            actions = {name[3:] for name in level if name.startswith("op_")}
+            if actions:
+                found |= actions
+                break
+            level = {name for name in uses if uses[name] & level} - seen
+            seen |= level
+    return found
+
+
+def model_actions(root):
+    """{scenario model: the actions it uses}, those of the shared helpers it imports included (`on_rect` in context.py
+    draws a rect). An action is used where its name stands in quotes or its op_ function is named."""
+    kinds = {kind for path in Path(root, "worker").glob("*.py")
+             for kind in re.findall(r"^\s*def op_(\w+)\(", path.read_text(errors="replace"), re.M)}
+    texts = {path.stem: path.read_text() for path in Path(root, "worker/scenario").glob("*.py")}
+    parts = {}      # (helper file, name) -> the code that defines it
+    for stem, text in texts.items():
+        if not stem[0].isdigit():
+            for name, nodes in _code_units(text).items():
+                parts[stem, name] = "\n".join(ast.get_source_segment(text, node) for node in nodes)
+
+    def imported(text):
+        for where, names in re.findall(r"^\s*from scenario\.(\w+) import (\([^)]*\)|.*)", text, re.M):
+            yield from ((where, name) for name in re.findall(r"\w+", names))
+
+    def used(text, near, seen):
+        found = {word.removeprefix("op_") for match in re.findall(r"""['"](\w+)['"]|\b(op_\w+)""", text) for word in match} & kinds
+        words = set(re.findall(r"\w+", text))
+        for part in near:
+            if part in parts and part[1] in words and part not in seen:
+                seen.add(part)
+                found |= used(parts[part], beside[part[0]], seen)
+        return found
+    beside = {stem: {*imported(text), *(part for part in parts if part[0] == stem)}
+              for stem, text in texts.items() if not stem[0].isdigit()}
+    return {f"{stem}.py": used(text, set(imported(text)), set()) for stem, text in texts.items() if re.match(r"\d\d_", stem)}
+
+
+def action_models(root, sources, base=None):
+    """{action a change touches: the scenario models that use it, most relevant first (fewest other actions)}."""
+    actions = set()
+    for source in sources:
+        if os.path.isfile(os.path.join(root, source)):
+            before = _git(root, "show", f"{base}:{source}") if base else None
+            try:
+                actions |= changed_actions(before.stdout if before and before.returncode == 0 else None,
+                                           Path(root, source).read_text())
+            except SyntaxError:     # the run itself says so
+                continue
+    if not actions:
+        return {}
+    uses = model_actions(root)
+    return {action: sorted((name for name in uses if action in uses[name]), key=lambda name: (len(uses[name]), name))
+            for action in sorted(actions)}
+
+
 def select_tests(root=".", changed=None, base=None):
     """The changed-files -> tests mapping (H512): the full gate's deep checks and slow groups, and which job of a batch
-    broke a test (comitatus's integrate.py). By day nothing is run from it: see `day_plan` (P118).
+    broke a test (comitatus's integrate.py). The day plan uses direct references and action models (H882).
 
     Returns {"tests": sorted test files, "unmapped": sorted changed files no test covers, "deep": bool}.
-    Rules: coverage and the inventory; scenario models; a test data file -> the tests that name it (H812); a tools test that names a viewport or worker
+    Rules: coverage and the inventory; scenario models ("actions": each touched action's, most relevant first); a test data file -> the tests that name it (H812); a tools test that names a viewport or worker
     file (H499); a worker test with no coverage record -> any worker change (H812); a new worker/<stem>.py -> worker/test_<stem>.py, any scenario model naming the stem, and the tests of the modules that import it (H826); a changed
     test file itself; any other viewport .gd or .uid -> the viewport tests. Tools and doc files need no mapping.
     Raises OSError/KeyError/ValueError when a source can't be read."""
@@ -386,6 +492,7 @@ def select_tests(root=".", changed=None, base=None):
         if (source.startswith("worker/") and source.count("/") == 1 and source in by_file and source not in full | tests
                 and os.path.isfile(os.path.join(root, source))):
             by_file[source] = by_file[source] | new_module_tests(root, source, by_file, tests)
+    direct = {}
     mapped_before = set(by_file)   # the viewport fallback below still applies to a file only tools tests name
     # A tools test that names a viewport or worker file in its text covers it (H499).
     for name in sorted(os.listdir(os.path.join(root, "tools"))):
@@ -399,21 +506,29 @@ def select_tests(root=".", changed=None, base=None):
         for source in named:
             if os.path.isfile(os.path.join(root, source)):
                 by_file.setdefault(source, set()).add(test)
+                if source in changed:
+                    direct.setdefault(test, set()).add(source)
     viewport_tests = set()
     viewport_dir = os.path.join(root, "viewport")
     if os.path.isdir(viewport_dir):
         viewport_tests = {"viewport/" + n for n in os.listdir(viewport_dir) if n.startswith("test_") and n.endswith(".gd")}
+        for test in viewport_tests:
+            text = Path(root, test).read_text()
+            for source in changed:
+                if is_viewport_gd(source) and "res://" + source.removeprefix("viewport/") in text:
+                    direct.setdefault(test, set()).add(source)
+                    by_file.setdefault(source, set()).add(test)
     # Anything else the checkout can map by name (a new worker module, a changed test file, a scenario model).
     for source in changed:
         if source in mapped_before:
             continue
-        parent, _, base = source.rpartition("/")
-        if parent == "worker" and base.endswith(".py"):
-            if base.startswith("test_"):
+        parent, _, leaf = source.rpartition("/")
+        if parent == "worker" and leaf.endswith(".py"):
+            if leaf.startswith("test_"):
                 if os.path.isfile(os.path.join(root, source)):
                     by_file.setdefault(source, set()).add(source)
             else:
-                stem = base[:-3]
+                stem = leaf[:-3]
                 matched = set()
                 if os.path.isfile(os.path.join(root, "worker", f"test_{stem}.py")):
                     matched.add(f"worker/test_{stem}.py")
@@ -422,7 +537,7 @@ def select_tests(root=".", changed=None, base=None):
                 matched |= new_module_tests(root, source, by_file, tests)
                 if matched:
                     by_file.setdefault(source, set()).update(matched)
-        elif parent == "worker/scenario" and base.endswith(".py") and os.path.isfile(os.path.join(root, source)):
+        elif parent == "worker/scenario" and leaf.endswith(".py") and os.path.isfile(os.path.join(root, source)):
             by_file[source] = {"worker/test_scenario.py"}
         elif (is_viewport_gd(source) or is_viewport_asset(source)) and viewport_tests:
             by_file.setdefault(source, set()).update(viewport_tests)
@@ -437,12 +552,91 @@ def select_tests(root=".", changed=None, base=None):
     worker_changed = [p for p in changed if p.startswith("worker/") and p.endswith(".py")
                       and not p.startswith(("worker/test_", "worker/scenario/"))]
     if worker_changed:
+        references = {source: module_reference(source) for source in worker_changed}
+        for path in Path(root, "worker").glob("test_*.py"):
+            test = "worker/" + path.name
+            if test == "worker/test_scenario.py":
+                continue
+            text = path.read_text(errors="replace")
+            if "runner: none" in "".join(text.splitlines()[:5]):
+                continue
+            for source, reference in references.items():
+                if reference.search(text) or path.stem == "test_" + Path(source).stem:
+                    direct.setdefault(test, set()).add(source)
+                    if source not in why.setdefault(test, []):
+                        why[test].append(source)
         for test in untraced_worker_tests(root, coverage):
             why.setdefault(test, []).append(f"{worker_changed[0]} (untraced: any worker change)")
-    unmapped = sorted(p for p in changed if p not in by_file and not is_tools_file(p))
+    actions = action_models(root, worker_changed, base)
+    if any(actions.values()):
+        why.setdefault("worker/test_scenario.py", []).extend(
+            source for source in worker_changed if source not in why.get("worker/test_scenario.py", []))
+    mapped = {source for sources in why.values() for source in sources}
+    unmapped = sorted(p for p in changed if p not in by_file and p not in mapped and not is_tools_file(p))
     # P116: by day the deep save checks run only for a save or undo file; the night runs them always.
     return {"tests": sorted(why), "unmapped": unmapped, "deep": needs_deep_scenario(changed),
-            "why": {test: sorted(files) for test, files in sorted(why.items())}, "same_code": sorted(unchanged)}
+            "why": {test: sorted(files) for test, files in sorted(why.items())}, "same_code": sorted(unchanged),
+            "actions": actions, "named": sorted(direct, key=lambda test: (
+                not any(Path(test).stem == "test_" + Path(source).stem for source in direct[test]),
+                -len(direct[test]), test))}
+
+
+DAY_EXTRA_S = 30   # tunable: seconds of recorded test time a day run may add for the actions a change touches; the rest waits for the night. (P118)
+DAY_EXTRA_TESTS = 3   # ... and at most this many tests that name the changed file, inside those seconds
+
+
+def model_costs(root):
+    """{scenario model: recorded seconds, with those of the models it requires}, from tests/scenario_cost.json. A model
+    edited since keeps its old time; one never timed, or needing one, is left out."""
+    try:
+        saved = {name: entry["seconds"] for name, entry in _load_json(root, "scenario_cost")["models"].items()}
+    except (OSError, ValueError, KeyError, TypeError):
+        saved = {}
+    needs = {}
+    for path in Path(root, "worker/scenario").glob("[0-9][0-9]_*.py"):
+        declared = re.search(r"^requires *= *\(([^)]*)\)", path.read_text(), re.M)
+        needs[path.name] = re.findall(r"[\w.]+", declared[1]) if declared else []
+    return {name: saved[name] + sum(saved[other] for other in needs[name]) for name in needs
+            if {name, *needs[name]} <= saved.keys()}
+
+
+def spend_day_budget(root, plan, selected):
+    """Add to the day plan what covers the actions a change touches, most relevant first, within DAY_EXTRA_S: one model
+    for every action whatever it costs, then the tests that name the changed file, then more models. What didn't fit
+    goes in plan["left"]. A model or test with no recorded time counts as the whole budget."""
+    costs, times = model_costs(root), {}
+    for record in ("test_inventory", "test_coverage"):      # each is refreshed on its own, so the longer time is believed
+        try:
+            for entry in _load_json(root, record)["files"]:
+                times[entry["file"]] = max(times.get(entry["file"], 0), entry.get("seconds") or 0)
+        except (OSError, ValueError, KeyError):
+            continue
+    spent, wanted = 0, []
+    for models in selected["actions"].values():
+        wanted += [name for name in models if name not in wanted]
+        if models and not plan["models"] & set(models):
+            first = min(models, key=lambda name: name not in costs)      # timed ones first, in their order
+            plan["models"].add(first)
+            spent += costs.get(first, DAY_EXTRA_S)
+    named = [test for test in selected["named"] if test not in plan["tests"]]
+    actions = selected["actions"].values()
+    rank = {name: min(models.index(name) for models in actions if name in models) for name in wanted}
+    extra, left = [], []
+    for name in named + sorted(wanted, key=lambda name: (rank[name], name)):
+        if name in plan["models"]:
+            continue
+        is_test = name in named
+        cost = (times if is_test else costs).get(name) or DAY_EXTRA_S
+        if spent + cost > DAY_EXTRA_S or is_test and len(extra) == DAY_EXTRA_TESTS:
+            left.append(name)
+            continue
+        spent += cost
+        if is_test:
+            extra.append(name)
+        else:
+            plan["models"].add(name)
+    plan["tests"].update(extra)
+    plan.update({key: value for key, value in (("extra", extra), ("left", left)) if value})
 
 
 BUG_TEST = "worker/test_bugs_we_met.py"     # one small check for every bug we've met (P118): FreeCAD's ...
@@ -451,11 +645,14 @@ BUG_SECTION = "bugs_we_met"                 # ... and the window's (viewport/tes
 
 def day_plan(root=".", changed=None):
     """What a merge by day and the fast test run (P118): the bugs we've met, and the tests the change itself added or
-    changed. Nothing else: the night runs everything. Returns {"tests": test files, "models": scenario models,
-    "sections": quick sections}; when git can't say what changed, the bugs alone, with "unsure": True."""
+    changed, plus the few most relevant for the actions it touches (spend_day_budget). The night runs everything.
+    Returns {"tests": test files, "models": scenario models, "sections": quick sections}, with "extra" the tests of
+    those that only name the changed file and "left" what waits for the night; when git can't say what changed, the bugs alone, with "unsure": True."""
     root = str(root)
+    base = None
     if changed is None:
-        changed = changed_files(root)
+        base = base_ref(root)
+        changed = changed_files(root, base)
     plan = {"tests": {BUG_TEST}, "models": set(), "sections": {BUG_SECTION}, "unsure": changed is None}
     for path in changed or ():
         folder, _, name = path.rpartition("/")
@@ -473,15 +670,25 @@ def day_plan(root=".", changed=None):
             with open(full, errors="replace") as handle:
                 if "runner: none" not in "".join(handle.readlines()[:5]):   # a helper, not a test (featuretest.sh)
                     plan["tests"].add(path)
+    if any(re.fullmatch(r"worker/(?!test_)\w+\.py", path) or is_viewport_gd(path)
+           for path in changed or ()):
+        try:
+            selected = select_tests(root, changed, base)
+        except FileNotFoundError:  # a small checkout without the generated test records
+            selected = {"actions": action_models(root, [p for p in changed if p.startswith("worker/")], base), "named": []}
+        spend_day_budget(root, plan, selected)
     return {key: value if key == "unsure" else sorted(value) for key, value in plan.items()}
 
 
 def main(argv=None):
     args = argv if argv is not None else sys.argv[1:]
-    if args and args[0] == "day":      # one line each: "test <file>", "model <file>", "section <name>", "unsure"
+    if args and args[0] == "day":      # one line each: "test <file>", "model <file>", "section <name>", "extra <file>", "left <file>", "unsure"
         plan = day_plan(args[1] if len(args) > 1 else ".")
         for kind, key in (("test", "tests"), ("model", "models"), ("section", "sections")):
             for name in plan[key]:
+                print(kind, name)
+        for kind in ("extra", "left"):
+            for name in plan.get(kind, ()):
                 print(kind, name)
         if plan["unsure"]:
             print("unsure")

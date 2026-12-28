@@ -25,6 +25,7 @@ import json
 import math
 
 from edge_shapes import _mm
+from naming import set_label
 from outside import EDIT, is_outside_edit
 from common import App, OpError, Part, PICK_TOL, NORMAL_TOL, TOL, V, add_props, board_label, is_flat, is_line, unit, vec
 
@@ -459,7 +460,7 @@ class ProfileActions:
             sk.addGeometry(g, False)
         sk.Label = f"{cut.name.capitalize()} profile sketch"
         pipe.Binormal = run.normal
-        pipe.Label = f"{'Add' if cut.additive else 'Cut'} {cut.name} {cut.tail}"
+        set_label(pipe, f"{'Add' if cut.additive else 'Cut'} {cut.name} {cut.tail}")
         pipe.SSProfile = cut.kept
 
     @staticmethod

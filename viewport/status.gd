@@ -19,6 +19,7 @@ var working := false                # an export is running: quiet and confirmed 
 var _activity := Activity.NONE
 var _shown_action_notes := {}       # an action's note appears once per open model (H394)
 var _held := ""                     # a note shown now that the next sync answer shows again in place of its confirmation
+var _held_tone := Tone.QUIET
 var _note := ""                     # an action or tool's note: stays past this sync's confirmation until the next action
 
 
@@ -26,8 +27,8 @@ func create_label() -> Label:
 	label = Label.new()
 	label.theme_type_variation = "Quiet"
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	label.clip_text = true
+	# A line too long for its place wraps and the bar grows upwards: the end of a refusal says what to do (H880)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return label
 
 
@@ -47,7 +48,8 @@ func create_bar() -> ProgressBar:
 
 func export_working(text: String, fraction := -1.0) -> void:
 	"""An export is running (H521): amber line and bar; fraction < 0 means its length can't be known (the bar slides
-	back and forth, never a made-up percentage). The Export button's face stays amber until export_done / export_failed."""
+	back and forth, never a made-up percentage). The Export button's face stays amber until export_done, export_failed or
+	export_over. Only exports.gd calls these: it keeps the record of what runs."""
 	var was := working
 	working = true
 	_activity = Activity.NONE
@@ -60,29 +62,25 @@ func export_working(text: String, fraction := -1.0) -> void:
 	if not was: working_changed.emit(true)
 
 
-func drawing_parts(done: int, total: int) -> void:
-	"""A drawing's first half (H793): FreeCAD draws each different part. The plans page and the save after the last one
-	can't be counted, so the bar slides until the sheets start."""
-	if done >= total: export_working("Making the drawing: saving its views…")
-	else: export_working("Making the drawing: part %d of %d…" % [done + 1, total], 0.5 * done / total)
+func export_done(text: String, again := false) -> void:
+	"""`again`: also once the next sync answers, so its confirmation doesn't hide it."""
+	_export_ended(text, Tone.CONFIRMED, again)
 
 
-func drawing_sheets(done: int, total: int) -> void:
-	"""Its second half: the PDF's sheets, as drawing.py writes them."""
-	export_working("Making the drawing: sheet %d of %d…" % [mini(done + 1, total), total], 0.5 + 0.5 * done / total)
+func export_failed(text: String, again := false) -> void:
+	_export_ended(text, Tone.ERROR, again)
 
 
-func export_done(text: String) -> void:
-	_end_working()
-	_show(text, Tone.CONFIRMED)
+func _export_ended(text: String, tone: Tone, again: bool) -> void:
+	export_over()
+	if again:
+		_held = text
+		_held_tone = tone
+	_show(text, tone)
 
 
-func export_failed(text: String) -> void:
-	_end_working()
-	_show(text, Tone.ERROR)
-
-
-func _end_working() -> void:
+func export_over() -> void:
+	"""No export of this model is running: the line goes back to everyone else."""
 	var was := working
 	working = false
 	if bar != null: bar.visible = false
@@ -104,6 +102,7 @@ func note(text: String) -> void:
 func hold(text: String) -> void:
 	"""Show `text` now and again when the action's sync answers, so FreeCAD's confirmation doesn't hide it (I143)."""
 	_held = text
+	_held_tone = Tone.QUIET
 	quiet(text)
 
 
@@ -155,7 +154,7 @@ func sync_answer(ms: int, rebuilt: bool, rejected: String, action_note: String, 
 	elif action_note != "":
 		quiet(Document.readable_ids(action_note))
 	elif held != "":
-		quiet(held)
+		_show(held, _held_tone)
 	elif kept_note != "":
 		quiet(kept_note)
 	elif startup_note != "":

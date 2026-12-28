@@ -678,6 +678,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T604 | Three faults the crossing test found (25 Dec): Python's words in the status line, a lef... | Done |
 | T608 | The merge test in 30 seconds: one small check for every bug we've met (William, 25 Dec) | Done |
 | T609 | Round things: an outline for balls and dowels, quicker meshes for big ones, two refusal... | Done |
+| T610 | Scale a whole door: rows, mirrored pairs and tied boards scale together (H846's follow-up) | Done |
 | T611 | Scale anything: real numbers where there are any, FreeCAD's own Scale where there aren'... | Done |
 | T612 | Put a ball on a ball: snap to it, sink it, and have it follow (the stacking toy, 25 Dec) | Done |
 | T613 | A step brought back from a side branch, and its menu (the stacking toy, 25 Dec) | Done |
@@ -687,6 +688,17 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T618 | Delete a step from Board history, keeping the steps after it | Done |
 | T619 | Four small leftovers: a typed 0, Fillet with no edges, older balls tie when moved, a st... | Done |
 | T620 | Napkin as a web page at ghostsofdone.com/napkin/, updated after each merge (William, 20... | Done |
+| T621 | A faint grid on the plane you're drawing on, when it isn't the ground (William, 2026-12... | Done |
+| T622 | Copying a row or a jointed piece copies what you see, and leaves the original alone (fr... | Done |
+| T623 | A refused Trim leaves nothing behind, and a board that only touches doesn't stop it (fr... | Done |
+| T624 | Revolve spins every outline it shows filled, and picks it by its middle (from the build... | Done |
+| T625 | Double-click opens the outline of the face you clicked, on the copy you clicked, and de... | Done |
+| T627 | A drawing plane stays until you change it, and every drawing tool locks one the same wa... | Done |
+| T629 | A hole says how far it is from two edges, and a guide starts on the edge you pressed (f... | Done |
+| T630 | Nine small leftovers from the bookshelf and the stool (from the builds, William 2026-12... | Done |
+| T631 | Cut boards off level with the ground, for splayed legs (from the builds, William 2026-1... | Done |
+| T633 | Six bugs from the survey of hidden modes: stuck saving, a mirrored hole's board, a stuc... | Done |
+| T644 | A dish drawn down into a seat can be cut with Revolve (found trying H884 on the Mac, 20... | Done |
 
 ## Details
 

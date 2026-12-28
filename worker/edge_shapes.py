@@ -19,11 +19,8 @@ import math
 
 import Sketcher
 
-from common import App, OpError, Part, TOL, V
-
-
-def _mm(x):
-    return f"{x:.2f}".rstrip("0").rstrip(".")
+from common import App, OpError, Part, TOL, V, _mm
+from naming import set_label
 
 
 def fillet_label(radius):
@@ -109,7 +106,7 @@ class Round:
 
     def put(self, feat, flip=False):
         feat.Radius = self.radius
-        feat.Label = self.label
+        set_label(feat, self.label)
 
     def setbacks(self, m, solid, name):
         return self.radius, self.radius
@@ -191,7 +188,7 @@ class Bevel:
         elif self.angle is not None:
             feat.Angle = self.angle
         feat.FlipDirection = flip
-        feat.Label = self.label
+        set_label(feat, self.label)
 
     def setbacks(self, m, solid, name):
         pair = (self.size, self.size if self.even else self._other(m, solid, [name]))

@@ -29,7 +29,10 @@ import time
 import types
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_FREECAD = "/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd"
+sys.path.insert(0, str(ROOT / "tools"))
+from find_programs import freecad
+
+DEFAULT_FREECAD = freecad()
 _CHILD_PID_RE = re.compile(r"\.child-(\d+)\.json$")
 
 _SITECUSTOMIZE_SRC = """\
@@ -77,7 +80,7 @@ if _child_base and _root_str and str(os.getpid()) != _parent_pid and sys.gettrac
 
 _FREECAD_WRAPPER_SRC = """\
 #!/bin/bash
-REAL_FC="${NAPKIN_REAL_FREECAD:-/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd}"
+REAL_FC="${NAPKIN_REAL_FREECAD:-@FREECAD@}"
 if [ -z "$NAPKIN_TRACE_CHILD_BASE" ] || [ -z "$NAPKIN_TRACE_ROOT" ]; then
   exec "$REAL_FC" "$@"
 fi
@@ -110,7 +113,7 @@ def install_trace_hooks(hook_dir: Path, root: Path = ROOT) -> tuple[Path, Path]:
     site_path = hook_dir / "sitecustomize.py"
     site_path.write_text(_SITECUSTOMIZE_SRC, encoding="utf-8")
     fc_wrapper = hook_dir / "freecadcmd"
-    fc_wrapper.write_text(_FREECAD_WRAPPER_SRC, encoding="utf-8")
+    fc_wrapper.write_text(_FREECAD_WRAPPER_SRC.replace("@FREECAD@", DEFAULT_FREECAD), encoding="utf-8")
     fc_wrapper.chmod(fc_wrapper.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     return hook_dir, fc_wrapper
 

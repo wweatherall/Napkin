@@ -137,6 +137,16 @@ def group(ctx):
         m.scale("a", "b", targets=["A1"], anchor=(0, 0, 0), factors=(2, 1, 1))
         m.same_as("twice as long, the gap twice too", made(2.0), "a", "b")
 
+    def tilted(k):
+        return board("a", (0, 0, 0), (100, 50*k), 20.0*k) + [
+            hole("h", "a", (0, 0, 1), (50, 25*k, 20*k)),
+            dict(id="t", type="rotate", targets=["a"], centre=[0, 0, 0], axis=[1, 0, 0], angle=30)
+        ] + board("b", (0, 100*k, 0), (100, 50*k), 20.0*k) + [
+            dict(id="g", type="make_assembly", targets=["a", "b"], new_id="A1")]
+    with closing(Scaled(ctx, "group from an edge with a tilted drilled board", tilted(1))) as m:
+        m.scale("a", "b", targets=["A1"], anchor=(0, 0, 0), factors=(1, 2, 2))
+        m.same_as("twice as wide and thick, same drill", tilted(2), "a", "b")
+
 
 def sphere_and_cylinder(ctx):
     """Rule 7: a sphere scales evenly by its diameter; a cylinder also stretches along its length, and across two axes stays
@@ -161,18 +171,13 @@ def sphere_and_cylinder(ctx):
 
 
 def linked_copies(ctx):
-    """Rule 8: a linked copy scales its family, as Push/Pull does; two placed apart can't scale about one anchor."""
+    """Rule 8: a linked copy scales its family, as Push/Pull does. (Several of them together: 99_scale_together.py.)"""
     def made(length):
         return board("a", (0, 0, 0), (length, 50), 20.0) + [
             dict(id="cp", type="move", targets=["a"], vector=[0, 100, 0], copy=True, count=1, new_ids=["a2"])]
     with closing(Scaled(ctx, "linked copies", made(100.0))) as m:
         m.scale("a", "a2", targets=["a2"], anchor=(0, 100, 0), factors=(1.5, 1, 1))
         m.same_as("both half as long again", made(150.0), "a", "a2")
-    with closing(Scaled(ctx, "linked copies together", made(100.0))) as m:
-        before = m.facts("a")
-        m.refused("about one corner", m.scale("a", targets=["a", "a2"], anchor=(0, 0, 0), factors=(1, 2, 1)),
-                  before, "a", "linked copies", "unique")
-
 
 
 def mirrored(ctx):

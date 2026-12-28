@@ -2,6 +2,7 @@
 
 Worker modules import the shared names they use explicitly (T50).
 Entry points: material_card, Frame, vec, unit, add_props."""
+import math
 import os
 import re
 
@@ -47,6 +48,7 @@ NORMAL_TOL = 0.999  # cosine
 PICK_TOL = 0.01  # mm: how far a window's picked point may sit from its face's exact plane (H350)
 
 MESH_SAG = 0.1             # tunable [common.MESH_SAG]: mm the window's mesh may lie inside a curved face, at the finest (H855)
+EDGE_SIDES = 20            # tunable [common.EDGE_SIDES]: the fewest sides a drawn circle has, however small; FreeCAD's mesh has 126 (H880)
 MESH_SAG_MAX = 0.5         # tunable [common.MESH_SAG_MAX]: mm the same, at the coarsest: a ball over 0.75 m (H855; selection_view.gd COARSE_TOL)
 MESH_SAG_SHARE = 1 / 3000  # tunable [common.MESH_SAG_SHARE]: the sag as a share of the face's width between the two (H855)
 RULED = ("Plane", "Cylinder", "Cone", "SurfaceOfExtrusion")
@@ -83,6 +85,19 @@ def mesh_sag(face):
     if face.Surface.__class__.__name__ in RULED or face.Length <= 0 or is_flat(face):
         return MESH_SAG
     return round(min(max(2 * face.Area / face.Length * MESH_SAG_SHARE, MESH_SAG), MESH_SAG_MAX), 2)
+
+
+def edge_sag(edge):
+    """How far a curved edge's drawn line may lie inside it, mm: MESH_SAG, less on a curve so small that MESH_SAG would
+    draw it with under EDGE_SIDES sides (H880: a 1/64" hole was a triangle). Its faces need no such rule: FreeCAD turns
+    their mesh by a small angle at any size."""
+    try:
+        curve = edge.Curve
+    except TypeError:                   # as in `is_line`
+        curve = None
+    radius = curve.Radius if isinstance(curve, Part.Circle) else edge.Length / (2 * math.pi)
+    return min(MESH_SAG, radius * (1 - math.cos(math.pi / EDGE_SIDES)))
+
 
 # FreeCAD keeps 20 undo steps per document. Only its GUI applies the MaxUndoSize preference, and there is no
 # Python call to change it, so in freecadcmd it stays 20 (checked on 1.1.3 and 1.1.4). Undoing further back
@@ -134,6 +149,10 @@ def unit(v):
 
 def rotation_from(x, y, z):
     return App.Rotation(x, y, z, "ZXY")
+
+
+def _mm(x):
+    return f"{x:.2f}".rstrip("0").rstrip(".")
 
 
 def board_label(bid):

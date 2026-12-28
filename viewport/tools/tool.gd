@@ -93,6 +93,11 @@ func level() -> Dictionary:
 	return {}
 
 
+## Esc in a gesture that ends by keeping what is drawn so far (I160's exception): finish it and return true.
+func esc_finishes() -> bool:
+	return false
+
+
 ## Esc with a level open: stop what is unfinished, else leave it.
 func escape() -> void:
 	pass
@@ -118,6 +123,24 @@ func left() -> void:
 	pass
 
 
+## This tool is chosen. A tool that doesn't draw lets the drawing plane go (I166).
+func chosen() -> void:
+	if ctx.draw_plane != null: ctx.draw_plane.drop()
+	ctx.view.drawings_in_wood(false)
+
+
+## Esc with nothing unfinished: let go of a locked or tilted drawing plane; true = there was one (I166).
+func esc_lets_go() -> bool:
+	return false
+
+
+## The plane a shape is being drawn on, from its first click until it is done, for the grid there (T621, grid.gd):
+## {points: the shape so far, its start first; normal; on: the board drawn on or ""; round: it reaches as far every way
+## from its start}. {} when nothing is being drawn.
+func drawing_plane() -> Dictionary:
+	return {}
+
+
 ## the hint shown in the status bar
 func hint() -> String:
 	return ""
@@ -133,6 +156,11 @@ func shortcut_started(_screen: Vector2, _over_view: bool) -> void:
 ## submenu and the button's icon are built from them (tool_registry.gd).
 func variant() -> String:
 	return ""
+
+
+func refuses_variant(_id: String) -> bool:
+	"""True, having said why, when what's held can't work that way: a menu asks before it picks the tool again."""
+	return false
 
 
 func set_variant(_id: String) -> void:
@@ -479,3 +507,8 @@ func perp_lock_guides(ref: Vector3, state: Dictionary, inferred_axis: int = -1) 
 		return
 	ctx.view.clear_dashed()
 	axis_lock_guides(ref, state, inferred_axis)
+
+
+func in_entered_group(op: Dictionary) -> void:
+	var group := ctx.selection.context_assembly()
+	if group != "": op["assembly"] = group

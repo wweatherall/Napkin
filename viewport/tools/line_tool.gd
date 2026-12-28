@@ -1,10 +1,9 @@
-extends "res://tools/tool.gd"
+extends "res://tools/drawing.gd"
 ## I58: click-click chain or a single press-drag-release segment. Model mm throughout.
 ##
 ## Context-only: one saved `line` op per segment; the closing segment carries the loop's `outline`.
 ## Entry points: TOOL, commit.
 const Profiles := preload("res://profiles.gd")
-const TiltPlane := preload("res://tilt_plane.gd")
 const NEEDS := "A line needs a length"
 const TOOL := {"id": "line", "label": "Line", "key": KEY_L, "order": 38, "show_links": true}
 const VARIANTS := [
@@ -12,15 +11,11 @@ const VARIANTS := [
 	{"id": "curve", "label": "Curve", "keys": "{key}, {key}", "icon": "curve"},
 ]   # H363: Curve is FreeCAD Sketcher's cubic B-spline by control points
 
+const NEAR_AXIS_DEG := 3.0      # a line this close to an axis, but not on it, says how far off it is (H884)
 const POINT_SNAPS := ["endpoint", "midpoint", "on edge"]
 var state := {}
 var curve := false
-var tilt := TiltPlane.new()
 
-
-func setup_context(context: ToolContext) -> void:
-	super.setup_context(context)
-	tilt.setup(context)
 
 func variant() -> String: return "curve" if curve else "line"
 
@@ -32,22 +27,40 @@ func set_variant(id: String) -> void:
 	ctx.ui.refresh_measurements()
 	ctx.ui.refresh_tip(ctx.pick.cursor())
 
-func toolbar_hint() -> String: return tilt.toolbar_hint("%s = %s" % [LeftHand.key_of(TOOL), "Line" if curve else "Curve"])
+func shape_plane() -> Dictionary:
+	return {"points": state.poles if state.get("curve", false) else state.chain, "normal": state.n, "on": state.on}
+
+func shape_toolbar_hint() -> String: return "%s = %s" % [LeftHand.key_of(TOOL), "Line" if curve else "Curve"]
+
+func shape_tip() -> String:
+	if curve: return "Curve"
+	return "" if state.is_empty() else off_axis(state.b - state.a, state.n)
+
+## "2.0° off the red axis" for a line that nearly runs along an axis of its plane (H884); "" on the axis, or well off it.
+static func off_axis(delta: Vector3, n: Vector3) -> String:
+	for k in 3:
+		var axis := Geo.axis_vector(k)
+		if absf(axis.dot(n)) > 0.001: continue
+		var off := delta.slide(axis).length()
+		var angle := rad_to_deg(atan2(off, absf(delta.dot(axis))))
+		if angle > NEAR_AXIS_DEG or off < 0.01: continue
+		return "%s off the %s axis" % ["%.1f°" % angle if angle >= 0.1 else "less than 0.1°", AXIS_LOCK_AXES[k]]
+	return ""
 
 func tip() -> String:
-	if curve and state.get("closing", false): return "Click to close"
-	return tilt.tip("Curve" if curve else "")
+	if curve and state.get("closing", false): return "Click to close" + ("\n" + draw_plane.label() if draw_plane.label() != "" else "") + lands_tip()
+	return super.tip()
 
-func key(event: InputEventKey) -> bool:
-	if tilt.key(event, state.is_empty()):
-		forget_last()      # tilting is the next gesture
-		return true
+func shape_key(event: InputEventKey) -> bool:
 	if not state.is_empty() and not curve and axis_lock_key(event, state):
-		_apply_lock()
+		turn_to_lock(state, PackedVector3Array(state.chain))
+		_drag(ctx.pick.cursor())
+		ctx.ui.refresh_tip(ctx.pick.cursor())
 		return true
 	if not state.is_empty() and not curve and event.keycode == KEY_DOWN:
 		var cursor := ctx.pick.cursor()
 		if perp_lock_key(event, state, _perp_direction(cursor)):
+			state["refused"] = ""
 			_drag(cursor)
 			ctx.ui.refresh_tip(cursor)
 			return true
@@ -57,40 +70,32 @@ func key(event: InputEventKey) -> bool:
 	set_variant("line" if curve else "curve")
 	return true
 
-func reset() -> void:
+func reset_shape() -> void:
 	state = {}
-	forget_last()
-	press_reset()
-	tilt.reset()
 	if ctx != null:
 		ctx.view.clear_preview()
 		ctx.view.clear_dashed()
 		ctx.view.clear_guides()
 
-func busy() -> bool: return not state.is_empty() or tilt.is_tilting()
-func in_gesture() -> bool: return not state.is_empty() or tilt.is_active()
-func holding() -> bool: return busy()
-func keys_now() -> Dictionary: return {"axes": not state.is_empty() and not curve, "tab": tilt.tab_word(state.is_empty())}
-func takes() -> Array: return tilt.takes([{"kind": "length"}])
-func accepts(ch: String) -> bool:
-	return (super.accepts(ch) or ch == "°") if tilt.is_tilting() else super.accepts(ch)
-func hint() -> String:
-	var base := "Curve: click control points; Return or double-click finishes, click the start to close, Esc cancels; %s for Line" % LeftHand.key_of(TOOL) if curve \
-		else "Line: click points to chain lines, click the start to close; Esc ends; drag for one line; %s" % AXIS_LOCK_HINT
-	return tilt.hint(base)
-func vcb_label() -> String: return tilt.vcb_label("Length")
-func vcb_value() -> String:
-	if tilt.is_tilting(): return tilt.vcb_value("")
+func started() -> bool: return not state.is_empty()
+func axes_now() -> bool: return started() and not curve
+func shape_takes() -> Array: return [{"kind": "length"}] if curve else [{"kind": "length", "pair": "may"}]
+func shape_hint() -> String:
+	if curve: return "Curve: click control points; Esc, Return or double-click finishes, click the start to close; %s for Line; %s" % [LeftHand.key_of(TOOL), DrawPlane.LOCK_HINT]
+	return "Line: click points to chain lines, click the start to close; Esc ends; drag for one line; type a length, or along,up; %s; after the first click, %s" % [DrawPlane.LOCK_HINT, AXIS_LOCK_HINT]
+func shape_label() -> String: return "Length"
+func shape_value() -> String:
 	if state.is_empty() or curve: return ""
 	return ctx.ui.format_length(state.a.distance_to(state.b))
 
-func mouse_moved(screen: Vector2) -> void:
-	press_moved(screen)
-	if curve and not state.is_empty(): _curve_follow(screen)
-	elif not state.is_empty(): _drag(screen)
-	elif not tilt.mouse_moved(screen): ctx.view.marker(draw_start(screen))
+func shape_move(screen: Vector2) -> void:
+	if curve: _curve_follow(screen)
+	else: _drag(screen)
+	if state.on == "":
+		var points := PackedVector3Array(state.poles + [state.cursor] if curve else [state.a, state.b])
+		note_lands(board_for(state, points[0], stroke_samples(points)))
 
-func click(screen: Vector2) -> void:
+func shape_click(screen: Vector2) -> void:
 	if curve and not state.is_empty():
 		_curve_click(screen)
 		return
@@ -98,9 +103,8 @@ func click(screen: Vector2) -> void:
 		follow(screen)
 		_finish(false)
 		return
-	if tilt.click(screen): return
-	var tilted := tilt.has_plane()
-	var p: Dictionary = tilt.pick_point(screen) if tilted else draw_start(screen)
+	var tilted: bool = draw_plane.has_plane()
+	var p := start_pick(screen)
 	if not p.get("hit", false): return
 	forget_last()
 	var on: String = p.body
@@ -110,15 +114,16 @@ func click(screen: Vector2) -> void:
 	if not tilted and touch.is_empty():
 		var source: PackedVector3Array = ctx.model.profile(p.rect).tris if p.rect != "" else ctx.model.triangles(on)
 		p.point = snap_to_face_plane(source, p.normal, p.point)
-	var xdir := tilt.xdir if tilted else Vector3.ZERO
+	var xdir: Vector3 = draw_plane.xdir if tilted else Vector3.ZERO
 	if tilted: ctx.view.clear_preview()
 	if curve:
 		state = {"curve": true, "touch": touch, "poles": [p.point], "cursor": p.point, "n": p.normal, "on": on, "plane_point": p.point,
-			"start_snap": p.get("snap", "") in POINT_SNAPS, "end_snap": false, "tilted": tilted, "xdir": xdir}
+			"start_snap": p.get("snap", "") in POINT_SNAPS, "end_snap": false, "tilted": tilted, "xdir": xdir, "clicked": p.get("clicked", on)}
 		return
-	state = {"a": p.point, "touch": touch, "b": p.point, "n": p.normal, "on": on, "n0": p.normal, "on0": on, "chain": [p.point], "plane_point": p.point,
-		"edge_direction": p.get("edge_direction", Vector3.ZERO),
-		"start_snap": p.get("snap", "") in ["endpoint", "midpoint", "on edge"], "tilted": tilted, "xdir": xdir}
+	state = {"a": p.point, "touch": touch, "b": p.point, "n": p.normal, "on": on, "chain": [p.point], "plane_point": p.point,
+		"edge_direction": p.get("edge_direction", Vector3.ZERO), "clicked": p.get("clicked", on),
+		"start_snap": p.get("snap", "") in ["endpoint", "midpoint", "on edge"], "tilted": tilted, "xdir": xdir, "refused": ""}
+	state["start"] = plane_of(state)
 	press_started(screen)
 
 func release(screen: Vector2) -> void:
@@ -143,31 +148,15 @@ func _perp_direction(screen: Vector2) -> Vector3:
 	return Vector3.ZERO
 
 
-## After an arrow key: an axis lock runs the segment along that axis; a plane lock stands the line in that plane
-## (through its start). A chain keeps the plane its first segment set, so a plane lock there is refused.
-func _apply_lock() -> void:
-	var chained: bool = state.chain.size() > 1
-	var normal: Vector3 = state.n if chained else state.n0
-	var on: String = state.on if chained else state.on0
-	if state.get("lock_mode", "free") == "plane":
-		if chained:
-			state["lock_mode"] = "free"
-			state.erase("lock")
-			ctx.ui.show_status("A chain stays in its first plane")
-		else:
-			var locked := Geo.axis_vector(state.lock)
-			if absf(locked.dot(state.n0)) < 0.999:
-				normal = locked if locked.dot(ctx.pick.ray(ctx.pick.cursor()).direction) < 0.0 else -locked
-				on = ""
-	state.n = normal
-	state.on = on
-	if lock_dir(state, state.n) == Vector3.ZERO and state.get("lock_mode", "free") == "axis" and state.get("lock", -1) >= 0:
-		ctx.ui.show_status("That axis points straight out of the line's plane")
-	_drag(ctx.pick.cursor())
-	ctx.ui.refresh_tip(ctx.pick.cursor())
-
-
 func _drag(screen: Vector2) -> void:
+	if state.refused != "":            # an axis no plane of this chain holds: nothing to show, nothing to draw (H884)
+		state.b = state.a
+		ctx.view.clear_preview()
+		ctx.view.clear_dashed()
+		ctx.view.clear_guides()
+		ctx.view.hide_marker()
+		ctx.ui.refresh_measurements()
+		return
 	var axis := lock_dir(state, state.n)
 	if state.get("lock_mode", "free") == "axis" and axis != Vector3.ZERO:
 		var dest = dir_dest(screen, state.a, axis, "")
@@ -217,13 +206,25 @@ func _drag(screen: Vector2) -> void:
 	ctx.view.preview(PackedVector3Array(), "profile", PackedVector3Array([state.a, state.b]), Palette.DRAWING_LINE)
 	ctx.ui.refresh_measurements()
 
-func typed(txt: String) -> void:
-	if tilt.typed(txt): return
+func shape_typed(txt: String) -> void:
 	if curve: return
 	if state.is_empty():
 		amend_last(txt)
 		return
+	if state.refused != "":
+		ctx.ui.show_rejection(state.refused)
+		return
 	var delta: Vector3 = state.b - state.a
+	if txt.contains(","):
+		var axes := pair_axes(state.n, state.xdir if state.tilted else Vector3.ZERO)
+		var sizes := typed_pair(txt, Vector2(delta.dot(axes[0]), delta.dot(axes[1])))
+		if sizes.is_empty(): return
+		var across: Vector3 = axes[0] * sizes[0] + axes[1] * sizes[1]
+		if not size_ok(across.length(), NEEDS): return
+		state.b = state.a + across
+		state.snapped = false
+		_commit(false)
+		return
 	var length := float(txt)
 	if not size_ok(length, NEEDS): return
 	var axis := lock_dir(state, state.n)
@@ -244,11 +245,12 @@ func _finish(single: bool) -> void:
 func _commit(single: bool) -> void:
 	var a: Vector3 = state.a; var b: Vector3 = state.b
 	var xdir: Vector3 = state["xdir"] if state.get("tilted", false) else Vector3.ZERO
-	var plane := Geo.on_touch(Geo.plane_ref(a, state.n, state.on, xdir, false), state.get("touch", {}))
-	var op := {"type": "line", "plane": plane, "end": [b.x, b.y, b.z], "snap_start": state.get("start_snap", false), "snap_end": state.get("snapped", false)}
+	stand_on(state, board_for(state, a, stroke_samples(PackedVector3Array([a, b]))))
+	var plane := Geo.on_touch(Geo.plane_ref(a, state.n, state.on, xdir), state.get("touch", {}))
+	var op := {"type": "line", "plane": plane, "end": Geo.point3(b), "snap_start": state.get("start_snap", false), "snap_end": state.get("snapped", false)}
 	var chain: Array = state.chain
 	var closed := chain.size() >= 3 and b.distance_to(chain[0]) < GEOMETRY_TOLERANCE_MM
-	if closed: op["outline"] = chain.map(func(v): return [v.x, v.y, v.z])
+	if closed: op["outline"] = chain.map(Geo.point3)
 	ctx.ui.clear_rejection()
 	var made := ctx.document.append(op, Profiles.line_prediction(op))
 	if single or closed:
@@ -258,6 +260,7 @@ func _commit(single: bool) -> void:
 		chain.append(b)
 		state.a = b
 		state.start_snap = state.get("snapped", false)
+		state["start"] = plane_of(state)      # the chain goes on in this segment's plane
 		state["lock_mode"] = "free"
 		state.erase("lock")
 		state.erase("perp_dir")
@@ -270,10 +273,20 @@ func retype_op(txt: String, op: Dictionary) -> Dictionary:
 	var src: Dictionary = op.plane.get("on", op.plane)
 	var from: Array = src["point" if op.plane.has("on") else "origin"]
 	var a := Vector3(from[0], from[1], from[2])
-	var length := float(txt)
-	if not size_ok(length, NEEDS): return {}
-	var b := a + (Vector3(op.end[0], op.end[1], op.end[2]) - a).normalized() * length
-	op.end = [b.x, b.y, b.z]
+	var delta := Vector3(op.end[0], op.end[1], op.end[2]) - a
+	if txt.contains(","):
+		var xdir: Array = op.plane.get("xdir", [0, 0, 0])
+		var axes := pair_axes(Vector3(src.normal[0], src.normal[1], src.normal[2]), Vector3(xdir[0], xdir[1], xdir[2]))
+		var sizes := typed_pair(txt, Vector2(delta.dot(axes[0]), delta.dot(axes[1])))
+		if sizes.is_empty(): return {}
+		delta = axes[0] * sizes[0] + axes[1] * sizes[1]
+		if not size_ok(delta.length(), NEEDS): return {}
+	else:
+		var length := float(txt)
+		if not size_ok(length, NEEDS): return {}
+		delta = delta.normalized() * length
+	var b := a + delta
+	op.end = Geo.point3(b)
 	op.snap_end = false
 	return Profiles.line_prediction(op)
 
@@ -321,7 +334,7 @@ func _curve_path(poles: PackedVector3Array) -> PackedVector3Array:
 	if state.get("closing", false):
 		var form := _closed_form(Array(poles))
 		return Profiles.curve_points(PackedVector3Array(form.poles), form.closed)
-	return Profiles.bspline_points(poles) if poles.size() >= 4 else PackedVector3Array()
+	return poles if poles.size() == 2 else Profiles.bspline_points(poles)      # two points: a straight line
 
 ## A ring round the start, there to aim at for the whole gesture (a bigger one while it holds the pointer): drawn with the
 ## control polygon, the size of the snap radius on screen.
@@ -370,36 +383,47 @@ func _curve_click(screen: Vector2) -> void:
 		return
 	if not pointer_distance_ok(p.distance_to(poles[poles.size() - 1]), state.end_snap): return
 	poles.append(p)
+	state.last_snap = state.end_snap
 	_curve_preview()
 
 func double_click(_screen: Vector2) -> void:
 	if curve and not state.is_empty(): _curve_commit()
 
 ## Return with nothing typed: finish the curve.
-func enter_pressed() -> void:
-	if tilt.enter_pressed(): return
+func shape_enter() -> void:
 	if curve and not state.is_empty(): _curve_commit()
 
+## Esc keeps the curve as far as it was clicked (William, 2026-12-25). One point is nothing yet.
+func esc_finishes() -> bool:
+	if not curve or state.get("poles", []).size() < 2: return false
+	_curve_commit()
+	return true
+
+## Two points make a straight line, saved as Line saves one; three a curve of one bend; more a cubic.
 func _curve_commit(close := false) -> void:
 	var poles: Array = state.poles.duplicate()
-	if poles.size() >= 4 and poles[-1].distance_to(poles[0]) < GEOMETRY_TOLERANCE_MM:
+	if poles.size() >= 3 and poles[-1].distance_to(poles[0]) < GEOMETRY_TOLERANCE_MM:
 		poles.pop_back()      # the last point already lies on the start: finishing closes it
 		close = true
-	if poles.size() < (3 if close else 4):
-		ctx.ui.show_status("A curve needs at least four control points")
+	if poles.size() < 2:
+		ctx.ui.show_status("A curve needs at least two points")
 		return
 	var closed := false
-	if close:
+	if close and poles.size() > 2:
 		var form := _closed_form(poles)
 		poles = form.poles
 		closed = form.closed
 	var a: Vector3 = state.poles[0]
 	var xdir: Vector3 = state["xdir"] if state.get("tilted", false) else Vector3.ZERO
-	var plane := Geo.on_touch(Geo.plane_ref(a, state.n, state.on, xdir, false), state.get("touch", {}))
-	var op := {"type": "curve", "plane": plane, "poles": poles.map(func(v): return [v.x, v.y, v.z]),
-		"snap_start": state.get("start_snap", false), "snap_end": state.get("end_snap", false)}
+	stand_on(state, board_for(state, a, stroke_samples(PackedVector3Array(state.poles))))
+	var plane := Geo.on_touch(Geo.plane_ref(a, state.n, state.on, xdir), state.get("touch", {}))
+	var points := poles.map(Geo.point3)
+	var op := {"type": "curve", "plane": plane, "poles": points}
+	if poles.size() == 2: op = {"type": "line", "plane": plane, "end": points[1]}
+	op["snap_start"] = state.get("start_snap", false)
+	op["snap_end"] = close or state.get("last_snap", false)
 	if closed: op["closed"] = true
 	ctx.ui.clear_rejection()
-	ctx.document.append(op, Profiles.curve_prediction(op))
+	ctx.document.append(op, Profiles.line_prediction(op) if op.type == "line" else Profiles.curve_prediction(op))
 	reset()
 	ctx.ui.refresh_tip(ctx.pick.cursor())

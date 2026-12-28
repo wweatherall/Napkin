@@ -7,6 +7,10 @@ as before (solid_tools.py), so older files rebuild the same. Each board losing m
 - a linked copy, a row or either side of a mirrored pair gets one cut on top of it (an outside cut, A52): it stays
   linked, has its own mortises, and the other copies or side stay as they were (William, 2026-12-23). A row is cut once
   when everything its cutters meet in it was picked.
+- copied, its trim moves from the step in its Body to a cut on top, and the copy gets one of its own (H872,
+  `copies_keep_trims`): each follows the board that stands to it as the cutter stood to the original (a copied shelf for a
+  copied side), else the cutter itself where that cuts nothing more, else it keeps the shape it had. When a later step
+  stands on the joint (a rounding on the dado's edge) the trim stays in the shared Body, fixed, and the board says so.
 - a copy that can't have a cut of its own there (one rail of a row whose other rails are in the way too) is made unique
   first, and the board says so.
 
@@ -47,12 +51,22 @@ def _reads(obj, other):
     return obj is other or other in obj.OutListRecursive
 
 
+def _beyond(shape, lost):
+    """How much of `shape` isn't in `lost`, in mm³. Nearly always it is one of its solids, which costs nothing to see."""
+    box = lambda s: [getattr(s.BoundBox, k) for k in ("XMin", "YMin", "ZMin", "XMax", "YMax", "ZMax")]
+    if any(abs(shape.Volume - s.Volume) < 1e-4 and all(abs(a - b) < 1e-6 for a, b in zip(box(shape), box(s))) for s in lost.Solids):
+        return 0.0
+    return shape.cut(lost).Volume
+
+
 def step_name(labels):
     return f"Trim by {labels[0]}" + (f" + {len(labels) - 1} more" if len(labels) > 1 else "")
 
 
 class TrimActions:
     """Part of Model (model.py): works through self on the FreeCAD document."""
+
+    _trims_lifted = ()               # while a copy is made: the boards whose own trims are off (`copies_keep_trims`)
 
     def trim_boards(self, op):
         """A Trim with `cutters` (see the module's docstring). Returns the BodyIds of every board picked."""
@@ -157,6 +171,8 @@ class TrimActions:
             tools.append(link)
         cut = self._cut_step(op["id"], body, tools, step_name([self.body(b).Label for b in by]))
         self.doc.recompute()
+        if not self.settle_boolean(cut):
+            self.refuse_wrong("trim", [*by, *targets])
         if not cut.isValid() or not _valid_solid(cut.Shape) or len(cut.Shape.Solids) != 1:
             left = before.Shape.cut(Part.makeCompound([t.Shape for t in tools]))
             what = f"split {body.Label} in two" if len(left.Solids) > 1 else (
@@ -247,6 +263,9 @@ class TrimActions:
         self.doc.recompute()
         cut = self._trim_stack(op, scope, frame, base, tools)
         set_label(cut, step_name([self.body(c).Label for c in order]))
+        self.doc.recompute()
+        if not self.settle_boolean(cut):
+            self.refuse_wrong("trim", op["targets"])
 
     def _trim_stack(self, op, scope, frame, base, tools):
         owner = frame.getParentGeoFeatureGroup()
@@ -329,6 +348,8 @@ class TrimActions:
         import later_steps
         moved = []
         for bid, piece in self.bodies().items():
+            if piece.TypeId != "PartDesign::Body":      # a link shows its board's attachment as if it were its own
+                continue
             support = getattr(piece, "AttachmentSupport", None)
             if not support or getattr(piece, "MapMode", "") != "FlatFace" or not support[0][1][0].startswith("?"):
                 continue
@@ -396,37 +417,183 @@ class TrimActions:
 
     @contextmanager
     def copies_keep_trims(self, op):
-        """Around an action: a copy, or a mirrored copy, of a board whose trim is a cut on top of it (a rail of a row
-        trimmed whole) would come out whole, since the cut isn't in the board it shares. It gets the same cut, in the
-        shape it had: like any copy of a trimmed board, it doesn't follow the cutter."""
-        names = [t for t in op.get("targets", []) if isinstance(t, str)] if op["type"] in ("move", "mirror", "rotate") else []
-        before, trimmed = self.bodies() if names else {}, {}
-        for bid in names:
-            for member in ([bid] if bid in before else [o.BodyId for o in self.assembly_leaf_members(self.assemblies()[bid])]
-                           if bid in self.assemblies() else []):
-                board = before.get(member)
-                if board is not None and (lost := self._trimmed_off(board)) is not None:
-                    trimmed[member] = (*lost, *self._stands(board), board.Label)
-        known = set(before)
-        yield
-        if not trimmed:
+        """Around a copy, a mirrored copy or a turned one: each board that was trimmed, and each copy of it, has a trim of its
+        own afterwards (H872). What a copy shares with its original is the board under the joint: a trim that is a step in
+        the board itself comes off first, and goes back on top of the original, as on any linked copy.
+
+        A trim follows the board standing to it as the cutter stood to the original (the copy's own shelf, when the shelves
+        were copied too), or the cutter itself, as long as that cuts nothing else off it. What nobody there cuts keeps the
+        shape it had: a side copied without its shelves still has their dados."""
+        copies = op["type"] == "mirror" or op["type"] in ("move", "rotate") and op.get("copy")
+        names = [t for t in op.get("targets", []) if isinstance(t, str)] if copies else []
+        before = self.bodies() if names and any(self._is_trim(o) or self._is_trim_step(o) for o in self.doc.Objects) else {}
+        members = [member for bid in names if before
+                   for member in ([bid] if bid in before else [o.BodyId for o in self.assembly_leaf_members(self.assemblies()[bid])]
+                                  if bid in self.assemblies() else []) if member in before]
+        stood = {bid: self._stands(board) for bid, board in before.items()} if members else {}
+        trims = {bid: self._trims_on(before[bid]) for bid in members}
+        own = {} if op["type"] == "mirror" else self._trims_off(op, members, before, stood)
+        self._trims_lifted = set(own)
+        try:
+            yield
+        finally:
+            self._trims_lifted = ()
+        if not own and not any(trims.values()):
             return
         self.doc.recompute()
-        made = [b for b in self.bodies() if b not in known]
-        order = list(op.get("new_ids", []))
-        for bid in made:
-            board = self.body(bid)
-            definition, place = self._stands(board)
-            alike = [t for t in trimmed if trimmed[t][2] is definition]
+        bodies, order, wanted = self.bodies(), list(op.get("new_ids", [])), []
+        for bid, lost in own.items():
+            wanted += [(bid, bid, trim) for trim in lost]
+            trims[bid] = lost + trims.get(bid, [])
+        for bid in [b for b in bodies if b not in before]:
+            shared = self._stands(bodies[bid])[0]
+            alike = [t for t in trims if trims[t] and t in members and stood[t][0] == shared]
             if not alike:
                 continue
             per = max(len(order) // max(len(names), 1), 1)
             named = names[min(order.index(bid) // per, len(names) - 1)] if bid in order else None
-            lost, label, _, was, _ = trimmed[named if named in alike else alike[0]]
-            shape = lost.copy()
-            shape.transformShape(place.multiply(was.inverse()), True)
-            if self._solid_overlap(shape, self.world_shape(board)):
-                self._trim_keep_shape(op, board, shape, label)
+            source = named if named in alike else alike[0] if named not in trims or trims[named] else None
+            wanted += [(bid, source, trim) for trim in trims.get(source, ())]
+        for made in dict.fromkeys(trim["cut"] for _, _, trim in wanted):          # in the order they were first made
+            self._trims_again(op, [w for w in wanted if w[2]["cut"] == made], stood)
+
+    def _trims_on(self, board):
+        """The trims on top of `board`: for each, its cut's name, its label, the boards that make it, and what it took off
+        this board, in the world."""
+        scope = self.outside_scope(board)
+        cuts = [f for f in self.outside_features(scope) if self._is_trim(f)] if scope is not None else []
+        whole, links, out = self.board(board).upstream_shape() if cuts else None, trim_links(self.doc) if cuts else [], []
+        for cut in cuts:
+            lost = whole.cut(whole.cut(self._native_world_shape(cut.Tool)))
+            if lost.Volume > TOO_SMALL:
+                by = [link.SSTrimBy for link in links if cut in link.InListRecursive and board.BodyId in trimmed_ids(link)]
+                out.append(dict(cut=cut.Name, label=cut.Label, by=by, lost=lost))
+        return out
+
+    @staticmethod
+    def _is_trim_step(step):
+        """A trim that is a step in a board, and follows its cutters."""
+        return step.TypeId == "PartDesign::Boolean" and any(
+            getattr(o, "SSTrimBy", "") and not hasattr(o, "SSTrimShared") for o in step.Group)
+
+    def _trims_off(self, op, members, before, stood):
+        """Take the trims that are steps in the picked boards' own Bodies out of them: {board, or a mirror image of one: its
+        trims, as `_trims_on`}. One that can't come out (a later step stands on the joint) stays, in every copy."""
+        out = {}
+        for bid in members:
+            body = before[bid]
+            if not self.board(body).is_plain_body:
+                continue
+            for step in [f for f in walk(body.Tip) if self._is_trim_step(f)]:          # the last first
+                live = all(getattr(o, "SSTrimBy", "") in before for o in step.Group)
+                lost = Part.makeCompound([s for o in step.Group for s in step.BaseFeature.Shape.common(Part.getShape(o)).Solids])
+                trim = dict(cut=step.Name, label=step.Label, by=[o.SSTrimBy for o in step.Group if getattr(o, "SSTrimBy", "")])
+                if not live or not self._take_trim_out(body, step):
+                    continue
+                for board in [body, *self.mirror_images(body)]:
+                    shape = lost.copy()
+                    shape.transformShape(stood[board.BodyId][1], True)
+                    out.setdefault(board.BodyId, []).insert(0, dict(trim, lost=shape))
+        return out
+
+    def _take_trim_out(self, body, step):
+        """The trim `step` out of `body`, with the steps after it on the board as it was before. False, and nothing changed,
+        when one of them stands on the joint, or the board would come out another shape under the same cut."""
+        from delete_step import Gap, sub_links
+        base, was, tools = step.BaseFeature, body.Tip.Shape, Part.makeCompound([Part.getShape(o) for o in step.Group])
+        gap = Gap(self, body, step)
+        later = [self.doc.getObject(old.name) for old in gap.later]
+        if any(f.TypeId == "PartDesign::FeaturePython" for f in later):
+            return False                                         # a fit holds shapes of its own, made with the joint there
+        holders = [o for f in later for o in (f, *(p for p in f.OutList if p.TypeId == "Sketcher::SketchObject"))]
+        kept = [(o, "BaseFeature", o.BaseFeature) for o in later if o.BaseFeature == step]
+        kept += [(o, prop, [(t, tuple(subs)) for t, subs in pairs] if many else (pairs[0][0], tuple(pairs[0][1])))
+                 for o in holders for prop, many, pairs in sub_links(o) if prop != "ExternalGeometry"]
+        for user in later:
+            self._build_on(user, step, base)
+        if not later:
+            self.set_tip(body, base)
+        self.doc.recompute()
+        ok = not any(gap._put_right(f, old) for f, old in zip(later, gap.later))
+        if ok and later:
+            now = body.Tip.Shape.cut(tools)
+            ok = abs(now.Volume - was.Volume) < 1e-3 and now.cut(was).Volume < 1e-3
+        if ok:
+            self.remove_step(body, step)
+            self.doc.recompute()
+            return True
+        for obj, prop, value in kept:
+            setattr(obj, prop, value)
+        if not later:
+            self.set_tip(body, step)
+        self.doc.recompute()
+        return False
+
+    def _trims_again(self, op, wanted, stood):
+        """One trim on each board of `wanted` [(board, the one it is a copy of, the trim)], together where one cut on a row or
+        a pair makes them all."""
+        bodies, stands, scopes = self.bodies(), {}, {}
+        for bid, source, trim in wanted:
+            here = self._stands(bodies[bid])[1]
+            away = here * stood[source][1].inverse()             # from where the original stood to where this one stands
+            by = [self._standing_as(c, away, stood, bodies, stands) or c for c in trim["by"]]
+            lost = trim["lost"].copy()
+            lost.transformShape(away, True)
+            board = bodies[bid]
+            alone = self.board(board).is_body and not in_mirrored_pair(board)
+            scope = None if alone else self.outside_scope(board)
+            scopes.setdefault(bid if scope is None else scope.Name, (scope, {}))[1][bid] = (
+                [c for c in dict.fromkeys(by) if c in bodies and c != bid], lost, trim["label"])
+        for scope, picked in scopes.values():
+            live = self._trims_live(scope, picked, bodies)
+            if live and scope is None:
+                (bid, by), = live.items()
+                self._trim_step(op, bodies[bid], by, [bid])
+            elif live:
+                self._trim_on_top(dict(op, targets=list(dict.fromkeys(c for by in live.values() for c in by))), scope, live)
+            for bid, (_, lost, label) in picked.items():
+                left = lost
+                if bid in live:
+                    tools = Part.makeCompound([self.world_shape(bodies[c]) for c in live[bid]])
+                    left = Part.makeCompound([s for q in lost.Solids for s in q.cut(tools).Solids])
+                if left.Volume > 1e-3:
+                    self._trim_keep_shape(op, self.body(bid), left, label)
+
+    def _standing_as(self, cutter, away, stood, bodies, stands):
+        """The board that is to `cutter` as a copy is to its original: the same shared board, moved by `away`."""
+        if cutter not in stood:
+            return None
+        shared, was = stood[cutter]
+        want = away * was
+        for bid, board in bodies.items():
+            if bid not in stands:
+                stands[bid] = self._stands(board)
+            if stands[bid][0] == shared and all(abs(a - b) < 1e-5 for a, b in zip(stands[bid][1].A, want.A)):
+                return bid
+        return None
+
+    def _trims_live(self, scope, picked, bodies):
+        """{board: the cutters it can follow} of `picked`: those that take nothing off it, or off another board of `scope`,
+        but what its trim did."""
+        shapes = {b: self.world_shape(o) for b, o in bodies.items()
+                  if b in picked or scope is not None and self.outside_scope(o) == scope}
+        cuts = set()
+        def fits(cutter):
+            if cutter in shapes:
+                return False
+            tool = self.world_shape(bodies[cutter])
+            for bid, shape in shapes.items():
+                if not shape.BoundBox.intersect(tool.BoundBox):
+                    continue
+                bite = shape.common(tool)
+                if bite.Volume > TOO_SMALL and (bid not in picked or _beyond(bite, picked[bid][1]) > 1e-3):
+                    return False
+                if bite.Volume > TOO_SMALL or self._solid_overlap(shape, tool):
+                    cuts.add((bid, cutter))
+            return True
+        good = {c for c in {c for by, _, _ in picked.values() for c in by} if fits(c)}
+        hits = {bid: [c for c in by if c in good and (bid, c) in cuts] for bid, (by, _, _) in picked.items()}
+        return {bid: by for bid, by in hits.items() if by}
 
     def _stands(self, board):
         """(the shared Body or link a board repeats, the matrix that stands it in the world, reflections and all)."""
@@ -437,17 +604,6 @@ class TrimActions:
         for mirror in reversed(mirrors):
             matrix = reflection(*mirror_plane_of(mirror)) * matrix
         return definition, matrix
-
-    def _trimmed_off(self, board):
-        """(what the trims on top of `board` took off it, in the world, the last one's name), or None."""
-        scope = self.outside_scope(board)
-        cuts = [f for f in self.outside_features(scope) if self._is_trim(f)] if scope is not None else []
-        if not cuts:
-            return None
-        whole = self.board(board).upstream_shape()
-        tools = [self._native_world_shape(cut.Tool) for cut in cuts]
-        lost = whole.common(tools[0] if len(tools) == 1 else Part.makeCompound(tools))
-        return (lost, cuts[-1].Label) if lost.Volume > TOO_SMALL else None
 
     @staticmethod
     def _is_trim(cut):

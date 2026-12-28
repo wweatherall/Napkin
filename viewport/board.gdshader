@@ -1,6 +1,7 @@
 // A board without a wood: one flat colour, toned by which way its faces slope (carved.gdshaderinc).
 shader_type spatial;
-render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+// Not diffuse_burley: with specular_schlick_ggx an Intel HD 3000 (Mesa, Linux) leaves many pixels unlit, a speckle.
+render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
 
 #include "res://carved.gdshaderinc"
 

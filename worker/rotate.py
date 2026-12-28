@@ -129,7 +129,8 @@ class RotateActions:
                         obj, centre, axis, angle, count, divide, op["id"], new_ids)
                 changed += row_changed
                 continue
-            if home not in groups and ref.is_link and self.row_slot(obj) is None and not self.arrays_of(obj):
+            if (home not in groups and ref.is_link and not self.copies_a_row(obj) and self.row_slot(obj) is None
+                    and not self.arrays_of(obj)):
                 _, row_changed = self._make_draft_polar_row(
                     obj, centre, axis, angle, count, divide, op["id"], new_ids)
                 changed += row_changed

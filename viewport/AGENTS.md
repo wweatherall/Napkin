@@ -13,7 +13,8 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 - `model_files.gd` (H187, H457): settings, last model, output folders, window title, switching models and handling an open refusal, `m.files`; main forwards `SETTINGS` and `_beside_project`.
 - `rejections.gd` (H187, H458): rejection notes and cleanup, `m.rejections`. It marks refused actions and removes
   them with their dependents when a red wave finishes. The forced-rejection test hook belongs to the presenter's draft recorder.
-- `status.gd` (H436): owns the status line text, colours and message priority. An export runs as `export_working(text, fraction)` (amber line, `bar`, the Export button pulses amber through `working_changed`; fraction < 0 slides the bar) until `export_done` (green) or `export_failed` (red); sync lines wait meanwhile (H521). The worker's `export_progress` event (boards meshed) reaches it through `menus.on_export_progress`. A drawing fills the first half by the parts FreeCAD draws (`drawing_parts`) and the second by the PDF's sheets (`drawing_sheets`, from drawing.py's `SHEET done/total` lines), and slides between them (H793). Main forwards read access to `ui_sync` for tests.
+- `status.gd` (H436): owns the status line text, colours and message priority. While an export runs its line is amber with a `bar` (fraction < 0 slides it), the Export button pulses amber through `working_changed`, and sync lines wait (H521). A line too long for its place wraps and the bar grows upwards (H880). Only `exports.gd` turns that on and off. Main forwards read access to `ui_sync` for tests.
+- `exports.gd` (H887), `m.exports`: the one record of the exports running: what, which model, and whether it still waits for FreeCAD. A new kind of export calls `start`, `send` (its reply comes to `then(resp, run)`, matched by `seq`), `working` with its counts, then `done` or `failed`; never `status.export_*` or `client.send` itself. Losing the worker ends what waits for it, says so, and nothing starts again by itself; what runs beside the window (Blender, drawing.py, FreeCAD's window) goes on. After a change of model an export carries on without the line, and its last words start with its model's name; one not sent yet is dropped. The worker's `export_progress` event reaches it through `menus.on_export_progress`. A drawing waits for the sync that carries it (`doc.drawing_sent`), fills the first half by the parts FreeCAD draws (`drawing_parts`) and the second by the PDF's sheets (`drawing_sheets`, from drawing.py's `SHEET done/total` lines), and slides between them (H793).
 - `keys.gd` (T75): the keyboard, `m.keys`: shortcuts, tool keys (`m.tool_keys`, from each tool's `TOOL`), Esc, Enter, Delete / Backspace (I48), typed
   characters, Tab / ⌥ (to the tool before the GUI). main's `_input` / `_unhandled_input` stay the entry points (tests call
   `m._unhandled_input`) and hand it key presses.
@@ -21,7 +22,7 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   the layout's labels, and `key_of(entry)`, the one answer to "which key runs this tool or command now?" (whatever names a key asks it); `keys.gd` routes
   the places, tracks held keys and answers `now()`; the overlay only draws that. Flying re-picks under the still pointer.
 - `camera_rig.gd` (T113): the camera, `m.camera_rig`: orbit, pan, zoom (mouse and trackpad), the live trackpad and
-  wheel tunables, and Zoom to fit (H787: View menu, Shift+Z; the selection, else everything shown; a model opens
+  wheel tunables, and Zoom to fit (H787: View menu, Shift+Z; the selection, else everything shown, between the toolbar and the status bar, H880; a model opens
   fitted, except in test mode, where `fit_on_open` is off). main dispatches camera input to it and owns the scene Camera3D (`m.cam`); tests set a view through
   `m.camera_rig` (`target`, `yaw`, `pitch`, `dist`, then `update_camera()`).
 - `measure_box.gd` (T75): the measurements box, `m.measure`: typed text (`vcb`), `typing`, the box itself, typed
@@ -68,6 +69,9 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 - `outline_edit.gd` (H864): an outline while it is edited, pure functions on the worker's `[u, v]` lines, kept as 64-bit numbers.
   It makes the checks worker/edit_drawing.py makes (P21, `tests/quick/edit_drawing.gd`).
 - `centre_lines.gd` (H864), `pres.centre_lines`: a spun board's dotted centre line, while the board is selected or hovered.
+- `in_wood.gd` (H884), `pres.in_wood`: drawings inside a board, faint through its wood while a drawing tool is on: the stroke
+  being drawn always, saved ones only where they run inside a board (`Geo.inside`), so one that merely lies behind a board
+  stays hidden. What shows can be snapped to: inference.gd asks `board_of`.
 - `waves.gd` (H181, H458): the confirmation and rejection waves (W01-W09), `pres.waves`. It accepts or rejects each
   wave and signals `rejection_finished` to Rejections after the red wave plays. The presenter forwards `op_waves`,
   `trace_wave`, `trace_rows`, `begin_wave`, `step_waves`.
@@ -86,6 +90,9 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   their runs (T282, `pres.mesh_runs`: a hole's wall or a circle picks whole), else coplanar triangles grouped (drafts).
   `pres.face_regions(bid)` is the one place they are kept (H810): a confirmed board's by its mesh file's name (freed with the
   mesh by `board_view`), a draft's by its arrays. A hit's `tri` names its face at once, but not after a snap, which moves the point.
+- `grid.gd`, `pres.grid`: the ground grid and axes, and the surface grid: a patch on the face under the cursor, or, while a
+  shape is drawn off the ground or a plane is locked, over that plane (T621). Its lines and the grid snap both run along
+  `Geo.grid_axes(normal)`, so a crossing is a point you can hit, on a tilted plane too.
 - `inference.gd`: the one snapping engine (pick; endpoint > midpoint > on edge; axis inference). Every tool uses it.
   A ball has a top, a bottom and a centre (`_ball_points`, H861), the last two caught through its own front. The snaps that are one
   exact point are listed once, `Geo.POINT_SNAPS`.
@@ -114,7 +121,7 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   their check marks and shows New / Open's dialogs. Toolbar buttons, menu items and keys.gd's shortcuts all call
   `m.menus.run(tag)`; model switching and new windows stay in main.
 - `render_export.gd` (H509), Export > Render: asks the worker for a fresh `model.glb`, then runs Blender on
-  `tools/render.py` beside the window; a second render replaces the first. `menus.gd` greys the item without Blender.
+  `tools/render.py` beside the window; a second render of the same model replaces the first. `menus.gd` greys the item without Blender.
 - `feedback.gd` (T302, H366): in-memory ring buffers for the last 60 s / 300 key presses and ~20 Hz mouse path + clicks/wheel,
   `m.feedback`; Help > Send feedback…, toolbar Feedback button, or `⌘⇧F` freezes the buffers, captures the screenshot before
   opening the dialog, and Send writes the local bundle under `~/Documents/Napkin/Feedback/<YYYY-MM-DD HHMMSS>/` (full journal, op statuses, branches, and selection); replay any bundle in FreeCAD with `python3 tools/replay_bundle.py "<bundle>"`.
@@ -195,6 +202,10 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   a drawing tool's click on empty space starts drawing, so it stays inside. Inside an entered array a moved copy leaves
   the row (op `"detach": true`, I32); a board pushed out inside an assembly joins it (op `"assembly"`). Inside a
   mirror group the plane shows and moving the copy moves the original reflected.
+- Inside a drawing (H884): entering one line, arc or outline opens everything that touches it (`profiles.gd` `touching`, the
+  drawing Revolve would take), kept in `sel._drawing` so it outlives the line it was entered by. A click takes one line, or
+  one side of a rectangle or polygon as an `edges()` reference whose `body` is the drawing; deleting that side leaves the
+  others as lines, one undo step (`_delete_sides`).
 - Geometric selection (I93): inside a board, `ctx.selection.edges()` returns `{body, a, b}` references and
   `ctx.selection.faces()` returns `{body, normal, point}` references. Points are Vector3 in model mm. These are
   independent of the board and drawing IDs read by `ctx.selection.ids()`. The presenter resolves them against

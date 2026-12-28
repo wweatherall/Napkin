@@ -57,13 +57,18 @@ slack it ran at (`[load_1m=17.61 test_slack=1.000]`); `uptime` and `python3 tool
   too: a scene timer also counts the slow frame before it was made.
 - It may not be the load at all. `curved_draw_his` failed three times on busy Macs because FreeCAD refused one curve in
   25, at random (H826).
+On a computer slower than the M1 Mac set `NAPKIN_TEST_SLACK` (1 to 4, default 1): every time limit is at least that
+many times longer. The Linux box (a 2011 i5) uses 2, and `VIEWPORT_TEST_LIMIT=600` for the full lanes of windows.
 
 A test run, `job.py run` and a merge keep the Mac awake until they end (`caffeinate -i`; nothing on Linux).
 
 ## After every change: the quick test
 `tools/TEST_YOUR_CODE_FAST.sh` checks that every viewport script parses, runs the bugs we've met (above) and the tests
 your change itself added or changed: a `test_*` file, a scenario model (with what it requires) or a quick section, each
-section in its own no-focus window with its own worker (`tools/test_scope.py day` lists them). Nothing else: about 30 s
+section in its own no-focus window with its own worker (`tools/test_scope.py day` lists them). When the change touches an
+action's code (its `op_` function, or a helper it uses in that file) it adds what covers that action, most relevant first: one
+scenario model for each action whatever it takes, then tests that name the changed file and more models while their recorded
+seconds stay within `DAY_EXTRA_S` (30 s in all; H882). It names what it left for the night. Nothing else: about 30 s
 on a quiet Mac. For more, name it: `tools/RUN_ONE_TEST.sh <file>`, `tools/quicktest.sh --section <name>`,
 `--lane-of=<name>`, or `--full` for every feature test and the six lanes of windows (`--quicktest --quick-lane=N`, T49;
 `--one` for a single window). A window stops after 120 s and runs once more; several that stopped run again side by

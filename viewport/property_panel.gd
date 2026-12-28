@@ -30,7 +30,9 @@ var affected_boards: Array = []
 
 signal branch_requested(id: String, body: String, at: Vector2)
 var branch_label: Callable
-var _branch_steps := HFlowContainer.new()
+var _branch_steps := HFlowContainer.new()   # undone steps, at the foot of the panel: an undo never moves the boxes (H880)
+var _branch_box: VBoxContainer
+const BRANCH_STEPS_TALL := 90.0      # tunable [Undone steps height]: px; more of them than fit in this scroll (H880)
 signal refresh_requested
 signal edit_requested(change: Dictionary)
 signal outline_requested(body: String, object: String)      # Edit outline on a step (H864): its FreeCAD name
@@ -209,6 +211,7 @@ func _ready() -> void:
 			_lit = {}
 			cancel_pick()
 			_cancel_rename())
+	_make_branch_box(column)
 	native_toggle = Button.new()
 	native_toggle.text = "Native FreeCAD properties"
 	native_toggle.toggle_mode = true
@@ -289,6 +292,7 @@ func message(text: String, nothing := false) -> void:
 	follows_box.hide()
 	summary.hide()
 	values_scroll.hide()
+	_branch_box.hide()
 	native_toggle.hide()
 	native_section.hide()
 	status.visible = true
@@ -374,7 +378,6 @@ func _make_history() -> void:
 	history_steps.draw.connect(_draw_step_line)    # the container draws before its buttons: the line runs behind them
 	history_steps.sort_children.connect(history_steps.queue_redraw)   # a resize rewraps the buttons: the line follows
 	steps_margin.add_child(history_steps)
-	history_box.add_child(_branch_steps)
 	history_notice = Label.new()
 	history_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	history_notice.add_theme_font_size_override("font_size", 11)
@@ -424,11 +427,29 @@ func history_feature(body: String, step: int, members := {}) -> String:
 	return str(steps[step - 1].feature) if step >= 1 and step <= steps.size() else ""
 
 
+func _make_branch_box(column: VBoxContainer) -> void:
+	_branch_box = VBoxContainer.new()
+	_branch_box.name = "undone_steps"
+	_branch_box.visible = false
+	var title := Label.new()
+	title.text = "Undone steps"
+	title.add_theme_font_size_override("font_size", 12)
+	_branch_box.add_child(title)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_branch_steps.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_branch_steps)
+	_branch_steps.minimum_size_changed.connect(func():
+		scroll.custom_minimum_size.y = minf(_branch_steps.get_combined_minimum_size().y, BRANCH_STEPS_TALL))
+	_branch_box.add_child(scroll)
+	column.add_child(_branch_box)
+
+
 func _fill_branch_steps(ids: Array) -> void:
 	for child in _branch_steps.get_children():
 		_branch_steps.remove_child(child)
 		child.queue_free()
-	_branch_steps.visible = not ids.is_empty()
+	_branch_box.visible = not ids.is_empty()
 	for id in ids:
 		var button := Button.new()
 		button.text = "⑂ " + (str(branch_label.call(id)) if branch_label.is_valid() else str(id))
@@ -444,14 +465,13 @@ func _branch_input(event: InputEvent, id: String, button: Button) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_RIGHT or (event.button_index == MOUSE_BUTTON_LEFT and event.ctrl_pressed):
 			get_viewport().set_input_as_handled()
-			branch_requested.emit(id, data.body, button.get_global_transform() * event.position)
+			branch_requested.emit(id, data.get("branch_boards", {}).get(id, data.body), button.get_global_transform() * event.position)
 
 
 func _fill_history() -> void:
 	"""Draw the Board history block for `shown_step`, from the worker's step list (or hide it: not a board, or no steps)."""
 	var steps := _steps()
-	history_box.visible = not steps.is_empty() or _branch_steps.visible
-	history_steps.get_parent().visible = not steps.is_empty()
+	history_box.visible = not steps.is_empty()
 	_history_hover = null
 	history_step_hovered.emit([])
 	if steps.is_empty():
@@ -2116,19 +2136,20 @@ var _token_insert := {}       # H626: a token just measured: the formula edit th
 var _token_serial := 0
 
 
-func arm_tape(take_keys := true) -> String:
-	"""The tape tool asks for the cell it fills: its label, or "" when nothing waits (no cell clicked, another board on
-	show, a value that isn't a length or follows a fit or expression of its own). Picking the tape (`take_keys`) takes
-	the keys from the cell, putting back anything typed there unsent; a cell clicked while the tape is out keeps them,
-	so its own typing still works (and a focus change from inside the cell's own focus signal would loop)."""
+func arm_tape(take_keys := true) -> Dictionary:
+	"""The tape tool asks for the cell it fills: {who: "box" or "formula", label} (guide_tool's `tape_for`; a formula
+	holds tape references, so a click on a face can add one), or {} when nothing waits (no cell clicked, another board
+	on show, a value that isn't a length or follows a fit or expression of its own). Picking the tape (`take_keys`)
+	takes the keys from the cell, putting back anything typed there unsent; a cell clicked while the tape is out keeps
+	them, so its own typing still works (and a focus change from inside the cell's own focus signal would loop)."""
 	tape_armed = false
-	if tape_target.is_empty() or not visible or tape_target.body != str(data.get("body", "")): return ""
+	if tape_target.is_empty() or not visible or tape_target.body != str(data.get("body", "")): return {}
 	var row := _native_row(tape_target.object, tape_target.property)
-	if row.is_empty() or str(row.get("kind", "")) != "length" or not row.get("editable", false): return ""
+	if row.is_empty() or str(row.get("kind", "")) != "length" or not row.get("editable", false): return {}
 	if str(row.get("expression", "")) != "" and _tape_link(tape_target.object, tape_target.property).is_empty() \
 			and not _face_linked(tape_target.object, tape_target.property):
 		_tape_note("%s follows an expression: type a number in it first, then measure" % tape_target.label)
-		return ""
+		return {}
 	cancel_pick()        # a size field's click also starts picking a face to fit to; the tape takes over
 	tape_armed = true
 	var focused := get_viewport().gui_get_focus_owner() if get_viewport() != null else null
@@ -2139,12 +2160,8 @@ func arm_tape(take_keys := true) -> String:
 		focused.release_focus()      # keys go to the tape now: Esc cancels it, digits type its distance
 	_tape_note("Tape: measure for %s · Esc cancels" % tape_target.label)
 	_mark_armed_cell()
-	return str(tape_target.label)
-
-
-func cell_holds_references() -> bool:
-	"""H628: the cell the tape waits on is a formula (it holds tape references), so a click on a face can add one."""
-	return not tape_target.is_empty() and not _tape_links(tape_target.object, tape_target.property).is_empty()
+	var holds_references := not _tape_links(tape_target.object, tape_target.property).is_empty()
+	return {"who": "formula" if holds_references else "box", "label": str(tape_target.label)}
 
 
 func _face_linked(object: String, path: String) -> bool:

@@ -34,15 +34,18 @@ func run() -> void:
 	await harness._frames(4)
 	await harness._type("5x\n")
 	await harness._checkpoint("H4_array_5x")
-	# 3. move the whole row up the board (green), 100 mm
-	await harness._key(KEY_M)
+	# 3. move the whole row up the board (green), 100 mm: Ctrl first, since Copy is still on after making the row
+	await harness._key(KEY_CTRL)
 	await harness._drag_to(Vector3(160, 30, 9), 10); await harness._press()
 	await harness._key(KEY_LEFT)
 	await harness._drag_to(Vector3(160, 120, 9), 12)
 	await harness._type("100\n")
 	await harness._checkpoint("H5_row_moved")
+	var last: Dictionary = m.doc.ops.back()
+	var moved: bool = last.type == "move" and not last.copy and is_equal_approx(last.vector[1], 100.0)
+	print("HOLETEST the row moved: ", moved)
 	# 4. undo the move, and the array
 	m.undo()
 	await harness._checkpoint("H6_undo_move")
 	print("HOLETEST done, ops: ", m.doc.ops.size(), " | ", m.ui_sync.text)
-	harness.get_tree().quit()
+	harness.get_tree().quit(0 if moved else 1)

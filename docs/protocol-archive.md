@@ -401,3 +401,9 @@ One line per version, written by tools/number_protocol.py at merge (H643).
 - 123 (H858): bodies.json `scale` (H858): how a board that isn't a plain rectangle scales, for the Scale tool's draft and tip.
 - 124 (H868): `bodies.json` `scale.foot` is sent for every ball and egg, not only one made on a surface (H868).
 - 125 (H867): `delete_step` takes one step out of a board, keeping the later ones; `without_step` asks what that would leave; Properties' steps carry `body`, `first` and `made_by` (H867).
+- 126 (H850): H850: revolve, loft and sweep accept an optional assembly ID for new boards in the entered group.
+- 127 (H852): Board `scale` includes turned or worked rectangular stock with `rectangular?: bool` so the draft can move each cut together.
+- 128 (H856): `scale` takes several boards as one: whole rows, mirrored pairs, linked copies placed apart and tied boards (H856); bodies.json `scale` adds `origin`, `cut_by`, and `joint` and `round` in `keeps`.
+- 129 (H873): `sync`: when one `solid` op of an undo group is refused, every `solid` op of that group is (H873)
+- 130 (H885): `reload` takes `oplog`: the window's actions, so a restarted worker or a failed sync loses none of them when FreeCAD's save is taken in (H885)
+- 131 (H887): `export_progress` carries the `seq` of the export or sync it reports on, so a late count never shows as another export's (H887)

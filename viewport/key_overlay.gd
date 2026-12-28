@@ -59,7 +59,7 @@ func _init() -> void:
 	custom_minimum_size = Vector2(TOTAL_W, TOTAL_H)
 	size = Vector2(TOTAL_W, TOTAL_H)
 	var f := SystemFont.new()
-	f.font_names = PackedStringArray([".AppleSystemUIFont", "SF Pro Text", "Helvetica Neue", "Arial"])
+	f.font_names = PackedStringArray([".AppleSystemUIFont", "SF Pro Text", "Helvetica Neue", "Arial", "Cantarell"])   # the last for Linux, where the default is too wide for a key
 	f.font_weight = 700
 	_font = f
 	visible = false

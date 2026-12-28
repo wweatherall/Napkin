@@ -268,12 +268,13 @@ func _check_plane_locks() -> void:
 	await harness._view(Vector3(300, 200, 0), -30, -50, 1.4)
 	m.set_tool("rect")
 	var tool = m.tools["rect"]
+	var plane = m.tool_ctx.draw_plane
 	await harness._mouse_to(Vector3(100, 0, 0))
 	await harness._key(KEY_UP)
-	var up_locked: bool = tool.lock == {"axis": 2} and "blue plane (locked)" in tool.tip()
+	var up_locked: bool = plane.lock == {"axis": 2} and "blue plane (locked)" in tool.tip()
 	await harness._key(KEY_UP)
-	harness._ok("Up locks the blue plane and Up again unlocks it", up_locked and tool.lock.is_empty()
-		and not "locked" in tool.tip(), [up_locked, tool.lock, tool.tip()])
+	harness._ok("Up locks the blue plane and Up again unlocks it", up_locked and plane.lock.is_empty()
+		and not "locked" in tool.tip(), [up_locked, plane.lock, tool.tip()])
 
 	await harness._key(KEY_RIGHT)
 	var right_tip: String = tool.tip()
@@ -285,8 +286,9 @@ func _check_plane_locks() -> void:
 	harness._ok("Right, then a click on the ground: the rectangle stands square to red and FreeCAD makes it",
 		"red plane (locked)" in right_tip and standing and op.get("type", "") == "rect"
 		and _plane_of(op).is_equal_approx(Vector3(1, 0, 0)) and op.get("size", []) == [200.0, 150.0]
-		and m.doc.confirmed_ids.has(op.get("id", "")) and m.rejections.reject_note == "" and tool.lock.is_empty(),
-		[right_tip, tool.state, op, m.rejections.reject_note, tool.lock])
+		and m.doc.confirmed_ids.has(op.get("id", "")) and m.rejections.reject_note == "" and plane.lock == {"axis": 0},
+		[right_tip, tool.state, op, m.rejections.reject_note, plane.lock])
+	await harness._key(KEY_ESCAPE)
 
 	await harness._click(Vector3(300, 0, 0))
 	var flat: bool = Vector3(tool.state.get("n", Vector3.ZERO)).is_equal_approx(Vector3(0, 0, 1))
@@ -300,6 +302,7 @@ func _check_plane_locks() -> void:
 		and Vector3(op["plane"]["origin"][0], op["plane"]["origin"][1], op["plane"]["origin"][2]).distance_to(Vector3(300, 0, 0)) < 0.01
 		and m.doc.confirmed_ids.has(op.get("id", "")) and m.rejections.reject_note == "",
 		[flat, turned, op, m.rejections.reject_note])
+	await harness._key(KEY_ESCAPE)      # the plane stays after its rectangle (I166): let it go for the next
 
 	await harness._click(Vector3(500, 0, 0))
 	await harness._key(KEY_LEFT)
@@ -307,18 +310,19 @@ func _check_plane_locks() -> void:
 	var back: bool = Vector3(tool.state.get("n", Vector3.ZERO)).is_equal_approx(Vector3(0, 0, 1)) and "starting plane" in tool.tip()
 	await harness._key(KEY_ESCAPE)
 	harness._ok("Down mid-rectangle puts it back on the plane it started on; Esc drops it and the lock",
-		back and not tool.in_gesture() and tool.lock.is_empty(), [back, tool.state, tool.lock])
+		back and not tool.in_gesture() and plane.lock.is_empty(), [back, tool.state, plane.lock])
 
 
 func _check_face_edge_and_stick() -> void:
 	"""H657 (T434, William 201626 / 202059): a click a few pixels off a narrow face you were on starts on that face, not
-	on the ground metres behind; Down sticks the rectangle to the face under the pointer until it's made."""
+	on the ground metres behind; Down sticks the plane to the face under the pointer."""
 	await harness._fresh("rect_face_edge", harness._plank(1, Vector3.ZERO, Vector3(50.8, 50.8, 600)), true)
 	await harness._view(Vector3(0, 0, 300), -30, -40, 1.6)
 	await harness._frames(2)
 	await harness.get_tree().physics_frame
 	m.set_tool("rect")
 	var tool = m.tools["rect"]
+	var plane = m.tool_ctx.draw_plane
 	var eye := Geo.g2m(m.cam.global_position)
 	var sx := 1.0 if eye.x > 25.4 else -1.0                                # the X face toward the camera
 	var sy := -1.0 if eye.y > 25.4 else 1.0                                # the Y side facing away: a silhouette edge
@@ -343,7 +347,7 @@ func _check_face_edge_and_stick() -> void:
 
 	await harness._mouse_to(centre)
 	await harness._key(KEY_DOWN)
-	var stuck: bool = tool.lock.has("face") and tool.lock["face"].get("body", "") == harness.id("b1") and "(locked)" in tool.tip()
+	var stuck: bool = plane.lock.has("face") and plane.lock["face"].get("body", "") == harness.id("b1") and "(locked)" in tool.tip()
 	var off := Vector3(xf, ye + sy * 300.0, 450)                            # on the face's plane, beside the post
 	await harness._click(off)
 	var plane_kept: bool = Vector3(tool.state.get("n", Vector3.ZERO)).is_equal_approx(Vector3(sx, 0, 0)) and tool.state.get("on", "x") == ""
@@ -353,8 +357,9 @@ func _check_face_edge_and_stick() -> void:
 	harness._ok("Down sticks the plane to the face: a click off the face still draws in its plane, and FreeCAD makes it",
 		stuck and plane_kept and op.get("type", "") == "rect" and _plane_of(op).is_equal_approx(Vector3(sx, 0, 0))
 		and absf(float(op["plane"].get("origin", [0, 0, 0])[0]) - xf) < 0.01
-		and m.doc.confirmed_ids.has(op.get("id", "")) and m.rejections.reject_note == "" and tool.lock.is_empty(),
-		[stuck, plane_kept, op, m.rejections.reject_note, tool.lock])
+		and m.doc.confirmed_ids.has(op.get("id", "")) and m.rejections.reject_note == "" and plane.lock.has("face"),
+		[stuck, plane_kept, op, m.rejections.reject_note, plane.lock])
+	await harness._key(KEY_ESCAPE)
 
 	await harness._mouse_to(centre)
 	await harness._key(KEY_DOWN)
@@ -372,12 +377,12 @@ func _check_face_edge_and_stick() -> void:
 	m.set_tool("rect")
 	await harness._mouse_to(Vector3(300, 300, 0))
 	await harness._key(KEY_UP)
-	var up_in_context: bool = m.sel.context == entered and tool.lock == {"axis": 2}
+	var up_in_context: bool = m.sel.context == entered and plane.lock == {"axis": 2}
 	await harness._key(KEY_ESCAPE)
-	var dropped: bool = tool.lock.is_empty() and m.sel.context == entered
+	var dropped: bool = plane.lock.is_empty() and m.sel.context == entered
 	await harness._key(KEY_ESCAPE)
 	harness._ok("inside an entered board Up locks Rectangle's plane, not leave; Esc drops the lock, then leaves (William 202059)",
-		entered != "" and up_in_context and dropped and m.sel.context == "", [entered, up_in_context, dropped, m.sel.context, tool.lock])
+		entered != "" and up_in_context and dropped and m.sel.context == "", [entered, up_in_context, dropped, m.sel.context, plane.lock])
 
 
 func _check_thin_face_over_ground() -> void:

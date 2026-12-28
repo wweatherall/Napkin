@@ -754,13 +754,25 @@ class PanelValues:
             fields.append(self.field(f'{key}.head', 'Head', float(feat.HoleCutDiameter.Value), feat, 'HoleCutDiameter'))
         return dict(key=key, title=feat.Label, fold=True, summary=summary, summary_mm=mm, fields=fields)
 
+    def spin_sizes(self, base, key):
+        """Named dimensions when present, otherwise measure along and out from the sketch's horizontal axis."""
+        fields = self.shape(base, key)[1]
+        if fields or base is None or base.Shape.isNull():
+            return fields
+        outline = base.Shape.copy()
+        outline.Placement = App.Placement()
+        box = exact_box(outline)
+        return [self.field(key + '.' + name, label, size, calculated=True, source='from the outline')
+                for name, label, size in [('length', 'Length', box.XLength),
+                                          ('outer_radius', 'Outer radius', max(abs(box.YMin), abs(box.YMax)))]]
+
     def spun(self, rev, key=''):
         """A revolved shape: the board's own (no `key`), or one joined to it or cut out of it."""
         base = rev.Profile[0] if getattr(rev, 'Profile', None) else None
         di = _named_constraint(base, 'Diameter') if base is not None else None
         angle = float(getattr(rev.Angle, 'Value', rev.Angle))
         turn = self.field((key or 'revolve') + '.angle', 'Angle', angle, rev, 'Angle', unit='deg')
-        sizes = self.shape(base, key or 'revolve')[1] if di is None else []
+        sizes = self.spin_sizes(base, key or 'revolve') if di is None else []
         if key:
             return dict(key=key, title='Revolve cut' if rev.TypeId == 'PartDesign::Groove' else 'Revolve', note='',
                         fold=True, summary=f'{angle:g}°', summary_mm=[], fields=sizes + [turn])

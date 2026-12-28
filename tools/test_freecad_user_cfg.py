@@ -5,10 +5,11 @@ from pathlib import Path
 import re
 import tempfile
 
+from find_programs import godot
 from load_slack import run_with_timeout
 
 ROOT = Path(__file__).resolve().parent.parent
-GODOT = "/Applications/Godot.app/Contents/MacOS/Godot"
+GODOT = godot()
 passed = failed = 0
 
 

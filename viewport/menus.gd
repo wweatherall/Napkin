@@ -49,6 +49,7 @@ var _presenter
 var _open_feedback: Callable
 var _zoom_to_fit: Callable           # camera_rig.zoom_to_fit (View > Zoom to fit, H787)
 var _render                            # render_export.gd
+var _exports                           # exports.gd
 var _status                            # status.gd
 
 
@@ -71,7 +72,8 @@ func bind_zoom(fn: Callable) -> void:
 	_zoom_to_fit = fn
 
 
-func bind_render(render, status) -> void:
+func bind_exports(exports, render, status) -> void:
+	_exports = exports
 	_render = render
 	_status = status
 
@@ -229,23 +231,18 @@ func run_export(tag: String) -> void:
 
 
 func open_plans() -> void:
-	var model: String = _document.model_path
-	if model == "" or m.client == null: return
-	_status.export_working("… opening the plans in FreeCAD", 0)
+	if _document.model_path == "" or _exports == null: return
+	var export = _exports.start("Plans", "… opening the plans in FreeCAD", 0)
+	if export == null: return
 	if _document.busy(): await _document.idle
-	if model != _document.model_path: return
-	m.client.reply_handlers["export_plans"] = _on_plans_reply
-	m.client.send({"cmd": "export_plans", "model": model, "outdir": _document.out_dir})
+	if _exports.has(export): _exports.send(export, "export_plans", {}, _on_plans_reply)     # else it ended while it waited
 
 
 static func _launch_plans(app: String, macro: String) -> int:
 	return OS.create_process(app.path_join("Contents/MacOS/FreeCAD"), [macro])
 
 
-func _on_plans_reply(resp: Dictionary) -> void:
-	if not resp.get("ok", false):
-		_status.export_failed("✗ plans: %s" % resp.get("error", "save failed"))
-		return
+func _on_plans_reply(resp: Dictionary, export) -> void:
 	var app := find_app(["FreeCAD"], app_folders)
 	var reason := "FreeCAD could not start"
 	if not app.is_empty() and int(launch_plans.call(app.path, resp.macro)) > 0:
@@ -258,63 +255,56 @@ func _on_plans_reply(resp: Dictionary) -> void:
 	for file in [resp.receipt, resp.macro]:
 		if FileAccess.file_exists(file): DirAccess.remove_absolute(file)
 	DirAccess.remove_absolute(String(resp.macro).get_base_dir())
-	if reason == "ok": _status.export_done("✓ plans open in FreeCAD")
-	else: _status.export_failed("✗ plans: %s" % reason)
+	if reason == "ok": _exports.done(export, "✓ plans open in FreeCAD")
+	else: _exports.failed(export, "✗ Plans: %s" % reason)
 
 
 func print_3d() -> void:
 	"""3D print (H507): the worker writes a 3MF of the selected boards (the whole model when none) into this model's
 	output folder; the reply opens it in the first slicer found. Nothing in the model changes."""
-	if _document.model_path == "" or m.client == null: return
-	var ids := _solid_targets()
-	m.client.reply_handlers["export_3mf"] = _on_print_reply
-	m.client.send({"cmd": "export_3mf", "model": _document.model_path, "outdir": _document.out_dir, "targets": ids})
-	_status.export_working("Making the 3MF…", 0.0)
+	if _document.model_path == "" or _exports == null: return
+	var export = _exports.start("3D print", "Making the 3MF…", 0.0)
+	if export != null: _exports.send(export, "export_3mf", {"targets": _solid_targets()}, _on_print_reply)
 
 
 func on_export_progress(resp: Dictionary) -> void:
 	"""The worker's count while it works (H521): boards done of all, for the 3MF and the browser model; parts drawn, for
 	the drawing (H793); the render's own first step (its glb) reports in render_export.gd."""
+	var export = _exports.of_progress(resp)
+	if export == null: return
 	var total := maxi(int(resp.get("total", 0)), 1)
 	var fraction := float(resp.get("done", 0)) / total
 	var what := String(resp.get("what", ""))
 	if what == "3mf":
-		_status.export_working("Making the 3MF: board %d of %d…" % [int(resp.get("done", 0)) + 1, total], fraction)
+		_exports.working(export, "Making the 3MF: board %d of %d…" % [int(resp.get("done", 0)) + 1, total], fraction)
 	elif what == "web":
-		_status.export_working("Making the browser model: board %d of %d…" % [int(resp.get("done", 0)), total], fraction)
+		_exports.working(export, "Making the browser model: board %d of %d…" % [int(resp.get("done", 0)), total], fraction)
 	elif what == "drawing":
-		_status.drawing_parts(int(resp.get("done", 0)), total)
+		_exports.drawing_parts(export, int(resp.get("done", 0)), total)
 	elif _render != null:
-		_render.on_glb_progress(int(resp.get("done", 0)), total)
+		_render.on_glb_progress(export, int(resp.get("done", 0)), total)
 
 
-func _on_print_reply(resp: Dictionary) -> void:
-	if not resp.get("ok", false):
-		_status.export_failed("✗ 3D print: %s" % str(resp.get("error", "?")))
-		return
+func _on_print_reply(resp: Dictionary, export) -> void:
 	var path := String(resp.get("path", ""))
 	var count := int(resp.get("objects", 0))
 	var said := open_3mf(path, slicers, app_folders, _open_with, OS.shell_show_in_file_manager)
-	_status.export_done("✓ 3MF of %d board%s: %s" % [count, "" if count == 1 else "s", said])
+	_exports.done(export, "✓ 3MF of %d board%s: %s" % [count, "" if count == 1 else "s", said])
 
 
 func web_model() -> void:
 	"""3D model for a browser (H508): the worker writes <model>_web/ (model.glb and an index.html that carries its own
 	viewer, so it works offline); the reply opens index.html in the default browser. Nothing in the model changes."""
-	if _document.model_path == "" or m.client == null: return
-	m.client.reply_handlers["export_web"] = _on_web_reply
-	m.client.send({"cmd": "export_web", "model": _document.model_path, "outdir": _document.out_dir})
-	_status.export_working("Making the browser model…", 0.0)
+	if _document.model_path == "" or _exports == null: return
+	var export = _exports.start("3D model for a browser", "Making the browser model…", 0.0)
+	if export != null: _exports.send(export, "export_web", {}, _on_web_reply)
 
 
-func _on_web_reply(resp: Dictionary) -> void:
-	if not resp.get("ok", false):
-		_status.export_failed("✗ 3D model for a browser: %s" % str(resp.get("error", "?")))
-		return
+func _on_web_reply(resp: Dictionary, export) -> void:
 	var page := String(resp.get("page", ""))
 	var count := int(resp.get("objects", 0))
 	var shown := OS.shell_open(page) == OK
-	_status.export_done("✓ %d board%s in %s%s" % [count, "" if count == 1 else "s", String(resp.get("folder", "")).get_file(),
+	_exports.done(export, "✓ %d board%s in %s%s" % [count, "" if count == 1 else "s", String(resp.get("folder", "")).get_file(),
 		" (opened in your browser)" if shown else " (couldn't open the page; it's in the folder)"])
 
 
@@ -381,6 +371,7 @@ func update_variant_checks() -> void:
 func pick_variant(tool_id: String, variant_id: String) -> void:
 	"""Choose a tool's variant from the toolbar arrow or the Tools menu: the tool is picked, set to the variant, and
 	its button wears that variant's icon (T290)."""
+	if m.tools[tool_id].refuses_variant(variant_id): return
 	m.set_tool(tool_id)
 	m.tools[tool_id].set_variant(variant_id)
 	m.ui.sync_variant_faces()

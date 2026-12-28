@@ -793,6 +793,7 @@ class Session:
                 page.KeepUpdated = False
             doc.recompute()
             model = Model(doc)
+            model.refresh_row_copies()          # links to a whole row, saved before H872
         except Exception:
             App.closeDocument(doc.Name)
             raise
@@ -1314,10 +1315,22 @@ class Session:
         self._unmodified_sha = self._last_export = None
         self.ids.seed_native(doc)
 
-    def reload_outside(self, outdir=None, *, previous_boards=None, write_boards=False):
+    def catch_up(self, oplog):
+        """Take in the window's actions before FreeCAD's save is recorded beside them (H885): a sync that failed, or was
+        held, left some out. If they can't be taken in now, the window sends them again once the save is settled."""
+        ops = [untag(o) for o in oplog["ops"]]
+        if [canon(o) for o in ops] == [e["key"] for e in self.applied]:
+            return
+        try:
+            self.sync(ops, oplog.get("reserved_ids", []), removed=oplog.get("removed", []), groups=oplog.get("groups"))
+        except Exception as e:
+            print(f"WORKER couldn't take in the window's actions before the reload: {type(e).__name__}: {e}", flush=True)
+
+    def reload_outside(self, outdir=None, *, previous_boards=None, write_boards=False, oplog=None):
         """FreeCAD saved the file (A36): it becomes the live document. Actions the file doesn't hold (made since
         the revision FreeCAD opened) leave the list and are kept in the journal as dropped (T65); undo stops at the
-        FreeCAD change, in this session and the next (the journal's floor). Returns the diff and replacement boards."""
+        FreeCAD change, in this session and the next (the journal's floor). Returns the diff and replacement boards.
+        oplog: the window's actions, which this session may not have (a restarted worker, a failed sync; H885)."""
         need_marks = not (outdir and previous_boards is not None)
         before = self.board_marks() if need_marks else None
         sig = self.disk_sig()
@@ -1362,6 +1375,12 @@ class Session:
             prior_ops = self.applied
             if self.rev > int(self.doc.Meta.get("NapkinRev", "0") or 0) and self.rev in self.rev_ops:
                 prior_ops = self.rev_ops[self.rev]
+            window_groups = {}
+            if oplog:
+                prior_ops = [{"op": o, "key": canon(o), "status": "ok"} for o in map(untag, oplog["ops"])]
+                staged.ids.reserved.update(oplog.get("reserved_ids", []))
+                groups = oplog.get("groups") or {}
+                window_groups = {e["key"]: groups.get(e["op"].get("id")) for e in prior_ops}
             when = time.strftime("%Y-%m-%dT%H:%M:%S")
             gone = [{"op": e["op"], "after_rev": frev, "at": when} for e in prior_ops
                     if e["status"] == "ok" and e["key"] not in kept_keys]
@@ -1369,7 +1388,7 @@ class Session:
             staged.applied = kept
             staged.undo_floor = staged.session_base = len(kept)
             staged.external = False
-            staged.dirty = ties_moved      # followed ties aren't in FreeCAD's file yet
+            staged.dirty = ties_moved or bool(oplog and gone)     # followed ties and the window's branch aren't in FreeCAD's file yet
             staged.in_freecad = set(self.in_freecad) if back is not None else set()
             if back is not None:
                 staged.undo_floor = staged.session_base = 0
@@ -1388,6 +1407,7 @@ class Session:
                 membership = self.tree.get("groups", {})
                 by_op = {e["key"]: membership.get(key) for key, e in
                          zip(self.tree["path"], self.applied[self.undo_floor:])}
+                by_op.update(window_groups)
                 if prior_ops is not self.applied:
                     # Resuming a reload can start with the newer journal already archived.
                     for epoch in self.tree.get("archived", []):
@@ -1506,6 +1526,38 @@ class Session:
         entry["ms"] = round((time.perf_counter() - t0) * 1000, 1)
         self.applied.append(entry)
 
+    def _apply_all(self, ops, groups):
+        """Apply `ops` in order. A Trim or Subtract by several pieces is one `solid` op per piece, in one undo group
+        (`groups`, {op ID: group}): when FreeCAD refuses one of them the whole cut is refused, for that op's reason (G10)."""
+        refused = {}
+        for op in ops:
+            group = groups.get(op.get("id")) if op.get("type") == "solid" else None
+            if group in refused:
+                self.applied.append({"op": op, "key": canon(op), "id": op.get("id"), "type": "solid", "ms": 0.0, **refused[group]})
+                continue
+            self._apply(op)
+            if group is not None and self.applied[-1]["status"] != "ok":
+                refused[group] = {k: self.applied[-1][k] for k in ("status", "message", "about") if k in self.applied[-1]}
+                self._refuse_cuts_before(group, groups, refused[group])
+
+    def _refuse_cuts_before(self, group, groups, why):
+        """Take back the cuts of `group` made just before the last op, which was refused, and mark them refused too."""
+        last, first = self.applied[-1], len(self.applied) - 1
+        while first and self.applied[first - 1]["type"] == "solid" and groups.get(self.applied[first - 1]["id"]) == group:
+            first -= 1
+        cuts = self.applied[first:-1]
+        if not cuts:
+            return
+        if self._take_back([e for e in reversed(cuts) if e.get("undo_step", True)]):
+            self._recompute_taken_back()
+            del self.applied[first:]
+        else:                                   # more cuts than FreeCAD keeps undo steps for
+            kept = [e["op"] for e in self.applied[:first]]
+            self._rebuild(kept, [canon(o) for o in kept], groups)
+        for e in cuts:
+            self.applied.append({**{k: e[k] for k in ("op", "key", "id", "type", "ms")}, **why})
+        self.applied.append(last)
+
     def preview(self, op, outdir):
         """What an action would leave, for the window's draft of it (H867): done, read and taken back whole, as a refused one
         is, so the model, its journal and its undo steps are as they were. {refused, boards: [{id, mesh, volume_mm3}] for the
@@ -1559,7 +1611,7 @@ class Session:
                 return rp
         return None
 
-    def _rebuild(self, ops, keys):
+    def _rebuild(self, ops, keys, groups):
         point = self._best_restore_point(keys)
         if point is not None:
             entries, data = point.entries, point.data
@@ -1576,8 +1628,7 @@ class Session:
             self._load_snapshot(data)
         self.applied = list(entries)
         self.session_base = len(entries)
-        for op in ops[self.session_base:]:
-            self._apply(op)
+        self._apply_all(ops[self.session_base:], groups)
         if drawings is not None and (drawings or drawing_pages(self.doc)):
             restore_drawings(self.doc, drawings)
 
@@ -1650,12 +1701,13 @@ class Session:
                        if e["status"] == "ok" and e["type"] not in JOURNAL_ONLY_OPS and e.get("undo_step", True)]
         n_undo = len(native_tail)
         added = ops[k:]
+        cut_groups = {**self.tree.get("groups", {}), **(groups if isinstance(groups, dict) else {})}
         need_before = bool(added and not n_undo)
         before_ties = (self._collect_ties() if self._live_ties is None else self._live_ties) if need_before else {}
         how = "nothing"
         if n_undo and (native_tail[0] < self.session_base or n_undo > self.doc.UndoCount
                        or not self._take_back([self.applied[i] for i in reversed(native_tail)])):
-            self._rebuild(ops, keys)
+            self._rebuild(ops, keys, cut_groups)
             how = "rebuilt"
         else:
             if n_undo:
@@ -1663,8 +1715,7 @@ class Session:
             del self.applied[k:]
             # A journal-only suffix can be removed even if it is already in the saved file.
             self.session_base = min(k, self.session_base)
-            for op in added:
-                self._apply(op)
+            self._apply_all(added, cut_groups)
             if tail or len(ops) > k:
                 how = f"undid {n_undo}, applied {len(ops) - k}"
         if leaving != entering:

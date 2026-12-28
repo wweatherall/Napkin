@@ -25,7 +25,7 @@ from op_contracts import contract_paths
 from shared_facts import FACTS
 from hole import HOLE_PRESETS
 from profiles import PRESETS
-from session import Session, atomic_json, file_rev, inspect_disk_state
+from session import Session, atomic_json, file_rev, inspect_disk_state, lengths_in
 import length_input
 import project_files
 from protocol_spec import MESSAGES, MessageCheck
@@ -34,7 +34,7 @@ from protocol_spec import MESSAGES, MessageCheck
 # (tools/number_protocol.py) changes it. A job that changes a message adds docs/protocol-pending/<job>.md (one line:
 # what changed) and never touches the number; until it merges its version is the base plus one per pending file.
 # Reported in hello; the window refuses a worker older than its MIN_PROTOCOL (worker_process.gd).
-PROTOCOL_BASE = 125
+PROTOCOL_BASE = 131
 PROTOCOL_PENDING_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "protocol-pending")
 PROTOCOL_VERSION = PROTOCOL_BASE + (len([n for n in os.listdir(PROTOCOL_PENDING_DIR) if n.endswith(".md")])
                                     if os.path.isdir(PROTOCOL_PENDING_DIR) else 0)
@@ -166,8 +166,8 @@ class Worker:
         except OSError:
             pass
 
-    def export_progress(self, conn, what, done, total):     # an event: boards meshed (H521) or, for a drawing, parts drawn (H793) so far, while an export runs
-        self.send(conn, {"ok": True, "cmd": "export_progress", "what": what, "done": done, "total": total})
+    def export_progress(self, conn, what, seq, done, total):     # an event: boards meshed (H521) or, for a drawing, parts drawn (H793) so far, while an export runs; `seq` is the request's (H887)
+        self.send(conn, {"ok": True, "cmd": "export_progress", "what": what, "done": done, "total": total, "seq": seq})
 
     def owned(self, path):
         """The window that owns this model, if it's still connected."""
@@ -566,13 +566,16 @@ def on_reload(w, conn, req, t0):            # take FreeCAD's save as the model (
     resumed = path not in w.sessions
     outdir = req.get("outdir") or os.path.dirname(path)
     write_boards = os.environ.get("SERVE_BOARDS_FILE") == "1"
+    oplog = req.get("oplog")
     if req.get("merge_branch"):
         s = w.session_for(path, outside_reload=True)
         info = s.merge_freecad_branch(req["merge_branch"], outdir, write_boards=write_boards)
-    elif req.get("branch"):
-        if resumed:
-            raise ValueError("The worker restarted before it could record the two open versions")
+    elif req.get("branch") and resumed and not oplog:
+        raise ValueError("The worker restarted before it could record the two open versions")
+    elif req.get("branch") and not resumed:
         s = w.session_for(path, outside_reload=True)
+        if oplog:
+            s.catch_up(oplog)
         recorded = w.freecad_saves.get(path, {}).get("recorded")
         if recorded and s.outside_sig() is None:      # save_pending recorded it already: the file is Napkin's own now
             if recorded["plans_merged"]:
@@ -582,10 +585,10 @@ def on_reload(w, conn, req, t0):            # take FreeCAD's save as the model (
                 info = s.compare_freecad_branch(recorded["branch_id"], outdir, write_boards)
         else:
             info = s.record_freecad_save(outdir, write_boards, analyze=True)
-    else:
+    else:                                   # a restarted worker has only FreeCAD's version: that, and Napkin's beside it
         s = w.session_for(path, outside_reload=True)
         info = s.reload_outside(outdir, previous_boards=req.get("previous_boards") if resumed else None,
-                                write_boards=write_boards)
+                                write_boards=write_boards, oplog=oplog)
     w.freecad_saves.pop(path, None)
     w.settling.pop(path, None)
     w.to_save.pop(path, None)               # what wasn't saved is in the journal's dropped list now
@@ -598,7 +601,8 @@ def on_reload(w, conn, req, t0):            # take FreeCAD's save as the model (
     print(f"WORKER reloaded {os.path.basename(path)}: changed {info['changed']}, removed "
           f"{info['removed']}, dropped {len(info['dropped'])} actions"
           f"{' (' + info['merge_kind'] + ')' if info.get('merge_kind') else ''}", flush=True)
-    save = "in_freecad" in info or info.get("ties_moved")      # our rebuild, or the ties that followed (I133)
+    # our rebuild, the ties that followed (I133), or the window's actions, a branch the file doesn't have yet (H885)
+    save = "in_freecad" in info or info.get("ties_moved") or (oplog and info["dropped"])
     return resp, ((s, outdir) if save else None)
 
 
@@ -701,7 +705,7 @@ def on_drawing_at(w, conn, req, t0):    # the drawing a face was made from, or a
     face = {"normal": req["normal"], "point": req["point"]} if req.get("point") else None
     found = drawing_at(s.model, req["body"], face, req.get("object", ""))
     return {"ok": True, "cmd": "drawing_at", "seq": reply_seq(req), "model": model, "request_id": req["request_id"],
-            "drawing": found["drawing"], "step": found["step"], "reason": found["reason"]}, None
+            "drawing": found["drawing"], "step": found["step"], "reason": lengths_in(s.units, found["reason"])}, None
 
 
 @model_handler
@@ -714,9 +718,9 @@ def on_without_step(w, conn, req, t0):    # what a board would be with one step 
             "refused": found["refused"], "boards": found["boards"], "gone": found["gone"]}, None
 
 
-def export_progress(w, conn, what):
+def export_progress(w, conn, req, what):
     """A callback(done, total) that tells the window how far an export is (H521)."""
-    return lambda done, total: w.export_progress(conn, what, done, total)
+    return lambda done, total: w.export_progress(conn, what, reply_seq(req), done, total)
 
 
 @model_handler
@@ -748,7 +752,7 @@ def on_export_3mf(w, conn, req, t0):        # a 3MF of the boards for a slicer; 
     os.makedirs(outdir, exist_ok=True)
     from export import print_file_name, write_3mf
     path = print_file_name(model, outdir)
-    made = write_3mf(s.model, path, req.get("targets"), export_progress(w, conn, "3mf"))
+    made = write_3mf(s.model, path, req.get("targets"), export_progress(w, conn, req, "3mf"))
     return {"ok": True, "cmd": "export_3mf", "seq": reply_seq(req), "model": model, "path": path,
             "objects": len(made), "boards": made}, None
 
@@ -761,7 +765,7 @@ def on_export_web(w, conn, req, t0):        # a folder with model.glb and an ind
     name = os.path.splitext(os.path.basename(model))[0]
     folder = os.path.join(req["outdir"], name + "_web")
     from export import write_web_model
-    count = write_web_model(s.model, folder, name, export_progress(w, conn, "web"))
+    count = write_web_model(s.model, folder, name, export_progress(w, conn, req, "web"))
     return {"ok": True, "cmd": "export_web", "seq": reply_seq(req), "model": model, "folder": folder,
             "page": os.path.join(folder, "index.html"), "objects": count}, None
 
@@ -774,7 +778,7 @@ def on_export_glb(w, conn, req, t0):        # model.glb as the model is now, for
     os.makedirs(req["outdir"], exist_ok=True)
     path = os.path.join(req["outdir"], "model.glb")
     from export import write_glb
-    count = write_glb(s.model, path, export_progress(w, conn, "glb"))
+    count = write_glb(s.model, path, export_progress(w, conn, req, "glb"))
     if not count:
         raise ValueError("no boards to render")
     return {"ok": True, "cmd": "export_glb", "seq": reply_seq(req), "model": model, "path": path, "objects": count}, None
@@ -785,7 +789,7 @@ def on_sync(w, conn, req, t0):
     model = os.path.abspath(req.get("model") or os.path.join(req["outdir"], "model.FCStd"))
     w.claim_or_refuse(conn, model)
     s = w.session_for(model)
-    res, outdir = run_sync(s, req, export_progress(w, conn, "drawing"))
+    res, outdir = run_sync(s, req, export_progress(w, conn, req, "drawing"))
     if req.get("drawing") and s.dirty:     # drawing.py reads the ops from the file's journal (H249)
         w.to_save[s.path] = (s, outdir)
         w.unsaved_since.setdefault(s.path, time.monotonic())

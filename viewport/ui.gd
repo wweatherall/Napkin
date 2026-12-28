@@ -71,7 +71,10 @@ func _init(main) -> void:
 
 func update_saved() -> void:
 	if m.ui_saved == null or Commands.play_only: return
-	if _document.save_error != "":            # stays until a save lands (I54); the worker retries on the next change
+	if _document.holding():                   # nothing drawn now reaches FreeCAD or the file (H885)
+		m.ui_saved.text = "On hold until FreeCAD's save is settled"
+		m.ui_saved.add_theme_color_override("font_color", Palette.STATUS_WAITING)
+	elif _document.save_error != "":          # stays until a save lands (I54); the worker retries on the next change
 		m.ui_saved.text = "Couldn't save: %s" % _document.save_error
 		m.ui_saved.add_theme_color_override("font_color", Color(0.75, 0.1, 0.1))
 	else:
@@ -1165,9 +1168,14 @@ func _place_level_trail() -> void:
 	_level_trail.position.y = maxf(_level_trail.TOP, _bar.get_global_rect().end.y + 8.0)
 
 
-func trim_area() -> Rect2:
+func view_area() -> Rect2:
+	"""The window between the toolbar and the status bar."""
 	var top := _bar.position.y + _bar.size.y
-	return Rect2(0, top, root.size.x, _status.position.y - top).grow(-10)
+	return Rect2(0, top, root.size.x, _status.position.y - top)
+
+
+func trim_area() -> Rect2:
+	return view_area().grow(-10)
 
 
 func _place_history() -> void:

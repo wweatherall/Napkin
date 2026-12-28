@@ -17,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from test_link import FC, Checks, Window, board_ops, fresh_model, run_with_timeout, start_worker, sync
+from find_programs import freecad
 from journal_file import empty_tree, record_sync, read_journal
 
 NS = {"svg": "http://www.w3.org/2000/svg"}
@@ -29,7 +30,7 @@ check = checks.check
 def drawing_python():
     """main.gd runs drawing.py with the python beside freecadcmd when there is one, else python3."""
     for folder in (os.path.dirname(FC), os.path.dirname(os.environ.get("NAPKIN_REAL_FREECAD", "")),
-                   "/Applications/FreeCAD.app/Contents/Resources/bin"):
+                   os.path.dirname(freecad())):
         if folder and os.path.isfile(os.path.join(folder, "python")):
             return os.path.join(folder, "python")
     return "python3"

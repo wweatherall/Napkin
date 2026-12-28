@@ -16,8 +16,8 @@ import struct
 import weakref
 import materials as wood
 from outside import is_outside_edit
-from board_kinds import BoardRef, is_board, is_outside_feature, is_row_host, row_answers
-from common import HERE, MESH_SAG, V, exact_box, is_flat, is_line, mesh_sag, unit
+from board_kinds import BoardRef, is_board, is_outside_feature, is_row_host, repeated_by, row_answers
+from common import HERE, MESH_SAG, V, edge_sag, exact_box, is_flat, is_line, mesh_sag, unit
 from naming import rolled_back
 from scale_base import factors_of, scale_step
 
@@ -171,6 +171,11 @@ def fillets_of(model, obj):
     return out
 
 
+def _corner(*xyz):
+    """A cut's corner in mm without the last bits, which differ between processors and between two reads of a file."""
+    return [round(x, 9) for x in xyz]
+
+
 def cuts_of(model, obj):
     """Each cut-out / added piece on a board, one entry per solid (an array gives one per copy)."""
     dfn = model.definition(obj)
@@ -225,7 +230,7 @@ def cuts_of(model, obj):
                         if bb.intersect(board_bb):
                             bb = bb.intersected(board_bb)
                         out.append({"op": op_id, "kind": "cut",
-                                    "lo": [bb.XMin, bb.YMin, bb.ZMin], "hi": [bb.XMax, bb.YMax, bb.ZMax]})
+                                    "lo": _corner(bb.XMin, bb.YMin, bb.ZMin), "hi": _corner(bb.XMax, bb.YMax, bb.ZMax)})
                 continue
             for w in sk.Shape.Wires:
                 if not w.isClosed():
@@ -241,7 +246,7 @@ def cuts_of(model, obj):
                     if bb.intersect(board_bb):
                         bb = bb.intersected(board_bb)
                     out.append({"op": f.SSOp, "kind": "cut",
-                                "lo": [bb.XMin, bb.YMin, bb.ZMin], "hi": [bb.XMax, bb.YMax, bb.ZMax]})
+                                "lo": _corner(bb.XMin, bb.YMin, bb.ZMin), "hi": _corner(bb.XMax, bb.YMax, bb.ZMax)})
             continue
     return out
 
@@ -255,7 +260,7 @@ def component_of(model, obj):
     if ref.is_mirror:
         base = component_of(model, ref.mirror_source)
         return f"{base} (mirrored)" if base else None
-    return (getattr(obj.LinkedObject, "ComponentName", "") or None) if ref.is_instance else None
+    return (getattr(repeated_by(obj), "ComponentName", "") or None) if ref.is_instance else None
 
 
 # ---------- glTF writer (pure python, flat-shaded, mm -> m, Z-up -> Y-up) ----------
@@ -504,7 +509,7 @@ def _mesh_bytes(ws, *, corners=True):
         elif is_line(e) and len(e.Vertexes) == 2:
             pts = [e.Vertexes[0].Point, e.Vertexes[1].Point]
         else:
-            pts = e.discretize(Deflection=MESH_SAG)
+            pts = e.discretize(Deflection=edge_sag(e))
         for i in range(len(pts) - 1):
             edges += (pts[i], pts[i + 1])
         edge_runs.append(max(len(pts) - 1, 0))

@@ -19,6 +19,7 @@ from scenario.context import face
 from session import Session
 
 from test_link import FC, run_with_timeout
+from find_programs import freecad
 
 
 WORKER = Path(__file__).resolve().parents[1]
@@ -128,7 +129,7 @@ def drawing_python():
     real_fc = os.environ.get("NAPKIN_REAL_FREECAD", "")
     if real_fc:
         candidates.append(Path(real_fc).parent / "python")
-    candidates.append(Path("/Applications/FreeCAD.app/Contents/Resources/bin/python"))
+    candidates.append(Path(freecad()).parent / "python")
     for cand in candidates:
         if cand.is_file():
             return str(cand)

@@ -10,8 +10,10 @@ import time
 import traceback
 from pathlib import Path
 
+from find_programs import freecad
+
 DEFAULT_DIR = Path.home() / "Documents" / "Napkin" / "Feedback"
-FREECAD_CMD = os.environ.get("FREECAD", "/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd")
+FREECAD_CMD = os.environ.get("FREECAD") or freecad()
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 

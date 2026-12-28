@@ -11,6 +11,7 @@ const TOOL := {"id": "select", "label": "Select", "key": KEY_SPACE, "order": 10}
 
 const GROWTH := ["part", "neighbors", "board"]
 const GROW_MS := 500
+const SIDE_PX := 6.0        # how near a side of a drawing a click takes it, as inference.gd `drawing_hit` for a line
 
 var _last_part := {}
 var _last_press := 0
@@ -20,7 +21,7 @@ var _hover_tris := PackedVector3Array()
 
 
 func hint() -> String:
-	return "Select: click or drag a box (right = enclosed, left = crossing), Shift adds. Double-click goes one level in: a group, a board, then the drawing that made the face; click outside to leave. Cmd+G groups"
+	return "Select: click or drag a box (right = enclosed, left = crossing), Shift adds. Double-click goes one level in: a group, a board, then the drawing that made the face; inside a drawing a click takes one line; click outside to leave. Cmd+G groups"
 
 
 func mouse_moved(screen: Vector2) -> void:
@@ -31,6 +32,11 @@ func mouse_moved(screen: Vector2) -> void:
 		_show_box(screen)
 		return
 	var bid := _picked_id(screen)
+	var side := _side_at(screen)
+	if not side.is_empty():
+		_hover_key = []
+		ctx.view.preview(PackedVector3Array(), "hover", PackedVector3Array([side.a, side.b]), Palette.SELECTED_LINE)
+		return
 	if bid == "" or bid == ctx.selection.entered_board() or _selected(bid):
 		ctx.view.clear_preview()
 		_hover_key = []
@@ -75,7 +81,31 @@ func _part_at(screen: Vector2, bid: String) -> Dictionary:
 	if body == "" or ctx.selection.is_hidden(body) or (bid != "" and bid != body): return {}
 	var edge := ctx.pick.board_edge(screen, body)
 	if not edge.is_empty(): return ctx.model.whole_edge(edge)     # a curve's piece means its whole edge (T282)
-	if bid == "": return {}
+	return _face_at(screen, body) if bid != "" else {}
+
+
+## Inside a drawing, the side of a rectangle or polygon under the pointer as {body: the drawing, a, b}; {} when a line or arc
+## is nearer, or there is none (H884).
+func _side_at(screen: Vector2) -> Dictionary:
+	if not ctx.selection.in_drawing(): return {}
+	var best := {}
+	var nearest := minf(ctx.pick.snap_radius(), SIDE_PX)
+	for id in ctx.model.drawing_ids():
+		if ctx.selection.is_hidden(id) or not ctx.selection.in_context(id): continue
+		var whole := ctx.model.sides_of(id)
+		var lines: PackedVector3Array = whole if not whole.is_empty() else ctx.model.drawing(id).get("segments", PackedVector3Array())
+		for i in range(0, lines.size(), 2):
+			var a := ctx.pick.project(lines[i])
+			var b := ctx.pick.project(lines[i + 1])
+			if a.behind or b.behind: continue
+			var gap := screen.distance_to(Geometry2D.get_closest_point_to_segment(screen, a.screen, b.screen))
+			if gap >= nearest: continue
+			nearest = gap
+			best = {} if whole.is_empty() else {"body": id, "a": lines[i], "b": lines[i + 1]}
+	return best
+
+
+func _face_at(screen: Vector2, body: String) -> Dictionary:
 	var hit := ctx.pick.hit_board(screen)
 	return ctx.model.face_at(body, hit.normal, hit.point, hit.get("tri", -1)) if hit.get("body", "") == body else {}
 
@@ -139,7 +169,9 @@ func _click(screen: Vector2, native_double: bool) -> void:
 			and (bid == "" or ctx.selection.entered_board() != bid):
 		if native_double:
 			reset()
-			ctx.ui.open_drawing(line.body, {"object": line.object})
+			var face := _face_at(screen, line.body)       # the line runs in front of the board: the face there says which (H875)
+			ctx.ui.open_drawing(line.body, {"object": line.object} if face.is_empty() else
+				{"normal": face.normal, "point": face.point, "or_object": line.object})
 			return
 		bid = line.body
 	var part := {} if bid == line.get("body", "-") and ctx.selection.entered_board() == bid else _part_at(screen, bid)
@@ -147,6 +179,14 @@ func _click(screen: Vector2, native_double: bool) -> void:
 		_select_part(part, cmd, native_double)
 		return
 	_last_part = {}
+	var side := _side_at(screen)
+	if not side.is_empty():
+		var sides: Array = before_edges.duplicate() if additive else []
+		var again := sides.find_custom(func(e): return _same_part(side, e))
+		if again == -1: sides.append(side)
+		else: sides.remove_at(again)
+		ctx.selection.set_parts(sides, [])
+		return
 	if native_double:
 		reset()
 		ctx.selection.enter(bid)
@@ -232,7 +272,9 @@ func _on_screen_rect(screen: Vector2, bodies: Array) -> bool:
 	var any := false
 	for b in bodies:
 		if ctx.selection.is_hidden(b): continue
-		for v in ctx.model.triangles(b):
+		var drawing := ctx.model.drawing(b)
+		var corners: PackedVector3Array = ctx.model.triangles(b) if drawing.is_empty() else drawing.segments + drawing.tris
+		for v in corners:
 			var p := ctx.pick.project(v)
 			if p["behind"]: continue
 			any = true

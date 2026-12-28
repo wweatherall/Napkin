@@ -6,7 +6,8 @@
 cd "$(dirname "$0")/.."
 . tools/gate.sh || exit 1
 set_test_tmpdir || exit 1
-GD=/Applications/Godot.app/Contents/MacOS/Godot
+if [ -f tools/find_programs.sh ]; then . tools/find_programs.sh
+else FC=${NAPKIN_FREECAD:-/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd}; GD=${NAPKIN_GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}; fi   # a copy without it
 OUT=$(make_test_output parse) || exit 1
 # Keep engine logs in this run's output folder, away from the app's rotating log.
 mkdir "$OUT/engine" || exit 1
@@ -18,6 +19,14 @@ esac
 i=0
 shopt -s nullglob
 SCRIPTS=(viewport/*.gd viewport/tools/*.gd viewport/tests/*.gd viewport/tests/quick/*.gd viewport/tests/suites/*.gd)
+# drive.py stages this one script only until the window answers. It can disappear
+# between globbing and ResourceLoader.load (H874), in either parse mode.
+for index in "${!SCRIPTS[@]}"; do
+  if [ "${SCRIPTS[$index]}" = viewport/tests/suites/drive.gd ]; then
+    echo "parse: skipping the drive window's temporary suite"
+    unset 'SCRIPTS[index]'
+  fi
+done
 check_batched() {
   local dir="$OUT/batch" f
   local paths=()
@@ -70,6 +79,7 @@ else
 fi
 wait
 BAD=0
+if [ -f tools/check_actions.py ]; then python3 -B tools/check_actions.py || BAD=1; fi
 for e in "$OUT"/*; do [ -f "$e" ] && { cat "$e"; BAD=1; }; done
 rm -rf "$OUT"
 python3 - <<'PY' || BAD=1

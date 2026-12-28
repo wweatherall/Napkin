@@ -117,17 +117,20 @@ func _save() -> void:
 func _drawing_bar() -> void:
 	"""H793: the drawing's bar fills by what's done: FreeCAD's parts, then the PDF's sheets; it slides where nothing can be counted."""
 	var bar: ProgressBar = m.status.bar
-	m.menus.on_export_progress({"what": "drawing", "done": 2, "total": 8})
+	var export := m.exports.start("Drawing", "Making the drawing…")
+	m.exports.wait_for_sync(export, Callable())
+	m.exports.on_drawing_sent(7)
+	m.menus.on_export_progress({"what": "drawing", "seq": 7, "done": 2, "total": 8})
 	_line("the drawing counts the parts FreeCAD draws", "Making the drawing: part 3 of 8…", WAITING)
 	harness._ok("...and the bar fills by them", not bar.indeterminate and is_equal_approx(bar.value, 0.125), [bar.indeterminate, bar.value])
-	m.menus.on_export_progress({"what": "drawing", "done": 8, "total": 8})
+	m.menus.on_export_progress({"what": "drawing", "seq": 7, "done": 8, "total": 8})
 	harness._ok("the bar slides while the views are saved: nothing to count", bar.indeterminate, m.ui_sync.text)
 	var count: Vector2i = Main.drawing_sheet_count("SHEET 0/10\nSHEET 2/10\nSHEET 3/1")
 	harness._ok("the sheet count is the last whole line", count == Vector2i(2, 10) and Main.drawing_sheet_count("DRAWING: x\n") == Vector2i.ZERO, count)
-	m.status.drawing_sheets(count.x, count.y)
+	m.exports.drawing_sheets(export, count.x, count.y)
 	_line("the drawing counts its sheets", "Making the drawing: sheet 3 of 10…", WAITING)
 	harness._ok("...and the bar goes on from the parts", not bar.indeterminate and is_equal_approx(bar.value, 0.6), bar.value)
-	m.status.export_done("")
+	m.exports.done(export, "")
 	m.status.quiet("")
 
 

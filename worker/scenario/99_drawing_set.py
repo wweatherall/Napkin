@@ -14,6 +14,7 @@ import xml.etree.ElementTree as ET
 
 from drawing_sheets import drawn_outside, format_length, group_parts, is_raw_id, read_units
 from session import Session
+from find_programs import freecad
 
 requires = ()
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -35,7 +36,7 @@ def _freecad_python():
     cand = os.path.join(exe_dir, "python")
     if os.path.isfile(cand):
         return cand
-    return "/Applications/FreeCAD.app/Contents/Resources/bin/python"
+    return os.path.join(os.path.dirname(freecad()), "python")
 
 
 def _pdf_page_count(path):

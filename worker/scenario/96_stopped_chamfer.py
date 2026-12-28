@@ -3,6 +3,7 @@ at points along the edge — snapped to another board's face (e.g. a rail meetin
 an editable native PartDesign::Pocket."""
 import math
 from scenario.context import face, ok, only
+from find_programs import freecad
 
 requires = ()
 
@@ -656,7 +657,7 @@ stile = [o for o in doc.Objects if getattr(o, "BodyId", "") == "fstile"][0]
 print("H730_PLAIN", round(stile.Tip.Shape.Volume, 3), len(bad), bad, flush=True)
 """)
         proc = subprocess.run(
-            ["/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd",
+            [freecad(),
              "-u", os.path.join(tmp, "u.cfg"), "-s", os.path.join(tmp, "s.cfg"), plain_py],
             capture_output=True, text=True, timeout=60,
         )

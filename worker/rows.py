@@ -5,7 +5,7 @@ and call into these. Behaviour unchanged."""
 import json
 import FreeCAD as App
 from board_kinds import (is_row, linear_host_body, outside_dependents,
-                         outside_member_shape, row_answers, row_host, row_kind)
+                         outside_member_shape, repeated_by, row_answers, row_host, row_kind)
 from common import OpError, TOL, V, add_props, board_label, unit
 from naming import set_label
 
@@ -438,7 +438,7 @@ class RowActions:
         pulled_from = getattr(obj, "SSPulledFrom", "")
         old_link = None
         if self.board(obj).is_link:
-            dfn = obj.LinkedObject
+            dfn = repeated_by(obj)
             old_link = obj
             if asm is not None:
                 asm.removeObject(obj)

@@ -29,7 +29,7 @@ MESSAGES = {
                            request_id=REQUEST_ID),
         "without_step": dict(DELAYED, model="text", outdir="text", body="text", object="text", of="list", request_id=REQUEST_ID),
         "reload": dict(DELAYED, model="text", outdir="?text", previous_boards="?list", branch="?bool",
-                       merge_branch="?text"),
+                       merge_branch="?text", oplog="?object"),
         "keep_mine": dict(DELAYED, model="text", outdir="?text", session_id="?text", keep_token="?text", retry="?bool"),
         "set_units": dict(DELAYED, model="text", units="text", hyphens="?text", request_id="?" + REQUEST_ID),
         "export_3mf": dict(DELAYED, model="text", outdir="text", targets="?list"),
@@ -70,7 +70,7 @@ MESSAGES = {
     "events": {
         "focus": dict(EVENT, model="text"),
         "outside_save": dict(EVENT, model="text", rev="number|null", unsaved="bool", freecad="?bool", branch="?bool"),
-        "export_progress": dict(EVENT, what="text", done="number", total="number"),
+        "export_progress": dict(EVENT, what="text", done="number", total="number", seq="number|null"),
         "saved": dict(EVENT, model="text", rev="number", project="?object"),
         "project_written": dict(EVENT, model="text", project="object"),
         "save_failed": dict(EVENT, model="text", rev="number", error="text"),

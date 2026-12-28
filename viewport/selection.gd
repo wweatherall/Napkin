@@ -27,6 +27,8 @@ const LeftHand := preload("res://left_hand.gd")
 
 var doc                             # document.gd: ops, counters, sync()
 var drawing_owner: Callable = func(_id): return null
+var drawing_with: Callable = func(id): return [id]     # every line and outline of the drawing `id` is part of (profiles.gd `touching`)
+var sides_without: Callable = func(_id, _gone): return []     # a rectangle's or polygon's other sides, as line ops (profiles.gd)
 var has_board: Callable = func(_b): return true   # is this board in the model (confirmed or drafted)
 
 var selection: Array = []
@@ -35,6 +37,7 @@ var faces: Array = []               # {body, normal, point}: outward normal and 
 var selection_from_box := false
 var context := ""                   # "" outside; "assembly:<id>", "row:<original>", or "component:<bid>" inside
 const MODEL_LEVEL := {"kind": "model", "id": "", "label": "Model"}
+var _drawing := []                  # inside a drawing: all of it, the lines a deleted side left too (H884)
 var _level_paths := {}              # picked board or drawing -> levels from Model to that object
 var _paths_by_context := {}         # kind:id -> levels ending at that context
 var _context_parent := ""           # fallback for a board list without paths
@@ -124,6 +127,9 @@ func update_level_paths(paths: Dictionary) -> void:
 			_assembly_members[level.id].append(bid)
 			if path[i - 1].kind == "assembly": _assembly_parents[level.id] = path[i - 1].id
 	var next := context
+	if next.begins_with("drawing:") and not _paths_by_context.has(next):      # the line entered by went; the rest of its drawing stays open
+		for id in _drawing:
+			if _paths_by_context.has("drawing:" + id) and drawing_owner.call(id) != null: next = "drawing:" + id; break
 	if not next.is_empty() and not _paths_by_context.has(next):
 		next = ""
 		for i in range(previous.size() - 2, 0, -1):
@@ -239,6 +245,7 @@ func _assembly_row(bid: String) -> Dictionary:
 
 func in_context(bid: String) -> bool:
 	if context == "" or bid == "": return true
+	if context.begins_with("drawing:"): return _drawing.has(bid)
 	if context.begins_with("component:") and _is_component_piece(bid, context.substr(10)): return true
 	if _paths_by_context.has(context):
 		var path: Array = _level_paths.get(bid, [])
@@ -495,6 +502,16 @@ func entered_board() -> String:
 	return context.substr(10)
 
 
+func in_drawing() -> bool:
+	"""Inside a drawing: its lines, arcs and sides are picked one at a time (H884)."""
+	return context.begins_with("drawing:")
+
+
+func note_drawn(op: Dictionary) -> void:
+	"""What is drawn inside a drawing is part of it."""
+	if in_drawing() and op.type in ["rect", "circle", "polygon", "line", "arc", "curve"]: _drawing.append(op.id)
+
+
 func enter_context_of(bid: String) -> void:
 	if bid == "" or not in_context(bid): return
 	var path: Array = _level_paths.get(bid, [])
@@ -506,6 +523,7 @@ func enter_context_of(bid: String) -> void:
 				and path[1].id != bid and body_family.get(bid, "") != "":
 			index = 2
 		context = _level_key(path[index])
+		_drawing = drawing_with.call(bid) if context.begins_with("drawing:") else []
 		set_selection([])
 		context_changed.emit()
 		return
@@ -543,6 +561,7 @@ func level_bodies(index: int) -> Array:
 		if index != entered_depth(): return []
 		return shown_boards.map(func(b): return String(b["id"])).filter(func(b): return in_context(b))
 	var key := _level_key(path[index])
+	if key.begins_with("drawing:"): return _drawing.duplicate()
 	return _level_paths.keys().filter(func(b):
 		var p: Array = _level_paths[b]
 		return p.size() > index and _level_key(p[index]) == key)
@@ -747,7 +766,30 @@ func linked_op(kind: String) -> void:
 	say.emit(("%s is its own board now" if kind == "make_unique" else "%s no longer follows its array") % doc.board_name(bid))
 
 
+func _delete_sides() -> void:
+	"""Delete with sides of rectangles or polygons picked inside a drawing (H884): each one's other sides stay, as lines."""
+	var gone := {}
+	for edge in edges:
+		if not gone.has(edge.body): gone[edge.body] = []
+		gone[edge.body].append(edge)
+	var n := edges.size()
+	doc.begin_undo_group()
+	for id in gone:
+		for side in sides_without.call(id, gone[id]):
+			doc.add_action("line", side.op, side.prediction)
+	doc.add_action("delete", {"targets": gone.keys()})
+	doc.end_undo_group()
+	set_selection([])
+	refresh_hidden()
+	hidden_changed.emit(true)
+	doc.flush_sync()
+	say.emit("Deleted %d side%s (Delete key). ⌘Z brings %s back" % [n, "" if n == 1 else "s", "it" if n == 1 else "them"])
+
+
 func delete_selected() -> void:
+	if in_drawing() and not edges.is_empty():
+		_delete_sides()
+		return
 	var ids := selection.filter(func(b): return (has_board.call(b) or drawing_owner.call(b) != null) and in_context(b))
 	if ids.is_empty(): return
 	doc.add_action("delete", {"targets": ids})

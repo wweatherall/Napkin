@@ -23,6 +23,7 @@ import Sketcher
 
 from common import PICK_TOL, Frame, OpError, TOL, V, add_props, board_label, rotation_from, unit, vec
 from feature_stack import active_pattern, insertion
+from flip import reflection
 from naming import set_label
 from plane_fit import tie_switches
 from sitting import add_place
@@ -95,12 +96,13 @@ CONTRACTS = [{
             "description": "kind='profile': more new boards, one for each further area that shares no edge with those "
                            "before it, in the order of `areas`.",
         },
+        "assembly": {"required": False, "kind": "string"},
         "body": {
             "required": False, "kind": "string",
             "description": "New BodyId for the revolved object (every revolve that isn't into a board).",
         },
     },
-    "refers_to": ["profile.rect", "profile.face.body", "profile.drawing[]", "into", "support"],
+    "refers_to": ["assembly", "profile.rect", "profile.face.body", "profile.drawing[]", "into", "support"],
     "creates": ["id", "body", "new_ids[]"],
     "tool": "viewport/tools/revolve_tool.gd",
 }]
@@ -185,8 +187,10 @@ class RevolveActions:
         if rev.Shape.isNull() or not rev.Shape.isValid() or rev.Shape.Volume <= 0:
             raise OpError("FreeCAD couldn't make that sphere", about=[bid])
         switches = tie_switches(op)
-        if op.get("support") and op.get("normal") is not None and switches.get("drawn_on_face"):
-            self.seat(bid, op["support"], n, switches)
+        support = op.get("support") if op.get("normal") is not None and switches.get("drawn_on_face") else None
+        support = self.join_assembly(body, op.get("assembly"), support)
+        if support:
+            self.seat(bid, support, n, switches)
         return [bid]
 
     def _revolve_profile(self, op, angle):
@@ -214,6 +218,8 @@ class RevolveActions:
             if min(reach) < -TOL and max(reach) > TOL:
                 raise OpError("the axis crosses the outline: put it along one side of the outline or beyond it",
                               about=about)
+        faces = [self._put_on_axis(face, App.Placement(axis_pt, rotation_from(axis_dir, side, axis_dir.cross(side))))
+                 for face in faces]
 
         into = op.get("into", "") or (on if cut else "")
         if cut and not into:
@@ -329,7 +335,7 @@ class RevolveActions:
                 if e.Orientation in ("Forward", "Reversed"):
                     count.setdefault(e.hashCode(), []).append(e)
         rim = [es[0] for es in count.values() if len(es) == 1]
-        wires = [Part.Wire(es) for es in Part.sortEdges(rim)]
+        wires = RevolveActions._rings(rim)
         if not wires or not all(w.isClosed() for w in wires):
             raise OpError("the area to spin isn't closed")
         face = Part.makeFace(wires, "Part::FaceMakerBullseye")
@@ -339,6 +345,26 @@ class RevolveActions:
         if faces[0].normalAt(0, 0).dot(n) < 0:
             faces[0].reverse()
         return faces[0]
+
+    @staticmethod
+    def _rings(edges):
+        """A sliced area's edges as wires, joined by the corners they share. Lines and arcs meet a hair apart (single
+        precision), inside the corner's own tolerance; Part.sortEdges remakes an edge drawn the other way round without
+        that corner, and the wire then stops at the hair (H874)."""
+        ends = lambda e: (e.Vertexes[0].hashCode(), e.Vertexes[-1].hashCode())
+        left, wires = list(edges), []
+        while left:
+            ring = [left.pop(0)]
+            start, at = ends(ring[0])
+            while at != start:
+                i = next((i for i, e in enumerate(left) if at in ends(e)), None)
+                if i is None:
+                    break
+                ring.append(left.pop(i))
+                a, b = ends(ring[-1])
+                at = b if at == a else a
+            wires.append(Part.Wire(ring))
+        return wires
 
     # ---------------- made, joined or cut ----------------
 
@@ -390,15 +416,24 @@ class RevolveActions:
         return any(shape.isInside(p, 1e-4, False) for p in within) or any(
             shape.BoundBox.intersect(s.BoundBox) and shape.common(s).Volume > 1e-3 for s in solids)
 
+    def _put_on_axis(self, face, pose):
+        """`face` as its sketch will have it, what comes within TOL of the axis (`pose`'s x) on it (H900)."""
+        wires = [Part.Wire(Part.sortEdges([c.toShape() for c in wire])[0]) for wire in self.outline_in_plane(face, pose, on_x=True)]
+        out = Part.makeFace(wires, "Part::FaceMakerBullseye").Faces[0]
+        out.transformShape(pose.toMatrix(), True)
+        if out.normalAt(0, 0).dot(face.normalAt(0, 0)) < 0:
+            out.reverse()
+        return out
+
     def _spin_feature(self, c, fr, spin, cut, oid, faces=None):
         """The outline sketched in Body `c` with the axis as its x, and the Revolution or Groove made from it."""
         every, axis_pt, axis_dir, side, angle = spin
         ex, ey = unit(fr.dir(axis_dir)), unit(fr.dir(side))
         pose = App.Placement(fr.pt(axis_pt), rotation_from(ex, ey, ex.cross(ey)))
         faces = faces or every
-        sk = self.pd_profile_sketch(c, fr.shape(faces[0]), "Revolve profile", pose=pose)
+        sk = self.pd_profile_sketch(c, fr.shape(faces[0]), "Revolve profile", pose=pose, on_x=True)
         for face in faces[1:]:
-            self._add_face_wires_to_sketch(sk, fr.shape(face))
+            self._add_face_wires_to_sketch(sk, fr.shape(face), on_x=True)
         self._keep_sizes(sk)
         feat = c.newObject("PartDesign::Groove" if cut else "PartDesign::Revolution", "Groove" if cut else "Revolution")
         set_label(feat, "Revolve cut" if cut else "Revolve")
@@ -466,6 +501,7 @@ class RevolveActions:
             self.doc.recompute()
             if self._spin_failed(feat):
                 raise OpError("FreeCAD couldn't spin that outline", about=bids)
+            self.join_assembly(c, op.get("assembly"))
         return bids
 
     def _spin_into(self, op, bid, spin, cut):
@@ -514,45 +550,77 @@ class RevolveActions:
         self.note_edited(changed, op, bid, c, board)
         return changed
 
+    def _spin_start(self, feat):
+        """The turn and the switch that starts a full turn on the other side of its axis."""
+        if feat.TypeId in ("Part::Cut", "Part::Fuse"):
+            return self.plain_tool(feat.Tool), "Symmetric"
+        return feat, "Midplane"
+
     def settle_spin(self, feat):
-        """Recompute a spin and see that FreeCAD made it right (spin_took), a whole turn from the far side of the axis if it
-        has to be (Midplane: the sketch stays where it is). False when neither is right."""
-        for opposite in (False, True) if feat.Angle.Value >= 360.0 - TOL else (False,):
-            if feat.Midplane != opposite:
-                feat.Midplane = opposite
+        """Try a whole turn from either side of its axis, leaving the sketch where it was drawn."""
+        tool, prop = self._spin_start(feat)
+        whole = abs(getattr(tool.Angle, "Value", tool.Angle)) >= 360.0 - TOL
+        for opposite in (False, True) if whole else (False,):
+            if getattr(tool, prop) != opposite:
+                setattr(tool, prop, opposite)
             self.doc.recompute()
             if self._spin_right(feat):
                 return True
         return False
 
     def spins_made(self):
-        """Every spin in a board, by name, with its shape's hash: `mend_spins` checks those that changed."""
-        return {f.Name: f.Shape.hashCode() for f in self.doc.Objects
-                if f.TypeId in ("PartDesign::Revolution", "PartDesign::Groove") and f.BaseFeature is not None}
+        """Spin results and their inputs. A failed cut can leave the previous result in place."""
+        out = {}
+        for f in self.doc.Objects:
+            if (f.TypeId in ("PartDesign::Revolution", "PartDesign::Groove") and f.BaseFeature is not None
+                    and getattr(f, "SSRevolveKind", "") == "profile" and f.Profile):
+                out[f.Name] = (f.Shape.hashCode(), f.BaseFeature.Shape.hashCode(), f.Profile[0].Shape.hashCode())
+            elif f.TypeId in ("Part::Cut", "Part::Fuse") and getattr(f, "SSOutsideTarget", "") and \
+                    self.plain_tool(f.Tool).TypeId == "Part::Revolution":
+                out[f.Name] = (f.Shape.hashCode(), f.Tool.Shape.hashCode())
+        return out
 
-    def mend_spins(self, before):
-        """A change to the board under a spin can bring FreeCAD's seams together (spin_took): start those turns on the other
-        side. One that is right on neither (the board now ends short of it) stays as it was."""
-        for name, was in self.spins_made().items():
-            feat = self.doc.getObject(name)
-            if name not in before or before[name] == was or feat.Angle.Value < 360.0 - TOL or self._spin_right(feat):
+    def mend_spins(self, before, op):
+        """An edit can bring the seams together or move a cove clear of its leg. Retry before refusing the size."""
+        for name, now in self.spins_made().items():
+            if name not in before or before[name] == now:
                 continue
-            opposite = feat.Midplane
-            if not self.settle_spin(feat):
-                feat.Midplane = opposite
-                self.doc.recompute()
+            feat = self.doc.getObject(name)
+            if name in self.past_tip() or self._spin_right(feat):
+                continue
+            tool, prop = self._spin_start(feat)
+            opposite = getattr(tool, prop)
+            if self.settle_spin(feat):
+                continue
+            if op["type"] == "property_edit":
+                raise OpError("That size makes the revolve miss its board or leaves an invalid turn", about=[op["body"]])
+            setattr(tool, prop, opposite)
+            self.doc.recompute()
 
     def _spin_right(self, feat):
         if self._spin_failed(feat):
             return False
-        if feat.BaseFeature is None:
+        stack = feat.TypeId in ("Part::Cut", "Part::Fuse")
+        if not stack and feat.BaseFeature is None:
             return True
-        sk = feat.Profile[0]
+        tool = self.plain_tool(feat.Tool) if stack else feat
+        sk = tool.Source if stack else feat.Profile[0]
         faces = Part.makeFace([Part.Wire(es) for es in Part.sortEdges(sk.Shape.Edges)], "Part::FaceMakerBullseye").Faces
-        axis_dir = sk.Placement.Rotation.multVec(V(-1 if feat.Reversed else 1, 0, 0))
-        turn = (faces, sk.Placement.Base, axis_dir, feat.Angle.Value)
-        return self.spin_took(feat.BaseFeature.Shape, feat.Shape, self._points_within(*turn), self._spun_size(*turn),
-                              feat.TypeId == "PartDesign::Groove")
+        backwards = tool.Angle < 0 if stack else feat.Reversed
+        axis_dir = sk.Placement.Rotation.multVec(V(-1 if backwards else 1, 0, 0))
+        turn = (faces, sk.Placement.Base, axis_dir, abs(tool.Angle) if stack else feat.Angle.Value)
+        within = self._points_within(*turn)
+        if stack:
+            mirrors = []
+            image = feat.Tool
+            while image != tool:
+                mirrors.append(reflection(image.Base, image.Normal))
+                image = image.Source
+            for plane in reversed(mirrors):
+                within = [plane.multVec(p) for p in within]
+        base = Part.getShape(feat.Base) if stack else feat.BaseFeature.Shape
+        return self.spin_took(base, feat.Shape, within, self._spun_size(*turn),
+                              feat.TypeId in ("PartDesign::Groove", "Part::Cut"))
 
     def _refuse_beside(self, board, within, solids, label, cut):
         """A one-copy spin in a row's own Body goes on after its pattern, so it mustn't reach the copies beside it."""
@@ -575,9 +643,10 @@ class RevolveActions:
         ex, ey = unit(fr.dir(axis_dir)), unit(fr.dir(side))
         pose = App.Placement(fr.pt(axis_pt), rotation_from(ex, ey, ex.cross(ey)))
         title = "Revolve cut" if cut else "Revolve"
-        sk = self.pd_profile_sketch(None, fr.shape(faces[0]), "Revolve profile", pose=pose)
+        sk = self.pd_profile_sketch(None, fr.shape(faces[0]), "Revolve profile", pose=pose, on_x=True)
         for face in faces[1:]:
-            self._add_face_wires_to_sketch(sk, fr.shape(face))
+            self._add_face_wires_to_sketch(sk, fr.shape(face), on_x=True)
+        self._keep_sizes(sk)
         self.follow_frame(sk, site, pose)
         tool = self.doc.addObject("Part::Revolution", "RevolveCutter")
         set_label(tool, f"{title} cutter")

@@ -17,11 +17,14 @@ func _init(main) -> void:
 
 
 func open(body: String, of := {}) -> void:
-	"""of: a face {normal, point} (mm, Vector3 or lists) or a step {object}; {} opens the board's first step."""
+	"""of: a face {normal, point} (mm, Vector3 or lists) or a step {object}; {} opens the board's first step.
+	With a face, `or_object` is the step to open if that face has no drawing."""
 	if body == "": return
 	var fields := {"body": body}
-	for key in of: fields[key] = [of[key].x, of[key].y, of[key].z] if of[key] is Vector3 else of[key]
+	for key in of:
+		if key != "or_object": fields[key] = [of[key].x, of[key].y, of[key].z] if of[key] is Vector3 else of[key]
 	_wanted = {"body": body, "fields": fields, "tool": m.tool, "context": m.sel.context}
+	_wanted["or_object"] = of.get("or_object", "")
 	if m.doc.busy(): m._say_status("The drawing opens once FreeCAD has caught up")
 	else: _ask()
 
@@ -43,6 +46,7 @@ func _on_reply(resp: Dictionary, counts: bool, asked: Dictionary) -> void:
 		m._say_status("Couldn't open the drawing: %s" % resp.get("error", ""))
 		return
 	if resp.get("drawing") is Dictionary: _enter(asked.body, resp.drawing)
+	elif asked.or_object != "": open(asked.body, {"object": asked.or_object})
 	elif resp.get("step") is Dictionary and resp.step.kind == "sized": _show_size(asked.body, resp.step)
 	elif str(resp.get("reason", "")) != "": m._say_status(m.doc.readable_ids(resp.reason))
 

@@ -2,6 +2,7 @@ extends SceneTree
 ## Export > Render (H509) with no window and a stand-in Blender (a shell script in a Blender.app folder): the view and
 ## size it is asked for, the picture opened when it's done, a second render replacing the first, failures said in words.
 const RenderExport := preload("res://render_export.gd")
+const Exports := preload("res://exports.gd")
 const Document := preload("res://document.gd")
 const Harness := preload("res://tests/harness.gd")
 const SavePrompts := preload("res://save_prompts.gd")
@@ -10,8 +11,7 @@ var passed := 0
 var failed := 0
 
 
-class ExportClient extends "res://tests/fake_client.gd":
-	var reply_handlers := {}
+const Client := preload("res://tests/fake_client.gd")
 
 
 class FakeWindow extends Node:
@@ -67,9 +67,11 @@ func _go() -> void:
 	camera.fov = 45
 	root_add(camera)
 	camera.look_at_from_position(Vector3(1, 2, 3), Vector3.ZERO)
-	var client := ExportClient.new()
+	var client := Client.new()
 	var status := Harness.FakeStatus.new()
-	var render = RenderExport.new(doc, client, camera, status, "/tools/render.py")
+	var exports := Exports.new(doc, client, status)
+	var render = RenderExport.new(doc, exports, camera, "/tools/render.py")
+	var answer := func(resp: Dictionary): exports.on_reply(resp.merged({"cmd": "export_glb", "seq": client.last().seq}))
 	var opened := []
 	render.open_file = func(path: String) -> bool:
 		opened.append(path); return true
@@ -81,12 +83,12 @@ func _go() -> void:
 	check("the first render on this Mac says it takes a few minutes", render._first_note().contains("first render"), render._first_note())
 	render.start(good)
 	check("it asks the worker for a fresh glb in this model's output folder",
-		client.sent == [{"cmd": "export_glb", "model": "/x/My chair.FCStd", "outdir": root}], client.sent)
-	render.on_glb_progress(2, 4)
+		client.sent == [{"cmd": "export_glb", "seq": 1, "model": "/x/My chair.FCStd", "outdir": root}], client.sent)
+	render.on_glb_progress(exports.running[0], 2, 4)
 	check("the glb step shows a bar that counts boards", status.said[-1].contains("board 2 of 4")
 		and status.fractions[-1] == 0.5, [status.said, status.fractions])
 	camera.position = Vector3(9, 9, 9)                 # moved after the click
-	client.reply_handlers["export_glb"].call(ok)
+	answer.call(ok)
 
 	check("the picture is opened when Blender is done", await _until(func(): return opened == [png]), [opened, status.said])
 	check("the status line says it's rendering, then that it's done, with the file",
@@ -108,7 +110,7 @@ func _go() -> void:
 		and RenderExport.samples_in("nothing yet") == Vector2i.ZERO)
 	var counting := _blender(root.path_join("counting/Blender.app"), "echo 'Fra:1 | Sample 5/10' > \"$(dirname \"$JOB\")/My chair_render.log\"; sleep 1.5; touch \"$(dirname \"$JOB\")/My chair_render.png\"\n")
 	status.fractions.clear()
-	render.start(counting); client.reply_handlers["export_glb"].call(ok)
+	render.start(counting); answer.call(ok)
 	check("the bar follows the samples", await _until(func(): return status.fractions.has(0.5)) and status.said[-1].contains("sample 5 of 10") or status.said.any(func(s): return s.contains("sample 5 of 10")), [status.said, status.fractions])
 	await _until(func(): return not render.running())
 	check("an unknown count slides the bar, never a made-up percentage", status.fractions.any(func(f): return f < 0.0), status.fractions)
@@ -117,11 +119,11 @@ func _go() -> void:
 	opened.clear(); status.said.clear()
 	var slow := _blender(root.path_join("slow/Blender.app"), "exec sleep 30\n")
 	render.start(slow)
-	client.reply_handlers["export_glb"].call(ok)
+	answer.call(ok)
 	await _until(func(): return _alive(root) == 1)
 	check("a slow render leaves the window free", render.running() and _alive(root) == 1)
-	render.start(slow); client.reply_handlers["export_glb"].call(ok)
-	render.start(good); client.reply_handlers["export_glb"].call(ok)
+	render.start(slow); answer.call(ok)
+	render.start(good); answer.call(ok)
 	check("the newest of three renders is the one that finishes, opened once", await _until(func(): return opened == [png]), [opened, status.said])
 	await create_timer(0.3).timeout
 	check("the replaced Blender is gone, and only two were ever started", _alive(root) == 0 and not render.running()
@@ -130,19 +132,36 @@ func _go() -> void:
 
 	opened.clear(); status.said.clear()
 	var bad := _blender(root.path_join("bad/Blender.app"), "echo 'RENDER FAILED: no boards to render' > \"$(dirname \"$JOB\")/My chair_render.log\"; exit 1\n")
-	render.start(bad); client.reply_handlers["export_glb"].call(ok)
+	render.start(bad); answer.call(ok)
 	await _until(func(): return status.said.size() == 2)
 	check("a failed render gives render.py's reason and opens nothing", status.said[-1] == "✗ Render: no boards to render" and opened.is_empty(), status.said)
 	var crash := _blender(root.path_join("crash/Blender.app"), "exit 11\n")
-	render.start(crash); client.reply_handlers["export_glb"].call(ok)
+	render.start(crash); answer.call(ok)
 	await _until(func(): return status.said.size() == 4)
 	check("a crash says so with its log, not the last failure's reason", "stopped (code 11)" in status.said[-1], status.said)
-	render.start(good); client.reply_handlers["export_glb"].call({"ok": false, "error": "no boards to render"})
+	render.start(good); answer.call({"ok": false, "error": "no boards to render"})
 	check("the worker's refusal is said, and Blender isn't started", status.said[-1] == "✗ Render: no boards to render" and not render.running(), status.said)
 
 	DirAccess.remove_absolute(root.path_join("started"))
+	opened.clear(); status.said.clear()
+	var second := _blender(root.path_join("second/Blender.app"), "sleep 1; touch \"$(dirname \"$JOB\")/My chair_render.png\"\n")
+	render.start(second); answer.call(ok)
+	await _until(func(): return _alive(root) == 1)
+	exports.model_changed()
+	doc.model_path = "/x/Table.FCStd"
+	render.start(slow); answer.call(ok)
+	await _until(func(): return _alive(root) == 2)
+	check("H887: a render of another model leaves the first one's Blender going", _alive(root) == 2, status.said)
+	check("H887: the first one's picture still opens when it's ready", await _until(func(): return opened == [png]), opened)
+	check("H887: ...and the second goes on, with the line", render.running() and exports.running.size() == 1 and status.said[-1].begins_with("…"), status.said)
+	render.stop()
+	await _until(func(): return _alive(root) == 0)
+	check("H887: closing the window stops them all", _alive(root) == 0 and exports.running.is_empty(), status.said)
+	doc.model_path = "/x/My chair.FCStd"
+
+	DirAccess.remove_absolute(root.path_join("started"))
 	status.said.clear()
-	render.start(slow); client.reply_handlers["export_glb"].call(ok)
+	render.start(slow); answer.call(ok)
 	await _until(func(): return _alive(root) == 1)
 	var fake_win := FakeWindow.new()
 	var prompt_status := Status.new()

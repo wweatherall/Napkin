@@ -6,7 +6,7 @@ extends RefCounted
 ## Never references Main; inputs (camera, physics world, read-only presenter caches, selection `is_hidden`, grid toggle)
 ## are wired once by Main. Owns built-in snap/grid constants and live preference static vars (`grid`, `snap_px`,
 ## `edge_px`, `infer_deg`, `release_deg`).
-## Entry points: pick, snap, on_grid, on_curved_grid, point, axis, axis_dest, plane_dest, ray, project.
+## Entry points: pick, snap, snap_point, edge_or_point, on_grid, on_curved_grid, point, axis, axis_dest, plane_dest, ray, project.
 
 ##
 ## Its inputs are explicit (T88 step 0), wired once by main.gd: the camera, the physics world, the presenter's
@@ -166,13 +166,16 @@ static func _is_back(r: Dictionary, d: Vector3) -> bool:
 
 
 func drawing_hit(screen: Vector2, hit: Dictionary) -> Dictionary:
-	"""A profile face or a visible loose edge near the cursor."""
+	"""A profile face or a visible loose edge near the cursor, including drawings shown through wood (H900)."""
 	var best := {}
 	var distance := minf(snap_px, 6.0)
+	var in_wood: Variant = pres.get("in_wood")
+	var showing_wood: bool = in_wood != null and in_wood.showing
 	for id in pres.profiles.loose_lines:
 		if not sel.in_context(id) or sel.is_hidden(id): continue
 		var drawing: Dictionary = pres.profiles.drawing(id)
 		var segments: PackedVector3Array = drawing.segments
+		var through: String = in_wood.board_of(id) if showing_wood else ""
 		for i in range(0, segments.size(), 2):
 			var a := project(segments[i])
 			var b := project(segments[i + 1])
@@ -182,7 +185,7 @@ func drawing_hit(screen: Vector2, hit: Dictionary) -> Dictionary:
 			if d >= distance: continue
 			var ray_at_edge := ray(near)
 			var point := closest_on_segment_to_ray(segments[i], segments[i + 1], ray_at_edge.origin, ray_at_edge.direction)
-			if not _visible(point): continue
+			if not _visible(point, through): continue
 			distance = d
 			best = {"hit": true, "body": id, "rect": "", "point": point, "normal": drawing.normal}
 	if not best.is_empty(): return best
@@ -190,6 +193,31 @@ func drawing_hit(screen: Vector2, hit: Dictionary) -> Dictionary:
 	if id != "" and not pres.profiles.loose_lines.has(id) and sel.in_context(id) and not sel.is_hidden(id):
 		best = hit.duplicate()
 		best.body = id
+		return best
+	if showing_wood:
+		var pointer := ray(screen)
+		for rid in pres.profiles.rects:
+			if pres.profiles.loose_lines.has(rid) or not sel.in_context(rid) or sel.is_hidden(rid): continue
+			var through: String = in_wood.board_of(rid)
+			if through == "": continue
+			var profile: Dictionary = pres.profiles.rects[rid]
+			var tris: PackedVector3Array = profile.tris
+			for i in range(0, tris.size(), 3):
+				var pt: Variant = Geometry3D.ray_intersects_triangle(pointer.origin, pointer.direction, tris[i], tris[i + 1], tris[i + 2])
+				if pt != null and _visible(pt, through):
+					return {"hit": true, "body": rid, "rect": rid, "point": pt, "normal": profile.n}
+			var outline: PackedVector3Array = pres.profiles.outline(rid)
+			for i in range(0, outline.size(), 2):
+				var a := project(outline[i]); var b := project(outline[i + 1])
+				if a.behind or b.behind: continue
+				var near := Geometry2D.get_closest_point_to_segment(screen, a.screen, b.screen)
+				var d := near.distance_to(screen)
+				if d >= distance: continue
+				var ray_at_edge := ray(near)
+				var point := closest_on_segment_to_ray(outline[i], outline[i + 1], ray_at_edge.origin, ray_at_edge.direction)
+				if not _visible(point, through): continue
+				distance = d
+				best = {"hit": true, "body": rid, "rect": rid, "point": point, "normal": profile.n}
 	return best
 
 
@@ -200,6 +228,11 @@ func _surface_step(p: Dictionary) -> float:
 	var depth := (Geo.m2g(p.point) - cam.global_position).dot(-cam.global_transform.basis.z)
 	p["grid_step"] = pres.grid.surface_step(depth, grid)
 	return p.grid_step
+
+
+## The step a point on `on`'s face (or, "", off every board) snaps by.
+func step_at(point: Vector3, on: String) -> float:
+	return _surface_step({"body": on, "point": point})
 
 
 func snap(p: Dictionary, screen: Vector2) -> Dictionary:
@@ -415,6 +448,18 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 	return {} if snap_held.call() else _score_candidates(_collect_point_candidates(screen, exclude, plane, with_rects, not_on, free_guides), screen, true)
 
 
+func drawn_end(screen: Vector2) -> Dictionary:
+	"""The end of a drawn line, arc or curve under the pointer, whatever plane it is in (H884): {point, id}, or {}."""
+	if snap_held.call(): return {}
+	var cands := []
+	for id in pres.profiles.loose_lines:
+		var stroke: Dictionary = pres.profiles.loose_lines[id]
+		if sel.is_hidden(id) or not sel.in_context(id) or stroke.a.is_equal_approx(stroke.b): continue
+		for v in [stroke.a, stroke.b]: cands.append({"point": v, "kind": "endpoint", "id": id, "through": pres.in_wood.board_of(id)})
+	var won := _score_candidates(cands, screen, true)
+	return {} if won.is_empty() else {"point": won["point"], "id": won["id"]}
+
+
 func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictionary, with_rects: bool, not_on: Dictionary, free_guides: bool, curved_face := false, step := grid, grid_on := false) -> Array:
 	var cands := []
 	var geom: Dictionary = pres.visible_snap_geometry(exclude, with_rects, sel)
@@ -492,6 +537,11 @@ func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictiona
 		var q := closest_on_segment_to_ray(a, b, o, d); var g := _grid_along(q, a, b, step)
 		if not _on_other(q, not_on) and not _on_other(g, not_on):
 			cands.append({"point": g, "kind": "on edge", "body": "", "edge_point": q, "edge_direction": ax.dir})
+	if pres.get("in_wood") != null and pres.in_wood.showing:          # drawings seen through their board (H884)
+		for c in cands:
+			var on: String = c["body"]
+			if not c.has("through") and (on.begins_with("line ") or on.begins_with("rect ")):
+				c["through"] = pres.in_wood.board_of(on.get_slice(" ", 1))
 	return cands
 
 
@@ -549,11 +599,10 @@ func _collect_grid_candidates(p: Dictionary, step: float) -> Array:
 	if step <= 0.0: return []
 	var n: Vector3 = p["normal"]; var orig: Vector3 = p["point"]
 	var axes := 0; var snapped_axes := {}
-	for i in 3:
-		if absf(n[i]) < 0.5:
-			axes += 1
-			var g := snappedf(orig[i], step)
-			if absf(orig[i] - g) <= step * GRID_CATCH: snapped_axes[i] = g
+	for i in Geo.grid_axes(n):
+		axes += 1
+		var g := snappedf(orig[i], step)
+		if absf(orig[i] - g) <= step * GRID_CATCH: snapped_axes[i] = g
 	if snapped_axes.is_empty(): return []
 	var cands := []
 	if snapped_axes.size() == axes: cands.append({"point": _project_grid_point(orig, n, snapped_axes), "kind": "grid", "sub": 0})
@@ -691,6 +740,48 @@ func snap_point(screen: Vector2) -> Dictionary:
 	if p.get("snap", "") in ["endpoint", "midpoint"]: return p
 	var on_ball := _caught_ball_point(screen, false)
 	return p if on_ball.is_empty() else on_ball
+
+
+func edge_or_point(screen: Vector2) -> Dictionary:
+	"""`snap_point` for a tool that measures from what's pressed (H879): where that catches no corner or edge of what's under
+	the pointer, the edge or corner seen within reach is taken, whatever plane it's in. Just outside a board's outline
+	the pointer is really over the ground, or another board, far behind it."""
+	var p := snap_point(screen)
+	if p.get("snap", "") not in ["", "grid", "on guide"] and str(p.get("body", "")) != "": return p
+	var near := point(screen, "", {}, true)
+	var on: String = near.get("body", "")
+	if on == "" or on == p.get("body", ""): return p           # on the board itself, its own face's edges were tried
+	if p.get("hit", false) and Vector3(near["point"]).distance_to(p["point"]) < CROSSING_TOL: return p
+	var along: Vector3 = near.get("edge_direction", Vector3.ZERO)
+	var out := {"hit": true, "point": near["point"], "normal": _normal_beside(on, near["point"], along), "rect": "",
+		"body": on if pres.body_edges.has(on) else "", "snap": near["kind"]}
+	if along != Vector3.ZERO: out["edge_direction"] = along
+	return out
+
+
+func _normal_beside(on: String, at: Vector3, along: Vector3) -> Vector3:
+	"""The way the drawing `on` faces, or the face of board `on` seen beside this point of its edge (`along`) or corner
+	(zero): the one facing most upward. With none wide enough to see, square to the edge and toward the eye."""
+	for kind in [["rect ", pres.profiles.rects], ["line ", pres.profiles.loose_lines]]:
+		var drawn: Dictionary = kind[1].get(on.trim_prefix(kind[0]), {}) if on.begins_with(kind[0]) else {}
+		if not drawn.is_empty(): return drawn["n"]
+	var here: Vector2 = project(at)["screen"]
+	var ways: Array[Vector2] = []
+	var there := project(at + along)
+	if along != Vector3.ZERO and not there["behind"]:
+		var side: Vector2 = (Vector2(there["screen"]) - here).normalized().orthogonal()
+		ways = [side, -side]
+	else:
+		for i in 8: ways.append(Vector2.from_angle(i * PI / 4.0))
+	var best := Vector3.ZERO
+	for reach in [4.0, 1.5]:
+		for way in ways:
+			var seen := pick_board(here + way * px(reach))
+			if seen.get("body", "") != on or absf(Vector3(seen["normal"]).dot(along)) > 0.05: continue
+			if best == Vector3.ZERO or seen["normal"].z > best.z: best = seen["normal"]
+		if best != Vector3.ZERO: return best
+	var eye := Geo.g2m(cam.global_position) - at
+	return (eye - along * eye.dot(along)).normalized()
 
 
 static func _on_ball(ball: Dictionary, p: Vector3) -> bool:
@@ -1025,8 +1116,7 @@ func plane_dest(screen: Vector2, ref: Vector3, n: Vector3) -> Variant:
 	if _grid_on():                                             # snap the distance travelled, not the position
 		var cap := _catch_mm(ref + vec)
 		var snapped_axes := {}
-		for i in 3:
-			if absf(n[i]) < 0.5: snapped_axes[i] = _caught(vec[i], cap)
+		for i in Geo.grid_axes(n): snapped_axes[i] = _caught(vec[i], cap)
 		vec = _project_grid_point(vec, n, snapped_axes)
 	return ref + vec
 

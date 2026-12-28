@@ -453,7 +453,7 @@ def edges_kept(ctx):
         checks = [ok(st, len(two) + len(STRIP)),
                   ("the removed edge is dropped, the other kept", dressed_edges(s) == [[edge(*RIGHT)]], dressed_edges(s)),
                   ("the drop says which edge", "dropped removed edge" in (last.get("message") or "")
-                   and "Fillet" in last["message"], last)]
+                   and "Round edges" in last["message"], last)]
         s.sync(FIX + two + STRIP + [he_tip("he_t2", 3)])
         checks.append(ok(s.status(), len(two) + len(STRIP) + 1))
         return checks

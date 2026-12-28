@@ -34,6 +34,16 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H834 | A copy inside a row was made with wrong group ids | `move_checks_its_group_ids` |
 | H842 | A turned copy inside a row was made with wrong group ids | `rotate_checks_its_group_ids` |
 | H842 | A chamfer that fits was refused, and one that doesn't was let through | `chamfer_tried_the_right_way_round` |
+| H856 | A bookcase with mirrored sides and a row of shelves let into them couldn't be stretched | `bookcase_stretches` |
+| H856 | A copy of a piece drawn on a face stopped the action once that face had gone | `copy_of_a_piece_on_a_lost_face` |
+| H852 | A turned board in a group blocked an edge stretch that kept it square | `turned_board_in_scaled_group` |
+| H852 | Shortening a board could silently lose a hole | `scale_keeps_hole` |
+| H852 | Turning a sweep left the path behind and Scale enlarged the bent result | `turn_sweep_path` |
+| H852 | A centred pocket grew in the draft and snapped back on confirmation | `scale_cut_stays_together` (window) |
+| H852 | The tip ran off the right edge, hiding the new thickness | `scale_tip_fits` (window) |
+| H852 | Typing 0 right after scaling said nothing | `scale_again_at_zero` (window) |
+| H852 | A sweep along a single line or curve lost the path's position and made an empty solid | `sweep_along_one_piece` |
+| H852 | Saving a board crashed once a hole of a run had been copied into a row | `copied_hole_in_a_run_exports` |
 | H858 | An edge profile on one copy was lost when its row changed (from H847) | `one_copys_profile_stays_with_its_row` |
 | H858 | A board joined to another scaled to the wrong size without a word | `joined_board_scales_whole` |
 | H858 | A board whose outline was edited (H864) couldn't be scaled: "FreeCAD's drawing wouldn't follow" | `edited_outline_scales` |
@@ -76,8 +86,10 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H862 | A size typed on a side branch couldn't find its board made anew | `typed_size_brought_back_finds_its_board` |
 | H862 | A refused step left its amber ball on screen and its dot on the rail | `a_refused_step_leaves_nothing` (window) |
 | H862 | A step's menu opened where the Mac's pointer was, not where the click was | `a_steps_menu_opens_at_the_pointer` (window) |
+| H870 | Pulling over a turned board froze the app: its mesh was measured again at every motion | `a_pull_over_a_curved_face_measures_it_once` (window) |
 | H862 | Properties listed other boards' typed sizes as this board's steps | `a_board_lists_only_its_own_steps` (window), `typed_size_names_only_what_changed` |
 | H862 | A ball's step was called "Revolve" | `a_balls_step_is_a_sphere` (window) |
+| H873 | A refused Trim by several boards had already made some of its cuts, and saved them | `a_refused_cut_leaves_nothing`, `a_refused_trim_cuts_nothing` (window) |
 | H863 | A peg pulled up from a hole's floor joined the board while the chip said Separate piece | `a_holes_floor_pulls_as_the_chip_says` |
 | H762 | A copy of a member inside a row was copied onto every copy instead of standing alone | `copy_member_inside_row_is_independent` |
 | H754 | A curve drawn on a face wasn't projected onto the face plane | `curve_on_face_projects_to_plane` |
@@ -104,6 +116,54 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H868 | A 0 typed right after drawing, to change the shape, did nothing and said nothing | `a_zero_typed_after_drawing_says_why` (window) |
 | H868 | A ball drawn centred on its click, or before balls had ties, wasn't tied where Move left it | `any_ball_ties_where_move_leaves_it` |
 | H868 | A loft between rectangles, stretched, lost its sizes to a Scale step | `stretched_loft_keeps_its_sizes` |
+| H850 | Revolve took an edge at a corner or kept the side from an earlier preview | `revolve_centre_line` (window) |
+| H850 | Clicking an axis spun the first drawing even beside another | `revolve_nearest_drawing` (window) |
+| H850 | Shortening a cut made a separate board | `shorter_cut_stays_a_cut` (window) |
+| H850 | Picking a centre line beyond the group left the group and made the board outside | `revolve_inside_group` (window) |
+| H850 | A smaller cove or a narrower leg lost the cut | `a_size_keeps_the_cove` |
+| H874 | Revolve said a filled outline "isn't closed", or couldn't be spun, when its lines, arcs and curves met a hair apart | `a_filled_outline_spins` |
+| H871 | Subtract said a big ball doesn't overlap the board under it | `a_big_ball_cuts_the_board_under_it` |
+| H871 | A boolean FreeCAD got wrong was shown as done, or called no overlap | `a_wrong_boolean_is_refused` |
+| H872 | Copying a row of 3 shelves left 9 in the FreeCAD file; one made unique brought strays into the window | `copied_row_is_the_same_in_freecad` |
+| H872 | A file saved with those extra shelves kept them | `extra_shelves_go_when_the_file_opens` |
+| H872 | Copying a bookshelf stopped its joints and the copy's following their shelves | `copied_joints_follow_their_own_shelf` |
+| H875 | Double-clicking a turned leg's cove opened the leg's outline, not the cove's: the centre line runs in front | `a_cove_on_the_centre_line_opens_its_own_outline` |
+| H885 | FreeCAD saved while a sync was out and the sync failed: nothing drawn after reached FreeCAD or the file | `a_failed_sync_doesnt_hold_later_work` (window) |
+| H885 | FreeCAD saved while a sync was out and the worker stopped: the same | `a_lost_worker_doesnt_hold_later_work` (window) |
+| H885 | Keep Napkin's failed on a FreeCAD save and the question never came back; Undo said FreeCAD's version was loading | `a_failed_keep_asks_again` (window) |
+| H885 | After the worker stopped, FreeCAD's save couldn't be taken in, however often you asked | `a_new_worker_keeps_both_versions` |
+| H885 | An action whose sync failed was left out when FreeCAD's save was taken in | `an_action_left_out_of_a_sync_is_kept` |
+| H885 | The link came up and broke before the new worker was there: the new worker got the same open, sync, reload or keep_mine twice, and its first answer was ignored | `viewport/test_worker_link.gd` (`_a_flapping_link_sends_each_once`) |
+| H887 | The FreeCAD worker stopped during an export: "Making the 3MF…" stayed amber and every ordinary line was dropped | `an_export_ends_when_the_worker_stops` (window) |
+| H887 | Plans in FreeCAD waited for a sync, then another model was opened with Close without saving: the line stayed amber for good | `plans_let_go_when_the_model_changes` (window) |
+| H887 | A drawing whose sync failed kept the line amber, and the next action made a PDF from old views | `a_failed_drawing_lets_go` (window) |
+| H887 | A drawing asked for just before another model opened was made of that other model | `a_drawing_is_of_the_model_it_was_asked_for` (window) |
+| H887 | The link to FreeCAD broke during a drawing, and the drawing started again by itself | `a_lost_drawing_doesnt_start_again` (window) |
+| H886 | M again with a hole held, then a typed distance, mirrored the whole board; Mirror in the menu dropped the hole | `a_held_hole_is_never_mirrored` (window) |
+| H886 | M with the pointer off the view, then Undo of the selected board: every click was swallowed until Esc | `move_lets_go_of_an_undone_board` (window) |
+| H884 | An arc from the end of one upright line to the end of another looked joined but lay on the ground behind them | `an_arc_joins_the_ends_of_two_upright_lines` (window) |
+| H884 | Up with a line started on a board's top was refused, yet the blue guide showed and a typed length went across the top | `a_line_locked_down_goes_into_the_wood` (window) |
+| H884 | A drawing plane stuck to a pulled board's top stayed at the old height after the pull was undone, still "on top face" | `a_stuck_plane_goes_when_its_face_moves` (window) |
+| H879 | A guide pressed a pixel or two outside a board's edge started on the ground a metre behind it | `a_guide_starts_on_the_edge_you_pressed` |
+| H879 | With a guide line in the model, a guide point was saved but never drawn | `a_guide_line_and_a_guide_point_are_both_drawn` |
+| H879 | A guide too far away to draw was saved, with nothing to see | `a_guide_too_far_to_draw_is_refused` |
+| H875 | A turned leg's taper or ring said "made on this copy alone", or opened another step's outline | `a_picked_curved_face_opens_its_own_outline` |
+| H888 | T in a pull, after the tape had been out for a size holding a tape reference: a click on a plain face lost the reading in a script error | `the_tape_measures_for_the_pull` |
+| H888 | (guard) Another tool picked while the tape measures for a pull | `the_tape_forgets_the_pull_with_its_tool` |
+| H888 | A size clicked while the tape measured for a pull was still waiting for the tape after the pull | `a_size_clicked_in_a_pull_doesnt_keep_the_tape` |
+| H889 | Typing after a guide with something else done since took the guide out and placed it again as the newest action | `typing_changes_a_guide_only_while_its_last` |
+| H890 | Polygon, Tab, then `30` Return before clicking the hinge made 30 sides | `a_number_typed_before_the_hinge_isnt_the_sides` |
+| H890 | A number typed while tilting and not entered stayed in the box, and the centre click took it as the polygon's sides | `a_number_left_in_the_box_while_tilting_isnt_the_sides` |
+| H880 | After U on one side of a mirrored pair, the breadcrumb and Trim said "Mirrored b1_0844296e..." | `an_unlinked_pair_isnt_named_by_its_id`, `an_unlinked_pair_is_a_group` |
+| H880 | Refusals named a step by FreeCAD's label, "Fillet 6.35 mm005", in mm in an inch model | `a_refusal_names_a_step_in_napkins_words` |
+| H880 | The status bar cut a long refusal off just before the part that says what to do | `a_long_refusal_can_be_read_to_its_end` |
+| H880 | Shift+Z put the top of a table leg behind the toolbar | `zoom_to_fit_stays_between_the_bars` |
+| H900 | Shift+Z zoomed in on the edge of a round board instead of showing all of it | `zoom_to_fit_frames_a_round_board` |
+| H880 | Shift+Z still left room for a board that had been deleted | `zoom_to_fit_forgets_a_deleted_board` |
+| H880 | A small hole was drawn as a triangle or a diamond | `a_small_hole_is_drawn_round` |
+| H880 | Fillet missed an edge clicked just outside its board, and a missed click said nothing | `an_edge_can_be_picked_from_just_outside_its_board` |
+| H880 | Undone steps in Properties pushed the boxes down, and for a row only on its first copy | `undone_steps_never_move_the_boxes` |
+| H900 | A dish drawn down into a round seat vanished in Revolve, missed its top line, and was refused by FreeCAD when Arc rounded its ends | `a_dish_with_a_rounded_arc_spins`, `a_dish_drawn_into_a_seat_cuts_with_revolve` (window) |
 
 ## In, not checked yet
 

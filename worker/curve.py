@@ -1,6 +1,6 @@
 """Saved curved drawings by control points (H363, T299).
 
-Auto-discovered `CurveActions`: `op_curve` creates one Block-constrained native cubic `Part.BSplineCurve` (clamped,
+Auto-discovered `CurveActions`: `op_curve` creates one Block-constrained native `Part.BSplineCurve` (cubic, or a single bend from three points; clamped,
 uniform knots, FreeCAD Sketcher's B-spline by control points, with its poles exposed) in `Lines` (`SSLineId`,
 `OnBody`; `closed`: one periodic B-spline, smooth all the way round, H807), refusing non-finite, off-plane, repeated or too few points.
 Entry points: op_curve."""
@@ -29,11 +29,12 @@ CONTRACT = {
 
 
 def bspline(poles):
-    """The clamped cubic B-spline through the first and last of `poles`, uniform knots."""
-    n = len(poles)
-    knots = [i / (n - 3) for i in range(n - 2)]
+    """The clamped B-spline through the first and last of `poles`, uniform knots: cubic, or quadratic from three."""
+    degree = min(3, len(poles) - 1)
+    spans = len(poles) - degree
+    knots = [i / spans for i in range(spans + 1)]
     curve = Part.BSplineCurve()
-    curve.buildFromPolesMultsKnots(poles, [4] + [1] * (len(knots) - 2) + [4], knots, False, 3)
+    curve.buildFromPolesMultsKnots(poles, [degree + 1] + [1] * (spans - 1) + [degree + 1], knots, False, degree)
     return curve
 
 
@@ -51,9 +52,8 @@ class CurveActions:
         spec = op["plane"]
         raw = op["poles"]
         closed = bool(op.get("closed", False))
-        if len(raw) < (3 if closed else 4) or any(len(p) != 3 for p in raw):
-            raise OpError("a closed curve needs at least three control points" if closed
-                          else "a curve needs at least four control points")
+        if len(raw) < 3 or any(len(p) != 3 for p in raw):
+            raise OpError("a curve needs at least three control points")
         pts = [vec(p) for p in raw]
         if any(not math.isfinite(c) for p in pts for c in p):
             raise OpError("curve needs finite control points")

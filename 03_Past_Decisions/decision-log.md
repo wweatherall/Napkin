@@ -38,18 +38,18 @@ One subject per decision; the Decisions column is generated.
 | Subject | Covers | Decisions |
 |---|---|---|
 | Product | What Shop Sketch is for and the feel it aims at. | I01, I134, P04, P51 |
-| Architecture | The processes, the worker link, the app and the code's main boundaries. | A02, A03, A06, A08, A09, A27, A29, A30, A31, A33b, A34, A35, A40, A54, A59, A78, W13 |
+| Architecture | The processes, the worker link, the app and the code's main boundaries. | A02, A03, A06, A08, A09, A27, A29, A30, A31, A33b, A34, A35, A40, A54, A59, A78, A79, W13 |
 | Files, saving and undo | The .FCStd model and its journal, saving, opening, undo and redo. | A21, A23, A25, A28, A36, A39, A41, A43, A44, A45, A47, A48, A60, A62, A63, A64, A65, A66, A67, A68, A69, A70, A71, A74, A75, A76, A77, I38, I42, I54, I55, I78, U01, U02, U03, U04, U06, U07, U08, U09, U10 |
-| Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A58, A61, A73, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95, I98, I105, I118, I119, I122, I128, I129, I131, I132, I137, I144, I145, I146, I159, I160, I161, I162 |
-| Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77, I110, I111, I117, I123, I125, I126, I147, I150, I153, I155, I157 |
+| Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A58, A61, A73, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95, I98, I105, I118, I119, I122, I128, I129, I131, I132, I137, I144, I145, I146, I159, I160, I161, I162, I163, I166, I167 |
+| Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77, I110, I111, I117, I123, I125, I126, I147, I150, I153, I155, I157, I165 |
 | Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100, I101, I102, I103, I107, I115, I116, I121, I124, I133, I135, I136, I138, I139, I140, I141, I142 |
-| Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19, I104, I109, I112, I152 |
+| Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19, I104, I109, I112, I152, I164 |
 | Measurements | Typed values, units and the measurements box. | I35, I48, I57, I59, I62, I67, I70, I108, I143 |
 | View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, I113, I114, I148, I149, I151, I154, I156, I158, U05, W10, W11, W12, W14, W16, W17 |
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09, W15 |
 | Materials | Wood cards, grain and painting. | A05, I91, M01, M02, M03, M04 |
-| Output | Drawings, cut lists and renders. | A07, D01, D02, D03, D04, D05, D06, I106, P06 |
-| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P95, P96, P97, P98, P99, P100, P102, P103, P104, P105, P106, P107, P108, P109, P110, P111, P112, P113, P114, P115, P116, P117, P118 |
+| Output | Drawings, cut lists and renders. | A07, D01, D02, D03, D04, D05, D06, D07, I106, P06 |
+| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P95, P96, P97, P98, P99, P100, P102, P103, P104, P105, P106, P107, P108, P109, P110, P111, P112, P113, P114, P115, P116, P117, P118, P119 |
 
 ## Principles
 
@@ -107,6 +107,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | A54 | Each board is a PartDesign Body (sketches placed by Placement, never attached to genera... | Active |
 | A59 | Napkin's old board layout (App::Part + Part::Extrusion boards, their Part::Cut/MultiFus... | Active |
 | A78 | A big doubly curved face (a ball, a turned or lofted one) is meshed coarser: its sag is... | Active |
+| A79 | A solid made by FreeCAD's boolean is checked before it is shown, and a ball leans out o... | Active |
 | W13 | One FreeCAD worker serves every window, each on its own document. | Active |
 
 ### Files, saving and undo
@@ -203,6 +204,9 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I160 | Esc only stops an action that isn't finished (a drag, a length being typed, a shape hal... | Active |
 | I161 | A double-click always goes one level in: a group, a board, then the drawing that made t... | Active |
 | I162 | In an open drawing every finished change counts at once: letting go of a point, or Retu... | Active |
+| I163 | Esc while drawing a Curve keeps it as far as it was clicked, open, and leaves the tool ... | Active |
+| I166 | A drawing plane you lock or tilt stays until you change it or press Esc, in every drawi... | Active |
+| I167 | A plane that Line or Arc turns to by itself ends with that shape: for Line the whole ch... | Active |
 
 ### Push/Pull
 
@@ -232,6 +236,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I153 | A flat drawing on a curved face (one that curves one way) lies on the plane touching th... | Tentative |
 | I155 | A follower lets go when the face it follows is cut away, however evenly: a strip cut of... | Active |
 | I157 | Scale does what it's told: bigger or smaller along one, two or all three axes, everythi... | Active |
+| I165 | Several boards scaled at once scale as one thing: a row's spacing, a mirror's plane, tr... | Active |
 
 ### Move, copies and arrays
 
@@ -293,6 +298,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I109 | Grid snap catches a coordinate only within a third of the grid step of a grid line (per... | Active |
 | I112 | However coarse the grid step, a grid line catches a point only within EDGE_PX screen pix... | Active |
 | I152 | On a curved face the grid along the curve is measured on the wood: an open curve counts... | Active |
+| I164 | While a shape is drawn off the ground, a faint grid lies on its plane from the start to... | Active |
 
 ### Measurements
 
@@ -378,6 +384,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | D04 | Shop drawing on Letter by default; Tabloid, A4 or A3 picked under Export, remembered. | Active |
 | D05 | Drawings are a set: one sheet of the whole assembly with its overall dimensions, then o... | Active |
 | D06 | Drawing sheets give the three views the main area and the isometric a corner: sheet 1 h... | Active |
+| D07 | An export belongs to the model it was asked for. | Active |
 | I106 | Plan pages live in the model's own .FCStd: the worker keeps any TechDraw page it finds ... | Active |
 | P06 | Main output: a buildable design: plans, a render, and possibly a cut list. | Active |
 
@@ -468,6 +475,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | P116 | The deep save checks run in a daytime merge only when saving or undo code changed (the ... | Active |
 | P117 | A complex feature gets two more jobs after it is built: a high-end model from a differe... | Active |
 | P118 | By day a merge runs one small check for every bug we have met, plus the tests the job i... | Active |
+| P119 | Every test runs on the Linux box, except the night run, which stays on William's Mac. | Active |
 
 ## Open questions
 
@@ -555,10 +563,22 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T601 | What the cloud review of saving, undo and links found (25 Dec): FreeCAD's changes merge... | Open |
 | T602 | The merge test worth its minutes: the smallest set of tests that catches 80 to 90% of t... | Parked |
 | T605 | Sphere: its own button beside Circle, built as a spun half circle so Revolve can follow... | Open |
-| T606 | Scale: make things bigger or smaller, evenly or along one axis; holes and roundings kee... | On the board (H852, H853) |
-| T607 | Revolve: pick a drawing, put a dotted centre line across it and spin one side, joining ... | On the board (H850, H851) |
-| T610 | Scale a whole door: rows, mirrored pairs and tied boards scale together (H846's follow-up) | On the board (H856) |
+| T606 | Scale: make things bigger or smaller, evenly or along one axis; holes and roundings kee... | Open |
+| T607 | Revolve: pick a drawing, put a dotted centre line across it and spin one side, joining ... | Open |
 | T614 | Pulling a hole's floor up joins it while the chip says Separate piece (the stacking toy... | Open |
+| T626 | Rotate turns the way you're pulling, shows its axis, and offers every copy (from the bu... | Open |
+| T628 | Select everything, group everything, make all of it unique (from the builds, William 20... | On the board (H878) |
+| T632 | What the workers asked for: a new action's missing places, and tests that run the right... | Open |
+| T634 | Move knows what it's moving and how as two named values, not five flags (William, 2026-... | On the board (H891) |
+| T635 | Push/Pull's five ways are one named value, not four flags (William, 2026-12-27) | On the board (H892) |
+| T636 | One shared set of steps for the drawing tools: first click, follow, type a size, retype... | Open |
+| T637 | A wedge drawn with arcs on a round top can be pulled (William's feedback, 2026-12-27 09... | On the board (H893) |
+| T638 | Napkin finds and opens other programs on Linux, and names that keyboard's keys (William... | On the board (H894) |
+| T639 | The speckle on the Linux box's screen is gone from every material (William's feedback, ... | On the board (H895) |
+| T640 | A size typed with nothing picked never starts another tool, and four small things (Will... | On the board (H896) |
+| T641 | Pulling a slice of a circle, rectangle or polygon takes away the lines only that slice ... | On the board (H897) |
+| T642 | After a Union, Properties lists the joined pieces under a heading of what they were (Wi... | On the board (H898) |
+| T643 | An arrow turns a circle or polygon already started, and the next shape starts fresh, Re... | On the board (H899) |
 
 ## Tunables
 
@@ -575,12 +595,17 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | BREATH_W | `2.4` | Breathing speed in radians per second. | viewport/waves.gd | W07 | Code |
 | cell_size | `0.016` | Size of the pigment cells, in metres. | viewport/waves.gd | W03 | Code |
 | CLOSE_WAIT_S | `10.0` | Closing a window waits this long (seconds) for FreeCAD to save the latest revision before asking Retry / Close without saving / Cancel. | viewport/save_prompts.gd | I55 | Code |
+| common.EDGE_SIDES | `20` | the fewest sides a drawn circle has, however small; FreeCAD's mesh has 126 | worker/common.py | H880 | Code |
 | common.MESH_SAG | `0.1` | mm the window's mesh may lie inside a curved face, at the finest | worker/common.py | H855 | Code |
 | common.MESH_SAG_MAX | `0.5` | mm the same, at the coarsest: a ball over 0.75 m | worker/common.py | H855; selection_view.gd COARSE_TOL | Code |
 | common.MESH_SAG_SHARE | `1 / 3000` | the sag as a share of the face's width between the two | worker/common.py | H855 | Code |
 | CURVED_GRID_FROM | `"middle"` | where s is counted from on an open curved face: "middle" (the middle of the curve, T401) or "edge" | viewport/inference.gd | the worker's frame start | Code |
+| DAY_EXTRA_S | `30` | seconds of recorded test time a day run may add for the actions a change touches; the rest waits for the night. | tools/test_scope.py | P118 | Code |
 | draft_alpha | `0.55` | Opacity of draft (unconfirmed) boards. | viewport/main.gd | W05 | Code |
 | DRAG_PT | `6.0` | Rectangle, Push/Pull, Move: the cursor moving this far (points) with the button down makes it a drag (ends on release). | viewport/preferences.gd | I43 | Preferences |
+| DRAWING_GRID_ALPHA | `0.95` | how strong that grid's grey is, 0 to 1. | viewport/grid.gd | T621 | Code |
+| DRAWING_GRID_DARKER | `0.15` | how much darker than the ground grid it is, so it shows in mid-air over it, 0 to 1. | viewport/grid.gd | T621 | Code |
+| DRAWING_GRID_PX | `100.0` | how far past the shape and the pointer the grid on the drawing's plane reaches, in screen pixels | viewport/grid.gd | T621 | Code |
 | EDGE_PT | `8.0` | Line/grid snap radius on screen, points. | viewport/preferences.gd | I18 | Preferences |
 | EDGE_TAPER | `Vector3(0.5, 1.0, 6.0)` | Board edges' width at far distance, as a fraction of full width; near and far in metres from the camera | viewport/presenter.gd | T395 | Code |
 | FADE_S | `0.08` | Seconds a hover takes to fade once the pointer has left. | viewport/light.gd | T578 | Code |
@@ -601,6 +626,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | left_hand.keys | `false` | Left-hand keys: tools under the left hand, WASD to fly the camera. | viewport/preferences.gd | T569 | Preferences |
 | left_hand.overlay | `"full"` | The keys over the view: Full, Faint (a quiet outline in the same places; a key you press, a locked axis and the copy count show at full strength) or Off. | viewport/preferences.gd | T569, H800 | Preferences |
 | LINE_PX | `1.5` | Width of board edges, outlines and previews, in points (doubled on a Retina screen). | viewport/presenter.gd | W12 | Code |
+| LOCK_TINT | `0.55` | how much of the axis's colour a locked plane's grid takes on, 0 to 1. | viewport/grid.gd | T621 | Code |
 | MISMATCH_TOLERANCE_MM | `0.01` | Maximum difference in each board bounding box coordinate or typed length before the viewport records a mismatch. | viewport/mismatch_log.gd | T227 | Code |
 | OUTSIDE_SAVE_WAIT | `10.0` | Seconds pending actions have to land after a save in FreeCAD before Napkin takes FreeCAD's version and moves its own actions to a branch of the history. | viewport/save_prompts.gd | A36, H640 | Code |
 | OVERLAY_BIAS | `0.001` | How far highlights, drafts and lines are pulled toward the camera, as a fraction of their distance (invisible; beats flicker). | viewport/main.gd | W11, W12 | Code |
@@ -644,6 +670,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | TOOLBAR_ICON_PT | `30` | Toolbar icon size in points; the icons are redrawn and the bars grow at once when preferences.json changes. | viewport/preferences.gd | I96, H327 | Preferences |
 | TRACKPAD_PX | `33.0` | Trackpad speed during orbit and pan. | viewport/preferences.gd | I22 | Preferences |
 | trim.panel_seconds | `8.0` | After Trim cuts clicked boards, how long its Cutter / Loses material panel stays up for changes (counted while the pointer is off it) before it fades. | viewport/preferences.gd | I128, I129 | Preferences |
+| Undone steps height | `90.0` | px; more of them than fit in this scroll | viewport/property_panel.gd | H880 | Code |
 | units.default | `null` | Default display units for new models. | viewport/preferences.gd | I63 | Preferences |
 | units.hyphens | `"first"` | What a hyphen before a fraction means (1-3/4"): set by the first measure typed in a model that shows a style (1-3/4 joins, 1 3/4 subtracts), or always the one way. Units has the switch for a model. | viewport/preferences.gd | I143 | Preferences |
 | units.spaced_hyphens | `"subtract"` | With spaces round it (24 - 1/2), where hyphens join: it subtracts, or joins too. | viewport/preferences.gd | I143 | Preferences |
@@ -651,6 +678,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | view.closed_curves | `"smooth"` | A Curve closed on its start: one smooth loop all the way round (it is pulled by its control points, so it doesn't pass through them), or the curve through them with a corner where it began. Curves already drawn don't change. | viewport/preferences.gd | H807 | Preferences |
 | view.cylinder_grid | `"even"` | The grid round a whole cylinder: even steps, as many half way round as its diameter has on the ground grid, or the normal step measured on the wood. | viewport/preferences.gd | H805 | Preferences |
 | view.double_click_face | `"drawing"` | A double-click on a face inside a board: opens the drawing that face was made from (a hole or a rounding shows its size, ready to type), or picks the faces round it and then the whole board. | viewport/preferences.gd | H864 | Preferences |
+| view.drawing_grid | `true` | A faint grid on the plane you're drawing on, when it isn't the ground, from the first click until the shape is done; a plane locked with an arrow is that grid with a hint of its axis's colour. Off, a locked plane is strong lines. | viewport/preferences.gd | T621 | Preferences |
 | view.face_the_drawing | `false` | Opening a step's drawing turns the view to look straight at it; off, the view stays where it is. | viewport/preferences.gd | H864 | Preferences |
 | view.frame_rate | `false` | Frames a second and the slowest frame of the last second, in the status bar; "idle" when nothing is being drawn. | viewport/preferences.gd | H803 | Preferences |
 | view.highlights | `"animated"` | Animated: the light of a hover spreads from the pointer, a selection deepens from the click, and a pull's amber rises with it. Instant: the same colours at once, as also when the Mac's Reduce motion is on. | viewport/preferences.gd | T578 | Preferences |

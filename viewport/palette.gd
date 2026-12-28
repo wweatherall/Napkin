@@ -120,6 +120,8 @@ static var TIE_CRUMBLE := Color(0.85, 0.15, 0.15, 1.0)
 
 static var DRAWING_FILL := Color(0.3, 0.32, 0.36, 0.4)
 static var DRAWING_LINE := Color(0.22, 0.24, 0.28)
+static var DRAWING_IN_WOOD: Color:            # a drawing seen through the board it is inside (H884)
+	get: return Color(DRAWING_LINE, 0.45)
 static var BOARD_EDGE := Color(0.08, 0.08, 0.08)
 static var TILT_HINGE := Color(0.95, 0.6, 0.1)
 static var ARC_GUIDE := Color(0.95, 0.72, 0.30)

@@ -69,7 +69,7 @@ func sync_action_boundary() -> void:
 func is_mid_action() -> bool:
 	"""Holding something: WASD locks an axis and tool places do nothing (idle, WASD flies). Measuring for a pull is
 	still in the middle of that pull."""
-	return m.pull_tape or m.tools.has(m.tool) and m.tools[m.tool].holding()
+	return m.taping_a_pull() or m.tools.has(m.tool) and m.tools[m.tool].holding()
 
 
 func can_type_copy_count() -> bool:
@@ -81,7 +81,7 @@ func now() -> Dictionary:
 	"""What the key overlay draws from: the tool, what its keys do at this moment, and its lock."""
 	var t = m.tools[m.tool]
 	var own: Dictionary = t.keys_now()
-	var does: Dictionary = {} if m.pull_tape else own
+	var does: Dictionary = {} if m.taping_a_pull() else own
 	var mid := is_mid_action()
 	var state: Dictionary = t.state if mid and t.get("state") is Dictionary else {}
 	var locked: Array = does.get("locked", [state.get("lock_mode", "free"), state.get("lock", -1)])
@@ -148,12 +148,14 @@ func press(e: InputEventKey) -> void:
 	var box = m.measure
 	match e.keycode:
 		KEY_ESCAPE:                        # cancel active input first, then go up from the current level
-			if m.pull_tape:
+			if m.taping_a_pull():
 				m.end_pull_tape()                                # H620: back to the pull; Esc again cancels it
-			elif m.tool == "guide" and m.tools["guide"].tape_cell != "" and m.tools["guide"].state.is_empty():
+			elif m.tool == "guide" and not m.tools["guide"].tape_for.is_empty() and m.tools["guide"].state.is_empty():
 				m.ui.properties_panel.forget_tape_target()       # the tape stops waiting for a Properties cell
 				m.set_tool(m.tool)
 			elif not m.tools[m.tool].level().is_empty(): m.tools[m.tool].escape()     # the drawing open in a board (H864)
+			elif m.tools[m.tool].esc_finishes(): m.set_tool("select")
+			elif box.vcb == "" and m.tools[m.tool].esc_lets_go(): m.set_tool(m.tool)     # a locked or tilted plane (I166)
 			elif m.tools[m.tool].in_gesture() or box.vcb != "" or box.last_value != "": m.set_tool(m.tool)
 			elif not m.sel.edges.is_empty() or not m.sel.faces.is_empty(): m.sel.set_selection([])
 			elif m.sel.context != "": m.sel.leave_context()
@@ -178,7 +180,7 @@ func press(e: InputEventKey) -> void:
 			return
 	var ch := char(e.unicode) if e.unicode > 0 else ""
 	var t = m.tools[m.tool]
-	if e.keycode == KEY_T and m.pull_tape and not cmd: return     # already measuring for the pull
+	if e.keycode == KEY_T and m.taping_a_pull() and not cmd: return     # already measuring for the pull
 	if e.keycode == KEY_T and m.tool == "push" and box.vcb == "" and not cmd and not e.shift_pressed and not e.alt_pressed \
 			and t.can_tape():
 		m.begin_pull_tape()       # H620 (T391): T mid-pull measures; only with no pull does it switch to the Guide tool

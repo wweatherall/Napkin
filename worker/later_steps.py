@@ -22,7 +22,7 @@ from board_kinds import BoardRef
 from common import App, NORMAL_TOL, OpError, PICK_TOL, Part, TOL, V, board_label, is_line, plane_of, unit
 from edge_shapes import shape_of_feature
 from feature_stack import DRESSUP_TYPES, HOLE, board_shape_chain, predecessor
-from naming import rolled_back
+from naming import rolled_back, step_name
 
 SKETCH = "Sketcher::SketchObject"
 PULLS = ("PartDesign::Pad", "PartDesign::Pocket")
@@ -743,5 +743,5 @@ def refusal(model, body, feat, *, lost=0, edited=False, gone=False, buried=False
         return OpError(f"{board} can't be made that size", about=[bid] if bid else [])
     if number > 1 and not edited:
         do = f"{do[:-1] or ' To make the change without it'}, {'or ' if do else ''}click step {number - 1} in its history and type it there."
-    where = f"step {number}, {feat.Label}," if number else feat.Label
+    where = f"step {number}, {step_name(feat)}," if number else step_name(feat)
     return OpError(f"{board} can't change like that: {where} {why}.{do}", about=[bid] if bid else [])

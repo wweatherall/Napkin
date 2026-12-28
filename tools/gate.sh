@@ -1,6 +1,6 @@
 #!/bin/bash
-# The merge gate (P118): by day it runs the quick test: parse, one small check for every bug we've met, and the tests the
-# change itself added or changed. GATE_FULL=1 (the night) runs everything, reusing successful quick checks (T90). A failure passes only
+# The merge gate (P118): by day it runs the quick test: parse, one small check for every bug we've met, and the tests
+# selected for this change. GATE_FULL=1 (the night) runs everything, reusing successful quick checks (T90). A failure passes only
 # when tests/known_failures.txt lists it (each line: the check's name as the quick test prints it, then "# T<n>"
 # naming the Work list item that fixes it). The full test must pass outright.
 # A failed feature test runs once more by itself (tools/featuretest.sh): it passes only if it passes alone, and the
@@ -157,7 +157,7 @@ print(0 if sel.get("deep") is False else 1)' 2>/dev/null)
   # the same plan quicktest.sh and featuretest.sh run (tools/test_scope.py day)
   local plan
   plan=$(PYTHONDONTWRITEBYTECODE=1 python3 tools/test_scope.py day)
-  GATE_WHAT="the bugs we've met + $(($(grep -cE "^(test|model|section) " <<< "$plan") - 2)) test(s) this change added or changed"
+  GATE_WHAT="the bugs we've met + $(($(grep -cE "^(test|model|section) " <<< "$plan") - 2)) test(s) selected for this change"
   grep -qx unsure <<< "$plan" && GATE_WHAT="the bugs we've met; git can't say what changed"
 }
 
@@ -207,7 +207,7 @@ lanes = [float(s) for s in re.findall(r"^TIMING quick lane \d+: ([\d.]+) s", tex
 rows = []
 for path, times in groups.items():
     if day:
-        brought = "every merge" if path == "worker/test_bugs_we_met.py" else "this change added or changed it"
+        brought = "every merge" if path == "worker/test_bugs_we_met.py" else "selected for this change"
     elif path in why:
         brought = ", ".join(why[path][:4]) + (f" and {len(why[path]) - 4} more" if len(why[path]) > 4 else "")
     else:
@@ -434,7 +434,7 @@ rerun_window_checks() {
 # the 4x test slack can absorb) runs once more: the viewport lanes again, after everything else. It passes only if
 # it passes then (as T218 does for feature tests). On a calm machine nothing is rerun, so a real flake still fails.
 # (2026-12-05: H299's gate failed on the save indicator at load 150 with slack sampled at 2.)
-NCPU=$(sysctl -n hw.ncpu 2>/dev/null || echo 4)
+NCPU=$(sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 OVERLOADED=$(grep -hE "^QUICK FAIL" "$OUT/quick.log" | awk -v lim=$((NCPU * 2)) \
   'match($0, /load_1m=[0-9.]+/) { if (substr($0, RSTART + 8, RLENGTH - 8) + 0 > lim) print }')
 if [ "$TEST_SCOPE" != "tools" ] && rerun_window_checks; then

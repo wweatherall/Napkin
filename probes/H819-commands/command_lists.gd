@@ -115,17 +115,17 @@ func _presses(layout: Dictionary) -> Dictionary:
 			e.meta_pressed = "cmd" in mods
 			e.alt_pressed = "alt" in mods
 			if not e.meta_pressed: e.unicode = code if e.shift_pressed or code < KEY_A else code + 32
-			m.drawing_pending = false
+			m.exports.running.clear()
 			if not m.keys.before_gui(e): m.keys.press(e)
 			if m.keys._hold_phys != KEY_NONE: m.keys._release_hold()
 			var did: Array = log.ran.duplicate()
-			if m.drawing_pending: did.append("drawing")
+			if m.exports.running.any(func(r): return r.what == "Drawing"): did.append("drawing")
 			if m.tool != "select": did.append("tool " + m.tool)
 			if m.camera_rig.is_flying(): did.append("fly")
 			m.camera_rig.stop_fly()
 			m.keys.reset_held()
 			if not did.is_empty(): out[(mods + " " if mods != "" else "") + LeftHand._keycode_label(code)] = did
-	m.drawing_pending = false
+	m.exports.running.clear()
 	m.drawing_script = script
 	m.menus = real
 	m.keys.bind_menu(real.run)

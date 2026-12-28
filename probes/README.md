@@ -58,6 +58,7 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H794-corner | the grooves at the five-panel door's top-left corner in William's bundle 2026-12-22 221323, after chosen ops; whether the first panel row trims the stiles | its README |
 | H793-highlight-and-ties | William's door replayed live, a step at a time: tie chains left behind and where the blue tint stands (pictures before and after); what the drawing's bar shows; where a drawing's time goes | its README |
 | H835-trimmed-row | what `row_trims_kept` costs around an action on a trimmed row of 40, and whether two trees leave the same document | its README |
+| H871-ball-poles | where FreeCAD's cut, join and common go wrong with a ball (a pole beside a curved face), which lean of the ball mends it, and what a coarser mesh saves on a big ball | its README, worker/boolean_check.py |
 | H804-triangle-and-turn | Shift+A/D turn direction, slow-frame delta cap, and William's 2026-12-24 005056 triangle left behind after pull and move (before and after pictures, viewport and FreeCAD) | its README, H804's Response |
 | H804-old-model | A model built and saved with main's code before H804 (William's 005056 ops), opened with H804's: what FreeCAD and the window each show, and whether undo and redo of the pull tidy it | its README, H804's Response |
 | H808-looks | before and after pictures and frame time of carved shading, quiet axes and the small Properties panel, from fixed cameras, light and dark; counts changed pixels between two checkouts | its README |
@@ -78,3 +79,5 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H863-hole-floor | a separate piece pulled off a hole's floor with no drawing (`new_board` on a plain `{face}`): moved, reopened, in and out of a row, mirrored, off a drilled hole, up to another board | its docstring; every case is one exact solid |
 | H864-outline-pictures | pictures of a turned leg's outline edited in place: the dotted centre line, a drag, a pipe, an open outline, linked legs, a hole's size | its README |
 | H865-small-facets | which boards a physics ray goes through (small facets), against the nearest triangle by hand, and picks, sights and times on the door with the shape at both sizes | its README |
+| H872-copies | copied rows and jointed pieces: solids in the window against the saved file, and dados against the shelves they were cut for, about 40 cases | its README |
+| H874-leg-outline | how the edges of a filled outline join when lines, arcs and curves meet a hair apart, and what `Part.sortEdges` does to one drawn backwards | its README, worker/revolve.py `_rings` |

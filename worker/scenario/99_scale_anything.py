@@ -104,7 +104,7 @@ def run(ctx):
     for name, made in shapes().items():
         stretched(ctx, name, *made)
         life(ctx, name, *made)
-    for part in (typed_sizes, drilled_side, loft_on_a_board, joined_after, stands_on_it, outlines, refusals, tells_the_window):
+    for part in (turned_sweep, typed_sizes, drilled_side, loft_on_a_board, joined_after, stands_on_it, outlines, refusals, tells_the_window):
         part(ctx)
 
 
@@ -412,3 +412,15 @@ def tells_the_window(ctx):
             m.check("its Scale steps", facts and facts["steps"] == steps, facts)
     with closing(Any(ctx, "a plain board in bodies.json", board("a", (0, 0, 0), (100, 50), 20.0))) as m:
         m.check("nothing", m.s.export(tempfile.mkdtemp(prefix="scale-facts-", dir=ctx.TESTDIR))[0][0]["scale"] is None)
+
+
+def turned_sweep(ctx):
+    ops = shapes()["a sweep"][0]
+    turn = dict(id="t", type="rotate", targets=["a"], centre=[0, 0, 0], axis=UP, angle=30.0)
+    with closing(Any(ctx, "a sweep turned before scaling", ops)) as m:
+        expected = m.solid().copy()
+        expected.rotate(App.Vector(), App.Vector(0, 0, 1), 30)
+        if m.then("turned", turn):
+            m.check("its path turned too", on(expected, m.solid(), (1, 1, 1)) < 0.01, m.solid().BoundBox)
+        if m.then("then doubled", turn, scale("sc", (2, 2, 2))):
+            m.check("its turn survived", on(expected, m.solid(), (2, 2, 2)) < 0.01, m.solid().BoundBox)

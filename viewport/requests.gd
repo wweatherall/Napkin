@@ -17,6 +17,7 @@ var dirty := false                  # changed since the sync in flight left: sen
 var queued := false                 # an action's sync waits for its handler to finish (Document.queue_sync)
 var drawing := false                # include drawing=true in the next sync (export_drawing)
 var clock: Callable = Time.get_ticks_msec   # msec; a recording runs on its video clock (main.gd --true-latency)
+var _last_sync := {}                # the fields of the latest sync sent: what it carries only once (`lost_sync`)
 var sent_at := {}                   # sync seq -> clock msec
 var _last_ask := 0                  # the latest ask's `request_id`
 var asked := {}                     # slot (the cmd, or the number of an ask that stands beside others) -> the ask still wanted
@@ -54,6 +55,7 @@ func send(cmd: String, fields := {}) -> int:
 		sent_at[seq] = clock.call()
 		fields["drawing"] = drawing
 		drawing = false
+		_last_sync = fields
 	if cmd == "reload": awaiting.erase("sync")
 	awaiting[cmd] = seq
 	_doc.client.send({"cmd": cmd, "model": _doc.model_path, "seq": seq}.merged(fields))
@@ -122,7 +124,8 @@ func drop(cmd: String) -> void:
 
 func link_lost() -> void:
 	"""No reply is coming over the dropped link: its asks wait to go again. Units don't: measure_box.gd remembers a
-	choice until it is saved, and knows when it may be sent."""
+	choice until it is saved, and knows when it may be sent. Nor does a drawing: exports.gd says it stopped (H887)."""
+	drawing = false
 	asked.erase("set_units")
 	_inspecting = {}
 	for slot in asked: asked[slot].sent = false
@@ -134,6 +137,13 @@ func send_waiting(about_the_model: bool) -> void:
 		if not asked[slot].sent and ABOUT_THE_MODEL[asked[slot].cmd] == about_the_model: _send_ask(asked[slot])
 
 
+func lost_sync() -> Array:
+	"""The link is back: a sync still out gets no answer, so another goes. The history steps the lost one took out go with
+	that one (returned)."""
+	if not awaiting.erase("sync") or _last_sync.is_empty(): return []
+	return _last_sync.get("oplog", {}).get("removed", [])
+
+
 func forget() -> void:
 	"""Switching models: every answer still on its way is out of date and nothing waits to go. A sync out keeps its
 	place until its answer (or a reconnect) frees it."""
@@ -141,6 +151,7 @@ func forget() -> void:
 	dirty = false
 	queued = false
 	drawing = false
+	_last_sync = {}
 	awaiting.erase("reload")
 	awaiting.erase("keep_mine")
 	asked.clear()

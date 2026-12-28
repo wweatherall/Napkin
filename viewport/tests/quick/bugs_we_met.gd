@@ -5,6 +5,8 @@ extends RefCounted
 ## Add one: a function here and its name in CHECKS. Wait for the thing itself (harness.until, _wait_confirm), never a
 ## time. Put the bug back and see it fail: probes/H854-bugs-back/put_back.py <function>.
 
+const RevolveChecks := preload("res://tests/quick/revolve_tool.gd")
+const TapeChecks := preload("res://tests/quick/tape_links.gd")
 const Main := preload("res://main.gd")
 const Harness := preload("res://tests/harness.gd")
 const LeftHand := preload("res://left_hand.gd")
@@ -15,7 +17,8 @@ var harness: Harness
 var m: Main:
 	get: return harness.m
 
-const CHECKS := ["failed_merge_lets_work_go_on", "hide_says_so_while_freecad_works", "hide_says_so_after_freecad_answers",
+const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_zero",
+	"failed_merge_lets_work_go_on", "hide_says_so_while_freecad_works", "hide_says_so_after_freecad_answers",
 	"refused_pull_leaves_a_moved_drawing_in_place", "undone_pull_leaves_one_fill", "pull_of_a_refused_drawing_ends",
 	"stray_key_doesnt_drop_a_waiting_cut", "a_click_finishes_where_it_is", "guide_copies_undo_as_one",
 	"reload_line_counts_only_new_freecad_changes", "late_reply_doesnt_replace_newer_state", "drawing_during_sync_is_not_dropped",
@@ -29,6 +32,22 @@ const CHECKS := ["failed_merge_lets_work_go_on", "hide_says_so_while_freecad_wor
 	"refusal_clears_on_next_confirmed_action", "rect_typed_minus_flips_side", "grid_ignores_point_behind_camera",
 	"typed_pull_follows_direction", "assembly_new_dialog_has_filter", "return_in_size_box_sets_size",
 	"a_zero_typed_after_drawing_says_why", "a_balls_centre_can_be_caught", "a_corner_behind_a_ball_isnt_caught",
+	"revolve_centre_line", "revolve_nearest_drawing", "shorter_cut_stays_a_cut", "revolve_inside_group",
+	"a_pull_over_a_curved_face_measures_it_once", "a_refused_trim_cuts_nothing",
+	"a_cove_on_the_centre_line_opens_its_own_outline",
+	"a_guide_starts_on_the_edge_you_pressed", "a_guide_line_and_a_guide_point_are_both_drawn",
+	"a_guide_too_far_to_draw_is_refused",
+	"an_arc_joins_the_ends_of_two_upright_lines", "a_line_locked_down_goes_into_the_wood", "a_stuck_plane_goes_when_its_face_moves",
+	"a_failed_sync_doesnt_hold_later_work", "a_lost_worker_doesnt_hold_later_work", "a_failed_keep_asks_again",
+	"a_held_hole_is_never_mirrored", "move_lets_go_of_an_undone_board",
+	"an_export_ends_when_the_worker_stops", "plans_let_go_when_the_model_changes", "a_failed_drawing_lets_go",
+	"a_drawing_is_of_the_model_it_was_asked_for", "a_lost_drawing_doesnt_start_again",
+	"the_tape_measures_for_the_pull", "the_tape_forgets_the_pull_with_its_tool", "a_size_clicked_in_a_pull_doesnt_keep_the_tape",
+	"typing_changes_a_guide_only_while_its_last",
+	"a_number_typed_before_the_hinge_isnt_the_sides", "a_number_left_in_the_box_while_tilting_isnt_the_sides",
+	"an_unlinked_pair_isnt_named_by_its_id", "a_long_refusal_can_be_read_to_its_end", "zoom_to_fit_stays_between_the_bars", "zoom_to_fit_frames_a_round_board",
+	"zoom_to_fit_forgets_a_deleted_board", "an_edge_can_be_picked_from_just_outside_its_board", "undone_steps_never_move_the_boxes",
+	"a_dish_drawn_into_a_seat_cuts_with_revolve",
 ]
 
 
@@ -152,6 +171,51 @@ func stray_key_doesnt_drop_a_waiting_cut() -> void:
 	await harness._key(KEY_ESCAPE)
 	LeftHand.keys_enabled = false
 	m.refresh_left_hand()
+
+
+func a_refused_trim_cuts_nothing() -> void:
+	"""H873: a Trim by a row of shelves and a back that only touches said "rejected", but the shelves had cut both sides."""
+	var side := Vector3(20, 200, 400)
+	await _start(harness._plank(1, Vector3.ZERO, side) + harness._plank(2, Vector3(300, 0, 0), side)
+		+ harness._plank(3, Vector3(10, 0, 50), Vector3(300, 180, 20))
+		+ [{"id": "row", "type": "move", "targets": ["b3"], "vector": [0, 0, 120], "copy": true, "count": 2, "new_ids": ["s2", "s3"]}]
+		+ harness._plank(4, Vector3(0, 200, 0), Vector3(320, 10, 400)))
+	var sides := [harness.id("b1"), harness.id("b2")]
+	var shelves := [harness.id("b3"), harness.id("s2"), harness.id("s3")]
+	var look := func() -> Array:
+		return [m.doc.ops.duplicate(true), m.doc.model_history_tree.nodes.keys(), sides.map(func(b): return harness._bodies()[b].volume_mm3)]
+	var before: Array = look.call()
+	var settled := func() -> bool:
+		return not m.doc.busy() and m.doc.ops.size() <= before[0].size() + 1 and m.doc.saved_rev >= m.doc.pending_rev
+	await harness._tool("select")
+	for back_first in [false, true]:
+		var back := [harness.id("b4")]
+		m.menus._apply_cut("trim", back + shelves if back_first else shelves + back, sides)
+		var sent: int = m.doc.ops.size() - before[0].size()
+		var landed: bool = await harness.until(settled, 8000)
+		await harness._wait_confirm()
+		var after: Array = look.call()
+		harness._ok("H873: a refused Trim leaves the sides, the actions and the history as they were (back %s)" % ("first" if back_first else "last"),
+			landed and sent == 2 and after == before, [landed, sent, after[0].size() - before[0].size(), after[1].size() - before[1].size(), before[2], after[2]])
+		harness._ok("H873: and says why, once", m.rejections.reject_note.contains("doesn't overlap")
+			and not m.rejections.reject_note.contains("built on it") and m.menus.solid_preview_active(), m.rejections.reject_note)
+		m.menus.reset_trim()
+	var panel_seconds: float = m.menus.trim_panel_seconds
+	m.menus.trim_panel_seconds = 120.0
+	m.sel.set_selection(shelves + [sides[0]])
+	m.menus.run_solid("trim")
+	await harness._wait_confirm()
+	var cut: float = harness._bodies()[sides[0]].volume_mm3
+	m.menus._trim_panel.move_row(harness.id("s2"), "targets")      # a shelf nothing reaches; then it's all there is to cut
+	m.menus._trim_panel.move_row(sides[0], "cutters")
+	await harness.until(settled, 8000)
+	await harness._wait_confirm()
+	var after_sort: Array = look.call()
+	harness._ok("H873: re-sorting the panel into a refused Trim leaves no cut either", cut < before[2][0] and after_sort[0] == before[0]
+		and after_sort[2] == before[2] and m.rejections.reject_note.contains("doesn't overlap"),
+		[cut, after_sort[0].size() - before[0].size(), after_sort[2], m.rejections.reject_note])
+	m.menus.trim_panel_seconds = panel_seconds
+	m.menus.reset_trim()
 
 
 func a_click_finishes_where_it_is() -> void:
@@ -698,4 +762,996 @@ func a_corner_behind_a_ball_isnt_caught() -> void:
 	harness._ok("H865: Move doesn't catch a corner hidden under a ball", over.get("body", "") == harness.id("b1")
 		and state.get("active", false) and state.get("kind", "") != "endpoint", [over.get("body", ""), state.get("active"), state.get("kind")])
 	await harness._key(KEY_ESCAPE)
+	await harness._tool("select")
+
+
+func _revolve() -> RevolveChecks:
+	var test := RevolveChecks.new()
+	test.harness = harness
+	return test
+
+
+func revolve_centre_line() -> void:
+	var test := _revolve()
+	await test._start("picking", [test._rect("r1", Vector3(-40, 20, 0), Vector2(80, 60))])
+	await harness._click(Vector3(10, 50, 0))
+	await harness._click(Vector3(-40, 20, 0))
+	harness._ok("H850: a corner starts a centre line without taking the entire edge", test.tool.mode_now().step == "drawing", test.tool.state)
+	await harness._key(KEY_ESCAPE)
+	await harness._click(Vector3(10, 50, 0))
+	await harness._click(Vector3(-80, 50, 0))
+	await harness._mouse_to(Vector3(-10, -20, 0))
+	await harness._click(Vector3(80, 50, 0))
+	harness._ok("H850: after skirting the drawing, a line through it still asks which side", test.tool.mode_now().step == "side", test.tool.state)
+	await harness._key(KEY_ESCAPE)
+	await harness._tool("select")
+
+
+func revolve_nearest_drawing() -> void:
+	var test := _revolve()
+	await test._start("nearest", [test._circle("r1", Vector3(-90, 30, 0), 15), test._circle("r2", Vector3(90, 30, 0), 15)])
+	await harness._click(Vector3(90, 0, 0))
+	harness._ok("H850: a click on an axis uses the nearby drawing", test.tool.state.get("ids", []) == ["r2"], test.tool.state)
+	await harness._key(KEY_ESCAPE)
+	await harness._tool("select")
+
+
+func shorter_cut_stays_a_cut() -> void:
+	var test := _revolve()
+	await test._start("short_cut", harness._plank(1, Vector3(-20, -50, -10), Vector3(40, 20, 20)) + [test._circle("r2", Vector3(0, 40, 0), 6)])
+	m.set_tool("select"); m.sel.set_selection(["r2"]); m.set_tool("revolve")
+	await harness._click(Vector3(60, 0, 0))
+	await harness._key(KEY_ALT); await harness._key(KEY_ALT)
+	harness._ok("H850: the full turn would cut the plank", test.tool.mode == "cut", test.tool.state)
+	test.tool.typed("15")
+	var made := test._made()
+	harness._ok("H850: shortening a cut never silently makes a new board", not made.is_empty()
+		and made[-1].get("into") == "b1" and made[-1].get("cut", false), made)
+	await harness._wait_confirm()
+	await harness._tool("select")
+
+
+func revolve_inside_group() -> void:
+	await _revolve().in_group()
+	await harness._tool("select")
+func _scale_board(ops := []) -> void:
+	await _start(_plank() + ops)
+	await harness._wait_confirm()
+	await harness._view(Vector3(100, 50, 0), -30, -35, 0.8)
+	m.set_tool("scale")
+	m.sel.set_selection([harness.id("b1")])
+
+
+func _floor_x(tris: PackedVector3Array) -> Vector2:
+	var ends := Vector2(INF, -INF)
+	for p in tris:
+		if absf(p.z - 12.0) < 0.01:
+			ends.x = minf(ends.x, p.x)
+			ends.y = maxf(ends.y, p.x)
+	return ends
+
+
+func scale_cut_stays_together() -> void:
+	"""H852: the draft split a centred mortise and sent its two ends to opposite ends of the board."""
+	await _scale_board([
+		{"id": "r2", "type": "rect", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [90, 40, 18]}}, "size": [20, 20]},
+		{"id": "p2", "type": "push_pull", "target": {"rect": "r2"}, "distance": -6}])
+	var tool = m.tools["scale"]
+	var box: Dictionary = tool.box_of(tool._unit_at(harness.id("b1")))
+	var draft := _floor_x(tool._prediction(box, Vector3.ZERO, [2.0, 1.0, 1.0], tool._sources(box)).pieces[0].tris)
+	await harness._click(Vector3(200, 50, 9))
+	await harness._type("2x\n")
+	await harness._wait_confirm()
+	var made := _floor_x(m.pres.body_tris[harness.id("b1")])
+	harness._ok("H852: centred mortise stays 20 wide in draft and FreeCAD", made == Vector2(190, 210) and draft == made, [draft, made])
+
+
+func scale_tip_fits() -> void:
+	"""H852: towards the right edge the last two sizes ran off the screen."""
+	await _scale_board()
+	await harness._click(Vector3(200, 100, 18))
+	var end := m.get_viewport().get_visible_rect().end
+	m._update_tip(end - Vector2(40, 60))
+	var tip := m.ui_tip.get_rect()
+	harness._ok("H852: all three sizes fit", m.ui_tip.visible and tip.end.x <= end.x and tip.end.y <= end.y, [tip, end, m.ui_tip.text])
+	m.set_tool("select")
+
+
+func scale_again_at_zero() -> void:
+	"""H852: zero right after a scale was silently ignored."""
+	await _scale_board()
+	await harness._click(Vector3(200, 50, 9))
+	await harness._type("2x\n")
+	await harness._wait_confirm()
+	m.rejections.reset()
+	await harness._type("0\n")
+	harness._ok("H852: a zero after Scale says why", m.ui_sync.text.contains("more than 0") and harness._bbox("b1")[3] == 400, m.ui_sync.text)
+	await harness._type("300mm\n")
+	await harness._wait_confirm()
+	harness._ok("H852: the next size still amends the step", harness._bbox("b1")[3] == 300 and m.doc.ops.size() == 3, m.doc.ops)
+	m.set_tool("select")
+func a_pull_over_a_curved_face_measures_it_once() -> void:
+	"""H870: a pull over a turned board measured its whole mesh again at every motion, 0.4 s each, and froze the app."""
+	var ball := SphereMesh.new()
+	ball.radius = 100.0; ball.height = 200.0; ball.radial_segments = 24; ball.rings = 12
+	var arrays := ball.get_mesh_arrays()
+	var tris := PackedVector3Array()
+	for i in arrays[Mesh.ARRAY_INDEX]: tris.append(arrays[Mesh.ARRAY_VERTEX][i])
+	var tool = m.tools["push"]
+	var pulled := PackedVector3Array([Vector3(-300, -30, -20), Vector3(-300, 40, -20), Vector3(-300, 5, 50)])
+	tool.state = {"anchor": Vector3(-300, 0, 0), "tris": pulled}
+	var near := INF; var far := -INF
+	for v in PackedVector3Array([tool.state.anchor]) + pulled:
+		near = minf(near, tool._curved_hit(tris, v, Vector3.RIGHT, false))
+		far = maxf(far, tool._curved_hit(tris, v, Vector3.RIGHT, true))
+	var first: Dictionary = tool._curved_depths(tris, Vector3.RIGHT)
+	var again: Dictionary = tool._curved_depths(tris, Vector3.RIGHT)
+	harness._ok("H870: the depths ahead of a pull are those of the whole mesh", first.near == near and first.far == far
+		and near < far, [first.near, near, first.far, far])
+	harness._ok("H870: and the next motion doesn't measure them again", is_same(first, again))
+	tool.state = {}
+
+
+func a_cove_on_the_centre_line_opens_its_own_outline() -> void:
+	"""H875: double-clicking the cove of a turned leg opened the leg's outline: the centre line runs in front of it."""
+	var front := [0, -1, 0]
+	var side := [Vector2(0, 0), Vector2(20, 0), Vector2(20, 120), Vector2(0, 120)]
+	var ops := range(3).map(func(i): return {"id": "l%d" % i, "type": "line", "plane": {"origin": [side[i].x, 0, side[i].y], "normal": front},
+		"end": [side[i + 1].x, 0, side[i + 1].y]})
+	var axis := {"point": [0, 0, 0], "direction": [0, 0, 1]}
+	ops += [{"id": "rv1", "type": "revolve", "kind": "profile", "body": "leg", "axis": axis,
+			"profile": {"drawing": ["l0", "l1", "l2"], "normal": front, "areas": [[10, 0, 30]]}},
+		{"id": "c1", "type": "circle", "plane": {"normal": front, "origin": [20, 0, 80]}, "radius": 6},
+		{"id": "rv2", "type": "revolve", "kind": "profile", "cut": true, "into": "leg", "axis": axis,
+			"profile": {"drawing": ["c1"], "normal": front, "areas": [[20, 0, 80]]}},
+		{"id": "row", "type": "rotate", "targets": ["leg"], "centre": [-80, 0, 0], "axis": [0, 0, 1], "angle": 120, "copy": true,
+			"count": 2, "new_ids": ["leg2", "leg3"]}]
+	await _start(ops)
+	await harness.get_tree().physics_frame
+	var opened := func(at: Vector3) -> Array:
+		m.set_tool("select")
+		m.sel.leave_levels(9)
+		m.sel.set_selection([])
+		await harness._mouse_to(at)
+		await harness._double_click_at(at)
+		await harness.until(func(): return m.tool == "edit_drawing", 3000)
+		return m.tools["edit_drawing"].outline.map(func(g): return g.kind) if m.tool == "edit_drawing" else []
+	for leg in [["leg", Vector2(0, 0), 0], ["leg2", Vector2(-120, 69.28), 180], ["leg3", Vector2(-120, -69.28), 0]]:
+		var middle := Vector3(leg[1].x, leg[1].y, 80)
+		await harness._view(middle, leg[2], 0, 0.3)
+		var kinds: Array = await opened.call(middle)
+		harness._ok("H875: the cove of %s opens its own circle" % leg[0], kinds == ["circle"] and m.tools["edit_drawing"].body == harness.id(leg[0]), [m.tool, kinds])
+	await harness._view(Vector3(0, 0, 80), 0, 0, 0.3)
+	var kinds: Array = await opened.call(Vector3(0, 0, 122))
+	harness._ok("H875: past the leg's end the centre line opens the leg's", kinds.size() == 4, [m.tool, kinds])
+	m.set_tool("select")
+
+
+func a_guide_starts_on_the_edge_you_pressed() -> void:
+	"""H879: a press a pixel or two outside a board's edge took the ground a metre behind it, not the edge."""
+	await _start(harness._plank(1, Vector3(0, 0, 700), Vector3(600, 200, 19)))
+	await harness._view(Vector3(300, 100, 719), 0, -30, 1.2)
+	await harness._tool("guide")
+	await harness.get_tree().physics_frame              # the board is picked by a physics ray (H344)
+	var guide = m.tools["guide"]
+	var edge := Vector3(230, 200, 719)                   # the top's back edge: past it is only the ground, far behind
+	for off in [2.0, 6.0]:
+		var at := harness._screen_of(edge, Vector2(0, -off))
+		var under: Dictionary = m.infer.pick(at)
+		guide.mouse_moved(at)
+		var shown: String = m.pres.marker_snap
+		guide.click(at)
+		var start: Vector3 = guide.state.get("start", Vector3.INF)
+		harness._ok("H879: %d px outside an edge the press takes the edge" % off, under.get("ground", false) and shown == "on edge"
+			and absf(start.y - 200) < 0.01 and absf(start.z - 719) < 0.01, [under, shown, start])
+		guide.mouse_moved(harness._screen_of(Vector3(230, 120, 719), Vector2.ZERO))
+		guide.typed("50.8")
+		var made: Dictionary = m.doc.ops.back()
+		harness._ok("H879: and the guide lies in the board's top, that far from it", made.type == "guide" and made.has("direction")
+			and absf(made.point[1] - 149.2) < 0.01 and absf(made.point[2] - 719) < 0.01, made)
+	await harness._wait_confirm()
+	var hover := func(p: Vector3, nudge: Vector2) -> Dictionary: return m.infer.edge_or_point(harness._screen_of(p, nudge))
+	var corner: Dictionary = hover.call(Vector3(600, 200, 719), Vector2(3, -3))
+	harness._ok("H879: just outside a corner it is the corner, in the top", corner.get("snap", "") == "endpoint"
+		and corner.point.distance_to(Vector3(600, 200, 719)) < 0.01 and corner.normal.z > 0.99, corner)
+	var clear: Dictionary = hover.call(edge, Vector2(0, -40))
+	harness._ok("H879: well clear of the edge it is still the ground", clear.get("ground", false), clear)
+	await _start(harness._plank(1, Vector3(0, 0, 700), Vector3(600, 200, 19)) + harness._plank(2, Vector3(-500, 900, 0), Vector3(1600, 19, 1500)))
+	await harness.get_tree().physics_frame
+	var over_board: Dictionary = hover.call(edge, Vector2(0, -3))
+	harness._ok("H879: with another board behind it, the edge is taken, not that board's face", over_board.get("snap", "") == "on edge"
+		and over_board.body == harness.id("b1") and absf(over_board.point.y - 200) < 0.01 and over_board.normal.z > 0.99, over_board)
+	await harness._tool("select")
+
+
+func a_guide_line_and_a_guide_point_are_both_drawn() -> void:
+	"""H879: with a guide line in the model, a guide point was saved but never drawn (its surface had another format)."""
+	await _start(_plank() + [{"id": "g1", "type": "guide", "point": [0, 50, 18], "direction": [1, 0, 0]}])
+	var layer = m.pres.guide_layer
+	var line_only: int = layer.saved_guide_lines.mesh.get_surface_count()
+	m.doc.add_op("guide", {"point": [60, 50, 18]})
+	await harness._wait_confirm()
+	var mesh: ArrayMesh = layer.saved_guide_lines.mesh
+	var box := AABB()
+	if mesh.get_surface_count() == 2:
+		var at := PackedVector3Array(mesh.surface_get_arrays(1)[Mesh.ARRAY_VERTEX])
+		box = AABB(at[0], Vector3.ZERO)
+		for v in at: box = box.expand(v)
+	harness._ok("H879: the guide line and the guide point are both drawn", layer.saved_guides.size() == 2 and line_only == 1
+		and mesh.get_surface_count() == 2 and box.get_center().distance_to(Geo.m2g(Vector3(60, 50, 18))) < 1e-4, [mesh.get_surface_count(), box])
+
+
+func a_guide_too_far_to_draw_is_refused() -> void:
+	"""H879: a guide the window can't draw was saved with nothing to see."""
+	await _start(_plank())
+	await harness._view(Vector3(100, 50, 18), 0, -75, 0.9)
+	await harness._tool("guide")
+	await harness._click_at(Vector3(100, 0, 18))
+	await harness._drag_to(Vector3(100, 60, 18), 3)
+	await harness._type("5000000\n")
+	await harness._wait_confirm()
+	var left := func() -> bool: return m.doc.ops.any(func(op): return op.type == "guide")
+	await harness.until(func(): return not left.call(), 5000)
+	harness._ok("H879: a guide 5 km away is refused, and says why", not left.call() and m.pres.guide_layer.saved_guides.is_empty()
+		and "drawn" in m.ui_sync.text, [m.ui_sync.text, m.doc.ops.size()])
+	await harness._tool("select")
+
+
+func _held_model(name: String) -> String:
+	"""A saved board, and the same file with the board made 42 thick and saved in FreeCAD: its path. Renaming it over
+	the model is FreeCAD's save arriving."""
+	await harness._fresh(name, _plank(), true)
+	await harness.until(func(): return m.doc.pending_rev > 0 and m.doc.saved_rev >= m.doc.pending_rev)
+	m.prompts.outside_asked.clear()
+	var theirs: String = m.doc.model_path + ".theirs.FCStd"
+	DirAccess.copy_absolute(m.doc.model_path, theirs)
+	var script := theirs + ".py"
+	var f := FileAccess.open(script, FileAccess.WRITE)
+	f.store_string("import FreeCAD as App\ndoc = App.openDocument(%s)\n" % JSON.stringify(theirs)
+		+ "[o for o in doc.Objects if o.TypeId == 'PartDesign::Pad'][0].Length = 42\ndoc.recompute()\ndoc.save()\n")
+	f.close()
+	OS.execute("env", ["TMPDIR=" + m.doc.out_dir, "python3", m.files._beside_project("tools/freecad_probe.py"), script])
+	DirAccess.remove_absolute(script)
+	return theirs
+
+
+func _save_while_a_sync_is_out(theirs: String, op: Dictionary) -> Array:
+	"""Draw `op`, and let FreeCAD's save arrive before the answer to its sync, which is kept back: [the answer]."""
+	var kept := []
+	m.doc.defer_sync_reply = func(resp: Dictionary) -> bool:
+		kept.append(resp)
+		return true
+	m.doc.add_op(op.type, op)
+	await harness.until(func(): return not kept.is_empty())
+	DirAccess.rename_absolute(theirs, m.doc.model_path)
+	await harness.until(func(): return not m.doc.outside.is_empty())
+	m.doc.defer_sync_reply = Callable()
+	harness._ok("H885: FreeCAD's save arrives while a sync is out", m.doc.outside.get("freecad", false) and m.doc.requests.in_flight, m.doc.outside)
+	return kept
+
+
+func _nothing_is_held(what: String, drawn: String) -> void:
+	"""The next drawing reaches FreeCAD and the file, and the one drawn before is in the model or on a branch."""
+	await harness.until(func(): return m.doc.outside.is_empty() and not m.doc.busy())
+	var next: Dictionary = m.doc.add_op("rect", _drawing_fields(900))
+	var went := await harness.until(func(): return not m.doc.busy() and m.doc.confirmed_ids.has(next.id) and m.doc.saved_rev >= m.doc.pending_rev)
+	harness._ok("H885: %s, the next drawing goes to FreeCAD and is saved" % what, went, [m.doc.outside, m.doc.requests.dirty, m.ui_sync.text])
+	var kept: bool = m.doc.model_history_tree.nodes.values().any(func(n): return n.get("op", {}).get("id", "") == drawn and not n.get("archived", false))
+	harness._ok("H885: %s, what was drawn before is in the model or on a branch" % what, kept, m.doc.model_history_tree.export())
+
+
+func _drawing_fields(x: float) -> Dictionary:
+	return {"plane": {"normal": [0, 0, 1], "origin": [x, 0, 0]}, "size": [40, 30]}
+
+
+func a_failed_sync_doesnt_hold_later_work() -> void:
+	"""H885: FreeCAD saved while a sync was out and that sync failed: nothing drawn after reached FreeCAD or the file."""
+	var theirs: String = await _held_model("bugs_failed_sync")
+	var out_dir: String = m.doc.out_dir
+	m.doc.out_dir = "/dev/null/no-such-folder"          # the worker takes the drawing but can't write its answer
+	var drawn := _drawing_fields(500).merged({"type": "rect"})
+	var kept := await _save_while_a_sync_is_out(theirs, drawn)
+	m.doc.out_dir = out_dir
+	var id: String = m.doc.ops.back().id
+	harness._ok("H885: that sync failed", not kept[0].get("ok", true), kept)
+	m.client.dispatch_reply(kept[0])
+	await _nothing_is_held("after a failed sync", id)
+
+
+func a_lost_worker_doesnt_hold_later_work() -> void:
+	"""H885: FreeCAD saved while a sync was out and the worker stopped: nothing drawn after reached FreeCAD or the file."""
+	var theirs: String = await _held_model("bugs_lost_worker")
+	await _save_while_a_sync_is_out(theirs, _drawing_fields(500).merged({"type": "rect"}))
+	var id: String = m.doc.ops.back().id
+	OS.kill(m.worker.worker_pid)
+	await harness.until(func(): return not m.client.connected)
+	await harness.until(func(): return m.client.connected, 20000)
+	await _nothing_is_held("after the worker stopped", id)
+	harness._ok("H885: a new worker has only FreeCAD's version, so that is the line", harness._bbox(harness.id("b1"))[5] == 42.0
+		and m.doc.op_of(id).is_empty(), [harness._bbox(harness.id("b1")), m.ui_sync.text])
+	m.doc.restore(id)
+	await harness.until(func(): return m.doc.confirmed_ids.has(id) and not m.doc.busy())
+	harness._ok("H885: and going to the branch brings back what was drawn", m.doc.confirmed_ids.has(id), m.doc.op_statuses.get(id))
+
+
+func a_failed_keep_asks_again() -> void:
+	"""H885: Keep Napkin's failed on a FreeCAD save, and the question never came back; later work was held for good."""
+	var theirs: String = await _held_model("bugs_failed_keep")
+	var folder: String = m.doc.model_path.get_base_dir()
+	DirAccess.rename_absolute(theirs, m.doc.model_path)
+	OS.execute("chmod", ["a-w", folder])                 # neither version can be written
+	await harness.until(func(): return not m.prompts.outside_asked.is_empty())
+	var asked: Array = m.prompts.outside_asked.duplicate()
+	harness._ok("H885: FreeCAD's save couldn't be taken, and the window asks", asked.size() == 1, [asked, m.ui_sync.text])
+	m.prompts.outside_choice("mine")
+	await harness.until(func(): return m.prompts.outside_asked.size() > 1, 3000)
+	OS.execute("chmod", ["u+w", folder])
+	var step: Dictionary = m.doc.add_action("rect", _drawing_fields(500))
+	await harness.until(func(): return not m.doc.requests.queued)
+	harness._ok("H885: a drawing that is held says so, and so does the save indicator", "on hold" in m.ui_sync.text
+		and "On hold" in m.ui_saved.text, [m.ui_sync.text, m.ui_saved.text])
+	m.undo()
+	harness._ok("H885: Undo works while the question is open", m.doc.op_of(step.id).is_empty(), m.ui_sync.text)
+	harness._ok("H885: Keep Napkin's failed, so it asks again", m.prompts.outside_asked == asked + asked, [m.prompts.outside_asked, m.ui_sync.text])
+	m.prompts.outside_choice("mine")
+	await _nothing_is_held("after Keep Napkin's worked", "r1")
+	harness._ok("H885: then nothing says it is on hold", not "hold" in (m.ui_sync.text + m.ui_saved.text).to_lower(), [m.ui_sync.text, m.ui_saved.text])
+
+
+func an_arc_joins_the_ends_of_two_upright_lines() -> void:
+	"""H884: an arc from the end of one upright line to the end of another looked joined, but lay on the ground behind."""
+	await _start([_upright("l1", Vector3(0, 0, 0), Vector3(0, 0, 60)), _upright("l2", Vector3(120, 0, 0), Vector3(120, 0, 40))])
+	m.pres.profiles.rebuild_rect_drafts(m.doc.ops, m.doc.consumed_rects())      # seeded lines have no drafts of their own
+	await harness._view(Vector3(60, 0, 40), -25, -25, 0.7)
+	await harness._tool("arc")
+	await harness._click(Vector3(0, 0, 60))
+	await harness._click(Vector3(120, 0, 40))
+	await harness._click(Vector3(60, 0, 20))
+	await harness._wait_confirm()
+	var op: Dictionary = m.doc.ops.back()
+	var from: Array = op.plane.get("origin", [9, 9, 9])
+	var ends := [Vector3(from[0], from[1], from[2]), Vector3(op.end[0], op.end[1], op.end[2])] if op.type == "arc" else []
+	harness._ok("H884: an arc from one upright line's end to another's joins them", ends.size() == 2
+		and ends[0].distance_to(Vector3(0, 0, 60)) < 0.002 and ends[1].distance_to(Vector3(120, 0, 40)) < 0.002, op)
+
+
+func _upright(id: String, a: Vector3, b: Vector3) -> Dictionary:
+	return {"id": id, "type": "line", "plane": {"origin": [a.x, a.y, a.z], "normal": [0, -1, 0]}, "end": [b.x, b.y, b.z]}
+
+
+func a_line_locked_down_goes_into_the_wood() -> void:
+	"""H884: Up on a board's top was refused, yet the blue guide showed and a typed length went across the top."""
+	await _start(_plank())
+	await harness._view(Vector3(100, 50, 18), -25, -30, 0.7)
+	await harness._tool("line")
+	await harness._click(Vector3(100, 50, 18))
+	await harness._key(KEY_UP)
+	await harness._mouse_to(Vector3(100, 50, 5))
+	await harness._type("10\n")
+	await harness._key(KEY_ESCAPE)
+	await harness._wait_confirm()
+	var op: Dictionary = m.doc.ops.back()
+	harness._ok("H884: a line locked to blue on a board's top goes down into the wood", op.type == "line"
+		and Vector3(op.end[0], op.end[1], op.end[2]).distance_to(Vector3(100, 50, 8)) < 0.002 and m.rejections.reject_note == "",
+		[op, m.rejections.reject_note])
+
+
+func a_stuck_plane_goes_when_its_face_moves() -> void:
+	"""H884: a plane stuck to a pulled board's top stayed at the old height, still "on top face", after the pull was undone."""
+	await _start(_plank() + [{"id": "p2", "type": "push_pull", "target": {"face": {"body": "b1", "normal": [0, 0, 1], "point": [100, 50, 18]}}, "distance": 20}])
+	await harness._view(Vector3(100, 50, 18), -25, -40, 0.8)
+	await harness._tool("rect")
+	await harness._mouse_to(Vector3(100, 50, 38))
+	await harness._key(KEY_DOWN)
+	var plane = m.tool_ctx.draw_plane
+	var stuck: String = plane.label()
+	m.undo()
+	await harness._wait_confirm()
+	await harness._mouse_to(Vector3(110, 50, 18))
+	harness._ok("H884: a plane stuck to a face lets go once the face has moved, and says so",
+		stuck.begins_with("on top face") and not plane.held() and not "locked" in m.tools.rect.tip()
+		and "face" in m.status.label.text, [stuck, plane.lock, m.tools.rect.tip(), m.status.label.text])
+
+
+func a_held_hole_is_never_mirrored() -> void:
+	"""H886: M again with a hole held, then a typed distance, mirrored the whole board."""
+	await _start(_plank() + [{"id": "r2", "type": "rect", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [30, 30, 18]}}, "size": [20, 20]},
+		{"id": "pp2", "type": "push_pull", "target": {"rect": "r2"}, "distance": -18},
+		{"id": "r3", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [40, -90, 0]}, "size": [60, 40]}])
+	m.pres.board_view.rebuild_history_drawings()
+	await harness._view(Vector3(100, 50, 0), -20, -50, 0.8)
+	var wall := Vector3(40, 50, 9)
+	var move = m.tools["move"]
+	var said := func() -> bool: return "Holes" in m.status.label.text
+	var held := func() -> bool: return move.state.get("active", false) and not move.state.get("cut", {}).is_empty()
+	await harness._grab(wall)
+	await harness._key(KEY_M)
+	harness._ok("H886: M with a hole held says a hole can't be mirrored, and it is still held", said.call() and held.call()
+		and move.variant() == "move", [m.status.label.text, move.variant()])
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(Vector3(100, 50, 9), 6)
+	await harness._type("50\n")
+	await harness._wait_confirm()
+	var made: Dictionary = m.doc.ops.back()
+	harness._ok("H886: the typed distance moves the hole, and the board stays", made.type == "move" and made.has("cut")
+		and absf(made.vector[0] - 50) < 0.01 and harness._bbox("b1") == [0.0, 0.0, 0.0, 200.0, 100.0, 18.0], [made, harness._bbox("b1")])
+	await harness._grab(wall + Vector3(50, 0, 0))
+	m.status.label.text = ""
+	m.menus.pick_variant("move", "mirror")
+	harness._ok("H886: so does Mirror in the menu", said.call() and held.call() and move.variant() == "move", [m.status.label.text, move.variant(), held.call()])
+	await harness._tool("select")
+	m.menus.pick_variant("move", "mirror_copy")
+	m.status.label.text = ""
+	await harness._click_at(wall + Vector3(50, 0, 0))
+	harness._ok("H886: a hole grabbed with Mirror on drops Mirror, keeps Copy and says so", said.call() and held.call()
+		and move.variant() == "copy", [m.status.label.text, move.variant(), held.call()])
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(Vector3(120, 50, 9), 6)
+	await harness._type("x3\n")
+	harness._ok("H886: x3 with a hole held is still a count", held.call() and move.state.count == 3, move.state.get("count"))
+	await harness._tool("move")
+	m.menus.pick_variant("move", "mirror")
+	await harness._click_at(Vector3(200, 60, 9))
+	await harness._drag_to(Vector3(260, 60, 9), 6)
+	await harness._type("30\n")
+	await harness._wait_confirm()
+	harness._ok("H886: and a board still mirrors", m.doc.ops.back().type == "mirror", m.doc.ops.back())
+	await harness._tool("move")
+	m.menus.pick_variant("move", "mirror")
+	m.status.label.text = ""
+	await harness._view(Vector3(70, -70, 0), -20, -50, 0.8)
+	await harness._click_at(Vector3(70, -70, 0))
+	var dropped: String = m.status.label.text
+	m.status.label.text = ""
+	m.menus.pick_variant("move", "copy")
+	harness._ok("H886: a drawing drops Mirror too, and the menu's Copy leaves it held, saying why both times", "Drawings" in dropped
+		and "Drawings" in m.status.label.text and move.variant() == "move" and not move.state.get("drawing_ids", []).is_empty()
+		and move.state.active, [dropped, m.status.label.text, move.variant(), move.state.get("drawing_ids")])
+	await harness._tool("select")
+
+
+func move_lets_go_of_an_undone_board() -> void:
+	"""H886: M with the pointer off the view, then Undo of the selected board: every click was swallowed until Esc."""
+	await _start(_plank() + harness._plank(2, Vector3(0, 200, 0), Vector3(200, 100, 18)))
+	await harness._view(Vector3(100, 150, 0), -20, -50, 1.0)
+	await harness._tool("select")
+	m.sel.set_selection([harness.id("b2")])
+	var bar := Vector2(400, 5)
+	var ev := InputEventMouseMotion.new()
+	ev.position = bar; ev.global_position = bar
+	await harness._deliver([ev], bar, 1)
+	await harness._key(KEY_M)
+	var waiting: bool = m.tools["move"].in_gesture()
+	m.undo()
+	await harness._wait_confirm()
+	await harness._click_at(Vector3(100, 50, 18))
+	harness._ok("H886: with the selected board undone, a click grabs the board it is on", waiting
+		and m.tools["move"].state.get("active", false) and m.tools["move"].state.get("body", "") == harness.id("b1"),
+		[waiting, m.sel.selection, m.tools["move"].state.get("body", "")])
+	await harness._tool("select")
+
+
+func an_export_ends_when_the_worker_stops() -> void:
+	"""H887: the worker stopped during an export: "Making the 3MF…" stayed amber and every ordinary line was dropped."""
+	await _start(_plank())
+	m.menus.print_3d()
+	var on: bool = m.status.working
+	OS.kill(m.worker.worker_pid)
+	await harness.until(func(): return not m.client.connected)
+	harness._ok("H887: the worker stops during a 3D print: it says so, and the amber goes", on and not m.status.working
+		and m.ui_sync.text.begins_with("✗ 3D print stopped"), [on, m.status.working, m.ui_sync.text])
+	await harness.until(func(): return m.client.connected, 20000)
+	await harness._wait_confirm()
+	harness._ok("H887: with FreeCAD back, the line still says to try again", "Try again" in m.ui_sync.text, m.ui_sync.text)
+	m.status.quiet("an ordinary line")
+	harness._ok("H887: and ordinary lines show", m.ui_sync.text == "an ordinary line", m.ui_sync.text)
+
+
+func _open_another_without_saving(name: String) -> void:
+	"""Open a new model while FreeCAD is still busy with this one, and answer its question with Close without saving."""
+	var path: String = m.doc.out_dir.path_join(name + ".FCStd")
+	m.files.switch_model(path, true)
+	m.prompts.close_choice("discard")
+	await harness.until(func(): return m.doc.model_path == path and m.doc.opened and not m.doc.busy(), 10000)
+
+
+func plans_let_go_when_the_model_changes() -> void:
+	"""H887: Plans in FreeCAD waited for a sync, the model changed, and the line stayed "opening the plans" for good."""
+	await _start(_plank())
+	m.doc.test_delay_ms = 500
+	m.doc.add_action("rect", _drawing_fields(500))
+	await harness.until(func(): return m.doc.requests.in_flight)
+	m.menus.open_plans()
+	var on: bool = m.status.working
+	await _open_another_without_saving("bugs_plans")
+	await harness._frames(3)
+	harness._ok("H887: plans waiting for FreeCAD let go of the line when another model opens", on and not m.status.working
+		and not "plans" in m.ui_sync.text, [on, m.status.working, m.ui_sync.text])
+
+
+func _stand_in_for_the_pdf() -> String:
+	"""In place of drawing.py, a script that writes down the model it was given: [the file it writes]."""
+	var said: String = m.doc.out_dir.path_join("drawn_%d.txt" % Time.get_ticks_usec())
+	var script := said.get_basename() + ".py"
+	var file := FileAccess.open(script, FileAccess.WRITE)
+	file.store_string("import sys\nopen(%s, 'a').write(sys.argv[2] + '\\n')\nprint('DRAWING: made')\n" % JSON.stringify(said))
+	file.close()
+	m.drawing_script = script
+	return said
+
+
+func _drawn(said: String) -> Array:
+	return Array(FileAccess.get_file_as_string(said).split("\n", false)) if FileAccess.file_exists(said) else []
+
+
+func a_failed_drawing_lets_go() -> void:
+	"""H887: a drawing whose sync failed kept the line amber, and the next action's answer made a PDF of old views."""
+	await _start(_plank())
+	var real: String = m.drawing_script
+	var said := _stand_in_for_the_pdf()
+	var out_dir: String = m.doc.out_dir
+	m.doc.out_dir = "/dev/null/no-such-folder"            # FreeCAD can't write its views
+	m.export_drawing()
+	m.doc.out_dir = out_dir
+	await harness.until(func(): return not m.doc.busy())
+	harness._ok("H887: a drawing FreeCAD couldn't make says why and lets go of the line", not m.status.working
+		and m.ui_sync.text.begins_with("✗ "), [m.status.working, m.ui_sync.text])
+	m.doc.add_action("rect", _drawing_fields(500))
+	await harness._wait_confirm()
+	await harness.until(func(): return not m.status.working)
+	harness._ok("H887: and the next action makes no PDF", _drawn(said).is_empty() and "confirmed" in m.ui_sync.text, [_drawn(said), m.ui_sync.text])
+	m.drawing_script = real
+
+
+func a_drawing_is_of_the_model_it_was_asked_for() -> void:
+	"""H887: a drawing was asked for, another model opened, and the PDF was made of that one."""
+	await _start(_plank())
+	var real: String = m.drawing_script
+	var said := _stand_in_for_the_pdf()
+	var asked_for: String = m.doc.model_path
+	m.doc.test_delay_ms = 300
+	m.export_drawing()
+	await _open_another_without_saving("bugs_drawing")
+	await harness.until(func(): return not _drawn(said).is_empty())
+	await harness.until(func(): return asked_for.get_file() in m.ui_sync.text)
+	harness._ok("H887: a drawing is of the model it was asked for, and its line names it", _drawn(said) == [asked_for]
+		and m.ui_sync.text.begins_with(asked_for.get_file() + ": ✓"), [_drawn(said), m.ui_sync.text])
+	m.drawing_script = real
+
+
+func a_lost_drawing_doesnt_start_again() -> void:
+	"""H887: the link to FreeCAD broke during a drawing, and the drawing began again by itself."""
+	await _start(_plank())
+	var real: String = m.drawing_script
+	var said := _stand_in_for_the_pdf()
+	m.doc.test_delay_ms = 300
+	m.export_drawing()
+	m.client.link.peer.disconnect_from_host()
+	await harness.until(func(): return not m.client.connected)
+	harness._ok("H887: a drawing lost with the link says it stopped", not m.status.working and m.ui_sync.text.begins_with("✗ Drawing stopped"),
+		[m.status.working, m.ui_sync.text])
+	await harness.until(func(): return m.client.connected, 20000)
+	await harness._wait_confirm()
+	await harness.until(func(): return not m.status.working)
+	harness._ok("H887: and it doesn't start again by itself", _drawn(said).is_empty() and "Try again" in m.ui_sync.text, [_drawn(said), m.ui_sync.text])
+	m.drawing_script = real
+
+
+func _tape_checks() -> TapeChecks:
+	var test := TapeChecks.new()
+	test.harness = harness
+	return test
+
+
+func _pull_after_the_tape_was_for_a_formula(test: TapeChecks) -> void:
+	"""b3's X size holds a tape reference and the tape was out for it; then P, and a drawing on b1 is being pulled."""
+	await _start(test._boards())
+	await harness._view(Vector3(150, 100, 0), -30, -50, 0.9)
+	await harness._rect(Vector3(50, 50, 18), Vector3(75, 75, 18), "40,40")
+	await harness._wait_confirm()
+	await test._start("b3", 0, 1)
+	await harness._tape(Vector3(200, 0, 18), Vector3(300, 0, 18))
+	await harness._wait_properties()
+	await test._start("b3", 0, 1)
+	harness._ok("H888: the tape offers faces to a size that holds a reference", "click a face" in m.ui_hint.text, m.ui_hint.text)
+	await harness._key(KEY_P)
+	await harness._click_at(Vector3(75, 75, 18))
+	await harness._drag_to(Vector3(75, 75, 40), 6)
+	harness._ok("H888: and P pulls", m.tools["push"].state.get("active", false), m.tool)
+
+
+func the_tape_measures_for_the_pull() -> void:
+	"""H888: the tape had been out for a size holding a tape reference, where a click on a plain face is a face
+	reference; in a pull that click still was one, and the pull lost its reading in a script error."""
+	await _pull_after_the_tape_was_for_a_formula(_tape_checks())
+	var n: int = m.doc.ops.size()
+	await harness._key(KEY_T)
+	await harness._click_at(Vector3(70, 33, 18))
+	harness._ok("H888: a click on a plain face starts the pull's measurement", m.tool == "guide"
+		and m.tools["guide"].holding() and m.doc.ops.size() == n, [m.tool, m.doc.ops.slice(n)])
+	await harness._key(KEY_ESCAPE)
+	harness._ok("H888: Esc from there goes back to the pull", m.tool == "push" and m.tools["push"].state.get("active", false), m.tool)
+	await harness._drag_to(Vector3(75, 75, 40), 6)
+	await harness._key(KEY_T)
+	await harness._click_at(Vector3(70, 33, 18))
+	await harness._click_at(Vector3(300, 0, 18))
+	await harness._wait_confirm()
+	var sent: Dictionary = m.doc.ops[n] if m.doc.ops.size() > n else {}
+	var ends: Dictionary = sent.get("tape", {})
+	harness._ok("H888: and the pull takes the reading, linked to both boards", m.tool == "push" and m.doc.ops.size() == n + 1
+		and ends.get("a", {}).get("body", "") == harness.id("b1") and ends.get("b", {}).get("body", "") == harness.id("b2"), sent)
+	await harness._tool("select")
+
+
+func the_tape_forgets_the_pull_with_its_tool() -> void:
+	"""H888: another tool picked while the tape measures for a pull: the next tape is nobody's, and places a guide."""
+	await _pull_after_the_tape_was_for_a_formula(_tape_checks())
+	await harness._key(KEY_T)
+	await harness._tool("select")
+	await harness._key(KEY_T)
+	var n: int = m.doc.ops.size()
+	await harness._tape(Vector3(0, 100, 18), Vector3(0, 150, 18))
+	harness._ok("H888: after another tool the tape places a guide", m.doc.ops.size() == n + 1
+		and m.doc.ops[n].type == "guide", m.doc.ops.slice(n))
+	await harness._tool("select")
+
+
+func a_size_clicked_in_a_pull_doesnt_keep_the_tape() -> void:
+	"""H888: a size clicked while the tape measured for a pull was still waiting after the pull, two clicks later."""
+	var test := _tape_checks()
+	await _pull_after_the_tape_was_for_a_formula(test)
+	await harness._key(KEY_T)
+	var cell := test._grid_box(0, 1)
+	cell.grab_focus()
+	await harness._frames(1)
+	cell.release_focus()
+	var body: String = m.properties_panel.tape_target.get("body", "")
+	await harness._tape(Vector3(200, 0, 18), Vector3(300, 0, 18))
+	await harness._wait_properties()
+	await harness._key(KEY_T)
+	harness._ok("H888: after the pull, T measures for no size", body != "" and m.tool == "guide" and not "for X size" in m.ui_hint.text,
+		[body, m.tool, m.ui_hint.text])
+	await harness._tool("select")
+
+
+func typing_changes_a_guide_only_while_its_last() -> void:
+	"""H889: a guide, a board hidden, then 100: the guide was taken out and placed again as the newest action."""
+	await _start(_plank())
+	await harness._view(Vector3(100, 50, 18), 0, -75, 0.9)
+	await harness._tool("guide")
+	await harness._click_at(Vector3(100, 0, 18))
+	await harness._drag_to(Vector3(100, 60, 18), 3)
+	await harness._type("50\n")
+	var ys := func() -> Array: return m.doc.ops.filter(func(op): return op.type == "guide").map(func(op): return snappedf(op.point[1], 0.01))
+	await harness._type("40\n")
+	await harness._type("20\n")
+	harness._ok("H889: right after a guide, each number typed changes it", ys.call() == [20.0], ys.call())
+	await harness._type("3x\n")
+	harness._ok("H889: and 3x copies it", ys.call() == [20.0, 40.0, 60.0], ys.call())
+	await harness._drag_to(Vector3(60, 70, 18), 3)
+	await harness._key(KEY_H)
+	var was: Array = m.doc.ops.duplicate(true)
+	harness._ok("H889: H hides the board", was.back().type == "hide", was.back())
+	for typed in ["100\n", "5x\n", "/5\n"]:
+		await harness._type(typed)
+		harness._ok("H889: with a board hidden since, %s changes nothing" % typed.strip_edges(), m.doc.ops == was and m.measure.vcb == "",
+			[m.measure.vcb, m.doc.ops.slice(was.size() - 4)])
+	harness._ok("H889: and the hint offers no retyping", not "5x" in m.tools["guide"].hint(), m.tools["guide"].hint())
+	m.undo()
+	await harness._type("/3\n")
+	harness._ok("H889: with the hiding undone the guides are the last thing again", ys.call().size() == 3 and absf(ys.call()[2] - 20) < 0.01, ys.call())
+	m.undo()
+	was = m.doc.ops.duplicate(true)
+	await harness._type("100\n")
+	harness._ok("H889: with the guides undone, typing brings nothing back", m.doc.ops == was and ys.call().is_empty(), m.doc.ops)
+	await harness._wait_confirm()
+	await harness._tool("select")
+
+
+func a_number_typed_before_the_hinge_isnt_the_sides() -> void:
+	"""H890: Polygon, Tab, then 30 Return before the hinge was clicked made 30 sides."""
+	await _start(_plank())
+	await harness._view(Vector3(100, 50, 18), -30, -35, 1.0)
+	var plane = m.tool_ctx.draw_plane
+	await harness._tool("polygon")
+	var polygon = m.tools["polygon"]
+	await harness._type("8\n")
+	harness._ok("H890: a number typed before Tab is the sides", polygon.sides == 8, polygon.sides)
+	for t in ["polygon", "circle", "line"]:
+		await harness._tool(t)
+		if t != "polygon":                                  # just drawn, so a number typed now would change it
+			await harness._click(Vector3(40, 30, 18))
+			await harness._click(Vector3(80, 30, 18))
+			if t == "line": await harness._key(KEY_ESCAPE)
+			await harness._wait_confirm()
+		await harness._mouse_to(Vector3(100, 50, 18))
+		var before: Array = m.doc.ops.duplicate(true)
+		await harness._key(KEY_TAB)
+		m.status.label.text = ""
+		var label: String = m.measure.ui_label.text
+		await harness._type("30\n")
+		await harness._wait_confirm()
+		harness._ok("H890: %s: 30 typed before the hinge changes nothing, says to click the hinge, and the tilt goes on" % t,
+			polygon.sides == 8 and m.doc.ops == before and not m.tools[t].started() and plane.stage == plane.Stage.HINGE
+			and "hinge first" in m.status.label.text and label == "Angle",
+			[polygon.sides, m.doc.ops.size() - before.size(), plane.stage, m.status.label.text, label])
+		await harness._click(Vector3(100, 0, 18))
+		await harness._type("30\n")
+		harness._ok("H890: %s: after the hinge, 30 is the tilt" % t, plane.has_plane() and is_equal_approx(plane.angle, 30.0)
+			and polygon.sides == 8, [plane.stage, plane.angle, polygon.sides])
+		await harness._key(KEY_ESCAPE)                      # the tilt would stay for the next tool
+	await harness._tool("select")
+
+
+func a_number_left_in_the_box_while_tilting_isnt_the_sides() -> void:
+	"""H890: a number typed while tilting and not entered stayed in the box, and the centre click took it as the sides."""
+	await _start(_plank())
+	await harness._view(Vector3(100, 50, 18), -30, -35, 1.0)
+	var plane = m.tool_ctx.draw_plane
+	await harness._tool("polygon")
+	var polygon = m.tools["polygon"]
+	await harness._type("8\n")
+	var centre := Vector3(100, 50, 18)
+	var let_go := {"Tab": [KEY_TAB], "an arrow": [KEY_UP], "a click that sets the angle": []}
+	for how in let_go:
+		await harness._mouse_to(centre)
+		await harness._key(KEY_TAB)
+		if let_go[how].is_empty(): await harness._click(Vector3(100, 0, 18))
+		await harness._type("30")
+		for k in let_go[how]: await harness._key(k)
+		if let_go[how].is_empty(): await harness._click(Vector3(100, 40, 60))
+		var tilting: bool = plane.is_tilting()
+		await harness._click(centre)
+		harness._ok("H890: 30 typed while tilting, then %s: the next centre click keeps 8 sides" % how,
+			not tilting and polygon.started() and polygon.sides == 8, [tilting, polygon.started(), polygon.sides])
+		await harness._key(KEY_ESCAPE)
+		await harness._key(KEY_ESCAPE)
+	await harness._mouse_to(centre)
+	await harness._type("5")
+	await harness._key(KEY_TAB)
+	harness._ok("H890: 5 typed before Tab without Return is still the sides, and the box is empty for the angle",
+		polygon.sides == 5 and m.measure.vcb == "" and plane.stage == plane.Stage.HINGE, [polygon.sides, m.measure.vcb, plane.stage])
+	await harness._tool("select")
+
+
+func an_unlinked_pair_isnt_named_by_its_id() -> void:
+	"""H880: after U on one side of a mirrored pair, the breadcrumb said "Mirrored b1_0844296e...". """
+	await _start(_plank() + [{"id": "m1", "type": "mirror", "targets": ["b1"], "new_ids": ["b2"], "group": "g1",
+		"plane": {"point": [300, 0, 0], "normal": [1, 0, 0]}}])
+	m.sel.enter_context_of(harness.id("b1"))
+	var said := func() -> String: return " > ".join(m.level_trail._path.map(func(l): return m.level_trail._level_label(l)))
+	var before: String = said.call()
+	m.doc.add_op("make_unique", {"targets": [harness.id("b2")]})
+	await harness._wait_confirm()
+	harness._ok("H880: after U the breadcrumb names the pair as a group, not by its board's id",
+		before == "Model > Mirrored Rectangular board" and said.call() == "Model > Group", [before, said.call()])
+	m.sel.leave_levels(1)
+
+
+func a_long_refusal_can_be_read_to_its_end() -> void:
+	"""H880: a long refusal was cut off just before the part that says what to do (William's feedback, 2026-12-27)."""
+	await _start(_plank())
+	var label: Label = m.status.label
+	m.status.quiet("Short")
+	await harness._frames(3)
+	var short: float = m.ui._status.size.y
+	m.status.rejection("Chamfer: Can't chamfer this curved edge on Board 2 at ~0.04\". The largest size FreeCAD found that fits is 0.59 mm")
+	await harness._frames(3)
+	var bar: Rect2 = m.ui._status.get_global_rect()
+	if m.shots_dir != "": await harness._shot("item-3")
+	harness._ok("H880: every line of a long refusal is shown, in a bar that stays on the window's bottom edge",
+		label.get_line_count() > 1 and label.get_visible_line_count() == label.get_line_count() and not label.clip_text
+		and bar.encloses(label.get_global_rect()) and is_equal_approx(bar.end.y, m.get_viewport().get_visible_rect().end.y),
+		[label.get_line_count(), label.get_visible_line_count(), bar, label.get_global_rect()])
+	m.status.quiet("Short")
+	await harness._frames(3)
+	harness._ok("H880: and the bar goes back after it", is_equal_approx(m.ui._status.size.y, short), [short, m.ui._status.size.y])
+
+
+func zoom_to_fit_stays_between_the_bars() -> void:
+	"""H880: Shift+Z on a table leg put its top behind the toolbar."""
+	await _start(harness._plank(1, Vector3.ZERO, Vector3(40, 40, 400)))
+	await harness._view(Vector3(20, 20, 200), -30, -5, 1.0)
+	m.sel.set_selection([harness.id("b1")])
+	m.camera_rig.zoom_to_fit()
+	await harness._frames(3)
+	var seen := Rect2(m.cam.unproject_position(Main.m2g(Vector3(20, 20, 200))), Vector2.ZERO)
+	for p in m.pres.body_verts[harness.id("b1")]: seen = seen.expand(m.cam.unproject_position(Main.m2g(p)))
+	if m.shots_dir != "": await harness._shot("item-4")
+	var area: Rect2 = m.ui.view_area()
+	harness._ok("H880: the whole leg is between the toolbar and the status bar, and fills most of it",
+		area.encloses(seen) and seen.size.y > area.size.y * 0.7, [seen, area])
+
+
+func zoom_to_fit_frames_a_round_board() -> void:
+	"""H900: Shift+Z on a round seat went to the seam: a cylinder's only corners are the two there."""
+	await _start([
+		{"id": "r1", "type": "circle", "plane": {"origin": [300, 0, 0], "normal": [0, 0, 1]}, "radius": 120.0},
+		{"id": "nb1", "type": "new_board", "target": {"rect": "r1"}, "distance": 30.0, "body": "b1"},
+	])
+	await harness._view(Vector3(300, 0, 0), -38, -26, 0.1)
+	m.camera_rig.zoom_to_fit()
+	await harness._frames(2)
+	var area: Rect2 = m.ui.view_area()
+	var rim := range(8).map(func(i): return harness._screen_of(Vector3(300, 0, 15) + Vector3(120, 0, 0).rotated(Vector3(0, 0, 1), i * PI / 4.0), Vector2.ZERO))
+	harness._ok("H900: Shift+Z shows the whole of a round board", rim.all(func(p): return area.has_point(p)), [rim, area])
+	var middle: Vector3 = m.camera_rig.target
+	harness._ok("H900: and turns about its middle", middle.distance_to(Main.m2g(Vector3(300, 0, 15))) < 0.001, middle)
+
+
+func zoom_to_fit_forgets_a_deleted_board() -> void:
+	"""H880: after a floor board drawn in the window was deleted, Shift+Z still left room for its outline."""
+	await _start(harness._plank(1, Vector3.ZERO, Vector3(40, 40, 40)))
+	m.sel.set_selection([])
+	m.camera_rig.zoom_to_fit()
+	var alone: float = m.camera_rig.dist
+	var floor_rect: Dictionary = m.doc.add_op("rect", {"plane": {"normal": [0, 0, 1], "origin": [-500, -500, 0]}, "size": [1000, 1000]})
+	m.pres.profiles.rebuild_rect_drafts(m.doc.ops, m.doc.consumed_rects())      # as a drawing made in the window
+	m.camera_rig.zoom_to_fit()
+	var drawn: float = m.camera_rig.dist
+	m.doc.add_op("new_board", {"target": {"rect": floor_rect.id}, "distance": -25.0, "body": "floor"})
+	await harness._wait_confirm()
+	m.doc.add_op("delete", {"targets": ["floor"]})
+	await harness._wait_confirm()
+	m.camera_rig.zoom_to_fit()
+	harness._ok("H880: a drawing on show counts, and one whose board is gone doesn't", drawn > alone * 5 and is_equal_approx(m.camera_rig.dist, alone),
+		[alone, drawn, m.camera_rig.dist])
+
+
+func an_edge_can_be_picked_from_just_outside_its_board() -> void:
+	"""H880: Fillet took an edge from 8 px inside the board and 0 px outside it, and a click that missed said nothing."""
+	await _start(harness._plank(1, Vector3.ZERO, Vector3(600, 190, 19)) + harness._plank(2, Vector3(-300, 500, 0), Vector3(1200, 19, 900)))
+	await harness._view(Vector3(300, 0, 19), -10, -25, 1.2)
+	await harness._tool("fillet")
+	var fillet = m.tools["fillet"]
+	fillet.set_run("edge")
+	var top: Vector2 = m.cam.unproject_position(Main.m2g(Vector3(300, 0, 19)))
+	var low: Vector2 = m.cam.unproject_position(Main.m2g(Vector3(300, 0, 0)))
+	var back: Vector2 = m.cam.unproject_position(Main.m2g(Vector3(300, 190, 19)))
+	fillet.click(top)
+	fillet.click(low + Vector2(0, 5))
+	fillet.click(back - Vector2(0, 5))               # over the board standing behind
+	var ends: Array = fillet.rows.map(func(r): return [r.edges[0].a.y, r.edges[0].a.z])
+	harness._ok("H880: 5 px outside a board takes its edge, over nothing and over the board behind", ends == [[0.0, 19.0], [0.0, 0.0], [190.0, 19.0]],
+		[ends, top, low, back])
+	m.status.label.text = ""
+	fillet.click(low + Vector2(0, 60))
+	harness._ok("H880: a click that misses says so, and the list stays", "no edge or face there" in m.status.label.text and fillet.rows.size() == 3,
+		[m.status.label.text, fillet.rows.size()])
+	fillet.set_run("tangent")
+	await harness._key(KEY_ESCAPE)
+	await harness._tool("select")
+
+
+func undone_steps_never_move_the_boxes() -> void:
+	"""H880: a row's undone steps were listed only when the first copy was clicked, above the boxes, so the same row's boxes
+	and buttons stood in two places."""
+	await _start(harness._plank(1, Vector3.ZERO, Vector3(60, 60, 60)))
+	await harness._view(Vector3(120, 0, 30), 0, -30, 1.2)
+	var undone: Dictionary = m.doc.add_op("move", {"targets": [harness.id("b1")], "vector": [50, 0, 0]})
+	var panel = m.properties_panel
+	panel.show()
+	var look := func(x: float) -> Array:            # after a click on the copy at x: where the boxes start, the undone steps
+		m.sel.set_selection([])
+		await harness._click(Vector3(x, 30, 60))
+		await harness._wait_properties()
+		await harness._frames(3)
+		return [panel.values_scroll.global_position.y, panel._branch_steps.get_children().map(func(b): return b.get_meta("branch_step"))]
+	await harness._wait_confirm()
+	await harness._tool("select")
+	var before: Array = await look.call(80)
+	m.undo()
+	await harness._wait_confirm()
+	var after: Array = await look.call(30)
+	harness._ok("H880: an undo lists the undone step and the boxes stay where they were", after == [before[0], [undone.id]] and before[1].is_empty(),
+		[before, after])
+	m.doc.add_op("move", {"targets": [harness.id("b1")], "vector": [100, 0, 0], "copy": true, "count": 2, "new_ids": ["b2", "b3"]})
+	await harness._wait_confirm()
+	var copies := []
+	for x in [30, 130, 230]: copies.append(await look.call(x))
+	if m.shots_dir != "": await harness._shot("item-8")
+	harness._ok("H880: a row lists the same undone step, in the same place, whichever copy is clicked",
+		copies.all(func(c): return c == copies[0]) and copies[0][1] == [undone.id], copies)
+	var asked := []
+	var listen := func(id, body, _at): asked.append([id, m.doc.branch_steps(id, body)])
+	panel.branch_requested.connect(listen)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	if panel._branch_steps.get_child_count() > 0: panel._branch_steps.get_child(0).gui_input.emit(click)
+	panel.branch_requested.disconnect(listen)
+	m.ui.model_history_panel.apply_menu.hide()
+	harness._ok("H880: and its right-click offers the step from there", asked == [[undone.id, [undone.id]]], asked)
+	panel.hide()
+
+
+func a_dish_drawn_into_a_seat_cuts_with_revolve() -> void:
+	"""H900: a dish drawn down into a round seat (line down, line along top, arc between ends) vanished in Revolve,
+	missed its top line, and failed in FreeCAD because Arc rounded its endpoints while Line didn't."""
+	var Shape := preload("res://revolve_shape.gd")
+	var cx := 357.384
+	var cy := 287.445
+	var seat := [
+		{"id": "r1", "type": "circle", "plane": {"origin": [cx, cy, 0.0], "normal": [0, 0, 1]}, "radius": 127.0},
+		{"id": "nb1", "type": "new_board", "target": {"rect": "r1"}, "distance": 38.0, "body": "b1"},
+	]
+	await _start(seat)
+	await harness._view(Vector3(cx + 30.0, cy, 33.0), 0, -35, 0.45)
+	var b1: String = harness.id("b1")
+	var centre := Vector3(cx, cy, 38.0)
+	# Draw the dish with the real tools: Line down 10, Line along red 80, Arc between their ends, bulge 3.
+	await harness._tool("line")
+	await harness._click(centre)
+	await harness._key(KEY_UP)
+	await harness._mouse_to(centre + Vector3(0, 0, -10))
+	await harness._type("10\n")
+	await harness._key(KEY_ESCAPE)
+	var down_op: Dictionary = m.doc.ops.back()
+	await harness._click(centre)
+	await harness._key(KEY_RIGHT)
+	await harness._mouse_to(centre + Vector3(80, 0, 0))
+	await harness._type("80\n")
+	await harness._key(KEY_ESCAPE)
+	var top_op: Dictionary = m.doc.ops.back()
+	await harness._tool("arc")
+	await harness._click(centre + Vector3(0, 0, -10))
+	await harness._click(centre + Vector3(80, 0, 0))
+	await harness._mouse_to(centre + Vector3(40, 0, -8))
+	await harness._type("3\n")
+	var arc_op: Dictionary = m.doc.ops.back()
+	await harness._wait_confirm()
+	# 1. Arc catching Line's ends uses those ends' own numbers (and Circle catching a Line's end does too).
+	var arc_start: Array = arc_op.plane.origin if arc_op.plane.has("origin") else arc_op.plane.on.point
+	harness._ok("H900: arc catching line ends keeps their exact coordinates",
+		arc_op.type == "arc" and arc_start == down_op.end and arc_op.end == top_op.end,
+		[arc_start, down_op.end, arc_op.end, top_op.end])
+	var plane_check := Geo.plane_ref(Vector3(cx, cy, 28.0), Vector3(0, 0, 1))
+	harness._ok("H900: Geo.plane_ref writes unrounded point3 coordinates for every drawing tool",
+		plane_check.origin == down_op.end, [plane_check.origin, down_op.end])
+	# 3. Switching to Revolve keeps drawings inside the wood visible and clickable through in_wood.
+	await harness._tool("revolve")
+	await harness._frames(2)
+	var wood = m.pres.in_wood
+	var rev = m.tools["revolve"]
+	harness._ok("H900: Revolve shows drawings inside the wood",
+		wood.showing and wood._saved.mesh != null and wood.board_of(down_op.id) == b1 and wood.board_of(arc_op.id) == b1,
+		[wood.showing, wood.board_of(down_op.id), wood.board_of(arc_op.id)])
+	# 4. Clicking the arc inside the wood picks all three strokes (including the top line on the seat).
+	await harness._click(centre + Vector3(40, 0, -7.9))
+	harness._ok("H900: clicking the arc inside the wood picks the whole dish including its top line",
+		rev.state.get("ids", []).size() == 3 and rev.state.ids.has(down_op.id) and rev.state.ids.has(top_op.id)
+		and rev.state.ids.has(arc_op.id), rev.state.get("ids", []))
+	# Clicking the upright line inside the wood sets the axis, already closed with no dashes asked for.
+	await harness._click(centre + Vector3(0, 0, -5))
+	harness._ok("H900: clicking the upright line inside the wood closes the dish without dashes",
+		rev.mode_now().step == "ready" and rev._targets.has(b1), [rev.mode_now(), rev._targets])
+	while rev.mode != "cut" and rev.mode_now().step == "ready":
+		await harness._key(KEY_ALT)
+	await harness._key(KEY_ENTER)
+	await harness._wait_confirm()
+	await harness._wait_wave()
+	var rev_op: Dictionary = m.doc.ops.back()
+	var cyl_vol := PI * 127.0 * 127.0 * 38.0
+	var dish_vol := cyl_vol - float(harness._bodies().get(b1, {}).get("volume_mm3", cyl_vol))
+	harness._ok("H900: Revolve cuts the dish into the seat cleanly",
+		rev_op.type == "revolve" and rev_op.get("cut", false) and rev_op.get("into", "") == b1
+		and m.rejections.reject_note == "" and dish_vol > 107000.0 and dish_vol < 108500.0,
+		[rev_op, m.rejections.reject_note, dish_vol])
+	# Undo and redo stay exact between the window and FreeCAD.
+	m.undo()
+	await harness._wait_confirm()
+	harness._ok("H900: undo restores the three strokes and the uncut seat",
+		m.pres.profiles.loose_lines.size() == 3 and absf(float(harness._bodies()[b1].volume_mm3) - cyl_vol) < 1.0,
+		[m.pres.profiles.loose_lines.size(), harness._bodies()[b1].volume_mm3])
+	m.redo()
+	await harness._wait_confirm()
+	harness._ok("H900: redo cuts the dish again",
+		m.pres.profiles.loose_lines.is_empty() and cyl_vol - float(harness._bodies()[b1].volume_mm3) > 107000.0,
+		[m.pres.profiles.loose_lines.size(), harness._bodies()[b1].volume_mm3])
+	# Guard: two drawings on two different boards that touch in one plane stay separate drawings.
+	var two := Shape.drawings([
+		{"id": "a", "on": "b1", "n": Vector3(0, 0, 1), "pts": PackedVector3Array([Vector3(0, 0, 18), Vector3(50, 0, 18), Vector3(50, 40, 18)])},
+		{"id": "b", "on": "b2", "n": Vector3(0, 0, 1), "pts": PackedVector3Array([Vector3(50, 0, 18), Vector3(100, 0, 18), Vector3(100, 40, 18)])},
+	])
+	harness._ok("H900: two touching drawings on two different boards stay separate", two.size() == 2, two)
 	await harness._tool("select")

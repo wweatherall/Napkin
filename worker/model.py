@@ -28,7 +28,7 @@ from common import (
     Frame, NORMAL_TOL, OpError, PICK_TOL, TOL, V, add_props, board_label, is_line, mesh_sag, plane_of,
     rotation_from, unit, vec,
 )
-from naming import board_shape_chain, rolled_back, set_label, step_of
+from naming import board_shape_chain, rolled_back, set_label, step_name, step_of
 
 CONTRACTS = [
     {
@@ -851,18 +851,34 @@ class Model(*action_mixins()):
         sk.Visibility = False
         return sk
 
-    @staticmethod
-    def _add_face_wires_to_sketch(sk, local_face):
+    @classmethod
+    def _add_face_wires_to_sketch(cls, sk, local_face, on_x=False):
         """Project a planar face's wires (in body-local coords) into `sk`'s XY plane and add as sketch geometry."""
-        inv = sk.Placement.inverse()
-        plane_face = local_face.copy()
+        for wire in cls.outline_in_plane(local_face, sk.Placement, on_x):
+            for curve in wire:
+                sk.addGeometry(curve, False)
+
+    @staticmethod
+    def outline_in_plane(face, pose, on_x=False):
+        """A planar face's wires as lists of curves in the XY plane of `pose`, each end exactly on the next one's.
+        `on_x`: what comes within TOL of the x axis is put on it. A Revolve spins about it, and FreeCAD can't spin an
+        outline that crosses its axis by even a millionth of a millimetre (H900)."""
+        plane_face, out = face.copy(), []
         where, plane_face.Placement = plane_face.Placement, App.Placement()
-        plane_face.transformShape(inv.multiply(where).toMatrix(), True)
+        plane_face.transformShape(pose.inverse().multiply(where).toMatrix(), True)
         for wire in plane_face.Wires:
+            curves = []
+            out.append(curves)
             # A drawn arc can end a hair short of the board's edge (the window's single precision): the face joins
-            # them within tolerance, the sketch wouldn't close. Straight sides snap onto the arcs' ends.
-            ends = [V(p.x, p.y, 0.0) for e in wire.Edges if isinstance(e.Curve, Part.Circle) and not e.isClosed()
-                    for p in (e.valueAt(e.FirstParameter), e.valueAt(e.LastParameter))]
+            # them within tolerance, the sketch wouldn't close. Every end goes onto the first arc's end there (then a
+            # curve's): a tangent arc or a curve isn't rounded as other arcs are, so those miss each other too (H874).
+            bent = sorted((e for e in wire.Edges if not is_line(e) and not e.isClosed()),
+                          key=lambda e: not isinstance(e.Curve, Part.Circle))
+            ends = []
+            for p in (e.valueAt(t) for e in bent for t in (e.FirstParameter, e.LastParameter)):
+                p = V(p.x, p.y, 0.0)
+                if all((p - q).Length > TOL for q in ends):
+                    ends.append(p)
             if not ends and all(is_line(e) for e in wire.Edges):
                 # Snap near-equal x/y across polygonal vertices so float32 ULP noise (~1e-5 mm) doesn't tilt faces
                 # past FreeCAD's Refine tolerance and leave seam lines on later face pulls.
@@ -880,25 +896,39 @@ class Model(*action_mixins()):
 
             def snapped(p):
                 near = min(ends, key=lambda q: (q - p).Length, default=None)
-                return near if near is not None and (near - p).Length <= TOL else p
+                p = near if near is not None and (near - p).Length <= TOL else p
+                return V(p.x, 0.0, 0.0) if on_x and abs(p.y) <= TOL else p
+
+            def spline_met(spline):
+                """The clamped spline with its two ends on its neighbours'."""
+                for i in (1, spline.NbPoles):
+                    if not spline.isPeriodic() and (snapped(spline.getPole(i)) - spline.getPole(i)).Length > 1e-9:
+                        spline.setPole(i, snapped(spline.getPole(i)))
+                return spline
             for edge in wire.Edges:
                 curve = edge.Curve
                 if is_line(edge):
                     p0, p1 = edge.valueAt(edge.FirstParameter), edge.valueAt(edge.LastParameter)
                     p0, p1 = snapped(V(p0.x, p0.y, 0.0)), snapped(V(p1.x, p1.y, 0.0))
                     if (p1 - p0).Length > 1e-7:
-                        sk.addGeometry(Part.LineSegment(p0, p1), False)
+                        curves.append(Part.LineSegment(p0, p1))
                 elif isinstance(curve, Part.Circle):
                     c = V(curve.Center.x, curve.Center.y, 0.0)
                     r = curve.Radius
                     if edge.isClosed():
-                        sk.addGeometry(Part.Circle(c, V(0, 0, 1), r), False)
+                        if on_x and abs(r - abs(c.y)) <= TOL:
+                            c.y = math.copysign(r, c.y)         # it touches the axis
+                        curves.append(Part.Circle(c, V(0, 0, 1), r))
                     else:
                         u0, u1 = edge.FirstParameter, edge.LastParameter
                         p0 = edge.valueAt(u0)
                         pm = edge.valueAt(0.5 * (u0 + u1))
                         p1 = edge.valueAt(u1)
                         p0, pm, p1 = V(p0.x, p0.y, 0.0), V(pm.x, pm.y, 0.0), V(p1.x, p1.y, 0.0)
+                        q0, q1 = snapped(p0), snapped(p1)
+                        if max((q0 - p0).Length, (q1 - p1).Length) > 1e-9 and (q1 - q0).Length > TOL:
+                            met = Part.Arc(q0, pm, q1).toShape().Curve      # through its neighbours' ends and its own middle
+                            c, r, p0, p1 = V(met.Center.x, met.Center.y, 0.0), met.Radius, q0, q1
                         # Build a +Z-oriented arc passing through (p0, pm, p1).
                         a0 = math.atan2(p0.y - c.y, p0.x - c.x)
                         am = math.atan2(pm.y - c.y, pm.x - c.x)
@@ -907,7 +937,7 @@ class Model(*action_mixins()):
                         start_a, end_a = (a0, a1) if ccw else (a1, a0)
                         if end_a <= start_a:
                             end_a += 2 * math.pi
-                        sk.addGeometry(Part.ArcOfCircle(Part.Circle(c, V(0, 0, 1), r), start_a, end_a), False)
+                        curves.append(Part.ArcOfCircle(Part.Circle(c, V(0, 0, 1), r), start_a, end_a))
                 elif isinstance(curve, Part.BSplineCurve):
                     # H363: a drawn curve stays one exact B-spline in the board's sketch, trimmed to the edge.
                     spline = curve.copy()
@@ -915,20 +945,21 @@ class Model(*action_mixins()):
                         spline.segment(edge.FirstParameter, edge.LastParameter)
                     for i, p in enumerate(spline.getPoles(), 1):
                         spline.setPole(i, V(p.x, p.y, 0.0))
-                    sk.addGeometry(spline, False)
+                    curves.append(spline_met(spline))
                 elif isinstance(curve, Part.Ellipse):       # an oval board's end (scale_base.py), exactly
                     spline = curve.toBSpline(edge.FirstParameter, edge.LastParameter)
                     for i, p in enumerate(spline.getPoles(), 1):
                         spline.setPole(i, V(p.x, p.y, 0.0))
-                    sk.addGeometry(spline, False)
+                    curves.append(spline_met(spline))
                 else:
                     pts = edge.discretize(Deflection=0.1)
                     for a, b in zip(pts, pts[1:]):
                         pa, pb = V(a.x, a.y, 0.0), V(b.x, b.y, 0.0)
                         if (pb - pa).Length > 1e-7:
-                            sk.addGeometry(Part.LineSegment(pa, pb), False)
+                            curves.append(Part.LineSegment(pa, pb))
+        return out
 
-    def pd_profile_sketch(self, body, local_face, label, *, pose=None):
+    def pd_profile_sketch(self, body, local_face, label, *, pose=None, on_x=False):
         """Convert a planar face (in body-local coords) into a placed Sketcher::SketchObject inside `body`."""
         if pose is None:
             srf = local_face.Surface
@@ -943,7 +974,7 @@ class Model(*action_mixins()):
         sk = create("Sketcher::SketchObject", "Sketch")
         set_label(sk, label)
         sk.Placement = pose
-        self._add_face_wires_to_sketch(sk, local_face)
+        self._add_face_wires_to_sketch(sk, local_face, on_x)
         sk.Visibility = False
         return sk
 
@@ -1207,6 +1238,7 @@ class Model(*action_mixins()):
         face_before = later_steps.hold_faces(self) if native else None
         fit_inputs = plane_fit.refit_inputs(self, faces=face_before) if native else None
         spins = self.spins_made() if native else {}
+        balls_cut = self.balls_cut() if native else {}
         # A step inserted or removed before a stepped-back board's later dress-ups renumbers their edges: hold them
         # by geometry around every native op, not in each op that can insert one (H415).
         held = self.hold_rolled_back_dressups() if native else []
@@ -1245,7 +1277,8 @@ class Model(*action_mixins()):
             later_steps.ride_ahead(self, body)
         self.doc.recompute()  # Resolve native features and expressions before reading fit frames.
         # What stood on a face that moved goes with it, and later fillets find their edges again (H785).
-        changed = list(dict.fromkeys(list(changed or []) + later_steps.settle(self, steps) + self.refresh_row_mirrors()))
+        changed = list(dict.fromkeys(list(changed or []) + later_steps.settle(self, steps) + self.refresh_row_copies()
+                                     + self.refresh_row_mirrors()))
         self.refind_outside_edges(op, outside_held)
         tied = plane_fit.refresh_board_ties(self, before=face_before)   # boards drawn against others back on their faces (I125, H699)
         if tied:
@@ -1298,7 +1331,8 @@ class Model(*action_mixins()):
         trims = self.refresh_trims()          # a fit or a tape link has moved a board that cuts others (H784)
         if trims:
             self.doc.recompute()
-        self.mend_spins(spins)
+        self.mend_spins(spins, op)
+        self.mend_booleans(balls_cut, op)
         trims += later_steps.settle(self, steps, last=True)      # everything has moved: refuse now if a step can't follow
         trims += self.reseat_riders(before=face_before)
         if trims:
@@ -1314,7 +1348,7 @@ class Model(*action_mixins()):
                 typed = op.get("object", "") in (o.Name, *(used.Name for used in o.OutList if used.TypeId.startswith("Sketcher")))
                 raise later_steps.refusal(self, body, o, edited=typed)
         if bad:
-            raise OpError(f"FreeCAD couldn't recompute: {', '.join(o.Label for o in bad[:3])}")
+            raise OpError(f"FreeCAD couldn't recompute: {', '.join(step_name(o) for o in bad[:3])}")
         if op["type"] == "property_edit":     # the edit can't tell what followed it, so it names every board (H862)
             now = self._shown_shapes()
             changed = [b for b in changed if b == op["body"] or b not in shapes or b not in now

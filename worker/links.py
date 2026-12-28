@@ -25,6 +25,7 @@ import math
 from board_kinds import BoardRef, is_component, row_answers, row_host
 from common import NORMAL_TOL, OpError, TOL, V, add_props, unit, vec
 from feature_stack import board_shape_chain
+from naming import step_name
 
 
 @dataclass
@@ -1367,7 +1368,7 @@ class LinkActions:
         t_pt = placement.multVec(self._pd_pocket_floor_center(fsk, fsd, floor.Length.Value))
         t_n = unit(placement.Rotation.multVec(-fsd))
         return Follower(self._pull_tie_id(bid, pock), "pocket_floor", (bid, self._step_of(dfn, pock), None), "end",
-                        [Target(bid, t_pt, t_n, step=self._step_of(dfn, floor))], f"the floor of {floor.Label}",
+                        [Target(bid, t_pt, t_n, step=self._step_of(dfn, floor))], f"the floor of {step_name(floor, size=False)}",
                         pt, n, pock.Label, {}, {}, "freecad", pock)
 
     def _read_stop_ties(self, bodies):

@@ -144,17 +144,17 @@ func _check_export() -> void:
 
 
 func _check_rect_plane_locks() -> void:
-	"""H657: Rectangle's plane locks: the same lock again unlocks; a face lock is the same face by body, side and plane."""
-	var Rect = load("res://tools/rect_tool.gd")
+	"""H657: the drawing plane's locks: the same lock again unlocks; a face lock is the same face by body, side and plane."""
+	var DrawPlaneScript = load("res://draw_plane.gd")
 	var face := {"body": "b1", "normal": Vector3(1, 0, 0), "point": Vector3(50.8, 10, 300)}
 	var same_face := {"body": "b1", "normal": Vector3(1, 0, 0), "point": Vector3(50.8, 40, 20)}
 	var other_side := {"body": "b1", "normal": Vector3(-1, 0, 0), "point": Vector3(0, 10, 300)}
-	check("Rectangle: the same arrow again unlocks; another axis or face doesn't",
-		Rect._same_lock({"axis": 2}, {"axis": 2}) and not Rect._same_lock({"axis": 0}, {"axis": 2})
-		and not Rect._same_lock({"axis": 2}, {}) and not Rect._same_lock({"face": face}, {"axis": 0}))
-	check("Rectangle: Down on the same face unlocks; the other side of the board is another face",
-		Rect._same_lock({"face": face}, {"face": same_face}) and not Rect._same_lock({"face": face}, {"face": other_side})
-		and Rect._same_lock({"face": {}}, {"face": {}}) and not Rect._same_lock({"face": {}}, {"face": face}))
+	check("Drawing plane: the same arrow again unlocks; another axis or face doesn't",
+		DrawPlaneScript._same_lock({"axis": 2}, {"axis": 2}) and not DrawPlaneScript._same_lock({"axis": 0}, {"axis": 2})
+		and not DrawPlaneScript._same_lock({"axis": 2}, {}) and not DrawPlaneScript._same_lock({"face": face}, {"axis": 0}))
+	check("Drawing plane: Down on the same face unlocks; the other side of the board is another face",
+		DrawPlaneScript._same_lock({"face": face}, {"face": same_face}) and not DrawPlaneScript._same_lock({"face": face}, {"face": other_side})
+		and DrawPlaneScript._same_lock({"face": {}}, {"face": {}}) and not DrawPlaneScript._same_lock({"face": {}}, {"face": face}))
 
 
 func _check_face_and_plane_refs() -> void:
@@ -169,10 +169,11 @@ func _check_face_and_plane_refs() -> void:
 	check("face_ref omits empty body and cleans axis-aligned normal",
 		not f_free.has("body") and f_free["normal"] == [0.0, 0.0, 1.0] and f_free["point"] == [1.0, 2.0, 3.0], f_free)
 	var pl_on := Geo.plane_ref(p, n, "b1")
-	check("plane_ref on a body wraps face_ref under 'on'", pl_on.has("on") and pl_on["on"] == f, pl_on)
-	var pl_tilt := Geo.plane_ref(p, n, "", Vector3(0, 1, 0), false)
-	check("plane_ref free with xdir keeps unrounded origin when requested",
-		pl_tilt["origin"] == [p.x, p.y, p.z] and pl_tilt.has("xdir") and absf(Vector3(pl_tilt["xdir"][0], pl_tilt["xdir"][1], pl_tilt["xdir"][2]).dot(n)) < 1e-6, pl_tilt)
+	var f_exact := Geo.face_ref("b1", n, p, false)
+	check("plane_ref on a body wraps unrounded face_ref under 'on'", pl_on.has("on") and pl_on["on"] == f_exact, pl_on)
+	var pl_tilt := Geo.plane_ref(p, n, "", Vector3(0, 1, 0))
+	check("plane_ref free with xdir keeps unrounded origin",
+		pl_tilt["origin"] == Geo.point3(p) and pl_tilt.has("xdir") and absf(Vector3(pl_tilt["xdir"][0], pl_tilt["xdir"][1], pl_tilt["xdir"][2]).dot(n)) < 1e-6, pl_tilt)
 	var proj := Geo.project_on_plane(Vector3(10, 20, 30) + n * 5.0, Vector3(10, 20, 30), n)
 	check("project_on_plane removes normal offset", proj.distance_to(Vector3(10, 20, 30)) < 1e-5, proj)
 

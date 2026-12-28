@@ -13,6 +13,7 @@ const Palette := preload("res://palette.gd")
 const Commands := preload("res://commands.gd")
 const Status := preload("res://status.gd")
 const WorkerClient := preload("res://worker_client.gd")
+const Exports := preload("res://exports.gd")
 const RenderExport := preload("res://render_export.gd")
 const PropertiesController := preload("res://properties_controller.gd")
 const Geo := preload("res://tool_geometry.gd")
@@ -86,6 +87,9 @@ func _make_presenter() -> void:
 	pres.document = doc
 	pres.grid.current_units = current_units
 	pres.grid.snaps_to_grid = func() -> bool: return grid_snap
+	pres.grid.drawing = func() -> Dictionary: return tools[tool].drawing_plane() if tools.has(tool) else {}
+	pres.grid.pointer = _cursor_pos
+	pres.grid.step_at = func(point: Vector3, on: String) -> float: return infer.step_at(point, on)
 	menus.bind_solids(sel, pres, ui)
 	pres.mismatch_log = mismatch_log
 	pres.drawing_touch = func() -> Dictionary:
@@ -247,6 +251,7 @@ func _ready() -> void:
 	feedback.bind_ui(ui.root, frames)
 	menus.bind_feedback(feedback.open)
 	menus.bind_zoom(camera_rig.zoom_to_fit)
+	camera_rig.view_area = ui.view_area
 	menus.make_menus()
 	files._set_title()
 	if not test_mode: files._remember_model(doc.model_path)
@@ -255,8 +260,11 @@ func _ready() -> void:
 	add_child(client)
 	doc.name = "Document"
 	doc.client = client
-	var render := RenderExport.new(doc, client, cam, status, _beside_project("tools/render.py"))
-	menus.bind_render(render, status)
+	exports = Exports.new(doc, client, status)
+	doc.drawing_sent.connect(exports.on_drawing_sent)
+	files.model_resetting.connect(exports.model_changed)
+	var render := RenderExport.new(doc, exports, cam, _beside_project("tools/render.py"))
+	menus.bind_exports(exports, render, status)
 	prompts.on_close = render.stop
 	prompts.units_spec = func() -> String: return measure.units
 	doc.start_fresh = test_mode and suite != "heavy"
@@ -282,13 +290,14 @@ func _ready() -> void:
 	ui.properties_panel.tape_target_changed.connect(_arm_tape)      # tape links: a length cell, then the tape
 	ui.properties_panel.tape_requested.connect(func() -> void: set_tool("guide", true))
 	tools["guide"].on_tape = func(tape: Dictionary) -> void:
-		if pull_tape:
+		if taping_a_pull():
 			end_pull_tape(tape)         # H620: the reading is the pull's length
 			return
 		ui.properties_panel.submit_tape(tape)
 		_arm_tape()
 	files.model_resetting.connect(properties.invalidate)
 	files.model_resetting.connect(menus.reset_trim)
+	files.model_resetting.connect(tool_ctx.draw_plane.drop)
 	doc.history_selected.connect(func(_redone): menus.reset_trim())
 	doc.op_added.connect(func(_op): menus.reset_trim())
 	doc.reload_started.connect(menus.reset_trim)
@@ -318,7 +327,7 @@ func _ready() -> void:
 	doc.history_selected.connect(pres.board_view.on_history_selected)
 	doc.history_notice.connect(status.quiet)
 	doc.undo_floor_reached.connect(func(): status.error("✗ can't undo past changes made in FreeCAD (yet)"))
-	doc.redone.connect(func(): status.waiting("↷ redone - FreeCAD catching up (%d ops)" % doc.ops.size()))
+	doc.redone.connect(func(): _say_catching_up("↷ redone"))
 	doc.outside_waiting.connect(prompts.on_outside_waiting)
 	doc.outside_conflict.connect(prompts.on_outside_conflict)
 	doc.reload_started.connect(prompts.on_reload_started)
@@ -594,22 +603,22 @@ func _hint_of(id: String) -> String:
 
 ## H620 (T391): T mid-pull measures with the Guide tool's two clicks (or a typed distance) while the pull stays as it
 ## was; the reading becomes the pull's length, a live tape link. Esc comes back to the pull (`end_pull_tape` with no tape).
-var pull_tape := false
+func taping_a_pull() -> bool:
+	return tools["guide"].tape_for.get("who", "") == "pull"
+
 
 func begin_pull_tape() -> void:
-	pull_tape = true
 	tool = "guide"
 	measure.vcb = ""
 	tools["guide"].reset()
-	tools["guide"].tape_cell = "the pull's length"
+	tools["guide"].tape_for = {"who": "pull"}
 	ui_hint.text = _hint_of("guide")
 	_update_tip(_cursor_pos())
 
 
 func end_pull_tape(tape := {}) -> void:
-	pull_tape = false
 	tools["guide"].reset()
-	tools["guide"].tape_cell = ""
+	tools["guide"].tape_for = {}
 	tool = "push"
 	measure.vcb = ""
 	pres.guide_layer.clear_guides()
@@ -624,10 +633,11 @@ func end_pull_tape(tape := {}) -> void:
 
 func set_tool(t: String, from_shortcut := false) -> void:
 	menus.reset_trim()
-	pull_tape = false
+	tools["guide"].tape_for = {}
 	measure.length_pending = {}
 	if tool != t and tools.has(tool): tools[tool].left()
 	tool = t
+	tools[t].chosen()
 	show_levels()
 	for k in tools: tools[k].reset()
 	measure.vcb = ""
@@ -638,10 +648,8 @@ func set_tool(t: String, from_shortcut := false) -> void:
 	marker.visible = false
 	overlay.mesh = null; overlay_lines.mesh = null
 	if t == "guide":
-		tools["guide"].tape_cell = ui.properties_panel.arm_tape()
-		tools["guide"].face_token = tools["guide"].tape_cell != "" and ui.properties_panel.cell_holds_references()
+		tools["guide"].tape_for = ui.properties_panel.arm_tape()
 	else:
-		tools["guide"].tape_cell = ""
 		ui.properties_panel.forget_tape_target()
 	ui_hint.text = _hint_of(t)
 	# set_pressed_no_signal skips the button group, so set every tool's button: only this one stays lit
@@ -655,9 +663,8 @@ func set_tool(t: String, from_shortcut := false) -> void:
 
 func _arm_tape() -> void:
 	"""A length cell clicked (or let go) in Properties while the tape is out: its first measurement goes there."""
-	if tool != "guide" or pull_tape: return
-	tools["guide"].tape_cell = ui.properties_panel.arm_tape(false)
-	tools["guide"].face_token = tools["guide"].tape_cell != "" and ui.properties_panel.cell_holds_references()
+	if tool != "guide" or taping_a_pull(): return
+	tools["guide"].tape_for = ui.properties_panel.arm_tape(false)
 	ui_hint.text = tools["guide"].hint()
 
 
@@ -719,7 +726,13 @@ func _update_tip(screen: Vector2) -> void:
 		txt += ("\n" if txt != "" else "") + action + "%d linked boards" % (n + 1)
 	ui_tip.visible = txt != ""
 	ui_tip.text = doc.readable_ids(txt)
-	ui_tip.position = screen + Vector2(22, 20)
+	if not ui_tip.visible: return
+	ui_tip.reset_size()
+	var room := get_viewport().get_visible_rect().end - ui_tip.size - Vector2(8, 40)
+	var at := screen + Vector2(22, 20)
+	if at.x > room.x: at.x = screen.x - ui_tip.size.x - 22
+	if at.y > room.y: at.y = screen.y - ui_tip.size.y - 20
+	ui_tip.position = at.max(Vector2(8, 8))
 
 
 # ---------------- selection and context (selection.gd, A33b, T41) ----------------
@@ -735,6 +748,9 @@ func _make_selection() -> void:
 	sel.doc = doc
 	sel.has_board = func(b): return pres.body_tris.has(b)
 	sel.drawing_owner = pres.profiles.drawing_owner
+	sel.drawing_with = pres.profiles.touching
+	sel.sides_without = pres.profiles.sides_without
+	doc.op_added.connect(sel.note_drawn)
 	add_child(sel)
 	sel.selection_changed.connect(_on_selection_changed)
 	sel.selection_changed.connect(func(): ui.model_history_panel.set_selection(sel.selection))
@@ -886,7 +902,11 @@ func restore_history(node: String) -> void:
 func _on_sync_started() -> void:
 	var message := "↶ undone" if pres.board_view.predicted_undo else "● draft"
 	pres.board_view.predicted_undo = false
-	status.waiting("%s - FreeCAD catching up (%d ops)" % [message, doc.ops.size()])
+	_say_catching_up(message)
+
+
+func _say_catching_up(what: String) -> void:
+	status.waiting("%s - %s (%d ops)" % [what, "on hold until FreeCAD's save is settled" if doc.holding() else "FreeCAD catching up", doc.ops.size()])
 
 
 # ---------------- worker replies ----------------
@@ -897,6 +917,10 @@ func _bind_worker_replies() -> void:
 		"open": files.on_open_reply,
 		"export_progress": menus.on_export_progress,
 	}.merged(doc.reply_handlers())
+	for cmd in ["export_3mf", "export_web", "export_plans", "export_glb"]: client.reply_handlers[cmd] = exports.on_reply
+	client.reply_handlers["sync"] = func(resp):       # a sync's answer is a drawing's too, when it asked for one
+		doc.on_sync_reply(resp)
+		exports.on_reply(resp)
 	client.unhandled_error.connect(func(reason): status.worker_message("✗ worker error: %s" % reason))
 
 
@@ -939,9 +963,6 @@ func _on_answered(resp: Dictionary) -> void:
 			if prefs_note != "": live_prefs._startup_prefs_problem = ""
 			else: files.project_note = ""
 		confirmed.emit(doc.seq)
-		if result.has("export_ms") and drawing_pending:
-			drawing_pending = false
-			_run_drawing_script()
 		pres.history_pictures.capture_history_confirmation(resp)
 		properties.on_sync_applied(result)
 		if rejections.reject_note != "": feedback.record_rejection(rejections.reject_note)
@@ -1037,6 +1058,7 @@ var op_contracts: Dictionary = {}   # op_type -> {"creates", "refers_to"} from h
 
 func _on_link_down() -> void:
 	doc.on_link_down()
+	if exports.link_lost(): return
 	if worker.worker_pid > 0 or doc.opened:
 		status.worker_message("● lost the FreeCAD worker - reconnecting")
 
@@ -1099,27 +1121,28 @@ func new_window() -> void:
 
 
 # ---------------- drawing export ----------------
-var drawing_pending := false
+var exports: Exports
 
 func export_drawing() -> void:
-	drawing_pending = true
-	status.export_working("Making the drawing…")
+	var export := exports.start("Drawing", "Making the drawing…", -1.0, true)
+	if export == null: return
+	exports.wait_for_sync(export, _run_drawing_script)
 	doc.request_drawing()
 
 
-func _run_drawing_script() -> void:
+func _run_drawing_script(_resp: Dictionary, export: Exports.Run) -> void:
 	"""drawing.py OUTDIR MODEL.FCStd [DESTDIR] --paper=<Export's pick> (H249, T278), with FreeCAD's own python (it
 	has Qt for the PDF; the system python3 has neither Qt nor CairoSVG). It takes ~1 s, so it runs beside the window
 	(G01) and the status line says when it's done."""
 	if drawing_script == "":
-		status.export_failed("no drawing script to write the PDF (--drawing=<path to drawing.py>)")
+		exports.failed(export, "no drawing script to write the PDF (--drawing=<path to drawing.py>)")
 		return
 	var python := "python3"
 	if worker.freecad_path != "" and FileAccess.file_exists(worker.freecad_path.get_base_dir().path_join("python")):
 		python = worker.freecad_path.get_base_dir().path_join("python")
 	var t0 := Time.get_ticks_msec()
-	var outdir: String = doc.out_dir                   # this model's, even if the window switches model meanwhile
-	var model_path: String = doc.model_path
+	var outdir := export.outdir                        # its own model's, even if the window switches model meanwhile
+	var model_path := export.model
 	var dest_dir := outdir if test_mode else model_path.get_base_dir()
 	var args := [drawing_script, outdir, model_path]
 	if dest_dir != "" and dest_dir != outdir:
@@ -1127,14 +1150,14 @@ func _run_drawing_script() -> void:
 	args.append("--paper=" + menus.drawing_paper)        # Export's paper pick (T278); drawing.py fits the scale to it
 	var proc := OS.execute_with_pipe(python, args, false)
 	if proc.is_empty():
-		status.export_failed("✗ drawing failed: couldn't start %s" % python)
+		exports.failed(export, "✗ drawing failed: couldn't start %s" % python)
 		return
 	var output := PackedByteArray()
 	while OS.is_process_running(proc.pid):
 		await get_tree().create_timer(0.05).timeout
 		output.append_array(_read_pipe(proc.stdio))
 		var count := drawing_sheet_count(output.get_string_from_utf8())
-		if count.y > 0: status.drawing_sheets(count.x, count.y)
+		if count.y > 0: exports.drawing_sheets(export, count.x, count.y)
 	output.append_array(_read_pipe(proc.stdio))
 	var code := OS.get_process_exit_code(proc.pid)
 	var said := "\n".join(Array(output.get_string_from_utf8().split("\n")).filter(func(l): return not l.begins_with("SHEET "))).strip_edges()
@@ -1143,12 +1166,12 @@ func _run_drawing_script() -> void:
 	var pdf_path := outdir.path_join("drawing.pdf") if dest_dir == outdir or dest_dir == "" else dest_dir.path_join(model_path.get_file().get_basename() + "_drawing.pdf")
 	if code != 0:
 		var lines := err.split("\n") if err != "" else said.split("\n")
-		status.export_failed("✗ drawing failed: %s" % lines[lines.size() - 1])
+		exports.failed(export, "✗ drawing failed: %s" % lines[lines.size() - 1])
 	elif FileAccess.file_exists(pdf_path):
 		var shown := not test_mode and OS.shell_open(pdf_path) == OK
-		status.export_done("✓ drawing written to %s%s (%d ms)" % [pdf_path, " (opened)" if shown else "", ms])
+		exports.done(export, "✓ drawing written to %s%s (%d ms)" % [pdf_path, " (opened)" if shown else "", ms])
 	else:
-		status.export_done("✓ %s (%d ms)" % [said.trim_prefix("DRAWING: "), ms])
+		exports.done(export, "✓ %s (%d ms)" % [said.trim_prefix("DRAWING: "), ms])
 
 
 static func _read_pipe(pipe: FileAccess) -> PackedByteArray:
@@ -1258,7 +1281,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			tools[tool].double_click(e.position)
 		elif e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
 			measure.stop_typing()      # picking in the view again gives Delete back to the model (I48)
-			if tool != "guide" or tools["guide"].tape_cell == "":
+			if tools["guide"].tape_for.is_empty() or taping_a_pull():
 				ui.properties_panel.forget_tape_target()    # the tape fills a cell only straight after its click
 			tool_click(e.position)
 		elif e.button_index == MOUSE_BUTTON_LEFT:

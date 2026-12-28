@@ -15,6 +15,7 @@ func _check_tilt_30(n: Vector3) -> bool:
 func _pick_hinge_and_tilt(tool_key: int, hinge_pt: Vector3, angle_txt: String) -> void:
 	if tool_key != KEY_NONE:
 		await harness._key(tool_key)
+	m.tool_ctx.draw_plane.drop()      # the last step's plane stays (I166), and Tab would only drop it
 	await harness._key(KEY_TAB)
 	await harness._drag_to(hinge_pt, 3)
 	await harness._click_at(hinge_pt)
@@ -30,28 +31,28 @@ func run() -> void:
 	# 1. Tab starts "Tilt plane", Esc and Tab drop it
 	await harness._key(KEY_R)
 	await harness._key(KEY_TAB)
-	harness._ok("Tab in Rectangle starts Tilt plane", "Tilt plane" in m.tools.rect.hint() and m.tools.rect.tilt.is_tilting(), m.tools.rect.hint())
+	harness._ok("Tab in Rectangle starts Tilt plane", "Tilt plane" in m.tools.rect.hint() and m.tool_ctx.draw_plane.is_tilting(), m.tools.rect.hint())
 	await harness._key(KEY_ESCAPE)
-	harness._ok("Esc drops Tilt plane and leaves no plane", not m.tools.rect.tilt.is_active() and m.overlay.mesh == null, m.tools.rect.tilt.stage)
+	harness._ok("Esc drops Tilt plane and leaves no plane", not m.tool_ctx.draw_plane.is_active() and m.overlay.mesh == null, m.tool_ctx.draw_plane.stage)
 
 	await harness._key(KEY_TAB)
-	harness._ok("Tab again enters Tilt plane", m.tools.rect.tilt.is_tilting(), m.tools.rect.tilt.stage)
+	harness._ok("Tab again enters Tilt plane", m.tool_ctx.draw_plane.is_tilting(), m.tool_ctx.draw_plane.stage)
 	await harness._key(KEY_TAB)
-	harness._ok("second Tab drops Tilt plane", not m.tools.rect.tilt.is_active(), m.tools.rect.tilt.stage)
+	harness._ok("second Tab drops Tilt plane", not m.tool_ctx.draw_plane.is_active(), m.tool_ctx.draw_plane.stage)
 
 	# 2. 15° snap during drag + Shift frees
 	await harness._key(KEY_TAB)
 	await harness._drag_to(Vector3(100, 0, 40), 3)
 	await harness._click_at(Vector3(100, 0, 40))
 	await harness._drag_to(Vector3(100, 60, 75), 4)
-	var snapped_deg: float = m.tools.rect.tilt.angle
+	var snapped_deg: float = m.tool_ctx.draw_plane.angle
 	harness._ok("drag angle snaps to 15 degree steps", is_equal_approx(snapped_deg, snappedf(snapped_deg, 15.0)), snapped_deg)
 	await harness._key(KEY_ESCAPE)
-	harness._ok("Esc from angle stage drops Tilt plane", not m.tools.rect.tilt.is_active(), m.tools.rect.tilt.stage)
+	harness._ok("Esc from angle stage drops Tilt plane", not m.tool_ctx.draw_plane.is_active(), m.tool_ctx.draw_plane.stage)
 
 	# 3. 30° plane hinged on board's top-front edge, rectangle drawn & pulled into a board
 	await _pick_hinge_and_tilt(KEY_R, Vector3(100, 0, 40), "30")
-	harness._ok("30 degree tilt sets plane and shows amber preview", m.tools.rect.tilt.has_plane() and m.overlay.mesh != null, m.tools.rect.tilt.normal)
+	harness._ok("30 degree tilt sets plane and shows amber preview", m.tool_ctx.draw_plane.has_plane() and m.overlay.mesh != null, m.tool_ctx.draw_plane.normal)
 	await harness._shot("tilt_plane_amber")
 	var start_pt := Vector3(20, 0, 40)
 	await harness._click_at(start_pt)

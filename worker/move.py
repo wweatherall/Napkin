@@ -6,8 +6,8 @@ component."""
 import json
 import FreeCAD as App
 import Part
-from board_kinds import (is_array_assembly, linear_row_of, mirror_plane_of, mirror_source_of, outside_member_shape,
-                         parent_placement, row_answers, row_host, row_kind)
+from board_kinds import (is_array_assembly, linear_row_of, mirror_plane_of, mirror_source_of, outside_dependents, outside_member_shape,
+                         parent_placement, repeated_by, row_answers, row_host, row_kind)
 from common import OpError, TOL, V, add_props, board_label, exact_box, unit, vec
 from flip import FLIP, flip_board, let_go, reflection
 from naming import set_label
@@ -103,6 +103,7 @@ class MoveActions:
         dfn = obj
         instance_label = dfn.Label
         mirrors = [o for o in dfn.InList if self.board(o).is_mirror and o.Source == dfn]
+        on_top = outside_dependents(dfn)
         asm = self.assembly_of(obj)
         slot = self.row_slot(obj)
         index, nudge = getattr(obj, "SSArrayIndex", 0), getattr(obj, "SSArrayNudge", 0.0)
@@ -127,6 +128,14 @@ class MoveActions:
         if asm is not None:
             asm.addObject(link)
         self.bind_assembly_member(link, asm)
+        followers = self.frame_followers(dfn) if on_top else []
+        for obj in on_top:                           # a trim on top of this one board stays on it, not on what it shares
+            obj.SSOutsideScope = link
+            if getattr(obj, "Base", None) == dfn:
+                obj.Base = link
+            for placed in followers:
+                if placed in obj.OutListRecursive:
+                    self.refollow_frame(placed, link)
         return [bid]
 
     def as_component(self, obj):
@@ -142,12 +151,12 @@ class MoveActions:
         if not self.board(source).is_instance:
             return []
         return [obj for obj in self.bodies().values()
-                if obj != source and self.board(obj).is_instance and obj.LinkedObject == source.LinkedObject]
+                if obj != source and self.board(obj).is_instance and repeated_by(obj) == repeated_by(source)]
 
     def new_link(self, dfn, nid, placement, array="", index=0):
         link = self.doc.addObject("App::Link", "Instance")
         # a linked board that is a repeated group's part: its definition, since the part goes when its row does
-        link.LinkedObject = dfn.LinkedObject if (dfn.TypeId, getattr(dfn, "SSRole", "")) == ("App::Link", "component-part") else dfn
+        self.point_link(link, repeated_by(dfn) if (dfn.TypeId, getattr(dfn, "SSRole", "")) == ("App::Link", "component-part") else dfn)
         link.Placement = placement
         link.Label = board_label(nid)
         # Its own offset in its group: a link without one reads and writes its definition's, moving every other copy.
@@ -155,11 +164,58 @@ class MoveActions:
                   SSAssemblyOffset=V())
         return link
 
+    @staticmethod
+    def copies_a_row(link):
+        """Whether this linked copy is of a board in a one-Body row, so its Body holds the whole row."""
+        return getattr(link, "SSCopyOf", None) is not None
+
+    @staticmethod
+    def point_link(link, shared):
+        """Make `link` a copy of the Body `shared` (or of an image or a link). The Body of a one-Body row is the whole row,
+        in FreeCAD too: a copy of one of its boards shows the step the pattern repeats (H872), and keeps the Body in
+        `SSCopyOf`, for what the copy is and so the Body stays while it is copied. Returns whether anything changed."""
+        row = linear_row_of(shared) if shared.TypeId == "PartDesign::Body" else None
+        step = row.BaseFeature if row is not None else None
+        body, shows, moved = (shared, step, True) if step is not None else (None, shared, False)
+        if body is not None and not hasattr(link, "SSCopyOf"):
+            link.addProperty("App::PropertyLink", "SSCopyOf", "Napkin")
+        if link.LinkedObject == shows and getattr(link, "SSCopyOf", None) == body and (body is None or link.LinkTransform):
+            return False
+        if body is not None or getattr(link, "SSCopyOf", None) is not None:
+            link.SSCopyOf = body
+            link.LinkTransform = moved              # a step has a place of its own in its Body
+        link.LinkedObject = shows
+        return True
+
+    def refresh_row_copies(self):
+        """After every action: the copies of boards in one-Body rows show the step their row repeats now, whose name changes
+        with each cut, and the Body itself once it is no longer a row. A file saved before H872 has links to the whole row,
+        with boards the window never showed: they are put right as it opens. Returns the BodyIds that changed."""
+        changed = []
+        for link in self.doc.findObjects(Type="App::Link"):
+            body = getattr(link, "SSCopyOf", None)
+            if body is None:
+                body = link.LinkedObject
+                if not (getattr(link, "BodyId", "") or getattr(link, "SSRole", "") in ("component-part", "source")) \
+                        or getattr(body, "SSRole", "") not in ("pattern-host", "deleted") or body.TypeId != "PartDesign::Body":
+                    continue
+            if (gone := next((f for f in body.Group if hasattr(f, "SSArrayKind") and f.SSRole == "deleted"), None)) is not None:
+                for reader in gone.InList:                      # a cut its boards made stays where it was
+                    if reader != body:
+                        self._read_no_more(reader, {gone.Name})
+                self._one_of_row(body, gone)                    # the row was deleted: what it repeated is a board on its own
+                body.SSRole, body.Visibility = "definition", False
+            if self.point_link(link, body):
+                changed += [o.BodyId for o in (link, *link.InListRecursive) if getattr(o, "SSRole", "") == "body" and o.BodyId]
+        if changed:
+            self.doc.recompute()
+        return changed
+
     def copy_body(self, obj, nid, step):
         ref = self.board(obj)
         if ref.is_instance or ref.is_plain_body:
             obj = self.as_component(obj)
-            link = self.new_link(obj.LinkedObject, nid, App.Placement(obj.Placement.Base + step, obj.Placement.Rotation))
+            link = self.new_link(repeated_by(obj), nid, App.Placement(obj.Placement.Base + step, obj.Placement.Rotation))
             asm = self.assembly_of(obj)
             if is_array_assembly(asm):               # a row's station (H665's Part rows): the copy stands alone
                 asm = None
@@ -427,8 +483,9 @@ class MoveActions:
                 changed += row_changed
                 continue
             # Draft Ortho Link Array for already-linked component instances (App::Link).
+            # A copy of a row's board is copied loose instead: an array repeats a whole Body, here the whole row (H872).
             if ((count > 1 or divide) and home not in groups
-                    and ref.is_link and self.row_slot(obj) is None
+                    and ref.is_link and not self.copies_a_row(obj) and self.row_slot(obj) is None
                     and not self.arrays_of(obj)):
                 _, row_changed = self._make_draft_ortho_row(obj, vecv, count, divide, op["id"], new_ids)
                 changed += row_changed
@@ -468,6 +525,27 @@ class MoveActions:
             raise OpError("this array's Number follows an expression", about=[op["body"]])
         return self._draft_array_number(arr, source, number, list(op.get("new_ids", [])))
 
+    @staticmethod
+    def aim_linear_row(arr, way):
+        """Point a LinearPattern along `way`, in its Body's own space: along one of the Body's axes, or a line of its own."""
+        host = row_host(arr) or arr
+        u = unit(way)
+        axis = next((i for i in range(3) if abs(abs(u[i]) - 1.0) < 1e-6), None)
+        if axis is not None and getattr(host, "Origin", None) is not None:
+            role = ("X_Axis", "Y_Axis", "Z_Axis")[axis]
+            ax_obj = next((f for f in host.Origin.OriginFeatures if f.Role == role), None)
+            arr.Direction = (ax_obj, [""])
+            arr.Reversed = bool(u[axis] < 0)
+        else:
+            dl = next((o for o in host.Group if o.TypeId == "PartDesign::Line" and o.Name.startswith("RowAxis")), None)
+            if dl is None:
+                dl = host.newObject("PartDesign::Line", "RowAxis")
+                dl.Label = f"{host.Label} row axis"
+                dl.Visibility = False
+            dl.Placement = App.Placement(V(), App.Rotation(V(0, 0, 1), u))
+            arr.Direction = (dl, [""])
+            arr.Reversed = False
+
     def op_array_spacing(self, op):
         """Set a row's world spacing vector `(x, y, z)` exactly (T468): its members move to match."""
         source = self.body(op["body"])
@@ -484,22 +562,7 @@ class MoveActions:
             host = row_host(arr) or arr
             local_step = host.Placement.Rotation.inverted().multVec(step_world)
             local_span = local_step * count
-            u = unit(local_step)
-            axis = next((i for i in range(3) if abs(abs(u[i]) - 1.0) < 1e-6), None)
-            if axis is not None and getattr(host, "Origin", None) is not None:
-                role = ("X_Axis", "Y_Axis", "Z_Axis")[axis]
-                ax_obj = next((f for f in host.Origin.OriginFeatures if f.Role == role), None)
-                arr.Direction = (ax_obj, [""])
-                arr.Reversed = bool(u[axis] < 0)
-            else:
-                dl = next((o for o in host.Group if o.TypeId == "PartDesign::Line" and o.Name.startswith("RowAxis")), None)
-                if dl is None:
-                    dl = host.newObject("PartDesign::Line", "RowAxis")
-                    dl.Label = f"{host.Label} row axis"
-                    dl.Visibility = False
-                dl.Placement = App.Placement(V(), App.Rotation(V(0, 0, 1), u))
-                arr.Direction = (dl, [""])
-                arr.Reversed = False
+            self.aim_linear_row(arr, local_step)
             arr.Offset = local_step.Length
             arr.Length = local_span.Length
             arr.SSStep = local_step
@@ -833,9 +896,12 @@ class MoveActions:
     def _unique_link(self, ref, targets, assembly, siblings):
         """A linked copy: a copy of its definition replaces the link, in its assembly, row and mirrors."""
         link, t = ref.obj, ref.id
-        dfn = link.LinkedObject
-        world = link.Placement.multiply(dfn.Placement) if getattr(link, "LinkTransform", False) else link.Placement
+        dfn = repeated_by(link)
+        whole_row = self.copies_a_row(link)
+        world = link.Placement.multiply(dfn.Placement) if link.LinkTransform and not whole_row else link.Placement
         copy = self._clone_board(dfn)
+        if whole_row:                                    # the one board, not its row (H872)
+            self._one_of_row(copy)
         if dfn.TypeId == "Part::Mirroring":
             world = link.Placement.multiply(copy.Placement)
         rides = self._ride_unique_board(copy, link)
@@ -996,15 +1062,15 @@ class MoveActions:
             self.doc.recompute()
             copy.AttachmentOffset = copy.AttachmentOffset.multiply(copy.Placement.inverse()).multiply(placement)
 
-    def _strip_cloned_pattern(self, copy):
-        """Take the row's pattern and its axis out of a cloned row Body, so it is a single solid; returns the
-        pushes that came after the pattern."""
-        lp = linear_row_of(copy)
+    def _strip_cloned_pattern(self, copy, lp=None):
+        """Take the row's pattern (`lp`, one no longer a row) and its axis out of a cloned row Body, so it is a single
+        solid; returns the pushes that came after the pattern."""
+        lp = lp or linear_row_of(copy)
         if lp is None:
             return ()
         pushes = self.take_post_pattern_pushes(copy, lp)
         base = lp.BaseFeature
-        line = lp.Axis if row_answers(lp).step == "turn" else lp.Direction
+        line = lp.Axis if hasattr(lp, "Axis") else lp.Direction
         axis = line[0] if line else None
         copy.Tip = base
         copy.removeObject(lp)
@@ -1015,6 +1081,12 @@ class MoveActions:
         if base is not None:
             base.Visibility = True
         return pushes
+
+    def _one_of_row(self, body, lp=None):
+        """The Body of a one-Body row as the one board it repeats, without what was done to single copies from outside."""
+        for push in self._strip_cloned_pattern(body, lp):
+            self.doc.removeObject(push["sketch"].Name)
+        body.AllowCompound = False
 
     @staticmethod
     def _set_or_add(obj, **props):

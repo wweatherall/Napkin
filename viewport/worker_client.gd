@@ -1,6 +1,6 @@
 extends Node
 ## Newline-delimited JSON client for the FreeCAD worker (worker/replay.py). `link` carries the lines (links/link.gd).
-## Reconnects on its own; queues lines until connected. Tells the app when the link goes down and comes back,
+## Reconnects on its own; queues lines until connected, except those the window sends again (SENT_AGAIN) and exports. Tells the app when the link goes down and comes back,
 ## so a request lost with a stopped worker can be sent again.
 ##
 ## Entry points: send, poll_link, _process, read_replies, dispatch_reply (to the handler for its cmd; requests.gd says which counts).
@@ -9,6 +9,13 @@ const MessageCheck := preload("res://message_check.gd")
 const Units := preload("res://units.gd")
 const Link := preload("res://links/link.gd")
 const TcpLink := preload("res://links/tcp_link.gd")
+
+## What the window sends again when the link is back (document.gd `on_link_up`, requests.gd `send_waiting`): after the
+## first link these never wait in `pending`, or the new worker would get them twice (H885).
+const SENT_AGAIN := ["open", "sync", "reload", "keep_mine", "inspect_properties", "face_grid", "drawing_at", "without_step", "length"]
+
+## An export lost with its worker is over (exports.gd says so), so it never waits for the next one either (H887).
+const ENDS_WITH_THE_LINK := ["export_3mf", "export_web", "export_plans", "export_glb"]
 
 signal unhandled_error(reason: String)
 signal link_up(first: bool)       # connected; first = the first time since start
@@ -39,6 +46,7 @@ func send(obj: Dictionary) -> void:
 	var line := JSON.stringify(obj, "", false, true) + "\n"
 	if connected and link.put(line):
 		return
+	if _ever and (obj.get("cmd") in SENT_AGAIN or obj.get("cmd") in ENDS_WITH_THE_LINK): return
 	pending.append(line)
 
 

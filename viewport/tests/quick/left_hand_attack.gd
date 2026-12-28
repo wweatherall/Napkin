@@ -153,13 +153,13 @@ func the_tape_keeps_the_pull() -> void:
 	await harness._drag_to(A + Vector3(0, 0, 30), 6)
 	_ok("the_tape: a pull is under way", m.tools["push"].in_gesture())
 	await _tap(KEY_Z)
-	_ok("the_tape: Z's place measures for the pull", m.pull_tape and m.tool == "guide")
+	_ok("the_tape: Z's place measures for the pull", m.taping_a_pull() and m.tool == "guide")
 	_ok("the_tape: W doesn't fly in the middle of a pull", not await _flies())
 	await _tap(KEY_Q)
-	_ok("the_tape: Q's place doesn't drop the pull", m.pull_tape and m.tool == "guide", m.tool)
+	_ok("the_tape: Q's place doesn't drop the pull", m.taping_a_pull() and m.tool == "guide", m.tool)
 	await _tap(KEY_X)
 	_ok("the_tape: X's place hides nothing", m.doc.ops.back().get("type", "") != "hide")
-	if m.pull_tape: await harness._key(KEY_ESCAPE)
+	if m.taping_a_pull(): await harness._key(KEY_ESCAPE)
 	_ok("the_tape: Esc is back in the pull", m.tool == "push" and m.tools["push"].in_gesture(), m.tool)
 	await harness._key(KEY_ESCAPE)
 
@@ -236,9 +236,9 @@ func a_tilted_plane_still_flies() -> void:
 	await harness._key(KEY_TAB)
 	await harness._click_at(Vector3(250, 0, 0))        # the red axis is the hinge
 	await harness._type("30\n")
-	_ok("a_tilted_plane: Circle's plane is set", m.tools["circle"].tilt.has_plane())
+	_ok("a_tilted_plane: Circle's plane is set", m.tool_ctx.draw_plane.has_plane())
 	_ok("a_tilted_plane: W flies, nothing drawn yet", await _flies())
-	_ok("a_tilted_plane: and the plane is kept", m.tools["circle"].tilt.has_plane())
+	_ok("a_tilted_plane: and the plane is kept", m.tool_ctx.draw_plane.has_plane())
 
 
 func hide_follows_the_flight() -> void:
@@ -399,9 +399,9 @@ func locks_are_the_arrows_locks() -> void:
 				for i in 3:
 					if by == pair[0]: await _tap(by)
 					else: await harness._key(by)
-					steps.append([t.state.get("lock_mode"), t.state.get("lock"), t.lock if tool_id == "rect" else null])
+					steps.append([t.state.get("lock_mode"), t.state.get("lock"), m.tool_ctx.draw_plane.lock if tool_id == "rect" else null])
 				seen.append(str(steps))
-				if tool_id == "rect" and not t.lock.is_empty(): await harness._key(pair[1])     # three presses leave it locked
+				if tool_id == "rect" and not m.tool_ctx.draw_plane.lock.is_empty(): await harness._key(pair[1])     # three presses leave it locked
 				if t.state.get("lock_mode", "free") == "perp": await harness._key(pair[1])
 			_ok("locks in %s: %s is its arrow" % [tool_id, LeftHand.label_of(pair[0])], seen[0] == seen[1], str(seen))
 		await harness._key(KEY_ESCAPE)

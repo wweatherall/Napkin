@@ -112,8 +112,9 @@ class FakeStatus extends RefCounted:
 	func export_working(text: String, fraction := -1.0) -> void:
 		if _last_working: said.pop_back()
 		said.append("… " + text); fractions.append(fraction); _last_working = true
-	func export_done(text: String) -> void: _last_working = false; said.append(text)
-	func export_failed(text: String) -> void: _last_working = false; said.append(text)
+	func export_done(text: String, _again := false) -> void: _last_working = false; said.append(text)
+	func export_failed(text: String, _again := false) -> void: _last_working = false; said.append(text)
+	func export_over() -> void: _last_working = false
 
 
 func _ready() -> void:
@@ -415,21 +416,10 @@ func until(cond: Callable, base_ms := 10000) -> bool:
 	return true
 
 func _wait_until(ready: Callable, base_ms: int, name: String, detail = "") -> bool:
-	var slack := _test_slack
-	var checked := false
-	var started := Time.get_ticks_msec()
-	var deadline := started + ceili(base_ms * slack)
-	while not ready.call():
-		if Time.get_ticks_msec() >= deadline:
-			if checked:
-				_ok(name, false, detail, slack)
-				return false
-			checked = true
-			slack = maxf(slack, _load_sample().y)
-			deadline = started + ceili(base_ms * slack)
-			continue
-		await get_tree().process_frame
-	return true
+	if await until(ready, base_ms):
+		return true
+	_ok(name, false, detail, maxf(_test_slack, _load_sample().y))
+	return false
 
 func _wait_model(path := "") -> bool:
 	return await _wait_until(
@@ -527,7 +517,13 @@ func _frames(n := 2) -> void:
 		await get_tree().process_frame
 
 func _shot(name: String) -> void:
-	await RenderingServer.frame_post_draw
+	var drawn := [false]
+	var mark := func(): drawn[0] = true
+	RenderingServer.frame_post_draw.connect(mark, CONNECT_ONE_SHOT)
+	if not await _wait_until(func(): return drawn[0], 3000, "picture waits for a drawn frame", name):
+		if RenderingServer.frame_post_draw.is_connected(mark):
+			RenderingServer.frame_post_draw.disconnect(mark)
+		return
 	if m.shots_dir != "":
 		_q_shot = m.shots_dir.path_join(name + ".png")
 		get_viewport().get_texture().get_image().save_png(_q_shot)

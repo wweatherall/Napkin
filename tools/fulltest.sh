@@ -8,11 +8,10 @@
 #   tools/fulltest.sh --update-reference
 #   --gate-ui-only is internal to gate.sh: quick already passed parsing and features.
 cd "$(dirname "$0")/.."
-FC=/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd
 START=$SECONDS
 . tools/gate.sh || exit 1
 set_test_tmpdir || exit 1
-GD=/Applications/Godot.app/Contents/MacOS/Godot
+. tools/find_programs.sh
 # After --, Cocoa reads -ApplePersistenceIgnoreState for this launch only.
 # Skip the hidden restore-windows prompt after a killed test (T277).
 # Only the gate uses this mode, after quicktest has parsed scripts and run feature tests.

@@ -3,7 +3,8 @@
 // grows or gets a hole keeps its figure where it was.
 // End grain: a band of rings meant to run across the board's width, mirrored at every repeat so the seams meet.
 shader_type spatial;
-render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+// Not diffuse_burley: with specular_schlick_ggx an Intel HD 3000 (Mesa, Linux) leaves many pixels unlit, a speckle.
+render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
 
 #include "res://carved.gdshaderinc"
 
