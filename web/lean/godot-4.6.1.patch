@@ -1,0 +1,164 @@
+diff --git a/modules/gdscript/gdscript_analyzer.cpp b/modules/gdscript/gdscript_analyzer.cpp
+index 28d4dd5..0bf4fd9 100644
+--- a/modules/gdscript/gdscript_analyzer.cpp
++++ b/modules/gdscript/gdscript_analyzer.cpp
+@@ -1982,6 +1982,10 @@ void GDScriptAnalyzer::resolve_function_signature(GDScriptParser::FunctionNode *
+ }
+ 
+ void GDScriptAnalyzer::resolve_function_body(GDScriptParser::FunctionNode *p_function, bool p_is_lambda) {
++	if (p_function->body_skipped) { // GDScriptParser::skip_suite(): whoever compiles this script reads the body for itself.
++		p_function->resolved_body = true;
++		return;
++	}
+ 	if (p_function->resolved_body) {
+ 		return;
+ 	}
+diff --git a/modules/gdscript/gdscript_cache.cpp b/modules/gdscript/gdscript_cache.cpp
+index 2ad4db7..2af1928 100644
+--- a/modules/gdscript/gdscript_cache.cpp
++++ b/modules/gdscript/gdscript_cache.cpp
+@@ -79,7 +79,16 @@ Error GDScriptParserRef::raise_status(Status p_new_status) {
+ 				if (remapped_path.has_extension("gdc")) {
+ 					Vector<uint8_t> tokens = GDScriptCache::get_binary_tokens(remapped_path);
+ 					source_hash = hash_djb2_buffer(tokens.ptr(), tokens.size());
++#ifndef TOOLS_ENABLED
++					get_parser()->skip_function_bodies = p_new_status < FULLY_SOLVED;
++#endif
+ 					result = get_parser()->parse_binary(tokens, path);
++					if (get_parser()->skipped_unsurely) {
++						get_parser()->clear();
++						get_parser()->skipped_unsurely = false;
++						get_parser()->skip_function_bodies = false;
++						result = get_parser()->parse_binary(tokens, path);
++					}
+ 				} else {
+ 					String source = GDScriptCache::get_source_code(remapped_path);
+ 					source_hash = source.hash();
+diff --git a/modules/gdscript/gdscript_parser.cpp b/modules/gdscript/gdscript_parser.cpp
+index d340794..8f01c41 100644
+--- a/modules/gdscript/gdscript_parser.cpp
++++ b/modules/gdscript/gdscript_parser.cpp
+@@ -1793,6 +1793,10 @@ GDScriptParser::FunctionNode *GDScriptParser::parse_function(bool p_is_static) {
+ 		reset_extents(body, current);
+ 		complete_extents(body);
+ 		function->body = body;
++	} else if (skip_function_bodies) {
++		function->body = body;
++		function->body_skipped = true;
++		skip_suite(function);
+ 	} else {
+ 		function->body = parse_suite("function declaration", body);
+ 	}
+@@ -1906,6 +1910,74 @@ bool GDScriptParser::register_annotation(const MethodInfo &p_info, uint32_t p_ta
+ 	return true;
+ }
+ 
++void GDScriptParser::skip_suite(FunctionNode *p_function) {
++	using Token = GDScriptTokenizer::Token;
++	bool has_lambda = false;
++	int blocks = 0; // Indented blocks open, the function's own included.
++	int brackets = 0;
++	bool block_body = false;
++	if (match(Token::NEWLINE)) {
++		block_body = true;
++		if (!consume(Token::INDENT, R"(Expected indented block after function declaration.)")) {
++			return;
++		}
++		blocks = 1;
++	}
++	reset_extents(p_function->body, current);
++	while (!is_at_end()) {
++		if (brackets == 0) {
++			if (check(Token::INDENT)) {
++				blocks++;
++			} else if (check(Token::DEDENT)) {
++				blocks--;
++				if (block_body && blocks == 0) {
++					advance();
++					break;
++				}
++			} else if (!block_body && blocks == 0 && check(Token::NEWLINE)) {
++				advance();
++				if (check(Token::INDENT)) { // A lambda's block under a one-line function.
++					continue;
++				}
++				break;
++			}
++		}
++		switch (current.type) {
++			case Token::AWAIT:
++				p_function->is_coroutine = true;
++				skipped_unsurely = skipped_unsurely || has_lambda;
++				break;
++			case Token::FUNC:
++				has_lambda = true;
++				break;
++			case Token::PARENTHESIS_OPEN:
++			case Token::BRACKET_OPEN:
++			case Token::BRACE_OPEN:
++				brackets++;
++				push_multiline(true); // Before the bracket is passed, or a line break after it counts as an indent.
++				break;
++			case Token::PARENTHESIS_CLOSE:
++			case Token::BRACKET_CLOSE:
++			case Token::BRACE_CLOSE:
++				if (brackets > 0) {
++					brackets--;
++					pop_multiline();
++				}
++				break;
++			default:
++				break;
++		}
++		advance();
++		if (!block_body && blocks == 0 && brackets == 0 && previous.type == Token::DEDENT) {
++			break;
++		}
++	}
++	while (brackets-- > 0) {
++		pop_multiline();
++	}
++	complete_extents(p_function->body);
++}
++
+ GDScriptParser::SuiteNode *GDScriptParser::parse_suite(const String &p_context, SuiteNode *p_suite, bool p_for_lambda) {
+ 	SuiteNode *suite = p_suite != nullptr ? p_suite : alloc_node<SuiteNode>();
+ 	suite->parent_block = current_suite;
+diff --git a/modules/gdscript/gdscript_parser.h b/modules/gdscript/gdscript_parser.h
+index 2427481..ea09cd4 100644
+--- a/modules/gdscript/gdscript_parser.h
++++ b/modules/gdscript/gdscript_parser.h
+@@ -857,6 +857,7 @@ public:
+ 		bool is_abstract = false;
+ 		bool is_static = false; // For lambdas it's determined in the analyzer.
+ 		bool is_coroutine = false;
++		bool body_skipped = false;
+ 		Variant rpc_config;
+ 		MethodInfo info;
+ 		LambdaNode *source_lambda = nullptr;
+@@ -1617,6 +1618,11 @@ private:
+ 
+ public:
+ 	Error parse(const String &p_source_code, const String &p_script_path, bool p_for_completion, bool p_parse_body = true);
++	// Napkin: a script that others only refer to needs its functions' signatures, not their bodies. Reading 40,000 lines of
++	// bodies for every script that preloads them took 30 MB that a web page never gets back.
++	bool skip_function_bodies = false;
++	bool skipped_unsurely = false; // An await and a lambda in one body: whose await it is takes a real parse.
++	void skip_suite(FunctionNode *p_function);
+ 	Error parse_binary(const Vector<uint8_t> &p_binary, const String &p_script_path);
+ 	ClassNode *get_tree() const { return head; }
+ 	bool is_tool() const { return _is_tool; }
+diff --git a/platform/web/js/libs/library_godot_audio.js b/platform/web/js/libs/library_godot_audio.js
+index d1c996e..7f5686f 100644
+--- a/platform/web/js/libs/library_godot_audio.js
++++ b/platform/web/js/libs/library_godot_audio.js
+@@ -2018,7 +2018,8 @@ const GodotAudioWorklet = {
+ 							tot_sent - pending_samples
+ 						);
+ 					}
+-					port.postMessage({ 'cmd': 'chunk', 'data': wbuf.subarray(0, tot_sent) });
++					// Its own small copy: a view would be sent with the whole buffer behind it, 16 KB for each 1 KB of sound, 344 times a second.
++					port.postMessage({ 'cmd': 'chunk', 'data': wbuf.slice(0, tot_sent) });
+ 					wpos += pending_samples;
+ 					pending_samples = 0;
+ 				}
