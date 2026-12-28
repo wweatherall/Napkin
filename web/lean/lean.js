@@ -1,4 +1,7 @@
 // The page's side of the tutorial's smaller memory (docs/web-preview.md, "Less memory"). Loaded before Godot's index.js.
+// A phone with three pixels to a point draws the game at two: each picture takes 5 MB in place of 11, and there are about nine
+// of them with the edges smoothed. At arm's length the difference is hard to see.
+if (matchMedia("(pointer: coarse)").matches && devicePixelRatio > 2) Object.defineProperty(window, "devicePixelRatio", { get: () => 2, configurable: true });
 napkinCold.base = "index";
 // The browser frees the start-up pieces when it next collects garbage, which a game that makes no garbage of its own puts off.
 // Asking for memory and leaving it untouched makes it look sooner, and costs none.

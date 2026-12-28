@@ -155,6 +155,8 @@ func _ready() -> void:
 	kitten_root = Node3D.new(); kitten_root.name = "Kittens"; add_child(kitten_root)
 	_make_ui()
 	m.camera_rig.fit_on_open = false          # each level sets its own view
+	# a phone's screen is fine enough that edges smoothed twice look like edges smoothed four times, for half the memory
+	if DisplayServer.is_touchscreen_available(): get_viewport().msaa_3d = Viewport.MSAA_2X
 	m.doc.op_added.connect(_on_op_added)
 	m.doc.undo_floor_reached.connect(func(): m.status.quiet.call_deferred("That's how the level starts: Reset level starts it again."))
 	_web_hooks()
