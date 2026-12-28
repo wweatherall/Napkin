@@ -5,7 +5,7 @@ extends PanelContainer
 ## `pick_reference` / `_preview` projects four corner rays onto the target face's plane for plane fits. Non-rectangular
 ## and cut boards expose the driving sketch and feature dimensions. Coordinates are local to owner.
 ## The values (H285, T181): the worker's `summary.values` sections (an array's Number, Offset and Span; a board's 2D
-## shape, pull and the shapes drawn on it; its position) as text boxes; a calculated one is greyed with a dashed
+## shape, pull and the shapes drawn on it; its position; then each joined piece's, under its `heading`) as text boxes; a calculated one is greyed with a dashed
 ## outline and says what it comes from, and typing in it still writes the value it comes from (`edit.template`).
 ## Board history (T312, H424, H438; named by kind, `history_name`): a board's 3D shape steps from the worker's `summary.steps` (`summary.step` is the one shown):
 ## a row of step buttons that wraps (the shown step green, later grey, a broken one at or before it red: a later step
@@ -1519,6 +1519,13 @@ func _build_values() -> void:
 			heading.add_theme_font_size_override("font_size", 13)
 			values_box.add_child(heading)
 		group = section.get("group", "")
+		if section.get("heading", "") != "":         # a board joined into this one (H898)
+			values_box.add_child(HSeparator.new())
+			var piece := Label.new()
+			piece.name = "piece_" + str(section.key).replace(".", "_")
+			piece.text = section.heading
+			piece.add_theme_font_size_override("font_size", 15)
+			values_box.add_child(piece)
 		_add_section(section, one_board if group == "" else _is_lit(section))
 	values_scroll.visible = values_box.get_child_count() > 0
 	values_scroll.scroll_vertical = 0

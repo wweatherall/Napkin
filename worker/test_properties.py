@@ -13,6 +13,8 @@ passed = 0
 
 def check(name, cond):
     global passed
+    if not cond:
+        print('FAIL ' + name, flush=True)
     assert cond, name
     passed += 1
     print('PASS ' + name, flush=True)
@@ -1160,5 +1162,183 @@ t_shape = t_s.model.world_shape(t_s.model.body('stile'))
 check('H784 a trimmed board is still made longer by its end, the mortise staying put',
       t_s.status()[-1]['status'] == 'ok' and abs(t_shape.Volume - (1050 * 100 * 40 - 60 * 50 * 20)) < 0.01)
 t_s.close()
+
+
+# H898 (William, 2026-12-27): after a Union, the joined pieces' sizes are under a heading each, and still editable.
+u_s = Session(os.path.join(folder, 'h898_union.FCStd'), fresh=True)
+UP = [0, 0, 1]
+def u_box(ident, body, x, y, w, d, h):
+    return [{'id': ident + 'r', 'type': 'rect', 'plane': {'normal': UP, 'origin': [x, y, 0]}, 'size': [w, d]},
+            {'id': ident + 'p', 'type': 'new_board', 'target': {'rect': ident + 'r'}, 'distance': h, 'body': body}]
+u_ops = (u_box('w1', 'wing1', 5, -5, 60, 10, 4) + u_box('w2', 'wing2', -65, -5, 60, 10, 4)
+         + u_box('w3', 'wing3', -5, 5, 10, 60, 4)
+         + [{'id': 'hc', 'type': 'circle', 'radius': 12, 'plane': {'normal': UP, 'origin': [0, 0, 0]}},
+            {'id': 'hp', 'type': 'new_board', 'target': {'rect': 'hc'}, 'distance': 10, 'body': 'hub'},
+            {'id': 'u', 'type': 'solid', 'kind': 'union', 'targets': ['wing1', 'wing2', 'wing3', 'hub']}])
+u_s.sync(u_ops)
+check('H898 the wings and hub join', u_s.status()[-1]['status'] == 'ok')
+def u_sections():
+    return inspect(u_s.model, 'wing1')['summary']['values']
+def u_radius():
+    return next((f for v in u_sections() if v.get('heading') == 'Cylinder' or v['key'].startswith('piece')
+                 for f in v['fields'] if f['label'] == 'Radius'), None)
+def u_joined(body='wing1', session=None):
+    """{heading: {label: field}} of what was joined into `body`."""
+    out, heading = {}, None
+    for v in inspect((session or u_s).model, body)['summary']['values']:
+        heading = v.get('heading', heading)
+        if v['key'].startswith('piece'):
+            out.setdefault(heading, {}).update({f['label']: f for f in v['fields']})
+    return out
+def u_volume(body='wing1', session=None):
+    return (session or u_s).model.world_shape((session or u_s).model.body(body)).Volume
+def u_type(ops, label, text, heading='Cylinder', body='wing1', session=None):
+    """Type `text` in the panel's `label` under `heading`; returns the ops with that edit."""
+    edit = u_joined(body, session)[heading][label]['edit']
+    op = dict(id='ue' + str(len(ops)), type='property_edit', body=body, object=edit['object'],
+              property=edit['property'], value=text, mode='value', expected=edit['expected'])
+    (session or u_s).sync(ops + [op])
+    return ops + [op]
+
+check('H898 every piece joined in has its heading and sizes',
+      list(u_joined()) == ['Rectangular board 1', 'Rectangular board 2', 'Cylinder']
+      and u_joined()['Cylinder']['Radius']['value'] == 12.0 and u_joined()['Cylinder']['Length']['value'] == 10.0
+      and u_joined()['Rectangular board 1']['Width']['value'] == 10.0)
+keys = [f['key'] for v in inspect(u_s.model, 'wing1')['summary']['values'] for f in v['fields']]
+check('H898 no two values share a key', len(keys) == len(set(keys)))
+before = u_volume()
+typed = u_type(u_ops, 'Radius', '14 mm')
+def u_fresh(name, ops, body='wing1'):
+    fresh = Session(os.path.join(folder, name), fresh=True)
+    fresh.sync(ops)
+    volume = u_volume(body, fresh)
+    fresh.close()
+    return volume
+bigger = [dict(op, radius=14) if op['id'] == 'hc' else op for op in u_ops]
+check("H898 the hub's radius typed there remakes the joined board as if it had been drawn so",
+      u_s.status()[-1]['status'] == 'ok' and u_volume() > before + 500
+      and abs(u_volume() - u_fresh('h898_bigger.FCStd', bigger)) < 1e-3
+      and u_joined()['Cylinder']['Radius']['value'] == 14.0)
+u_s.sync(u_ops)
+check('H898 undo puts the radius back', abs(u_volume() - before) < 1e-3 and u_joined()['Cylinder']['Radius']['value'] == 12.0)
+u_s.sync(typed)
+after = u_volume()
+u_s.save(folder)
+u_s.close()
+u_s = Session(os.path.join(folder, 'h898_union.FCStd'))
+check('H898 it is still so, and still listed, after save and reopen',
+      abs(u_volume() - after) < 1e-3 and u_joined()['Cylinder']['Radius']['value'] == 14.0)
+typed = u_type(typed, 'Width', '70 mm', 'Rectangular board 2')   # the third wing's long side
+check("H898 a size typed after reopening still remakes it", u_s.status()[-1]['status'] == 'ok' and u_volume() > after + 100)
+apart = u_volume()
+u_type(typed, 'Radius', '3 mm')
+refused = u_s.status()[-1]
+check('H898 a radius that parts the pieces is refused in words that say what to keep, and changes nothing',
+      refused['status'] == 'failed' and 'step 2, Union, ' in refused['message']
+      and refused['message'].endswith('Keep the joined pieces touching.') and abs(u_volume() - apart) < 1e-3)
+u_s.sync(typed)
+
+# A rounding made after the Union, on the corner where the hub meets a wing: that edge moves with the radius.
+X = (12 ** 2 - 5 ** 2) ** 0.5
+def u_round(ops):
+    return ops + [{'id': 'uf', 'type': 'fillet', 'radius': 1, 'targets': [{'body': 'wing1', 'a': [X, 5, 0], 'b': [X, 5, 4]}]}]
+u_s.sync(u_round(u_ops))
+rounded = u_volume()
+u_type(u_round(u_ops), 'Radius', '14 mm')
+check('H898 a rounding made after the Union follows its edge when the hub grows',
+      rounded > before + 0.1 and u_s.status()[-1]['status'] == 'ok'
+      and u_volume() > u_fresh('h898_bigger2.FCStd', bigger) + 0.1)
+
+# Stepped back: a piece's size belongs to the Union's step, as any step's size does (H426).
+def u_shown(ops):
+    u_s.sync(ops)
+    return inspect(u_s.model, 'wing1')['summary']['step']
+later = u_round(u_ops) + [{'id': 'uf2', 'type': 'fillet', 'radius': 1, 'targets': [{'body': 'wing1', 'a': [-X, 5, 0], 'b': [-X, 5, 4]}]}]
+back = later + [{'id': 'us', 'type': 'set_board_tip', 'body': 'wing1', 'step': 3}]
+check('H898 (two roundings after the Union, shown at the first)', u_shown(back) == 3)
+u_type(back, 'Radius', '14 mm')
+check("H898 a piece's size typed past the Union goes back to the Union's step",
+      u_s.status()[-1]['status'] == 'ok' and inspect(u_s.model, 'wing1')['summary']['step'] == 2)
+back = u_ops + [{'id': 'us', 'type': 'set_board_tip', 'body': 'wing1', 'step': 1}]
+u_shown(back)
+forward = u_type(back, 'Radius', '14 mm') + [{'id': 'uw', 'type': 'set_board_tip', 'body': 'wing1', 'step': 2}]
+kept = u_shown(forward)
+check('H898 typed while stepped back before the Union, it is there when clicked forward',
+      kept == 2 and abs(u_volume() - u_fresh('h898_bigger3.FCStd', bigger)) < 1e-3)
+
+# A union of a union, a copy and a row's board, and the other Boolean tools.
+def u_case(name, ops, body, radius=14, grows=True):
+    session = Session(os.path.join(folder, name + '.FCStd'), fresh=True)
+    session.sync(ops)
+    assert all(x['status'] == 'ok' for x in session.status()), (name, session.status())
+    start = u_volume(body, session)
+    heads = list(u_joined(body, session))
+    u_type(ops, 'Radius', f'{radius} mm', next(h for h in heads if h.startswith('Cylinder')), body, session)
+    done = session.status()[-1]['status'] == 'ok' and (u_volume(body, session) > start + 1) == grows \
+        and abs(u_volume(body, session) - start) > 1
+    boards = sorted(session.model.bodies())
+    session.close()
+    return heads, done, boards
+
+hub = [op for op in u_ops if op['id'] in ('hc', 'hp')]
+wing = u_box('w1', 'wing1', 5, -5, 60, 10, 4)
+def u_union(ident, *targets):
+    return {'id': ident, 'type': 'solid', 'kind': 'union', 'targets': list(targets)}
+heads, done, _ = u_case('h898_nested', wing + u_box('w2', 'wing2', -65, -5, 60, 10, 4) + hub
+                        + [u_union('u', 'wing1', 'hub'), u_union('v', 'wing2', 'wing1')], 'wing2')
+check('H898 a union of a union lists what was joined into each piece', heads == ['Rectangular board', 'Cylinder'] and done)
+for name, count in (('h898_copy', 1), ('h898_row', 3)):
+    ids = [f'hub{i}' for i in range(2, 2 + count)]
+    heads, done, boards = u_case(name, wing + hub + [
+        {'id': 'm', 'type': 'move', 'targets': ['hub'], 'vector': [0, 100, 0], 'copy': True, 'count': count,
+         'new_ids': ids}, u_union('u', 'wing1', 'hub')], 'wing1')
+    check(f'H898 a piece that was one of {count + 1} copies is listed and edited, the others staying',
+          heads == ['Cylinder'] and done and set(ids) <= set(boards))
+heads, done, _ = u_case('h898_two_discs', wing + hub + [
+    {'id': 'c2', 'type': 'circle', 'radius': 9, 'plane': {'normal': UP, 'origin': [65, 0, 0]}},
+    {'id': 'p2', 'type': 'new_board', 'target': {'rect': 'c2'}, 'distance': 6, 'body': 'end'},
+    u_union('u', 'wing1', 'hub', 'end')], 'wing1')
+check('H898 two pieces of one name are numbered', heads == ['Cylinder 1', 'Cylinder 2'] and done)
+heads, done, _ = u_case('h898_intersect', u_box('w1', 'wing1', -30, -5, 60, 10, 4) + hub
+                        + [dict(u_union('u', 'wing1', 'hub'), kind='intersect')], 'wing1', radius=3, grows=False)
+check('H898 Intersect lists its piece too', heads == ['Cylinder'] and done)
+small_hub = [dict(op, radius=4) if op['id'] == 'hc' else op for op in hub]
+heads, done, _ = u_case('h898_subtract', u_box('w1', 'wing1', -30, -10, 60, 20, 4) + small_hub
+                        + [dict(u_union('u', 'hub', 'wing1'), kind='subtract')], 'wing1', radius=6, grows=False)
+check('H898 so does Subtract of one board from another', heads == ['Cylinder'] and done)
+heads, done, _ = u_case('h898_component', u_box('a', 'wing1', 0, 0, 40, 20, 4) + u_box('far', 'far', 200, 0, 20, 20, 4)
+                        + [u_union('g', 'wing1', 'far'),
+                           {'id': 'hc', 'type': 'circle', 'radius': 8, 'plane': {'normal': UP, 'origin': [40, 10, 0]}},
+                           hub[1], u_union('u', 'wing1', 'hub')], 'wing1', radius=9)
+check("H898 a Union inside a component lists both its pieces", heads == ['Rectangular board', 'Cylinder'] and done)
+# A copy of a joined board shares its pieces; made unique, it has its own.
+copied = wing + hub + [u_union('u', 'wing1', 'hub'),
+                       {'id': 'm', 'type': 'move', 'targets': ['wing1'], 'vector': [0, 100, 0], 'copy': True, 'new_ids': ['w9']}]
+for name, extra, mine in (('h898_linked', [], True),
+                          ('h898_unique', [{'id': 'mu', 'type': 'make_unique', 'targets': ['w9']}], False)):
+    pair = Session(os.path.join(folder, name + '.FCStd'), fresh=True)
+    pair.sync(copied + extra)
+    both = (u_volume('wing1', pair), u_volume('w9', pair))
+    check(f'H898 its piece is still called a cylinder ({name})', list(u_joined('w9', pair)) == ['Cylinder'])
+    u_type(copied + extra, 'Radius', '14 mm', 'Cylinder', 'w9', pair)
+    check(f"H898 a radius typed on a {'linked copy changes both boards' if mine else 'board made unique leaves the other'}",
+          pair.status()[-1]['status'] == 'ok' and u_volume('w9', pair) > both[1] + 500
+          and (u_volume('wing1', pair) > both[0] + 500) == mine)
+    pair.close()
+row_of = Session(os.path.join(folder, 'h898_row_picked.FCStd'), fresh=True)
+row_of.sync(wing + hub + [u_union('u', 'wing1', 'hub'),
+                          {'id': 'm', 'type': 'move', 'targets': ['wing1'], 'vector': [0, 100, 0], 'copy': True, 'count': 3,
+                           'new_ids': ['w7', 'w8', 'w9']}])
+picked = inspect(row_of.model, 'wing1', {'kind': 'row', 'members': ['wing1', 'w7', 'w8', 'w9'], 'source': 'wing1'})
+check('H898 a whole row of a joined board picked lists its pieces too',
+      [v['heading'] for v in picked['summary']['values'] if v.get('heading')] == ['Cylinder'])
+row_of.close()
+trimmed = Session(os.path.join(folder, 'h898_trim.FCStd'), fresh=True)
+trimmed.sync(wing + hub + [{'id': 't', 'type': 'solid', 'kind': 'trim', 'targets': ['hub', 'wing1'], 'cutters': 1},
+                           {'id': 'd', 'type': 'delete', 'targets': ['hub']}])
+check("H898 a Trim's cutter is no piece of the board, even once deleted",
+      all(x['status'] == 'ok' for x in trimmed.status()) and u_joined('wing1', trimmed) == {})
+trimmed.close()
+u_s.close()
 
 print('PROPERTY TESTS: %d passed, 0 failed' % passed)

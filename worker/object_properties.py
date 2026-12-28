@@ -315,6 +315,47 @@ FACE_NAMES = ['Left', 'Right', 'Front', 'Back', 'Bottom', 'Top']
 AXIS_LABELS = ['Length', 'Width', 'Thickness']
 
 
+def joined_pieces(model, definition):
+    """The boards a Union (or a Subtract or Intersect of two) used up to make this one, in the order they were picked:
+    they are hidden, not gone (solid_tools `_solid_consume`), so their sizes can still be typed (H898). A Trim's cutter
+    stays a board of its own, and a row's or copied component's pieces aren't found this way."""
+    found = {}
+
+    def walk(obj):
+        if obj.TypeId == 'PartDesign::Body' and getattr(obj, 'SSRole', '') == 'deleted':
+            found[obj.Name] = obj
+        elif getattr(obj, 'SSRole', '') == 'solid-support' and not getattr(obj, 'SSTrimBy', ''):
+            if obj.TypeId == 'App::Link':
+                walk(obj.LinkedObject)
+            elif obj.TypeId in ('Part::MultiFuse', 'Part::MultiCommon'):
+                for piece in obj.Shapes:
+                    walk(piece)
+
+    for feat in getattr(definition, 'Group', []):
+        if feat.TypeId == 'PartDesign::Boolean':
+            for tool in feat.Group:
+                walk(tool)
+    if (base := getattr(definition, 'BaseFeature', None)) is not None:
+        walk(base)
+    return list(found.values())
+
+
+def _under_piece(sections, number, name):
+    """A joined piece's sections under its heading (H898): their keys say which piece, so they don't meet the board's
+    own, and none is `main` (the size grid stands for the board's own shape only). Where the piece's drawing sat on the
+    piece isn't a size of it."""
+    for section in sections:
+        section.pop('main', None)
+        section['key'] = f"piece{number}.{section['key']}"
+        section['fields'] = [dict(f, key=f"piece{number}.{f['key']}") for f in section['fields']
+                             if not f['key'].startswith('shape.position.')]
+    if sections and not sections[0].get('heading'):
+        sections[0]['heading'] = name
+    else:
+        sections.insert(0, dict(key=f'piece{number}', heading=name, title='', fields=[]))
+    return sections
+
+
 def _board_location(model, obj):
     position = model.board_position(obj)
     slot = model.row_slot(obj)
@@ -470,7 +511,7 @@ def _inspect_group(model, body, group, names, snapshot):
         if is_mirror and all(model.definition(member) == model.definition(members[0]) for member in members):
             # William's table leg is selected as a pair from outside its group.
             summary.update(_shared_shape(model, members[0]))
-            summary['values'] = values.board(members[0]) + [pos]
+            summary['values'] = values.board(members[0]) + [pos] + values.joined(members[0], names)
         else:
             summary['values'] = [pos]
     elif kind == 'row' and arrays:
@@ -481,13 +522,14 @@ def _inspect_group(model, body, group, names, snapshot):
         position['affected'] = group['members']
         summary.update(names.group_steps([source] + members, body))   # Group history (T347): the board's formula
         if not any(assemblies):          # a row of boards: the member's own values follow, shared by all (H285)
-            sections += values.board(source)
+            sections += values.board(source) + values.joined(source, names)
             summary['shared'] = _shared_note(model, source)
         summary['values'] = sections
     elif kind == 'component':
         summary.update(names.group_steps(members, body))
         summary['values'] = values.board(members[0]) + [values.move_position(
             list(bounds.Center), group['members'], 'Moves the selected instances together.', group['members'])]
+        summary['values'] += values.joined(members[0], names)
         summary['shared'] = _shared_note(model, members[0])
     if kind in ('row', 'component') and summary.get('shared'):
         summary['affected'] = _shared_shape(model, members[0]).get('affected', [])
@@ -661,6 +703,18 @@ class PanelValues:
         mistaken for the board's Rotation (under Position); a circle's turn changes nothing, so it has none."""
         return [self.field(key + '.rotation', f'{kind} rotation', spin_of(base), base, 'Placement.Spin', unit='deg')] \
             if base is not None and _is_profile(base) and _radius_constraint(base) is None else []
+
+    def joined(self, obj, names):
+        """The sections of each board joined into this one (H898), under what it was: its own `board` sections, then
+        those of what had been joined into it. `names`: the panel's ModelNames."""
+        sections = []
+        pieces = joined_pieces(self.model, self.model.definition(obj))
+        called = [names.piece_name(piece) for piece in pieces]
+        for number, (piece, name) in enumerate(zip(pieces, called), 1):
+            if called.count(name) > 1:
+                name = f'{name} {called[:number].count(name)}'
+            sections += _under_piece(self.board(piece) + self.joined(piece, names), number, name)
+        return sections
 
     def board(self, obj):
         """The shape a board is made from: its 2D shape, its pull, then each shape drawn on it with its cut or pull."""
@@ -1035,7 +1089,8 @@ def inspect(model, body, group=None, *, applied=(), frames=None):
     summary.update(names.board_details(body))
     root = model.body(body)
     values = PanelValues(model)
-    summary['values'] = values.board(root) + unique_parts.sections(values, names, [root]) + values.position(root)
+    summary['values'] = (values.board(root) + unique_parts.sections(values, names, [root]) + values.position(root)
+                         + values.joined(root, names))
     summary['tape_links'] = model.tape_summary(objs)     # cells the panel draws itself (sizes, position)
     summary.update(_shared_shape(model, root))
     return dict(body=body, boards=boards, summary=summary,
@@ -1090,6 +1145,9 @@ def step_back_to_edit(model, bid, obj):
     shown = names.index(tip.Name)
     # The step an object belongs to: the feature itself, or the first step built straight from it (its sketch).
     at = next((i for i, f in enumerate(chain) if f == obj or obj in f.OutList), None)
+    if at is None:      # a size of a joined piece (H898) happens at the Union that used it
+        at = next((i for i, f in enumerate(chain) if f.TypeId == 'PartDesign::Boolean'
+                   and any(obj in tool.OutListRecursive for tool in f.Group)), None)
     if at is None or at >= shown:
         return
     model.set_board_step(definition, chain[at], chain)
@@ -1309,6 +1367,9 @@ def apply(model, op):
         _check_expression_units(obj, text, row['kind'], model, path)
         check_expression_kind(obj, row, text)
     step_back_to_edit(model, op['body'], obj)
+    if op['body'] in model.bodies():      # a refusal of the Union says what to keep (later_steps.refusal, H898)
+        model._piece_typed = any(obj in piece.OutListRecursive
+                                 for piece in joined_pieces(model, model.definition(model.body(op['body']))))
     tape = op.get('tape')
     sizing = op['body'] in model.bodies() and sized_axis(obj, path) is not None
     if sizing and (tape is not None or face is not None or op.get('mode') != 'value'):

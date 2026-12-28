@@ -317,6 +317,7 @@ func run() -> void:
 	await _assembly_position_properties()
 	await _board_history()
 	await _h599_shape_and_loose_drawings()
+	await _joined_pieces()
 
 	# T62: Properties "Pick face…" can tie a board to a circular board's planar face and updates when target moves.
 	var cyl_scene := harness._plank(1, Vector3.ZERO, Vector3(40, 40, 20))
@@ -1434,4 +1435,45 @@ func _h599_shape_and_loose_drawings() -> void:
 	await harness._wait_properties()
 	harness._ok("H599 loose circle edit survives reopen",
 		_input_of(panel, "shape.radius") != null and _input_of(panel, "shape.radius").text == panel._format_mm(25.0))
+	panel.hide()
+
+func _joined_pieces() -> void:
+	"""H898: after a Union, each joined piece is under a heading in Properties, and its sizes are typed there."""
+	var up := [0, 0, 1]
+	var scene: Array = harness._plank(1, Vector3(5, -5, 0), Vector3(60, 10, 4))
+	scene.append_array(harness._plank(2, Vector3(-65, -5, 0), Vector3(60, 10, 4)))
+	scene.append_array(harness._plank(3, Vector3(-5, 5, 0), Vector3(10, 60, 4)))
+	scene.append_array([{"id": "hc", "type": "circle", "plane": {"origin": [0, 0, 0], "normal": up}, "radius": 12.0},
+		{"id": "hp", "type": "new_board", "target": {"rect": "hc"}, "distance": 10.0, "body": "hub"},
+		{"id": "u", "type": "solid", "kind": "union", "targets": ["b1", "b2", "b3", "hub"]}])
+	await harness._fresh("joined_pieces", scene)
+	var panel := m.properties_panel
+	panel.native_toggle.button_pressed = false
+	panel.show()
+	m.sel.set_selection([harness.id("b1")])
+	await harness._wait_properties()
+	await harness._frames(2)
+	var headings: Array = panel.values_box.get_children().filter(func(c): return c.name.begins_with("piece_")).map(
+		func(c): return c.text)
+	harness._ok("H898 a heading for each piece joined in, saying what it was",
+		headings == ["Rectangular board 1", "Rectangular board 2", "Cylinder"], headings)
+	var radius := _input_of(panel, "piece3.shape.radius")
+	harness._ok("H898 the hub's radius is there to type",
+		radius != null and radius.editable and radius.text == panel._format_mm(12.0), radius.text if radius else "")
+	var hub_wide := func() -> float:        # the joined board's reach past the middle: the hub's radius
+		var box: Array = harness._bbox(harness.id("b1"))
+		return -box[1] if box.size() == 6 else -1.0
+	var before: float = hub_wide.call()
+	panel.submit_value(_value(panel, "piece3.shape/piece3.shape.radius"), "14")
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	await harness._frames(2)
+	harness._ok("H898 typing it remakes the joined board", is_equal_approx(before, 12.0) and is_equal_approx(hub_wide.call(), 14.0)
+		and _input_of(panel, "piece3.shape.radius").text == panel._format_mm(14.0), [before, hub_wide.call()])
+	panel.values_scroll.ensure_control_visible(_input_of(panel, "piece3.pull.length"))
+	await harness._frames(2)
+	await harness._shot("properties_joined_pieces")
+	m.undo()
+	await harness._wait_confirm()
+	harness._ok("H898 one undo takes it back", is_equal_approx(hub_wide.call(), 12.0), hub_wide.call())
 	panel.hide()

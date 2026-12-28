@@ -700,6 +700,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T633 | Six bugs from the survey of hidden modes: stuck saving, a mirrored hole's board, a stuc... | Done |
 | T637 | A wedge drawn with arcs on a round top can be pulled (William's feedback, 2026-12-27 09... | Done |
 | T640 | A size typed with nothing picked never starts another tool, and four small things (Will... | Done |
+| T642 | After a Union, Properties lists the joined pieces under a heading of what they were (Wi... | Done |
 | T643 | An arrow turns a circle or polygon already started, and the next shape starts fresh, Re... | Done |
 | T644 | A dish drawn down into a seat can be cut with Revolve (found trying H884 on the Mac, 20... | Done |
 

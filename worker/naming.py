@@ -386,6 +386,16 @@ class ModelNames:
             return label
         return ""
 
+    def piece_name(self, piece):
+        """What a board joined into another is called (H898). Make unique copies the hidden pieces and FreeCAD relabels
+        the copies ("Board 001"), so a copy is called what the first of its kind is."""
+        first = min((o for o in self.model.doc.findObjects(Type="PartDesign::Body")
+                     if getattr(o, "BodyId", "") == piece.BodyId and getattr(o, "SSRole", "") == "deleted"),
+                    key=lambda o: o.ID, default=piece)
+        if re.fullmatch(r"Board \d{3}", first.Label):     # the first is gone, and only FreeCAD's number is left
+            return self._board_geometry(first)[0]
+        return self.board_name(first)
+
     def drawing_name(self, identity, obj):
         return self._given(obj, ("drawing", identity), identity) or _profile(self.ops.get(identity, {}), obj)[0]
 

@@ -743,5 +743,9 @@ def refusal(model, body, feat, *, lost=0, edited=False, gone=False, buried=False
         return OpError(f"{board} can't be made that size", about=[bid] if bid else [])
     if number > 1 and not edited:
         do = f"{do[:-1] or ' To make the change without it'}, {'or ' if do else ''}click step {number - 1} in its history and type it there."
+    if getattr(model, "_piece_typed", False) and feat.TypeId == "PartDesign::Boolean":      # H898
+        union = str(feat.Type) == "Fuse"
+        why = "wouldn't join up into one piece" if union else "wouldn't meet the board any more"
+        do = f" Keep the joined pieces {'touching' if union else 'overlapping'}."
     where = f"step {number}, {step_name(feat)}," if number else step_name(feat)
     return OpError(f"{board} can't change like that: {where} {why}.{do}", about=[bid] if bid else [])
