@@ -147,7 +147,7 @@ The browser tab's own process on a made-up phone (390 x 844 at 3x, headless Chro
 | and both programs split | 360 | 270 |
 
 While playing it was 496 and is 324. `phone_touch_test.mjs` (section 6) said 569 before and says 437 now: Playwright, which it runs on,
-keeps copies of downloads in the tab. Memory on the graphics chip is in neither: 171 before, 57 now. The level stands after about 7 s, as before.
+keeps copies of downloads in the tab. Memory on the graphics chip is in neither: 171 before, 57 now. The level stands after about 7.4 s, 6.4 before.
 
 - A browser keeps every byte of a WebAssembly program, and notes on each function, as long as it runs. `wasmcold` keeps the functions
   the recorded runs used (6,553 of Godot's 49,794, 9,205 of FreeCAD's 52,791), drops those only starting up needed, and puts
