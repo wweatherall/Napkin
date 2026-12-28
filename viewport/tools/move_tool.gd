@@ -102,6 +102,10 @@ func _toggle(copying: bool, mirroring: bool) -> void:
 	if not refuses_variant(next): set_variant(next)
 
 
+func ctrl_tapped() -> void:
+	_toggle(not copying(), mirroring())
+
+
 func mode_badge() -> String:
 	return BADGES[how]
 
@@ -225,8 +229,8 @@ func key(e: InputEventKey) -> bool:
 		_move_move(cursor)
 		ctx.ui.refresh_tip(cursor)
 		return true
-	if e.keycode in [KEY_CTRL, KEY_ALT]:
-		_toggle(not copying(), mirroring())      # SketchUp: tap Ctrl (Option on a Mac) to toggle copy
+	if e.keycode == KEY_ALT:
+		ctrl_tapped()      # SketchUp: tap Ctrl (Option on a Mac) to toggle copy
 		return true
 	if e.keycode == KEY_M and not e.ctrl_pressed and not e.meta_pressed and not e.alt_pressed:
 		if not ctx.ui.typed_text().is_empty(): return false

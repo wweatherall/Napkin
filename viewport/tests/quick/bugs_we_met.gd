@@ -58,6 +58,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"a_radius_typed_after_a_polygon_is_never_the_next_ones_sides",
 	"a_slicer_is_found_on_linux", "hints_name_this_keyboards_keys", "ctrl_click_adds_on_linux",
 	"nothing_lit_keeps_godots_shading",
+	"ctrl_z_leaves_copy_alone", "ctrl_tapped_alone_flips_copy", "ctrl_used_or_lost_flips_nothing",
 	"select_all_takes_everything_here", "a_command_key_never_picks_a_tool", "select_all_in_a_text_box_selects_its_text",
 	"a_box_takes_a_linked_board_alone", "a_group_takes_the_pair_and_the_row", "a_click_on_a_shelf_selects_its_group",
 	"a_group_of_pairs_copies_and_comes_apart", "unique_takes_the_whole_selection", "copy_by_the_boxs_rounded_corner",
@@ -2277,6 +2278,167 @@ func ctrl_click_adds_on_linux() -> void:
 	await harness._click_at(Vector3(400, 50, 18), [KEY_CTRL])
 	harness._ok("H894: on a Mac Ctrl-click still picks that board alone", m.sel.selection == [second], m.sel.selection)
 	await harness._key(KEY_ESCAPE)
+
+
+func _copy_shown() -> Array:
+	"""What says Copy: the tool, and what the key overlay draws from (the mode at the pointer follows the tool's)."""
+	return [m.tools[m.tool].mode_now()["mode"] == "copy", m.keys.now()["copy"]]
+
+
+func _ctrl_key(down: bool, location := KEY_LOCATION_LEFT, echo := false) -> void:
+	harness._held_keys[KEY_CTRL] = down
+	var ev := InputEventKey.new()
+	ev.keycode = KEY_CTRL; ev.location = location; ev.pressed = down; ev.echo = echo; ev.ctrl_pressed = down
+	ev.shift_pressed = harness._held_keys.get(KEY_SHIFT, false)
+	await harness._deliver([ev], null, 0)
+
+
+func _ctrl_tap(location := KEY_LOCATION_LEFT) -> void:
+	await _ctrl_key(true, location)
+	await _ctrl_key(false, location)
+
+
+func _with_ctrl(k: Key) -> void:
+	await _ctrl_key(true)
+	await harness._key(k)
+	await _ctrl_key(false)
+
+
+func _start_copy_keys(tool_id: String) -> void:
+	await _start(_plank())
+	Computer.system = "Linux"
+	await harness._view(Vector3(50, 50, 0), -30, -50, 1.4)
+	await harness._tool(tool_id)
+
+
+func ctrl_z_leaves_copy_alone() -> void:
+	"""H904: on Linux the Ctrl of Ctrl+Z turned Copy on or off in Move and Rotate."""
+	for tool_id in ["move", "rotate"]:
+		await _start_copy_keys(tool_id)
+		var steps: int = m.doc.ops.size()
+		m.doc.add_op("move", {"targets": [harness.id("b1")], "vector": [100, 0, 0]})
+		await harness._wait_confirm()
+		await _with_ctrl(KEY_Z)
+		await harness._wait_confirm()
+		harness._ok("H904: %s: Ctrl+Z undoes the move and Copy stays off" % tool_id,
+			m.doc.ops.size() == steps and m.tool == tool_id and _copy_shown() == [false, false], [m.doc.ops.size(), steps, m.tool, _copy_shown()])
+		await harness._key(KEY_ALT)
+		await _with_ctrl(KEY_Z)
+		await _with_ctrl(KEY_C)
+		harness._ok("H904: %s: with Copy on, Ctrl+Z and Ctrl+C leave it on" % tool_id, _copy_shown() == [true, true], _copy_shown())
+		await harness._key(KEY_ALT)
+	Computer.system = "macOS"
+
+
+func ctrl_tapped_alone_flips_copy() -> void:
+	"""H904: Ctrl tapped by itself still turns Copy on and off, when it comes up; Alt still does on the press."""
+	for tool_id in ["move", "rotate"]:
+		await _start_copy_keys(tool_id)
+		await _ctrl_key(true)
+		var down := _copy_shown()
+		await _ctrl_key(true, KEY_LOCATION_LEFT, true)
+		await _ctrl_key(true, KEY_LOCATION_LEFT, true)
+		await _ctrl_key(false)
+		harness._ok("H904: %s: Ctrl turns Copy on when it comes up, once however long it repeats" % tool_id,
+			down == [false, false] and _copy_shown() == [true, true], [down, _copy_shown()])
+		await harness._frames(2)
+		var face: String = m.ui.tool_buttons[tool_id].get_meta("icon_id")
+		var badge: String = m.tools[tool_id].mode_badge()
+		await _ctrl_tap(KEY_LOCATION_RIGHT)
+		await harness._frames(2)
+		var plain: String = m.ui.tool_buttons[tool_id].get_meta("icon_id")
+		harness._ok("H904: %s: the toolbar and the badge at the pointer show the tap" % tool_id, face != plain and badge != m.tools[tool_id].mode_badge(),
+			[face, plain, badge, m.tools[tool_id].mode_badge()])
+		harness._ok("H904: %s: the right Ctrl tapped turns it off" % tool_id, _copy_shown() == [false, false], _copy_shown())
+		await harness._key_state(KEY_ALT, true)
+		var at_once := _copy_shown()
+		await harness._key_state(KEY_ALT, false)
+		harness._ok("H904: %s: Alt changes Copy on the press" % tool_id, at_once == [true, true] and _copy_shown() == [true, true], [at_once, _copy_shown()])
+		await harness._key(KEY_ALT)
+		# in the middle of the action, and with a mouse button held right through, as in a drag
+		if tool_id == "move":
+			await harness._click_at(Vector3(1, 1, 18))
+		else:
+			await harness._click_at(Vector3(1, 1, 18))
+			await harness._click_at(Vector3(100, 0, 18))
+		var busy: bool = m.tools[tool_id].busy()
+		await _ctrl_tap()
+		harness._ok("H904: %s: Ctrl tapped in the middle turns Copy on" % tool_id, busy and m.tools[tool_id].busy() and _copy_shown() == [true, true],
+			[busy, m.tools[tool_id].busy(), _copy_shown()])
+		await _with_ctrl(KEY_Z)
+		harness._ok("H904: %s: Ctrl+Z in the middle leaves Copy on" % tool_id, m.tools[tool_id].mode_now()["mode"] == "copy", m.tools[tool_id].mode_now())
+		await harness._key(KEY_ESCAPE)
+	await _start_copy_keys("move")
+	await harness._drag_to(Vector3(1, 1, 18), 6)
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT; press.pressed = true
+	press.position = harness._cursor().position; press.global_position = press.position
+	await harness._deliver([press])
+	await harness._drag_to(Vector3(100, 60, 18), 6)
+	await _ctrl_tap()
+	harness._ok("H904: move: Ctrl tapped during a press-and-drag turns Copy on", m.tools["move"].busy() and _copy_shown() == [true, true],
+		[m.tools["move"].busy(), _copy_shown()])
+	await harness._key(KEY_ESCAPE)
+	var up := press.duplicate(); up.pressed = false
+	await harness._deliver([up])
+	Computer.system = "macOS"
+
+
+func _copy_reset() -> Array:
+	"""What Copy shows, and off again for the next case."""
+	var shown := _copy_shown()
+	if shown[0]: await harness._key(KEY_ALT)
+	return shown
+
+
+func ctrl_used_or_lost_flips_nothing() -> void:
+	"""H904: Ctrl used with a click, the wheel or another key, or let go where Napkin can't see it, is not a tap."""
+	for tool_id in ["move", "rotate"]:
+		await _start_copy_keys(tool_id)
+		var said := {}
+		await harness._click_at(Vector3(1, 1, 18), [KEY_CTRL])
+		said["Ctrl+click"] = await _copy_reset()
+		await harness._key(KEY_ESCAPE)
+		await harness._tool(tool_id)
+		for button in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_RIGHT]:
+			await _ctrl_key(true)
+			var events := []
+			for pressed in [true, false]:
+				var ev := InputEventMouseButton.new()
+				ev.button_index = button; ev.pressed = pressed; ev.ctrl_pressed = true
+				ev.position = Vector2(5, 300); ev.global_position = ev.position
+				events.append(ev)
+			await harness._deliver(events)
+			await _ctrl_key(false)
+			said["Ctrl+button %d" % button] = await _copy_reset()
+			await harness._key(KEY_ESCAPE)
+			await harness._tool(tool_id)
+		var pan := InputEventPanGesture.new()
+		pan.position = Vector2(5, 300); pan.delta = Vector2(0, 1)
+		await _ctrl_key(true)
+		await harness._deliver([pan])
+		await _ctrl_key(false)
+		said["Ctrl+two-finger scroll"] = await _copy_reset()
+		for lost in [MainLoop.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+			await _ctrl_key(true)
+			m.notification(lost)
+			await _ctrl_key(false)
+			said["focus lost %d" % lost] = await _copy_reset()
+		await _ctrl_key(true)
+		await _ctrl_key(true, KEY_LOCATION_RIGHT)
+		await _ctrl_key(false, KEY_LOCATION_RIGHT)
+		await _ctrl_key(false)
+		said["both Ctrls"] = await _copy_reset()
+		await harness._key_state(KEY_SHIFT, true)
+		await _ctrl_tap()
+		await harness._key_state(KEY_SHIFT, false)
+		said["Shift held"] = await _copy_reset()
+		var flipped := said.keys().filter(func(k): return said[k] != [false, false])
+		harness._ok("H904: %s: Ctrl with anything else, or lost, leaves Copy off" % tool_id, said.size() == 9 and flipped.is_empty(), [flipped, said.size()])
+		await _ctrl_tap()
+		harness._ok("H904: %s: and the next Ctrl tapped alone still works" % tool_id, _copy_shown() == [true, true], _copy_shown())
+		await harness._key(KEY_ALT)
+	Computer.system = "macOS"
 
 
 func nothing_lit_keeps_godots_shading() -> void:

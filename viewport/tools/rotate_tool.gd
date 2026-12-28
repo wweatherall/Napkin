@@ -167,16 +167,20 @@ func key(e: InputEventKey) -> bool:
 			_hover(ctx.pick.cursor())
 			ctx.ui.refresh_hint()
 			return true
-	if e.keycode in [KEY_CTRL, KEY_ALT]:
-		if _turning_drawings():
-			ctx.ui.show_status("Drawings can be turned. Copy requires boards.")
-			return true
-		copy = not copy                   # SketchUp: tap Ctrl (Option on a Mac) to toggle copy
-		ctx.ui.refresh_hint()
-		ctx.ui.refresh_measurements()
-		ctx.ui.refresh_tip(ctx.pick.cursor())
+	if e.keycode == KEY_ALT:
+		ctrl_tapped()                     # SketchUp: tap Ctrl (Option on a Mac) to toggle copy
 		return true
 	return false
+
+
+func ctrl_tapped() -> void:
+	if _turning_drawings():
+		ctx.ui.show_status("Drawings can be turned. Copy requires boards.")
+		return
+	copy = not copy
+	ctx.ui.refresh_hint()
+	ctx.ui.refresh_measurements()
+	ctx.ui.refresh_tip(ctx.pick.cursor())
 
 
 func mouse_moved(screen: Vector2) -> void:

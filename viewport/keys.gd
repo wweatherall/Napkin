@@ -4,7 +4,9 @@ extends Node
 ## hand key presses here, after what comes first for every event (a press drops a length FreeCAD is still working
 ## out; Esc while Properties picks a face cancels the pick). The mouse stays in main.gd.
 ##
-## Holds no state. Typed characters before a gesture go to the measurements box only for a tool with
+## Ctrl tapped alone (it comes up, and no other key, mouse button or wheel was used while it was down) tells the tool
+## `ctrl_tapped()`: on Linux its press is half of Ctrl+Z and Ctrl+click (H904).
+## Typed characters before a gesture go to the measurements box only for a tool with
 ## `accepts_idle(ch, typed_so_far)`. A shortcut runs the command whose key it is (commands.gd).
 ## Entry points: before_gui, press.
 
@@ -20,6 +22,8 @@ var _measure
 var clock: Callable = Time.get_ticks_msec
 var _idle_size_ms := 0             # timestamp of last char in an idle size burst (0 = none)
 var _held_phys := {}                # physical keycodes currently down (for held-across-action tracking)
+var _ctrl_fresh := false            # this Ctrl went down with no other Ctrl or modifier held
+var _ctrl_tap := false              # Ctrl reached the tools and nothing else has happened since: its release is a tap
 var _wasd_suppressed := {}          # W/A/S/D held across an action boundary; ignored until key-up
 var _was_wasd_mid := false
 var _hold_phys := KEY_NONE                 # a place pressed idle and not yet released (T: a tap runs the last Boolean, a hold lists them)
@@ -51,10 +55,20 @@ static func _is_size_char(ch: String) -> bool:
 	return ch in "0123456789.,-+*/()^÷ \"'°" or ch.to_lower() in "abcdefghijklmnopqrstuvwxyz"
 
 
+func spoil_ctrl_tap() -> void:
+	"""Ctrl was used with something else, or may come up unseen: letting it go does nothing."""
+	_ctrl_tap = false
+
+
 func track_key_event(e: InputEventKey) -> void:
 	"""Track physical key press/release for held-across-action guards and immediate fly stop."""
 	var phys := LeftHand.physical_of(e)
 	if e.pressed:
+		if e.keycode != KEY_CTRL:
+			spoil_ctrl_tap()
+		elif not e.echo:
+			spoil_ctrl_tap()
+			_ctrl_fresh = not (_held_phys.has(phys) or e.shift_pressed or e.alt_pressed or e.meta_pressed)
 		if not e.echo:
 			_held_phys[phys] = true
 			if phys != _hold_phys: cancel_hold()
@@ -65,6 +79,9 @@ func track_key_event(e: InputEventKey) -> void:
 			if e.keycode in [KEY_META, KEY_CTRL]:  # macOS drops the key-up of a letter released under Command
 				for fk in LeftHand.FLY_KEYS: _held_phys.erase(fk)
 	else:
+		if e.keycode == KEY_CTRL and _ctrl_tap:
+			spoil_ctrl_tap()
+			m.tools[m.tool].ctrl_tapped()
 		_held_phys.erase(phys)
 		_wasd_suppressed.erase(phys)
 		if phys == _hold_phys: _release_hold()
@@ -137,6 +154,7 @@ func poll_hold() -> void:
 func reset_held() -> void:
 	cancel_hold()
 	clear_idle_size()
+	spoil_ctrl_tap()
 	_held_phys.clear()
 	_wasd_suppressed.clear()
 	_was_wasd_mid = false
@@ -160,6 +178,7 @@ func before_gui(e: InputEvent) -> bool:
 
 func press(e: InputEventKey) -> void:
 	"""A key press the GUI didn't take (not an echo)."""
+	if e.keycode == KEY_CTRL: _ctrl_tap = _ctrl_fresh
 	var cmd: bool = e.ctrl_pressed or e.meta_pressed
 	var command := Commands.for_key(e, true)      # here too: Godot's Mac menu doesn't answer every one (⌘, T284)
 	if command != "": clear_idle_size(); _run_menu.call(command); return

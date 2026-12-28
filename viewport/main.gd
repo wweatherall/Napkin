@@ -1243,6 +1243,8 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and e.pressed and e.button_index <= MOUSE_BUTTON_MIDDLE:
 		keys.cancel_hold()
 		keys.clear_idle_size()
+	if e is InputEventMouseButton or e is InputEventGesture:
+		keys.spoil_ctrl_tap()          # Ctrl with a click or a scroll isn't Ctrl tapped alone
 	feedback.record_input(e)
 	if feedback.is_open(): return
 	if keys.before_gui(e): get_viewport().set_input_as_handled()     # Tab / Option to the tool first (I40)
