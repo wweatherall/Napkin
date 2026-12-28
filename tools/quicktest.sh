@@ -1,6 +1,6 @@
 #!/bin/bash
 # Quick check, after every change (~30 s on a quiet Mac): every script parses, one small check for every bug we've met
-# (worker/test_bugs_we_met.py and the quick section bugs_we_met), and the tests this change itself added or changed
+# (worker/test_bugs_we_met.py and the quick section bugs_we_met), and the tests selected for this change
 # (P118, tools/test_scope.py day). A merge by day runs the same; the night runs everything. It ends with the slowest
 # five of the bug checks. Each window has its own worker, so it never touches a running Napkin.
 # The whole UI test checks every viewport feature once, in LANES windows side by side (T49), each with a share of the
@@ -181,6 +181,7 @@ start_viewport_lane() {
 }
 
 viewport_tests() {
+  python3 tools/load_slack.py wait-for-calm || return 1
   PIDS=(); WATCHED=(); RCS=(); DIRS=(); SHOTS_DIRS=()
   if [ -n "$SECTION" ]; then RUNS=("--section=$SECTION")
   elif [ "${#DAY_SECTIONS[@]}" -gt 0 ]; then RUNS=("${DAY_SECTIONS[@]/#/--section=}")
@@ -216,6 +217,9 @@ viewport_tests() {
     python3 tools/load_slack.py kill-lane "$D" >> "$OUT/watchdog.log" 2>&1
     stopped+=("$i")
   done
+  if [ "${#stopped[@]}" -gt 0 ]; then
+    python3 tools/load_slack.py wait-for-calm || return 1
+  fi
   for i in "${stopped[@]}"; do
     D="${DIRS[$i]}"
     echo "quick: lane $((LANE > 0 ? LANE : i + 1)) timed out; running it once more (first run log: $D/first.log)"

@@ -3,7 +3,7 @@
 Add worker/scenario/NN_feature.py with run(ctx). Declare requires = ("NN_other.py",)
 when reading ctx.actions from an earlier feature; discovery validates every dependency
 before opening the fixture. Bare runs include every feature. FreeCAD script flags
-follow `--`: `-- --lane 1/3`, `-- --models 20_push.py`, `-- --deep`, or `-- --update-cost` (with `--deep` it records deep_seconds).
+follow `--`: `-- --lane 1/3`, `-- --models 20_push.py 91_undo.py`, `-- --deep`, or `-- --update-cost` (with `--deep` it records deep_seconds).
 """
 import argparse
 import hashlib
@@ -21,6 +21,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 TESTS = HERE.parent / "tests"
 COST_FILE = TESTS / "scenario_cost.json"
+# FreeCAD looks up every argument as a file, those after `--` too. A longer name is an error to the file system, and
+# FreeCAD then quits as the script ends ("Application unexpectedly terminated"), losing its last lines (H882).
+LONGEST_ARGUMENT = 255
 
 
 def discover(folder):
@@ -115,10 +118,13 @@ def plan_lanes(modules, count, costs):
 
 
 def parse_args(argv):
+    if too_long := next((arg for arg in argv if len(arg.encode()) > LONGEST_ARGUMENT), None):
+        raise ValueError(f"an argument of {len(too_long.encode())} characters makes FreeCAD quit without a summary "
+                         f"(the most is {LONGEST_ARGUMENT}): give --models as separate words: {too_long[:60]}...")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lane", metavar="K/N", default="1/1")
     parser.add_argument("--deep", action="store_true", default=os.environ.get("NAPKIN_SCENARIO_DEEP") == "1")
-    parser.add_argument("--models", metavar="LIST", help="comma-separated scenario model filenames")
+    parser.add_argument("--models", metavar="NAME", nargs="+", help="scenario model filenames, as separate words (or a few with commas)")
     parser.add_argument("--update-cost", action="store_true")
     args = parser.parse_args(argv)
     try:
@@ -162,7 +168,7 @@ def main(argv):
         modules = discover(HERE / "scenario")
         costs = load_costs(modules, deep=args.deep) if count > 1 else {}
         if args.models:
-            modules = select_models(modules, [name.strip() for name in args.models.split(",") if name.strip()])
+            modules = select_models(modules, [name.strip() for name in ",".join(args.models).split(",") if name.strip()])
         names = plan_lanes(modules, count, costs)[lane - 1] if count > 1 else tuple(modules)
         print(f"scenario lane {lane}/{count}: {' '.join(names)}", flush=True)
         ctx = Scenario(count_fixture=lane == 1, deep=args.deep)
@@ -195,13 +201,13 @@ def main(argv):
     except Exception:
         if ctx is None:
             print("FAIL scenario discovery/setup: " + traceback.format_exc(limit=4), flush=True)
-            print("SCENARIO TESTS: 0 passed, 1 failed")
+            print("SCENARIO TESTS: 0 passed, 1 failed", flush=True)
             return
         ctx.check("scenario runner: ran without an error", False, traceback.format_exc(limit=4))
     finally:
         if ctx is not None:
             ctx.S.close()
-    print(f"SCENARIO TESTS: {ctx.R[0]} passed, {ctx.R[1]} failed")
+    print(f"SCENARIO TESTS: {ctx.R[0]} passed, {ctx.R[1]} failed", flush=True)
 
 
 # FreeCAD imports the script by its stem and leaves its path in argv.

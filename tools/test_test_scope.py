@@ -326,16 +326,119 @@ with tempfile.TemporaryDirectory() as tmp:
           sel("worker/lone.py", "tools/lanes.py", "docs/x.md")["unmapped"] == ["worker/lone.py"])
 
 
-    # 4b. What a merge by day runs (P118): the bugs we've met and the change's own tests, nothing the code change maps to.
+    # 4b. What a merge by day runs (P118): the bugs we've met the change's own tests and direct coverage.
     day = lambda *changed: test_scope.day_plan(tmp, list(changed))
-    check("day: changed code brings in nothing but the bugs we've met",
+    check("day: the matching test runs alongside the bugs, helpers and removed tests stay out",
           day("worker/known.py", "viewport/other.gd", "worker/test_gone.py", "worker/test_helper.py")
-          == {"tests": ["worker/test_bugs_we_met.py"], "models": [], "sections": ["bugs_we_met"], "unsure": False})
+          == {"tests": ["worker/test_bugs_we_met.py", "worker/test_known.py"], "extra": ["worker/test_known.py"],
+              "models": [], "sections": ["bugs_we_met"], "unsure": False})
+    root = Path(tmp)
+    (root / "worker/bend.py").write_text("def op_bend(self, op): pass\ndef op_fold(self, op): pass\n")
+    (root / "worker/scenario/02_fold.py").write_text('op = dict(type="fold")')
+    (root / "worker/scenario/03_bend.py").write_text("op = {'type': 'bend'}")
+    (root / "worker/scenario/04_other.py").write_text("op = {'type': 'unbend'}")
+    for name in ("bend", "named", "second", "third"):
+        (root / f"worker/test_{name}.py").write_text("from bend import BendActions\n")
+    plan = day("worker/bend.py")
+    check("day: a new file's actions each bring a model, whatever it costs, and the rest waits, named (H882)",
+          plan["models"] == ["02_fold.py", "03_bend.py"] and "extra" not in plan
+          and "worker/test_bend.py" in plan["left"], plan)
+    check("day: the tools test that names a script runs with it",
+          day("viewport/named.gd").get("extra") == ["tools/test_names.py"])
     own = day("worker/test_known.py", "viewport/test_a.gd", "worker/scenario/01_model.py", "viewport/tests/quick/draw.gd")
     check("day: the tests a change added or changed run too",
           own["tests"] == ["viewport/test_a.gd", "worker/test_bugs_we_met.py", "worker/test_known.py"]
           and own["models"] == ["01_model.py"] and own["sections"] == ["bugs_we_met", "draw"], own)
     check("day: a changed scenario runner runs one model", day("worker/test_scenario.py")["models"] == ["01_model.py"])
+
+
+# 4c. The actions a change touches, and what a day run has time for (H882).
+ACTIONS = '''"""Edges."""
+CONTRACTS = [{"type": "round", "max": 5}, {"type": "bevel"}]
+STEP = 2
+
+def deep(x):
+    return x * STEP
+
+def shared(x):
+    return deep(x)
+
+class EdgeActions:
+    def op_round(self, op):
+        """Round it."""
+        return self._cut(op)
+
+    def op_bevel(self, op):
+        return shared(op)
+
+    def op_bake(self, op):
+        return self.op_round(op)
+
+    def _cut(self, op):
+        return op
+'''
+for what, old, new, expected in (
+        ("its own code", "return shared(op)", "return shared(op) + 1", {"bevel"}),
+        ("a helper: the actions that call it, not theirs", "        return op\n", "        return op + 1\n", {"round"}),
+        ("a helper no action calls itself: the nearest that reach it", "x * STEP", "x + STEP", {"bevel"}),
+        ("a value the file defines", "STEP = 2", "STEP = 3", {"bevel"}),
+        ("its contract", '"max": 5', '"max": 6', {"round"}),
+        ("a comment or a docstring: none", '"""Round it."""', '"""Rounds it."""  # so', set()),
+        ("something nothing uses: none", "STEP = 2", "STEP = 2\nSPARE = 1", set())):
+    assert old in ACTIONS, old
+    got = test_scope.changed_actions(ACTIONS, ACTIONS.replace(old, new))
+    check(f"changed actions: {what}", got == expected, got)
+check("changed actions: a new file brings all of its own", test_scope.changed_actions(None, ACTIONS) == {"round", "bevel", "bake"})
+
+with tempfile.TemporaryDirectory(prefix="test-scope-", dir=os.environ.get("TESTDIR")) as tmp:
+    build_repo(tmp)
+    root = Path(tmp)
+    (root / "worker/edges.py").write_text(ACTIONS)
+    helper = "def soften(b):\n    return dict(type='round', b=b)\n\ndef slope(b):\n    return dict(type='bevel', b=b)\n"
+    models = {"context.py": helper, "10_plain.py": "op = {'type': 'round'}", "20_slow.py": "op = {'type': 'round'}",
+              "30_both.py": "ops = [{'type': 'round'}, {'type': 'bevel'}]", "40_helped.py": "from scenario.context import soften\nsoften(1)",
+              "50_new.py": "op = {'type': 'round'}", "60_bevel.py": "op = {'type': 'bevel'}",
+              "70_needs.py": "requires = ('20_slow.py',)\nop = {'type': 'round'}"}
+    for name, text in models.items():
+        (root / "worker/scenario" / name).write_text(text)
+    seconds = {"10_plain.py": 12, "20_slow.py": 25, "30_both.py": 9, "40_helped.py": 8, "60_bevel.py": 45, "70_needs.py": 1}
+    (root / "tests/scenario_cost.json").write_text(json.dumps({"models": {n: {"seconds": s} for n, s in seconds.items()}}))
+    git(tmp, "init", "-q", "-b", "main")
+    git(tmp, "add", "-A")
+    git(tmp, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base")
+
+    def day_after(*pairs):
+        text = ACTIONS
+        for pair in pairs:
+            text = text.replace(*pair)
+        (root / "worker/edges.py").write_text(text)
+        return test_scope.day_plan(tmp)
+    ROUND, BEVEL = ("return self._cut(op)", "return self._cut(op) or 1"), ("return shared(op)", "return shared(op) or 1")
+    plan = day_after(ROUND)
+    check("day: only the changed action's models, fewest other actions first, within the time; the rest is named",
+          plan["models"] == ["10_plain.py", "30_both.py", "40_helped.py"]
+          and plan["left"] == ["20_slow.py", "50_new.py", "70_needs.py"], plan)
+    plan = day_after(BEVEL)
+    check("day: an action's most relevant model runs even when it takes more than the time there is",
+          plan["models"] == ["60_bevel.py"] and plan["left"] == ["30_both.py"], plan)
+    plan = day_after(ROUND, BEVEL)
+    check("day: two changed actions share one budget, a model each",
+          plan["models"] == ["10_plain.py", "60_bevel.py"], plan)
+    (root / "worker/test_edges.py").write_text("import edges\n")
+    (root / "worker/edges.py").write_text(ACTIONS)
+    record = json.loads((root / "tests/test_inventory.json").read_text())
+    record["files"].append({"file": "worker/test_edges.py", "suite": "worker", "seconds": 7})
+    (root / "tests/test_inventory.json").write_text(json.dumps(record))
+    git(tmp, "add", "-A")
+    git(tmp, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "test")
+    plan = day_after(ROUND)
+    check("day: a test that names the changed file comes out of the same time, before a second model",
+          plan.get("extra") == ["worker/test_edges.py"] and plan["models"] == ["10_plain.py", "40_helped.py"], plan)
+    traced = json.loads((root / "tests/test_coverage.json").read_text())
+    traced["files"].append({"file": "worker/test_edges.py", "functions": ["worker/edges.py:op_round"], "seconds": 70})
+    (root / "tests/test_coverage.json").write_text(json.dumps(traced))
+    plan = day_after(ROUND)
+    check("day: of two recorded times for a test the longer counts", "worker/test_edges.py" in plan["left"], plan)
 
 
 # 5. A Python file whose code didn't change brings in no test (H832): comments, docstrings, names renamed together.

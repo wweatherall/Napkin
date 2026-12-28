@@ -260,7 +260,7 @@ Notes under the table:
   Declare `requires = ("NN_earlier.py",)` when consuming earlier ops; missing or out-of-order prerequisites fail
   before the fixture opens. The full scenario run discovers new files automatically. In FreeCAD, pass script
   flags after `--`: `--lane K/N` to run one lane,
-  `--models LIST` to run comma-separated scenario model filenames, `--deep` to also save, reopen and rebuild after each step, and `--update-cost` on a full single run to
+  `--models NAME ...` to run those scenario models (separate words: FreeCAD quits on any argument over 255 characters), `--deep` to also save, reopen and rebuild after each step, and `--update-cost` on a full single run to
   refresh `tests/scenario_cost.json` (level 1 records `seconds`, `--deep` records `deep_seconds`; lanes are planned from
   each unchanged model's timing). Whenever every model runs, `tools/featuretest.sh` splits the scenario into
   `SCENARIO_FULL_LANES` lanes (default twice `FEATURE_JOBS`) and starts them first. A model deep-checks each kind of step

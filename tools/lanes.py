@@ -19,6 +19,8 @@ import sys
 import threading
 import time
 
+from load_slack import Deadline
+
 DEFAULT_LANES = 6  # tunable [TEST_LANES; `TEST_LANES` environment variable]: Maximum heavy test processes at once. Zero disables the shared limit. (P99)
 
 
@@ -93,13 +95,15 @@ def run(argv):
         argv = argv[1:]
     if not argv:
         raise SystemExit("lanes.py run: no command")
-    if os.environ.get("NAPKIN_TEST_LANE"):
+    limit = os.environ.get("NAPKIN_DAY_LIMIT")
+    if os.environ.get("NAPKIN_TEST_LANE") and not limit:
         if started:
             Path(started).touch()
         os.execvp(argv[0], argv)
-    count = lane_count()
+    count = 0 if os.environ.get("NAPKIN_TEST_LANE") else lane_count()
     n, lane = take_lane(lane_dir(), count) if count else (0, None)
-    env = dict(os.environ, NAPKIN_TEST_LANE=str(n))
+    env = dict(os.environ, NAPKIN_TEST_LANE=os.environ.get("NAPKIN_TEST_LANE", str(n)))
+    env.pop("NAPKIN_DAY_LIMIT", None)
     if started:
         Path(started).touch()
     # H501: the test runs in its own process group (chosen over a process-tree walk: one killpg reaches the FreeCAD
@@ -121,7 +125,16 @@ def run(argv):
     if watch:
         threading.Thread(target=idle_watch, args=(child, watch[0], watch[1], stop), daemon=True).start()
     try:
-        rc = child.wait()
+        if limit:
+            deadline = Deadline(float(limit))
+            try:
+                rc = deadline.retry(lambda remaining: child.wait(timeout=remaining))
+            except subprocess.TimeoutExpired:
+                print(f"FAIL day test exceeded {deadline.seconds * deadline.factor:g} s: {' '.join(argv)}", flush=True)
+                stop(signal.SIGTERM, None)
+                rc = child.wait()
+        else:
+            rc = child.wait()
     finally:
         kill_group(child.pid, signal.SIGKILL)   # anything the test left behind
     if lane is not None:

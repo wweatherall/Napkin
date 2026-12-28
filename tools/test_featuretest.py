@@ -13,8 +13,9 @@ import subprocess
 import sys
 import tempfile
 from types import SimpleNamespace
+from unittest.mock import patch
 
-from load_slack import run_with_timeout
+from load_slack import run_with_timeout, wait_for_calm
 os.environ.pop("GATE_FULL", None)   # fixture gates pick their own scope, even under a forced full gate (H201)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -135,7 +136,7 @@ finally:
 
 # H238: exercise the scenario planner without starting FreeCAD.
 sys.path.insert(0, os.path.join(ROOT, "worker"))
-from test_scenario import load_costs, plan_lanes, select_models, source_hash
+from test_scenario import LONGEST_ARGUMENT, load_costs, parse_args, plan_lanes, select_models, source_hash
 
 models = {}
 for model in sorted((Path(ROOT) / "worker/scenario").glob("[0-9][0-9]_*.py")):
@@ -147,6 +148,15 @@ selected = select_models(models, ["99_mixed_loops.py"])
 check("scenario models: a model brings in what it requires",
       set(models["99_mixed_loops.py"].requires) and set(models["99_mixed_loops.py"].requires).issubset(selected))
 
+long_list = ",".join(["10_selection.py"] * 20)
+check("scenario models: as separate words they may be many (H882)",
+      parse_args(["--lane", "1/2", "--models", *models])[0].models == list(models))
+try:
+    parse_args(["--models", long_list])
+    check("scenario models: a word FreeCAD can't look up is refused", False, f"{len(long_list)} characters taken, the most is {LONGEST_ARGUMENT}")
+except ValueError as error:
+    check("scenario models: a word FreeCAD can't look up is refused", "separate words" in str(error), error)
+
 example_costs = {name: i + 1 for i, name in enumerate(models)}
 for label, weights in (("recorded costs", example_costs), ("no costs", {})):
     planned = plan_lanes(models, 4, weights)
@@ -154,6 +164,12 @@ for label, weights in (("recorded costs", example_costs), ("no costs", {})):
     check(f"scenario lanes: every model runs in exactly one lane, requires kept ({label})",
           sorted(assignments) == list(models)
           and all(set(models[name].requires).issubset(lane) for lane in planned for name in lane), planned)
+
+with patch("load_slack.sample", side_effect=[(131, 4), (130, 4)]), patch("load_slack.time.sleep") as pause:
+    check("window checks wait through an overload and resume at 130", wait_for_calm() and pause.call_count == 1)
+with patch("load_slack.sample", return_value=(131, 4)):
+    with patch("builtins.print") as report:
+        check("window checks report a persistent overload", not wait_for_calm(0) and report.called)
 
 with tempfile.TemporaryDirectory(prefix="day-featuretest-", dir=os.environ.get("TESTDIR")) as folder:
     base = Path(folder)
@@ -211,6 +227,21 @@ with tempfile.TemporaryDirectory(prefix="day-featuretest-", dir=os.environ.get("
     rc, out = run(script, "--day", "--list")
     check("by day a changed worker file, known or not, runs the bugs we've met and nothing else (P118)",
           rc == 0 and listed(out) == ["worker-bugs_we_met"], out)
+    (base / "worker/drawing.py").write_text("def op_draw(self, op): pass\n")
+    (base / "worker/test_drawing_ids.py").write_text('# runner: python3\nimport drawing\n')
+    (base / "worker/scenario/10_sample.py").write_text("op = dict(type='draw')\n")
+    rc, out = run(script, "--day", "--list")
+    check("day plan runs the model and named test for a changed action",
+          rc == 0 and listed(out) == ["worker-scenario", "worker-bugs_we_met", "worker-drawing_ids"]
+          and "--models 10_sample.py" in out, out)
+    (base / "worker/scenario/20_other.py").write_text("op = dict(type='draw')\n")
+    rc, out = run(script, "--day", "--list")
+    check("day plan hands the scenario its models as separate words (H882)",
+          rc == 0 and "--models 10_sample.py 20_other.py" in out, out)
+    (base / "worker/scenario/20_other.py").unlink()
+    (base / "worker/scenario/10_sample.py").write_text("# changed")
+    (base / "worker/test_drawing_ids.py").write_text('# runner: python3\nprint("SAMPLE TESTS: 1 passed, 0 failed")\n')
+    (base / "worker/drawing.py").write_text("DIM = 1\n")
     (base / "worker/test_plain.py").write_text('# runner: python3\nprint("PLAIN TESTS: 1 passed, 0 failed")\n')
     (base / "worker/scenario/99_new.py").touch()
     rc, out = run(script, "--day", "--list")
@@ -226,6 +257,11 @@ with tempfile.TemporaryDirectory(prefix="day-featuretest-", dir=os.environ.get("
     rc, out = run(script, str(base / "out"), env_extra={"SCENARIO_FULL_LANES": "2"})
     check("scenario lanes: a process without a summary fails by lane name",
           rc != 0 and "worker-scenario-2 did not finish" in out and "[worker-scenario-2] exited 7" in out, out)
+    (base / "worker/test_scenario.py").write_text(
+        '# runner: python3\nimport sys\nprint("PASS one\\nApplication unexpectedly terminated\\n\\t(9 %)\\t(18 %)\\n\\t(50 %)\\n\\t(99 %)")\nsys.exit(1)\n')
+    rc, out = run(script, str(base / "out"), env_extra={"SCENARIO_FULL_LANES": "1"})
+    check("a test that dies says FreeCAD's last words, not its progress meter (H882)",
+          rc != 0 and "[worker-scenario] Application unexpectedly terminated" in out and "(99 %)" not in out, out)
 
 # H678: underscore suite names in featuretest.sh, gate.sh, and test_inventory.py.
 import test_inventory

@@ -7,7 +7,7 @@
 # before its tool exists. The quick test and the day merge ask for the day's tests (--day).
 #   tools/featuretest.sh [--tools-only] [outdir]  exit status 0 = all passed; prints one summary line
 #   tools/featuretest.sh [--tools-only] --list    what it found and how it runs each, without running them
-#   tools/featuretest.sh --day [--list] [outdir]    the bugs we've met, and the tests this change added or changed
+#   tools/featuretest.sh --day [--list] [outdir]    the bugs we've met, and the tests selected for this change
 #                                                   (tools/test_scope.py day, P118)
 # When every scenario model runs, the scenario is split into
 # SCENARIO_FULL_LANES processes (default twice FEATURE_JOBS) and they start first, the longest work (T-gate probe,
@@ -96,7 +96,17 @@ run_test_command() {
 run_feature_test() {
   local name=$1 dir=$2 start=$SECONDS rc
   shift 2
-  NAME_NOW=$name TESTDIR="$dir" run_test_command "$@" > "$OUT/$name.log" 2>&1; rc=$?
+  # Added coverage gets a wall-clock budget even if it keeps printing. The lane
+  # starts the clock when it has a slot and applies the usual load allowance.
+  local limit=""
+  if [ "$DAY" = 1 ]; then
+    if [[ "$name" = worker-scenario* ]]; then
+      limit=300
+    elif [[ "$SELECTED" = *$'\n'"extra ${name%%-*}/test_${name#*-}."* ]]; then
+      limit=120
+    fi
+  fi
+  NAPKIN_DAY_LIMIT=$limit NAME_NOW=$name TESTDIR="$dir" run_test_command "$@" > "$OUT/$name.log" 2>&1; rc=$?
   echo "TIMING feature $name: $((SECONDS - start)) s" > "$OUT/$name.time"
   echo "$rc" > "$OUT/$name.rc"
   return "$rc"
@@ -125,7 +135,7 @@ report_feature_failure() {
       script_errors "$log" | cut -c1-400
     elif [ "$has_fail" = 0 ] || grep -q "^FAIL stopped" "$log"; then
       # Skip the duplicate tail lanes.py appends after the idle timeout.
-      sed '/^FAIL stopped: no output/q' "$log" | grep -vE "^FAIL|$TAG|^[[:space:]]*$" | tail -3 | cut -c1-240
+      sed '/^FAIL stopped: no output/q' "$log" | grep -vE "^FAIL|$TAG|^[[:space:]]*$|\([0-9]+ %\)" | tail -3 | cut -c1-240
     fi
     [ "$rc" = 0 ] || echo "exited $rc"
   } | sed "s/^/[$name] $phase/"
@@ -173,9 +183,15 @@ FULL_LANES=${SCENARIO_FULL_LANES:-$((FEATURE_JOBS * 2))}
 
 MODELS=""
 if [ "$DAY" -eq 1 ] && [ "$TOOLS_ONLY" -eq 0 ]; then
-  SELECTED=$'\n'$(PYTHONDONTWRITEBYTECODE=1 python3 tools/test_scope.py day)$'\n'
-  MODELS=$(sed -n 's/^model //p' <<< "$SELECTED" | paste -sd, -)
-  echo "features mode: day (the bugs we've met, and the tests this change added or changed)"
+  SELECTED=$(PYTHONDONTWRITEBYTECODE=1 python3 tools/test_scope.py day) || exit 1
+  SELECTED=$'\n'$SELECTED$'\n'
+  MODELS=$(sed -n 's/^model //p' <<< "$SELECTED" | paste -sd' ' -)   # words, not one long one (test_scenario.py LONGEST_ARGUMENT)
+  echo "features mode: day (the bugs we've met, and the tests selected for this change)"
+  LEFT=$(sed -n 's/^left //p' <<< "$SELECTED")
+  if [ -n "$LEFT" ]; then
+    count=$(wc -l <<< "$LEFT" | tr -d ' ')
+    echo "left for the night (over the day's time for what this change touches): $(head -8 <<< "$LEFT" | paste -sd' ' -)$([ "$count" -le 8 ] || echo " and $((count - 8)) more (tools/test_scope.py day lists them)")"
+  fi
 else
   DAY=0
 fi
@@ -191,13 +207,19 @@ for f in worker/test_*.py tools/test_*.py viewport/test_*.gd; do
   test_runner_for "$f"
   [ -z "$TEST_CMD" ] && continue
   if [ "$f" = worker/test_scenario.py ]; then
-    if [ "$DAY" -eq 1 ]; then              # the changed models, each with what it requires
-      [ -z "$MODELS" ] || SCENARIO_TESTS+=("$TEST_NAME|$TEST_CMD -- --models $MODELS")
+    args=""
+    if [ "$DAY" -eq 1 ]; then
+      [ -n "$MODELS" ] || continue
+      args=" --models $MODELS"
+      count=$(grep -c '^model ' <<< "$SELECTED")
+      [ "$FULL_LANES" -le "$count" ] || FULL_LANES=$count
+    fi
+    if [ "$FULL_LANES" -eq 1 ]; then
+      SCENARIO_TESTS+=("$TEST_NAME|$TEST_CMD${args:+ --$args}")
       continue
     fi
-    if [ "$FULL_LANES" -eq 1 ]; then SCENARIO_TESTS+=("$TEST_NAME|$TEST_CMD"); continue; fi
     for ((lane=1; lane<=FULL_LANES; lane++)); do
-      SCENARIO_TESTS+=("$TEST_NAME-$lane|$TEST_CMD -- --lane $lane/$FULL_LANES")
+      SCENARIO_TESTS+=("$TEST_NAME-$lane|$TEST_CMD -- --lane $lane/$FULL_LANES$args")
     done
     continue
   fi

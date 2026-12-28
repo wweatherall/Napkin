@@ -512,7 +512,7 @@ const ACTIONS := {
 	"rect": "Made rectangle", "circle": "Made circle", "polygon": "Made polygon", "line": "Made line",
 	"arc": "Made arc", "curve": "Made curve", "guide": "Made guide", "delete_guides": "Deleted guides",
 	"new_board": "Pulled prism", "push_pull": "Pulled", "resize_stock": "Resized", "move": "Moved", "rotate": "Rotated",
-	"mirror": "Mirrored", "loft": "Made loft", "sweep": "Made sweep", "revolve": "Revolved", "edit_drawing": "Edited outline of", "fillet": "Rounded", "chamfer": "Chamfered",
+	"scale": "Scaled", "mirror": "Mirrored", "loft": "Made loft", "sweep": "Made sweep", "revolve": "Revolved", "edit_drawing": "Edited outline of", "fillet": "Rounded", "chamfer": "Chamfered",
 	"hole": "Drilled hole in", "profile_cut": "Cut profile on", "profile_add": "Added profile to",
 	"make_unique": "Made unique", "detach": "Detached", "make_component": "Made component",
 	"make_assembly": "Grouped", "ungroup": "Ungrouped", "array_number": "Resized array of", "array_spacing": "Changed spacing of",

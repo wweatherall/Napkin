@@ -568,7 +568,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T614 | Pulling a hole's floor up joins it while the chip says Separate piece (the stacking toy... | Open |
 | T626 | Rotate turns the way you're pulling, shows its axis, and offers every copy (from the bu... | Open |
 | T628 | Select everything, group everything, make all of it unique (from the builds, William 20... | On the board (H878) |
-| T632 | What the workers asked for: a new action's missing places, and tests that run the right... | On the board (H882) |
+| T632 | What the workers asked for: a new action's missing places, and tests that run the right... | Open |
 | T634 | Move knows what it's moving and how as two named values, not five flags (William, 2026-... | On the board (H891) |
 | T635 | Push/Pull's five ways are one named value, not four flags (William, 2026-12-27) | On the board (H892) |
 | T636 | One shared set of steps for the drawing tools: first click, follow, type a size, retype... | Open |
@@ -601,6 +601,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | common.MESH_SAG_MAX | `0.5` | mm the same, at the coarsest: a ball over 0.75 m | worker/common.py | H855; selection_view.gd COARSE_TOL | Code |
 | common.MESH_SAG_SHARE | `1 / 3000` | the sag as a share of the face's width between the two | worker/common.py | H855 | Code |
 | CURVED_GRID_FROM | `"middle"` | where s is counted from on an open curved face: "middle" (the middle of the curve, T401) or "edge" | viewport/inference.gd | the worker's frame start | Code |
+| DAY_EXTRA_S | `30` | seconds of recorded test time a day run may add for the actions a change touches; the rest waits for the night. | tools/test_scope.py | P118 | Code |
 | draft_alpha | `0.55` | Opacity of draft (unconfirmed) boards. | viewport/main.gd | W05 | Code |
 | DRAG_PT | `6.0` | Rectangle, Push/Pull, Move: the cursor moving this far (points) with the button down makes it a drag (ends on release). | viewport/preferences.gd | I43 | Preferences |
 | DRAWING_GRID_ALPHA | `0.95` | how strong that grid's grey is, 0 to 1. | viewport/grid.gd | T621 | Code |

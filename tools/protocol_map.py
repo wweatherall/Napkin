@@ -838,8 +838,9 @@ def _operation_payloads_section(text: str) -> str:
     return rest[:nxt.start()] if nxt else rest
 
 
-def _check_op_contracts(root: Path, text: str) -> list[str]:
-    contracts = _load_op_contracts(root)
+def _check_op_contracts(root: Path, text: str, contracts=None) -> list[str]:
+    if contracts is None:
+        contracts = _load_op_contracts(root)
     if not contracts:
         return []
     section = _operation_payloads_section(text)
