@@ -4,15 +4,6 @@
 self.napkinFiles = { letGo() {}, ...self.napkinFiles };
 {
   const at = new URL("./", self.location.href).href, M = self.Module, HOLD = 3000;      // ms an asked-for pack stays
-  const bytesNow = (url) => {
-    for (let tries = 0; ; tries++) {
-      try {
-        const x = new XMLHttpRequest(); x.open("GET", url, false); x.responseType = "arraybuffer"; x.send();
-        if (x.status !== 200) throw new Error(url + ": " + x.status);
-        return new Uint8Array(x.response);
-      } catch (e) { if (tries >= 3) throw e; }
-    }
-  };
   (M.preRun = [].concat(M.preRun || [])).push(async () => {
     M.addRunDependency("napkin files");
     try {
@@ -24,7 +15,7 @@ self.napkinFiles = { letGo() {}, ...self.napkinFiles };
       for (const [name, files] of Object.entries(index)) {
         const url = name.startsWith("../") ? new URL(name, at).href : M.locateFile(name);
         const pack = { bytes: name === "boot.pack" ? new Uint8Array(boot) : null };
-        const bytes = () => { if (!pack.bytes) { pack.bytes = bytesNow(url); setTimeout(() => { pack.bytes = null; }, HOLD); } return pack.bytes; };
+        const bytes = () => { if (!pack.bytes) { pack.bytes = napkinBytesNow(url); setTimeout(() => { pack.bytes = null; }, HOLD); } return pack.bytes; };
         if (name === "boot.pack") napkinFiles.letGo = () => { pack.bytes = null; };
         for (const [path, start, size] of files) {
           const cut = path.lastIndexOf("/"); folder(path.slice(0, cut) || "/");

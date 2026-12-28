@@ -9,28 +9,11 @@
 self.napkinCold = { base: "", loaded: [], drop() {} };
 (() => {
   const plain = WebAssembly.instantiate, streaming = WebAssembly.instantiateStreaming;
-  const inPage = typeof document !== "undefined";
-  function bytesNow(url) {
-    for (let tries = 0; ; tries++) {
-      try {
-        const x = new XMLHttpRequest();
-        x.open("GET", url, false);
-        if (inPage) x.overrideMimeType("text/plain; charset=x-user-defined"); else x.responseType = "arraybuffer";    // a page may not ask for bytes in a blocking request
-        x.send();
-        if (x.status !== 200) throw new Error(url + ": " + x.status);
-        if (!inPage) return x.response;
-        const text = x.responseText, out = new Uint8Array(text.length);
-        for (let i = 0; i < out.length; i++) out[i] = text.charCodeAt(i);
-        return out;
-      } catch (e) { if (tries >= 3) throw e; }
-    }
-  }
-  napkinCold.bytesNow = bytesNow;
   async function start(make, imports) {
     const base = napkinCold.base;
     let main = null;
     const put = (piece) => new WebAssembly.Instance(piece, { ...imports, main });
-    const load = (n) => { napkinCold.loaded.push(n); put(new WebAssembly.Module(bytesNow(`${base}.cold-${n}.wasm`))); };
+    const load = (n) => { napkinCold.loaded.push(n); put(new WebAssembly.Module(napkinBytesNow(`${base}.cold-${n}.wasm`))); };
     const get = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(url + ": " + r.status); return r.arrayBuffer(); });
     // <name>.data: how many pieces only start-up needs, how many stretches of data, each one's place and length, then the bytes
     const data = get(base + ".data").then(async (from) => ({ from, boot: await Promise.all(Array.from({ length: new DataView(from).getUint32(0, true) },

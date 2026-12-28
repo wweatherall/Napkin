@@ -55,7 +55,7 @@ json.dump(made, open("/tmp/made.json", "w"))`);
   for (const [p, size] of there) { if (!p.startsWith("/napkin/worker/")) throw new Error("where is " + p + " from?"); index["../worker/" + p.slice(15)] = [[p, 0, size]]; }
   fs.writeFileSync(index_of, JSON.stringify(index));
   // from here the folder works from the pack
-  fs.copyFileSync(path.join(__dirname, "lazy_files.js"), path.join(fc, "python.data.js"));
+  fs.writeFileSync(path.join(fc, "python.data.js"), ["bytes_now.js", "lazy_files.js"].map((f) => fs.readFileSync(path.join(__dirname, f), "utf8")).join(""));
   fs.writeFileSync(path.join(fc, "freecad.data.js"), "// these files are in files.json too (python.data.js is web/lean/lazy_files.js)\n");
   fs.writeFileSync(path.join(folder, "worker", "files.json"), "[]");
   log(`boot.pack: ${index["boot.pack"].length} files, ${(at / 1e6).toFixed(1)} MB (${modules.length} modules compiled); ${all.length} files listed`);

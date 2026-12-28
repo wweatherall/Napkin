@@ -131,3 +131,36 @@ Test: `probes/pips/freecad_web_in_node.cjs <port>` runs the slim FreeCAD web bui
 beside it: `fc/` = the FreeCAD build, `worker/` = Napkin's worker files plus `files.json`; start a fresh one per test run, as its
 files outlive the run), then `Godot --path viewport -- --pips --pipstest --port=<port> --shots=<dir>` plays the levels.
 `probes/pips/make_tutorial_folder.py dist/web <out>` makes the site's small napkin/tutorial/ folder.
+
+## 7. Pips in less memory (branch claude/pips-memory-w4zcp1, 28 Dec 2026)
+
+`web/lean/` makes another folder for `napkin/tutorial/` that uses less memory. `dist/web`, the `/napkin/` page and the desktop app
+stay as they are. How to build, measure and leave a part out: `web/lean/README.md`. Not published.
+
+The browser tab's own process on a made-up phone (390 x 844 at 3x, headless Chromium, no graphics chip), most it ever had, MB:
+
+| | whole tab | without an empty tab (90) |
+|---|---|---|
+| before | 511 | 421 |
+| FreeCAD's files packed, FreeCAD started after the game, smaller buffers | 480 | 390 |
+| and a Godot built for this page | 417 | 327 |
+| and both programs split | 360 | 270 |
+
+While playing it was 496 and is 324. `phone_touch_test.mjs` (section 6) said 569 before and says 437 now: Playwright, which it runs on,
+keeps copies of downloads in the tab. Memory on the graphics chip is in neither: 171 before, 57 now. The level stands after about 7 s, as before.
+
+- A browser keeps every byte of a WebAssembly program, and notes on each function, as long as it runs. `wasmcold` keeps the functions
+  the recorded runs used (6,553 of Godot's 49,794, 9,205 of FreeCAD's 52,791), drops those only starting up needed, and puts
+  the rest in pieces fetched when one is called. Nothing is removed. A game that never leaves what was recorded fetches none.
+- Godot without what Napkin never uses. Two fixes in `godot-4.6.1.patch`: a script that's only referred to isn't read in full, and a
+  1 KB sound chunk sent to the browser no longer carries a 16 KB copy.
+- FreeCAD's Python is compiled when the page is built, in one pack. What the worker works out by reading its own source at each start
+  (`op_contracts.ready_made()`) is made then too; without `NAPKIN_READY_MADE` the worker does as it always did.
+- A phone draws at 2x with edges smoothed twice (3x and four times before). Coats are stored lossy at 0.9.
+
+What it costs: after rarely used code or a wood's picture is asked for, the page needs its connection (it says so if that's gone), and
+from the same build: a page left open over a new publish may ask for a piece that isn't there any more. The folder is 97 MB and brings its own
+engines. After changing Godot or FreeCAD, record the used functions again.
+
+A quarter (142 MB) can't be had this way: an empty Godot project alone peaks at 286 MB in the same tab. Of what's left, stopping FreeCAD saves 55 MB
+while it's stopped; the kittens cost next to nothing in the tab. Not tried on an iPhone, whose browser counts differently.
