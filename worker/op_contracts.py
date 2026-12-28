@@ -3,6 +3,7 @@ import ast
 import marshal
 import math
 import os
+import re
 import sys
 from importlib import import_module
 from pathlib import Path
@@ -13,6 +14,10 @@ WORKER_DIR = Path(__file__).resolve().parent
 
 _CONTRACTS = None
 _REFERS_TO_PATHS = None
+_SCAN_CACHE = None
+# Plain text pre-filter before ast.parse: strictly looser than the AST check (matches inside strings, comments and
+# indented blocks too) so any top-level `class ...Actions` passes, regardless of bases, aliases, decorators or line splits.
+_ACTIONS_HINT_RE = re.compile(r"^\ufeff?[ \t\f]*class(?:[ \t\f]|\\\n)+\w*Actions\b", re.M)
 MIN_DIRECTION_LENGTH = 1e-9
 # The viewport sends plane/face normals rounded to 0.001 per component.
 # Rounding a unit vector can change its length by up to sqrt(3) * 0.0005.
@@ -445,11 +450,23 @@ def coerce_integers(op, contracts=None):
     return out
 
 
-def _has_actions_class(tree):
-    return any(
-        isinstance(node, ast.ClassDef) and node.name.endswith("Actions")
+def _actions_classes(tree):
+    return [
+        node.name
         for node in tree.body
-    )
+        if isinstance(node, ast.ClassDef) and node.name.endswith("Actions")
+    ]
+
+
+def _might_hold_actions(name, text):
+    """Plain text check before ast.parse; strictly looser than the parse so no action class or model.py contract is missed."""
+    if name == "model.py":
+        return "CONTRACT" in text
+    return bool(_ACTIONS_HINT_RE.search(text))
+
+
+def _is_default_dir(worker_dir):
+    return worker_dir is WORKER_DIR or Path(worker_dir).resolve() == WORKER_DIR
 
 
 class _ResolveSharedFacts(ast.NodeTransformer):
@@ -483,20 +500,27 @@ def ready_made():
         return marshal.load(f)
 
 
-def collect_contracts(worker_dir=WORKER_DIR):
-    """Discover every *Actions module (and model.py) in worker_dir and return {op_type: contract}."""
+def _scan_worker(worker_dir=WORKER_DIR, *, parse_all=False):
+    """One pass over worker_dir: return (contracts, mixins) where contracts is {op_type: contract} and mixins is
+    [(module_name, class_name), ...] in sorted filename, then source order."""
     worker_dir = Path(worker_dir)
     if not worker_dir.is_dir():
-        return {}
-    if worker_dir == WORKER_DIR and (ready := ready_made()):
-        return ready["contracts"]
+        return {}, []
     contracts = {}
+    mixins = []
     for name in sorted(os.listdir(worker_dir)):
         if not name.endswith(".py") or name.startswith("test_"):
             continue
         path = worker_dir / name
-        tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
-        if not (_has_actions_class(tree) or name == "model.py"):
+        text = path.read_text(encoding="utf-8")
+        if not parse_all and not _might_hold_actions(name, text):
+            continue
+        tree = ast.parse(text, str(path))
+        classes = _actions_classes(tree)
+        if name != "model.py":
+            module = name[:-3]
+            mixins.extend((module, cls_name) for cls_name in classes)
+        if not (classes or name == "model.py"):
             continue
         for contract in _extract_contracts(tree):
             op_type = contract.get("type")
@@ -505,12 +529,36 @@ def collect_contracts(worker_dir=WORKER_DIR):
             if op_type in contracts:
                 raise ValueError(f"{name}: duplicate CONTRACT for op type '{op_type}'")
             contracts[op_type] = contract
-    return contracts
+    return contracts, mixins
+
+
+def discover_worker(worker_dir=WORKER_DIR):
+    """Discover both contracts and *Actions mixins in one pass over worker_dir.
+    For the real worker folder, reuses ready_made() (web build) or this process's single scan."""
+    if _is_default_dir(worker_dir):
+        if (ready := ready_made()):
+            return dict(ready["contracts"]), [tuple(m) for m in ready["mixins"]]
+        global _SCAN_CACHE
+        if _SCAN_CACHE is None:
+            _SCAN_CACHE = _scan_worker(WORKER_DIR)
+        contracts, mixins = _SCAN_CACHE
+        return dict(contracts), list(mixins)
+    return _scan_worker(worker_dir)
+
+
+def collect_contracts(worker_dir=WORKER_DIR):
+    """Discover every *Actions module (and model.py) in worker_dir and return {op_type: contract}."""
+    return discover_worker(worker_dir)[0]
+
+
+def discover_mixins(worker_dir=WORKER_DIR):
+    """Return [(module_name, class_name), ...] for every top-level *Actions class in worker_dir."""
+    return discover_worker(worker_dir)[1]
 
 
 def contract_paths(worker_dir=WORKER_DIR):
     """Return {op_type: {"creates": [...], "refers_to": [...]}} for hello."""
-    contracts = _get_contracts() if worker_dir == WORKER_DIR else collect_contracts(worker_dir)
+    contracts = _get_contracts() if _is_default_dir(worker_dir) else collect_contracts(worker_dir)
     return {
         op_type: {
             "creates": list(contract.get("creates", [])),

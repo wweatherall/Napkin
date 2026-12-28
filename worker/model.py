@@ -7,7 +7,6 @@ a method name defined by two mixins is an error. `resolve_face` finds a planar f
 (rejecting missing/ambiguous matches). `edit_frame()` translates edits through component placements and mirrors into
 definition coordinates: new tools must not assume world and local frames coincide.
 Entry points: apply, HANDLERS, action_mixins, resolve_face, drawing_face_offset, drawing_owners, edit_frame, boolean."""
-import ast
 import importlib
 import json
 import math
@@ -28,7 +27,7 @@ from common import (
     Frame, NORMAL_TOL, OpError, PICK_TOL, TOL, V, add_props, board_label, is_line, mesh_sag, plane_of,
     rotation_from, unit, vec,
 )
-from op_contracts import ready_made
+from op_contracts import discover_mixins
 from naming import board_shape_chain, rolled_back, set_label, step_name, step_of
 
 CONTRACTS = [
@@ -135,23 +134,14 @@ def face_way(normal):
     return ("faces right", "faces the back", "faces up")[axis] if normal[axis] > 0 else ("faces left", "faces the front", "faces down")[axis]
 
 
-def action_mixins():
+def action_mixins(worker_dir=None):
     """The action mixins: every class named *Actions at the top level of a worker module (push.py: PushActions,
     ...). A new kind of action joins Model by being a new file with such a class: nothing here lists them. Each
-    file's source is read (ast) before anything is imported, so modules without one (replay.py, drawing.py, ...)
-    are never imported. In file-name order; two mixins defining the same name is an error (so the order never
-    decides which one runs)."""
-    here = os.path.dirname(os.path.abspath(__file__))
-    ready = ready_made()
-    found = [getattr(importlib.import_module(module), cls) for module, cls in ready["mixins"]] if ready else []
-    for name in [] if ready else sorted(os.listdir(here)):
-        if not name.endswith(".py") or name.startswith("test_") or name == "model.py":
-            continue
-        with open(os.path.join(here, name), encoding="utf-8") as f:
-            tree = ast.parse(f.read(), name)
-        for node in tree.body:
-            if isinstance(node, ast.ClassDef) and node.name.endswith("Actions"):
-                found.append(getattr(importlib.import_module(name[:-3]), node.name))
+    file's source is checked and parsed once (shared with op_contracts) before anything is imported, so modules
+    without one (replay.py, drawing.py, ...) are never imported. In file-name order; two mixins defining the same
+    name is an error (so the order never decides which one runs)."""
+    mixins = discover_mixins() if worker_dir is None else discover_mixins(worker_dir)
+    found = [getattr(importlib.import_module(module), cls) for module, cls in mixins]
     owner = {}
     for cls in found:
         for attr in vars(cls):

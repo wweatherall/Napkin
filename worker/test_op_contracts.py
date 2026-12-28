@@ -654,8 +654,221 @@ for op_type, contract in sorted(contracts.items()):
     finally:
         App.closeDocument(doc.Name)
 
+def _check_worker_discovery():
+    import marshal
+    import tempfile
+    from pathlib import Path
+    import model as model_mod
+
+    # 1. Real worker folder: quick scan matches parsing every file (same contracts, same mixins, same order)
+    quick_contracts, quick_mixins = op_contracts._scan_worker(op_contracts.WORKER_DIR, parse_all=False)
+    full_contracts, full_mixins = op_contracts._scan_worker(op_contracts.WORKER_DIR, parse_all=True)
+    check("H909 discovery: quick scan matches full AST scan on real worker contracts",
+          quick_contracts == full_contracts,
+          (sorted(set(quick_contracts) ^ set(full_contracts)),))
+    check("H909 discovery: quick scan matches full AST scan on real worker mixins and order",
+          quick_mixins == full_mixins, (quick_mixins, full_mixins))
+    loaded_mixins = [(cls.__module__, cls.__name__) for cls in model_mod.action_mixins()]
+    check("H909 discovery: model.action_mixins() returns those exact classes in the same order",
+          loaded_mixins == full_mixins and [(cls.__module__, cls.__name__) for cls in Model.__bases__] == full_mixins,
+          loaded_mixins)
+
+    # Confirm the text pre-filter actually skips non-action files in the real worker folder
+    non_test = [n for n in sorted(os.listdir(op_contracts.WORKER_DIR))
+                if n.endswith(".py") and not n.startswith("test_")]
+    parsed_names = [n for n in non_test
+                    if op_contracts._might_hold_actions(n, (op_contracts.WORKER_DIR / n).read_text(encoding="utf-8"))]
+    check("H909 discovery: text pre-filter skips non-action worker files",
+          len(parsed_names) < len(non_test)
+          and "session.py" not in parsed_names and "common.py" not in parsed_names and "export.py" not in parsed_names
+          and "model.py" in parsed_names,
+          f"parsed {len(parsed_names)}/{len(non_test)}")
+
+    # 2. Single-pass sharing: calling action_mixins + collect_contracts + discover_mixins scans worker/ once
+    orig_scan = op_contracts._scan_worker
+    orig_cache = op_contracts._SCAN_CACHE
+    calls = []
+
+    def counting_scan(*args, **kwargs):
+        calls.append(args)
+        return orig_scan(*args, **kwargs)
+
+    op_contracts._SCAN_CACHE = None
+    op_contracts._scan_worker = counting_scan
+    try:
+        m1 = model_mod.action_mixins()
+        c1 = op_contracts.collect_contracts()
+        d1 = op_contracts.discover_mixins()
+        check("H909 discovery: action_mixins and collect_contracts share one scan",
+              len(calls) == 1 and len(m1) == len(full_mixins) and c1 == full_contracts and d1 == full_mixins,
+              f"calls={len(calls)}")
+    finally:
+        op_contracts._scan_worker = orig_scan
+        op_contracts._SCAN_CACHE = orig_cache
+
+    # 3. Oddly written classes in a test folder passed as worker_dir
+    with tempfile.TemporaryDirectory(prefix="h909-discovery-") as td:
+        root = Path(td)
+        (root / "_h909_a.py").write_text(
+            "CONTRACT = {'type': 'from_indirect', 'fields': {}}\n"
+            "class _Root:\n"
+            "    pass\n"
+            "class _Mid(_Root):\n"
+            "    pass\n"
+            "class IndirectActions(_Mid):\n"
+            "    def op_from_indirect(self, op):\n"
+            "        return []\n",
+            encoding="utf-8",
+        )
+        (root / "_h909_b.py").write_text(
+            "from _h909_a import _Mid as ImportedBase\n"
+            "LocalAlias = ImportedBase\n"
+            "CONTRACTS = [{'type': 'from_alias_1', 'fields': {}}, {'type': 'from_alias_2', 'fields': {}}]\n"
+            "def _keep(cls):\n"
+            "    return cls\n"
+            "class AliasedBaseActions(LocalAlias):\n"
+            "    def op_from_alias_1(self, op):\n"
+            "        return []\n"
+            "@_keep\n"
+            "class DecoratedActions(\n"
+            "    ImportedBase,\n"
+            "):\n"
+            "    def op_from_alias_2(self, op):\n"
+            "        return []\n",
+            encoding="utf-8",
+        )
+        (root / "_h909_c.py").write_text(
+            "class Actions:\n"
+            "    def op_bare(self, op):\n"
+            "        return []\n"
+            "class \\\n"
+            "    SplitActions:\n"
+            "    def op_split(self, op):\n"
+            "        return []\n",
+            encoding="utf-8",
+        )
+        (root / "_h909_d_false_pos.py").write_text(
+            '"""\nclass GhostActions:\n    pass\n"""\n'
+            "CONTRACT = {'type': 'must_not_appear', 'fields': {}}\n"
+            "def _helper():\n"
+            "    class InnerActions:\n"
+            "        pass\n"
+            "    return InnerActions\n",
+            encoding="utf-8",
+        )
+        (root / "_h909_e_plain.py").write_text(
+            "CONTRACT = {'type': 'plain_ignored', 'fields': {}}\n"
+            "def helper():\n"
+            "    return 1\n",
+            encoding="utf-8",
+        )
+        (root / "model.py").write_text(
+            "CONTRACTS = [{'type': 'from_model', 'fields': {}}]\n",
+            encoding="utf-8",
+        )
+        (root / "test_h909_skip.py").write_text(
+            "CONTRACT = {'type': 'from_test', 'fields': {}}\n"
+            "class IgnoredTestActions:\n"
+            "    pass\n",
+            encoding="utf-8",
+        )
+
+        # False-positive file passes the looser text filter, then AST excludes it
+        fp_text = (root / "_h909_d_false_pos.py").read_text(encoding="utf-8")
+        check("H909 discovery: text pre-filter is looser than AST parse",
+              op_contracts._might_hold_actions("_h909_d_false_pos.py", fp_text))
+
+        got_c, got_m = op_contracts.discover_worker(root)
+        all_c, all_m = op_contracts._scan_worker(root, parse_all=True)
+        expected_mixins = [
+            ("_h909_a", "IndirectActions"),
+            ("_h909_b", "AliasedBaseActions"),
+            ("_h909_b", "DecoratedActions"),
+            ("_h909_c", "Actions"),
+            ("_h909_c", "SplitActions"),
+        ]
+        check("H909 discovery: odd classes (indirect base, alias, decorated, multiline, bare, split) match full scan and order",
+              got_c == all_c and got_m == all_m and got_m == expected_mixins
+              and set(got_c) == {"from_indirect", "from_alias_1", "from_alias_2", "from_model"},
+              (got_m, sorted(got_c)))
+
+        # Importing those mixins through model.action_mixins(worker_dir) preserves order and checks duplicates
+        sys.path.insert(0, str(root))
+        try:
+            loaded = model_mod.action_mixins(root)
+            check("H909 discovery: model.action_mixins(worker_dir) loads classes in exact order",
+                  [(c.__module__, c.__name__) for c in loaded] == expected_mixins,
+                  [(c.__module__, c.__name__) for c in loaded])
+            (root / "_h909_z_dup.py").write_text(
+                "class DupAttrActions:\n"
+                "    def op_bare(self, op):\n"
+                "        return []\n",
+                encoding="utf-8",
+            )
+            dup_attr_err = ""
+            try:
+                model_mod.action_mixins(root)
+            except ImportError as exc:
+                dup_attr_err = str(exc)
+            check("H909 discovery: duplicate method across mixins still raises ImportError",
+                  "op_bare" in dup_attr_err, dup_attr_err)
+        finally:
+            sys.path.remove(str(root))
+            for mod_name in ("_h909_a", "_h909_b", "_h909_c", "_h909_z_dup"):
+                sys.modules.pop(mod_name, None)
+
+    # 4. Error cases: missing type, duplicate type (across files and in model.py), missing folder
+    for label, files, needle in [
+        ("missing type in action file",
+         {"a.py": "CONTRACT = {'fields': {}}\nclass MissingTypeActions:\n    pass\n"},
+         "CONTRACT missing 'type'"),
+        ("missing type in model.py",
+         {"model.py": "CONTRACTS = [{'fields': {}}]\n"},
+         "CONTRACT missing 'type'"),
+        ("duplicate type across files",
+         {"a.py": "CONTRACT = {'type': 'dup', 'fields': {}}\nclass OneActions:\n    pass\n",
+          "b.py": "CONTRACT = {'type': 'dup', 'fields': {}}\nclass TwoActions:\n    pass\n"},
+         "duplicate CONTRACT for op type 'dup'"),
+        ("duplicate type with model.py",
+         {"a.py": "CONTRACT = {'type': 'dup_m', 'fields': {}}\nclass OneActions:\n    pass\n",
+          "model.py": "CONTRACTS = [{'type': 'dup_m', 'fields': {}}]\n"},
+         "duplicate CONTRACT for op type 'dup_m'"),
+    ]:
+        with tempfile.TemporaryDirectory(prefix="h909-err-") as td:
+            for fname, body in files.items():
+                (Path(td) / fname).write_text(body, encoding="utf-8")
+            err = ""
+            try:
+                op_contracts.collect_contracts(td)
+            except ValueError as exc:
+                err = str(exc)
+            check(f"H909 discovery: {label} raises ValueError", needle in err, err)
+
+    check("H909 discovery: missing worker_dir returns empty contracts and mixins",
+          op_contracts.discover_worker(Path("/nonexistent/h909-worker-dir")) == ({}, []))
+
+    # 5. ready_made() still takes precedence for the web build when NAPKIN_READY_MADE is set
+    with tempfile.TemporaryDirectory(prefix="h909-ready-") as td:
+        ready_path = Path(td) / "ready.marshal"
+        with open(ready_path, "wb") as f:
+            marshal.dump({"contracts": {"stub_op": {"type": "stub_op", "fields": {}}},
+                          "mixins": [["stub_mod", "StubActions"]]}, f)
+        prev_env = os.environ.get("NAPKIN_READY_MADE")
+        os.environ["NAPKIN_READY_MADE"] = str(ready_path)
+        try:
+            check("H909 discovery: ready_made() still serves contracts and mixins for the web",
+                  op_contracts.collect_contracts() == {"stub_op": {"type": "stub_op", "fields": {}}}
+                  and op_contracts.discover_mixins() == [("stub_mod", "StubActions")])
+        finally:
+            if prev_env is None:
+                os.environ.pop("NAPKIN_READY_MADE", None)
+            else:
+                os.environ["NAPKIN_READY_MADE"] = prev_env
+
+
 _check_rotation_kind()
 _check_moved_plane_transforms()
+_check_worker_discovery()
 check("op contracts: op_refs reads sweep path list, loft sections, revolve drawings/region, and region lines",
       op_contracts.op_refs({"id": "sw1", "type": "sweep", "profile": {"rect": "c1"}, "path": ["div"]}) == ["c1", "div"]
       and op_contracts.op_refs({"id": "lf1", "type": "loft", "sections": [{"rect": "r1"}, {"face": {"body": "b1"}}]}) == ["r1", "b1"]
