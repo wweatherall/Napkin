@@ -40,6 +40,7 @@ var _fur: MeshInstance3D
 var _skins: Array[ShaderMaterial] = []
 static var _shell: ArrayMesh          # one copy shared by every kitten
 static var _far_shell: ArrayMesh      # the same with a quarter of the triangles
+static var _coats := {}               # the painted coats, kept once read: each level's kittens wear the same ones
 var _surface := -1
 var _anim: AnimationPlayer
 var _skel: Skeleton3D
@@ -62,7 +63,7 @@ func _ready() -> void:
 		var m := _mesh.mesh.surface_get_material(i)
 		var part := ["Fur", "Coat", "Eyes", "Glint"].find(m.resource_name if m else "")
 		var s := ShaderMaterial.new()
-		s.shader = load("res://pips/kittens/skin.gdshader")
+		s.shader = preload("res://pips/kittens/skin.gdshader")
 		s.set_shader_parameter("part", part)
 		_mesh.set_surface_override_material(i, s)
 		_skins.append(s)
@@ -74,7 +75,7 @@ func _ready() -> void:
 		_shell = ArrayMesh.new()
 		var fmt: int = _mesh.mesh.surface_get_format(_surface) & (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 		_shell.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _mesh.mesh.surface_get_arrays(_surface), [], {}, fmt)
-		_far_shell = load("res://pips/kittens/far_fur.res")
+		_far_shell = preload("res://pips/kittens/far_fur.res")
 	_fur = MeshInstance3D.new()
 	_fur.name = "FurLayers"
 	_fur.mesh = _shell
@@ -158,7 +159,8 @@ func _set_long(v: bool) -> void:
 
 func _dress() -> void:
 	var look: Array = LOOKS[coat]
-	var tex: Texture2D = load("res://pips/kittens/coats/%s.png" % look[0])
+	if not _coats.has(look[0]): _coats[look[0]] = load("res://pips/kittens/coats/%s.png" % look[0])
+	var tex: Texture2D = _coats[look[0]]
 	for m in _skins:
 		m.set_shader_parameter("coat", tex)
 		m.set_shader_parameter("nose_colour", Color(look[1]))
@@ -173,11 +175,11 @@ func _dress() -> void:
 func _build() -> void:
 	_mats.clear()
 	_shown = -1
-	var shader: Shader = load("res://pips/kittens/fur.gdshader")
+	var shader: Shader = preload("res://pips/kittens/fur.gdshader")
 	for i in layers:
 		var m := ShaderMaterial.new()
 		m.shader = shader
-		m.set_shader_parameter("strand_map", load("res://pips/kittens/strands.png"))
+		m.set_shader_parameter("strand_map", preload("res://pips/kittens/strands.png"))
 		_mats.append(m)
 	_set_len(fur_length)
 	_dress()
