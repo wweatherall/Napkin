@@ -52,6 +52,24 @@ let sm = await st(); console.log('second finger mid-pull: ops', sm.ops, '(5 = no
 await pg.evaluate(() => window.pipsLevel(1));
 for (let i = 0; i < 60; i++) { const s = await st(); if (s.level === 1 && s.ops >= 5) break; await pg.waitForTimeout(1000); }
 await pg.waitForTimeout(2500);
+// mid-action (after a tap on the face), a pinch whose second finger comes late must not finish the pull
+p = await scr(1400, 700, 0);
+await tap(p[0], p[1]); await pg.waitForTimeout(500);
+let busy1 = await st();
+await touch('touchStart', [[p[0], p[1] + 60]]); await pg.waitForTimeout(400);
+await touch('touchStart', [[p[0], p[1] + 60], [p[0] + 90, p[1] + 60]]); await pg.waitForTimeout(100);
+for (let i = 1; i <= 6; i++) { await touch('touchMove', [[p[0] - 6 * i, p[1] + 60], [p[0] + 90 + 6 * i, p[1] + 60]]); await pg.waitForTimeout(40); }
+await touch('touchEnd', []); await pg.waitForTimeout(1500);
+let sp1 = await st(); console.log('tap face, then late pinch: ops', busy1.ops, '->', sp1.ops, '(no new board expected)');
+// then a one-finger drag up and lift finishes it where it lifts
+let q1 = await scr(1400, 700, 50);
+await touch('touchStart', [[p[0], p[1] + 40]]); await pg.waitForTimeout(300);
+for (let i = 1; i <= 8; i++) { await touch('touchMove', [[p[0], p[1] + 40 + (q1[1] - p[1] - 40) * i / 8]]); await pg.waitForTimeout(60); }
+await touch('touchEnd', []); await pg.waitForTimeout(2500);
+let sp2 = await st(); console.log('then drag and lift: ops', sp2.ops, '(6 = the board is made)');
+await pg.evaluate(() => window.pipsLevel(1));
+for (let i = 0; i < 60; i++) { const s = await st(); if (s.level === 1 && s.ops >= 5) break; await pg.waitForTimeout(1000); }
+await pg.waitForTimeout(2500);
 // level 1 in one gesture: press on the rectangle, drag up off it, let go
 p = await scr(1400, 700, 0);
 let q = await scr(1400, 700, 50);
