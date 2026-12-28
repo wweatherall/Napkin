@@ -73,7 +73,8 @@ const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
 if (missing.length) stop("This browser can't run Napkin. It's missing: " + missing.join(", "));
 else {
   const engine = new Engine({ ...CONFIG, fileSizes: { ...CONFIG.fileSizes, ...SIZES },
-    args: ["--", "--play", "--model=/tmp/napkin/Untitled.FCStd", "--out=/tmp/napkin/out"].concat(PIPS ? ["--pips"] : []), onProgress: loading });
+    // Napkin itself keeps sound off (it lets the Mac sleep); the kittens meow
+    args: (PIPS ? ["--audio-driver", "AudioWorklet"] : []).concat(["--", "--play", "--model=/tmp/napkin/Untitled.FCStd", "--out=/tmp/napkin/out"], PIPS ? ["--pips"] : []), onProgress: loading });
   // Napkin runs in "/", so the "../Resources" it looks in beside its program is /Resources here (ModelFiles._beside_project)
   Promise.all(Object.keys(FILES).map((name) => engine.preloadFile("resources/" + name, "/Resources/" + name)))
     .then(() => engine.init("index"))

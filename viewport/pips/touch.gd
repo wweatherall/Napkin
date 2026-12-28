@@ -195,13 +195,14 @@ func _flow_toolbar() -> void:
 
 func _fit() -> void:
 	"""Fit Pips's own panel, the number pad and Napkin's Properties to the screen's width."""
-	if pips.ui_hint == null: return
+	if pips.ui_panel == null: return
 	var w: float = get_viewport().get_visible_rect().size.x
 	if not flowed and w < m.ui.toolbar_single_row_width() - 200.0: _flow_toolbar()
+	if not touched: return                                 # pips.gd places it beside the on-screen keys
 	var panel: Control = pips.ui_panel
+	panel.offset_left = 12.0
 	var wide := minf(648.0, w - 24.0)
 	panel.offset_right = 12.0 + wide
-	pips.ui_hint.custom_minimum_size.x = wide - 28.0
 	panel.offset_top = panel.offset_bottom - 10.0         # the panel takes its contents' height again
 	var props: Control = m.ui.properties_panel
 	if props != null: props.offset_left = -minf(360.0, w - 20.0)
@@ -239,7 +240,7 @@ func make_pad(layer: CanvasLayer, row: Container) -> void:
 	bar.add_theme_constant_override("separation", 6)
 	chip.add_child(bar)
 	chip_level = pips._button("Level 1", func(): pips.ui_panel.visible = not pips.ui_panel.visible)
-	chip_level.tooltip_text = "The level's hint and buttons"
+	chip_level.tooltip_text = "The level's buttons"
 	bar.add_child(chip_level)
 	pad_button = pips._button("Keys", func(): pad.visible = not pad.visible)
 	pad_button.tooltip_text = "Type a length or a count"
