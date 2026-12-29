@@ -730,6 +730,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T666 | A new group stays selected, and boards can be grouped inside a group | Done |
 | T667 | Exports wait for the last action, shallow arcs look round, and Shift+Z allows for Prope... | Done |
 | T668 | A drag after a tap always ends the rectangle (circle, pull, move), and a rectangle may ... | Done |
+| T669 | Move on a plane: Tab steps only through snap points that can matter there | Done |
 
 ## Details
 

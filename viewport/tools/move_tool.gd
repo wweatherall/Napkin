@@ -458,31 +458,41 @@ static func _snap_label(mode: String, ax := -1) -> String:
 	return base
 
 
-func _move_snap_order(dest_pt: Vector3) -> Array[Dictionary]:
-	"""H721: Tab cycle for Move across all available axes without duplicates.
-	Axis-locked moves cycle only that axis; free and plane-locked moves pin the axis order on the
-	first Tab press so cursor motion never jumps the holding plane to another dimension."""
+func _move_plane_axis() -> int:
+	"""Axis normal to the plane this move slides on (0=red, 1=green, 2=blue), or -1 if none / tilted."""
 	var lock_mode: String = state.get("lock_mode", "free")
-	var avail: Array[int] = []
-	if lock_mode == "axis":
-		avail.append(state["lock"])
-	elif lock_mode == "plane":
-		var locked_ax: int = state.get("lock", -1)
-		var first := _snap_axis(dest_pt)
-		if first >= 0 and first != locked_ax:
-			avail.append(first)
-		for a in [0, 1, 2]:
-			if a != locked_ax and not avail.has(a):
-				avail.append(a)
-	else:
-		var first := _snap_ax if _snap_ax >= 0 else _snap_axis(dest_pt)
-		if first >= 0:
-			avail.append(first)
-		for a in [0, 1, 2]:
-			if not avail.has(a):
-				avail.append(a)
-	if _snap_cycle_axes.is_empty() or _snap_cycle_axes.size() != avail.size() \
-			or avail.any(func(a): return not _snap_cycle_axes.has(a)):
+	if lock_mode == "plane":
+		return state.get("lock", -1)
+	if lock_mode == "free":
+		if state.get("kind", "") == "on face" and state.has("free_plane_normal"):
+			var fn: Vector3 = state["free_plane_normal"]
+			for a in [0, 1, 2]:
+				if absf(fn[a]) >= 0.999:
+					return a
+			return -1
+		if state.has("free_plane") and int(state["free_plane"]) in [0, 1, 2]:
+			return int(state["free_plane"])
+	return -1
+
+
+func _move_snap_order(dest_pt: Vector3) -> Array[Dictionary]:
+	"""H721 / H919: Tab cycle for Move across the available axes without duplicates.
+	Axis-locked moves cycle only that axis; plane-locked moves and free moves on an axis-aligned
+	plane cycle only the plane's two axes. The axis order is pinned on the first Tab press so
+	cursor motion or a plane change never jumps the holding plane mid-cycle."""
+	var lock_mode: String = state.get("lock_mode", "free")
+	if _snap_cycle_axes.is_empty():
+		var avail: Array[int] = []
+		if lock_mode == "axis":
+			avail.append(state["lock"])
+		else:
+			var excluded := _move_plane_axis()
+			var first := _snap_ax if (lock_mode == "free" and _snap_ax >= 0 and _snap_ax != excluded) else _snap_axis(dest_pt)
+			if first >= 0 and first != excluded:
+				avail.append(first)
+			for a in [0, 1, 2]:
+				if a != excluded and not avail.has(a):
+					avail.append(a)
 		_snap_cycle_axes = avail
 	var ref: Vector3 = state.get("ref", Vector3.ZERO)
 	var out: Array[Dictionary] = [{"mode": "grab", "ax": -1}]
@@ -1094,9 +1104,11 @@ func _move_move(screen: Vector2) -> void:
 						if ctx.model.drawing(body).get("on", "") == hit["body"]:
 							# World-axis rounding can lift a drawing off its sloped board face.
 							dest -= fn * (dest - hit["point"]).dot(fn)
+					state["free_plane_normal"] = Geo.clean_normal(hit["normal"])
 					kind = "on face"
 				else:
 					dest = ctx.pick.plane_dest(screen, ref, plane_n)
+					state.erase("free_plane_normal")
 					kind = axis_lock_label(state)
 					if mode == "free" and state["free_plane"] != 2: kind = "free, on the %s plane" % AXIS_LOCK_PLANES[state["free_plane"]]
 	if dest == null:

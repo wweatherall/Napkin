@@ -481,6 +481,8 @@ func _shortcut_entered_copy() -> void:
 	await _test_fitted_board_moves()
 	# H638 (T414): a board riding on a moved board and fitted to another, and a curved board's exact height
 	await _test_riding_fitted_moves()
+	# H919 (T669): free move on an axis-aligned plane cycles only that plane's two axes
+	await _tab_on_free_plane()
 
 
 func _bounds_close(a: Array, b: Array, tol := 0.01) -> bool:
@@ -1036,3 +1038,89 @@ func _mode_and_hold() -> void:
 	harness._ok("H891: Move chosen again has forgotten the last move: a typed distance leaves it as it was",
 		move.last_action.is_empty() and m.doc.ops.size() == ops and m.doc.ops.back().vector == made.vector
 		and absf(made.vector[0] - 40.0) < 0.01, [move.last_action, m.doc.ops.back()])
+
+
+func _tab_on_free_plane() -> void:
+	"""H919 (T669): free move on the red/blue plane skips green, deduplicates, reverses with Shift+Tab,
+	pins the axis order if free_plane changes mid-cycle, resets on an arrow-key lock, and keeps all
+	three axes on a tilted face."""
+	await harness._fresh("move_tab_free_plane", harness._plank(1, Vector3(1000, 500, 0), Vector3(200, 500, 50)))
+	# Low side view matching William's feedback (2026-12-28 233513): free move on the red/blue plane.
+	await harness._view(Vector3(1100, 500, 25), -5.0, -10.0, 1.5)
+	await harness.get_tree().physics_frame
+	var tool = m.tools["move"]
+	await harness._tool("move")
+	tool.reset()
+	await harness._grab(Vector3(1000, 500, 25))
+	await harness._key(KEY_ALT) # copy mode, as in William's note
+	await harness._drag_to(Vector3(1200, 500, 25), 6)
+	var fp: int = int(tool.state.get("free_plane", -1))
+	var fwd := []
+	var seen_holds := []
+	var dup_hold := false
+	var saw_green := false
+	var wrapped := false
+	for _i in 10:
+		await harness._key(KEY_TAB)
+		var stop := [tool._snap_mode, tool._snap_ax]
+		fwd.append(stop)
+		if tool._snap_ax == 1:
+			saw_green = true
+		var h: Vector3 = tool._hold_point_on_axis(tool._snap_mode, max(tool._snap_ax, 0), tool.state["dest"][max(tool._snap_ax, 0)])
+		for prev in seen_holds:
+			if prev.distance_to(h) < 0.01:
+				dup_hold = true
+		seen_holds.append(h)
+		if tool._snap_mode == "grab":
+			wrapped = true
+			break
+	# Walk back with Shift+Tab: must visit the exact reverse sequence and wrap to grab.
+	var back := []
+	for _i in fwd.size():
+		await harness._key_state(KEY_SHIFT, true)
+		await harness._key(KEY_TAB)
+		await harness._key_state(KEY_SHIFT, false)
+		back.append([tool._snap_mode, tool._snap_ax])
+	var rev_expected := []
+	for i in range(fwd.size() - 2, -1, -1):
+		rev_expected.append(fwd[i])
+	rev_expected.append(["grab", -1])
+	harness._ok("H919: free move on the red/blue plane skips green, avoids duplicate holds, and Shift+Tab reverses",
+		fp == 1 and wrapped and not saw_green and not dup_hold and back == rev_expected,
+		[fp, wrapped, saw_green, dup_hold, fwd, back, rev_expected])
+
+	# Pin: changing free_plane under the pointer mid-cycle must not jump _snap_cycle_axes.
+	await harness._key(KEY_TAB)
+	var pinned: Array = tool._snap_cycle_axes.duplicate()
+	tool.state["free_plane"] = 2
+	var after_change: Array = tool._move_snap_order(tool.state["dest"])
+	var after_axes := {}
+	for entry in after_change:
+		if entry["ax"] >= 0: after_axes[entry["ax"]] = true
+	harness._ok("H919: free_plane changing mid-cycle keeps the pinned axis order (H721)",
+		pinned.size() == 2 and not pinned.has(1) and not after_axes.has(1) and tool._snap_cycle_axes == pinned,
+		[pinned, tool._snap_cycle_axes, after_axes])
+
+	# Pressing an arrow-key lock after Tab clears the pin and switches to that lock's axis.
+	await harness._key(KEY_LEFT) # green axis lock
+	var locked_order: Array = tool._move_snap_order(tool.state["dest"])
+	var locked_axes := {}
+	for entry in locked_order:
+		if entry["ax"] >= 0: locked_axes[entry["ax"]] = true
+	await harness._key(KEY_ESCAPE)
+	harness._ok("H919: arrow-key lock after Tab clears the pin and cycles only the locked axis",
+		locked_axes.keys() == [1], [locked_axes])
+
+	# Tilted face (not square to the axes): keep all three axes.
+	await harness._grab(Vector3(1000, 500, 25))
+	await harness._drag_to(Vector3(1200, 500, 25), 4)
+	tool.state["kind"] = "on face"
+	tool.state["free_plane_normal"] = Vector3(1, 0, 1).normalized()
+	tool._snap_cycle_axes.clear()
+	var tilted_order: Array = tool._move_snap_order(tool.state["dest"])
+	var tilted_axes := {}
+	for entry in tilted_order:
+		if entry["ax"] >= 0: tilted_axes[entry["ax"]] = true
+	await harness._key(KEY_ESCAPE)
+	harness._ok("H919: free move on a tilted face keeps all three axes in Tab cycle",
+		tilted_axes.size() == 3, [tilted_axes])
