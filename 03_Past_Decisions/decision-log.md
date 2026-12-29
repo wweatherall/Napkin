@@ -581,6 +581,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T661 | Kittens keep dropping until four have eaten, and the level strip goes | Open |
 | T662 | A kitten falls when its board goes, pops out of a new solid, and finds its way up stairs | Open |
 | T663 | A rectangle drawn from a board's edge outwards pulls up into a board | Open |
+| T664 | Our tools: start the job that was asked for, let a returned job be retaken, and list ev... | Open |
 
 ## Tunables
 
