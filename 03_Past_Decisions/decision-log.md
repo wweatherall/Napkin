@@ -579,6 +579,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T658 | Move slides on the plane you face, not always the ground, and lets go of axes and edges... | Open |
 | T659 | A copy in Move snaps to the board it was copied from, so stairs can be pointed (William... | Open |
 | T661 | Kittens keep dropping until four have eaten, and the level strip goes | Open |
+| T662 | A kitten falls when its board goes, pops out of a new solid, and finds its way up stairs | Open |
 
 ## Tunables
 
