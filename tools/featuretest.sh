@@ -170,6 +170,7 @@ for arg in "$@"; do
     --day) DAY=1 ;;
     --full) FULL=1 ;;
     --list) LIST=1 ;;
+    -*) echo "featuretest.sh: unknown option: $arg" >&2; exit 2 ;;
     *) [ -z "$OUT" ] && OUT=$arg ;;
   esac
 done
@@ -271,6 +272,7 @@ fi
 set_test_tmpdir || exit 1
 if [ -z "$OUT" ]; then OUT=$(make_test_output feature) || exit 1; fi
 mkdir -p "$OUT" && touch "$OUT/.metadata_never_index" || exit 1
+OUT=$(cd "$OUT" && pwd -P)
 OUT_PARENT=$(cd "$(dirname "$OUT")" && pwd -P)
 TMP_REAL=$(cd "$TEST_TMPDIR" && pwd -P)
 if [ "$OUT_PARENT" = "$TMP_REAL" ]; then

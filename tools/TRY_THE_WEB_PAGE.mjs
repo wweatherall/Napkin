@@ -12,6 +12,11 @@ import { open } from '../web/lean/tab.mjs';
 import { serveWebDir } from '../web/lean/measure.mjs';
 
 const [what, picture] = process.argv.slice(2);
+const _nodeMajor = parseInt(process.versions.node.split('.')[0], 10);
+if (_nodeMajor < 22) {
+  console.error(`TRY_THE_WEB_PAGE.mjs needs Node >= 22 (found ${process.version})`);
+  process.exit(2);
+}
 const LIMIT_S = 480, FREECAD_S = 150;      // a FreeCAD that takes longer than this to start is no use to a visitor
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const tabs = new Set();
