@@ -582,6 +582,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T665 | Napkin's web page fits a phone held upright | On the board (H916) |
 | T666 | A new group stays selected, and boards can be grouped inside a group | On the board (H917) |
 | T667 | Exports wait for the last action, shallow arcs look round, and Shift+Z allows for Prope... | On the board (H918) |
+| T669 | Move on a plane: Tab steps only through snap points that can matter there | In progress |
 
 ## Tunables
 
