@@ -76,6 +76,9 @@ const CLIMB_TIME := 1.7
 const LEAP_UP := 1050.0     # mm/s
 const LEAP_GRAV := 3400.0   # mm/s² until it's level with where it left
 const LEAP_REACH := 0.6     # how much of the gap it clears
+const POP_UP := 1150.0      # mm/s when a drawn solid pops a kitten into the air
+const HEADROOM := 165.0     # mm above a kitten's feet: a solid below this overlaps it; above this leaves it be
+const HATCH_ROOM := 320.0   # mm round the spot under the hatch that's clear before the next one drops
 const LOST_AT := -9000.0    # mm down: gone
 const WAIL_SOUND := 3.0     # m/s: the speed of sound for a falling kitten's meow (slow, so the Doppler effect is plain)
 const WAILS := [1, 4, 7, 10]      # the longest meows, drawn out to last the fall (same recordings, same pitch)
@@ -414,10 +417,49 @@ func surface(x: float, y: float, below := 4000.0) -> float:
 	return r.p.z if not r.is_empty() else VOID
 
 
+func _floor_below(x: float, y: float, below: float) -> float:
+	"""The highest upward-facing top under `below` mm, or VOID (ignores undersides hit from inside a solid)."""
+	var r := _ray(Vector3(x, y, below), Vector3(x, y, -900))
+	return r.p.z if not r.is_empty() and r.normal.y > 0.1 else VOID
+
+
+func _solid_overlap(x: float, y: float, z: float) -> Dictionary:
+	"""Whether a solid occupies the kitten's space at (x, y, z) (inside a solid, or a board's underside within
+	HEADROOM of its feet). Collects upward ray hits above z + 8 mm: GodotPhysics3D flips backface normals on
+	ConcavePolygonShape3D, so odd hit count proves z + 8 mm starts inside a solid (hits[0] is its top) while even hit
+	count starts in open air (hits[0] is the lowest ceiling above). Returns {top, ceil} or {}."""
+	var hits: Array = []
+	var cur := z + 8.0
+	for _i in 16:
+		var r := _ray(Vector3(x, y, cur), Vector3(x, y, 4000.0))
+		if r.is_empty(): break
+		hits.append(r.p.z)
+		cur = r.p.z + 2.0
+	if hits.is_empty(): return {}
+	var top := VOID
+	var idx := 0
+	if hits.size() % 2 == 1:
+		top = hits[0]                                       # started inside a solid: first exit is its top
+		idx = 1
+	else:
+		if hits[0] >= z + HEADROOM: return {}               # lowest board above is well above its head
+		top = hits[1]                                       # overlapping board [hits[0], hits[1]]
+		idx = 2
+	var ceil_z := INF
+	while idx + 1 < hits.size():
+		if hits[idx] < top + HEADROOM:
+			top = hits[idx + 1]                             # stacked board leaves no headroom: clear it too
+			idx += 2
+		else:
+			ceil_z = hits[idx]                              # higher board with enough headroom underneath
+			break
+	return {"top": top, "ceil": ceil_z}
+
+
 func sense() -> void:
-	"""Each tile's height: the highest top under nine points across it, so a narrow board counts; and its spot, the
-	point nearest its middle that's on that top, which is where a kitten stands on it (a bridge narrower than a tile,
-	off its middle, still carries kittens)."""
+	"""Each tile's height: felt at nine points across it, so a narrow board counts (while ignoring a 1-2 sample corner
+	graze when the tile's middle is mostly on a lower solid); and its spot, centred on that top rather than clinging to
+	an edge."""
 	var changed := false
 	for c in L.cols:
 		for r in L.rows:
@@ -427,13 +469,42 @@ func sense() -> void:
 			var found: Array = []
 			for d in SAMPLES:
 				var at := surface(o.x + d.x, o.y + d.y)
+				if at > VOID and at < -500.0: at = VOID     # the bottom of a hole
 				found.append(at)
 				h = maxf(h, at)
-			if h > VOID and h < -500.0: h = VOID          # the bottom of a hole
+			if h > VOID:
+				var top_n := 0
+				for at in found:
+					if at >= h - 45.0: top_n += 1
+				if top_n <= 2 and found[0] > VOID and found[0] < h - 45.0:
+					var ctr_n := 0
+					for at in found:
+						if at > VOID and absf(at - found[0]) <= 45.0: ctr_n += 1
+					if ctr_n >= 4:
+						h = found[0]
+						for at in found:
+							if at > VOID and absf(at - found[0]) <= 45.0: h = maxf(h, at)
 			var spot := Vector2.ZERO
 			if h > VOID:
-				for i in SAMPLES.size():                  # SAMPLES go out from the middle
-					if found[i] >= h - 45.0: spot = SAMPLES[i]; break
+				var sum := Vector2.ZERO
+				var cnt := 0
+				for i in SAMPLES.size():
+					if found[i] >= h - 45.0 and found[i] <= h + 45.0:
+						sum += SAMPLES[i]; cnt += 1
+				if cnt == SAMPLES.size():
+					spot = Vector2.ZERO
+				elif cnt == 1:
+					spot = sum
+				elif cnt > 1:
+					var avg := sum / float(cnt)
+					if absf(surface(o.x + avg.x, o.y + avg.y, h + BOUND) - h) <= 45.0:
+						spot = avg
+					else:
+						var best_d := INF
+						for i in SAMPLES.size():
+							if found[i] >= h - 45.0 and found[i] <= h + 45.0:
+								var dd: float = SAMPLES[i].distance_squared_to(avg)
+								if dd < best_d: best_d = dd; spot = SAMPLES[i]
 			spots[t] = spot
 			if absf(heights.get(t, 1e9) - h) > 2.0:
 				if heights.has(t):
@@ -472,8 +543,8 @@ func _check_way_open() -> bool:
 
 func _will_arrive(k: Dictionary) -> bool:
 	"""On its way to the bowl with nothing in between: no other needs to drop in for it (William, 2026-12-28)."""
-	if k.st in ["gather", "eat", "fall", "lost", "ouch", "poof"]: return false       # there already (`home`), or gone
-	return _open_way if k.st == "drop" or k.path.is_empty() else way_is_whole(k)
+	if k.st in ["gather", "eat", "lost", "ouch", "poof"] or (k.st == "fall" and not k.popped): return false       # there already (`home`), or gone
+	return _open_way if k.st in ["drop", "fall"] or k.path.is_empty() else way_is_whole(k)
 
 
 func _spawn_every() -> float:
@@ -517,10 +588,16 @@ func plan(k: Dictionary, desperate := false) -> Array:
 	wouldn't survive, only once it has given up waiting (desperate), and then it goes on through as if flat."""
 	var from: Vector2i = k.tile
 	var g := goal()
-	var full := {}                                     # stuck behind someone: ways round sitting kittens look better
-	if k.jam > 0:
+	var gz: float = heights.get(g, _ground_at(g))
+	var full := {}                                     # stuck behind someone: ways round queued or sitting kittens look better
+	if k.jam > 0 or k.lined > 1.2:
 		for o in kittens:
-			if o.i != k.i and o.st in ["wait", "blocked", "teeter"]: full[_tile_at(o)] = 4.0
+			if o.i == k.i: continue
+			if o.st in ["wait", "blocked", "teeter", "line", "yield"] or _jumping(o):
+				var ot := _tile_at(o)
+				full[ot] = full.get(ot, 0.0) + 4.0
+				if o.st == "line" or _jumping(o):
+					full[o.next] = full.get(o.next, 0.0) + 2.0
 	var dist := {from: 0.0}
 	var est := {from: _here(k)}
 	var prev := {}
@@ -549,9 +626,14 @@ func plan(k: Dictionary, desperate := false) -> Array:
 					if not desperate: continue
 					c = 1000.0
 				else:
-					var type := classify(hv - hu)
+					var dh: float = hv - hu
+					var type := classify(dh)
 					if type == "tall": continue
 					c = COST[type]
+					if type == "hop":
+						if -dh > CLIMB: c += 8.0                   # too deep to climb back up
+						if gz > VOID and hv < minf(hu, gz):        # dropping below the bowl's height throws away elevation
+							c += (minf(hu, gz) - hv) * 0.025
 			elif hv != null and hv <= VOID:
 				if not desperate: continue
 				c = 1000.0
@@ -572,9 +654,13 @@ func plan(k: Dictionary, desperate := false) -> Array:
 
 # ---------------- kittens ----------------
 func _clear_below() -> bool:
-	"""Whether the spot under the hatch is empty, and nobody will have walked there by the time a kitten lands."""
+	"""Whether the spot under the hatch is empty, and nobody is dropping into it or waiting under it."""
 	var c := centre(Vector2i(L.ent[0], L.ent[1]))
-	return kittens.all(func(o): return not _solid(o) or Vector2(o.x - c.x, o.y - c.y).length() > 320.0)
+	for o in kittens:
+		if o.st == "drop": return false
+		if (_solid(o) or (o.st == "fall" and o.popped)) and Vector2(o.x - c.x, o.y - c.y).length() <= HATCH_ROOM:
+			return false
+	return true
 
 
 func _spawn() -> void:
@@ -587,7 +673,7 @@ func _spawn() -> void:
 		"waited": 0.0, "gaveup": 0.0, "rev": -1, "path": [], "known": {}, "next": ent, "aim": ent,
 		"off": (1.0 if spawned % 2 == 0 else -1.0) * rng.randf_range(6.0, 22.0), 
 		"bump": 0.0, "to_bowl": false, "via": Vector2.ZERO, "leg": 1, "best": INF, "stuck": 0.0, "jam": 0, "rail": false, "held": false, "side": 0.0, "side_t": 0.0, "shift": 0.0, "hey": 0.0, "face": 0.0, "dot_t": 0.0, "meow_t": 3.0 + rng.randf() * 5.0, "voice": coat.voice, "coat": coat,
-		"v": 0.0, "hang": c, "vyaw": 0.0, "tilt": 0.0, "dz": 0.0, "back": 0.0, "said": false, "play": "", "vx": Vector2.ZERO, "leapt": false, "wail": null, "ear": 0.0, "ear0": 1.0, "base": 1.0,
+		"v": 0.0, "hang": c, "vyaw": 0.0, "tilt": 0.0, "dz": 0.0, "back": 0.0, "said": false, "play": "", "vx": Vector2.ZERO, "leapt": false, "popped": false, "wail": null, "ear": 0.0, "ear0": 1.0, "base": 1.0,
 		"rig": _kitten(coat), "dots": _dots(coat)}
 	kittens.append(k)
 	spawned += 1
@@ -623,9 +709,15 @@ func step(dt: float) -> void:
 		if t_eat < 0.0:
 			if kittens.size() < MAX_IN_YARD and home + kittens.filter(_will_arrive).size() < GOAL_KITTENS:
 				t_spawn -= dt
-				if t_spawn <= 0.0 and (t_spawn < -5.0 or _clear_below()):
-					_spawn()
-					t_spawn = _spawn_every()
+				if t_spawn <= 0.0:
+					if _clear_below():
+						_spawn()
+						t_spawn = _spawn_every()
+					else:
+						var hc := centre(Vector2i(L.ent[0], L.ent[1]))
+						for o in kittens:
+							if o.st == "wait" and Vector2(o.x - hc.x, o.y - hc.y).length() <= HATCH_ROOM:
+								_give_way(o)
 			else:
 				t_spawn = maxf(t_spawn - dt, 0.0)
 	for k in kittens: _kitten_step(k, dt)
@@ -668,9 +760,91 @@ func _poof(k: Dictionary) -> void:
 	_say(k, "sad")
 
 
+func _landing_clear(p: Vector2, me: Dictionary, z: float) -> bool:
+	"""Whether landing at (p, z) avoids overlapping any solid kitten or another dropping/popped kitten."""
+	if not _room_at(Vector3(p.x, p.y, 0), me.vyaw, z, me, 8.0): return false
+	for o in kittens:
+		if o.i == me.i: continue
+		if o.st == "drop" or (o.st == "fall" and o.popped):
+			if Vector2(o.x, o.y).distance_to(p) < 170.0: return false
+	return true
+
+
+func _clear_landing(k: Dictionary, z: float) -> Vector2:
+	"""Nearest clear spot on surface z to (k.x, k.y) so popped/dropping kittens don't land on another kitten."""
+	var here := Vector2(k.x, k.y)
+	if _landing_clear(here, k, z): return here
+	for rad in [95.0, 155.0, 215.0]:
+		for i in 12:
+			var a: float = i * TAU / 12.0 + float(k.i) * 0.7
+			var p: Vector2 = here + Vector2.from_angle(a) * rad
+			if p.x < 40.0 or p.y < 40.0 or p.x > L.cols * TILE - 40.0 or p.y > L.rows * TILE - 40.0: continue
+			if supported(Vector3(p.x, p.y, 0), z) and _landing_clear(p, k, z): return p
+	return here
+
+
+func _start_fall(k: Dictionary) -> void:
+	if k.st == "gather":
+		home = maxi(0, home - 1)
+		_update_bowl_label()
+	k.vz = 0.0
+	k.top = k.z
+	k.v = 0.0
+	k.leapt = false
+	k.popped = false
+	k.vx = Vector2.ZERO
+	k.path = []
+	_draw_path(k)
+	_go(k, "fall")
+
+
+func _pop_up(k: Dictionary, hit: Dictionary) -> void:
+	"""Pop a kitten up into the air with a meow when a solid overlaps its space, landing cleanly on top."""
+	var top_z: float = hit.top
+	var ceil_z: float = hit.ceil
+	if k.st == "gather":
+		home = maxi(0, home - 1)
+		_update_bowl_label()
+	var old_z: float = k.z
+	var max_rise: float = (ceil_z - HEADROOM - (top_z + 28.0)) if ceil_z < INF else 1000.0
+	var vz: float = POP_UP if max_rise >= 130.0 else sqrt(2.0 * GRAV * maxf(10.0, max_rise))
+	k.z = top_z + 8.0
+	k.vz = vz
+	k.top = minf(old_z, top_z)       # safe landing on top_z, or back on old_z if a refused draft vanishes
+	k.v = 0.0
+	k.leapt = false
+	k.popped = true
+	k.vx = Vector2.ZERO
+	var landing := _clear_landing(k, top_z)
+	if landing.distance_to(Vector2(k.x, k.y)) > 2.0:
+		var air := maxf(0.18, 2.0 * vz / GRAV)
+		k.vx = (landing - Vector2(k.x, k.y)) / air
+	k.path = []
+	_draw_path(k)
+	_go(k, "fall")
+	_say(k, "confused")
+
+
 func _kitten_step(k: Dictionary, dt: float) -> void:
 	k.t += dt
 	k.bump = maxf(0.0, k.bump - dt * 3.0)
+	if not k.st in ["lost", "ouch", "poof"]:
+		var overlap := _solid_overlap(k.x, k.y, k.z)
+		if not overlap.is_empty():
+			var step_ok: bool = k.st == "move" and ((_jumping(k) and overlap.top <= maxf(k.z0, k.z1) + 25.0)
+				or (k.kind == "walk" and overlap.top <= k.z + STEP + 5.0 and overlap.top <= maxf(k.z0, k.z1) + 10.0))
+			if not step_ok:
+				_pop_up(k, overlap)
+				_pose(k, dt)
+				return
+		if k.st in ["wait", "land", "splat", "blocked", "peek", "teeter", "yield", "out", "line", "gather", "eat"]:
+			var under := _floor_below(k.x, k.y, k.z + STEP)
+			if under > k.z - 90.0 and under < k.z + STEP + 30.0:
+				k.z = move_toward(k.z, under, 500.0 * dt)
+			elif not _held_up(Vector2(k.x, k.y), k.z):
+				_start_fall(k)
+				_pose(k, dt)
+				return
 	match k.st:
 		"drop", "fall":
 			k.vz -= (LEAP_GRAV if k.leapt and k.z > k.top else GRAV) * dt
@@ -678,20 +852,29 @@ func _kitten_step(k: Dictionary, dt: float) -> void:
 				if k.z < k.top: k.vx *= exp(-5.0 * dt)          # it had its go
 				k.x += k.vx.x * dt; k.y += k.vx.y * dt
 				_wail(k, dt)
+			elif k.popped:
+				k.x += k.vx.x * dt; k.y += k.vx.y * dt
 			var nz: float = k.z + k.vz * dt
-			var land := surface(k.x, k.y, k.z + 1.0)
-			if land > VOID and land >= nz:
+			var land := _floor_below(k.x, k.y, k.z + 1.0)
+			if land > VOID and land >= nz and k.vz <= 0.0:
 				var drop: float = k.top - land
 				var was_drop: bool = k.st == "drop"
+				var was_pop: bool = k.popped
 				k.z = land
 				k.leapt = false
+				k.popped = false
+				k.vx = Vector2.ZERO
+				if was_drop and not _room_at(Vector3(k.x, k.y, 0), k.vyaw, land, k, 2.0):
+					var clear := _clear_landing(k, land)
+					k.x = clear.x; k.y = clear.y
 				k.tile = Vector2i(floori(k.x / TILE), floori(k.y / TILE))
 				if drop > FALLMAX:
 					_lose(k, "ouch"); _say(k, "sad")
-				elif not was_drop and drop > HOP:
+				elif not was_drop and not was_pop and drop > HOP:
 					_go(k, "splat"); _say(k, "sad")            # dazed, then it shakes it off
 				else:
-					_go(k, "land"); _say(k, "happy" if was_drop else "confused")
+					_go(k, "land")
+					if not was_pop: _say(k, "happy" if was_drop else "confused")
 			else:
 				k.z = nz
 				if k.z < LOST_AT: _lose(k, "lost")
@@ -739,20 +922,8 @@ func _kitten_step(k: Dictionary, dt: float) -> void:
 			_walk(k, dt)
 		"gather":                                    # at the bowl, waiting for four to arrive
 			k.yaw = lerp_angle(k.yaw, _face_bowl(k), minf(1.0, dt * 6.0))
-			var under := surface(k.x, k.y, k.z + STEP)
-			if under > k.z - 90.0 and under < k.z + STEP + 30.0:
-				k.z = move_toward(k.z, under, 500.0 * dt)
-			elif not _held_up(Vector2(k.x, k.y), k.z):
-				home = maxi(0, home - 1)
-				_update_bowl_label()
-				k.vz = 0.0; k.top = k.z; _go(k, "fall")
 		"eat":
 			k.yaw = _face_bowl(k)
-			var under := surface(k.x, k.y, k.z + STEP)
-			if under > k.z - 90.0 and under < k.z + STEP + 30.0:
-				k.z = move_toward(k.z, under, 500.0 * dt)
-			elif not _held_up(Vector2(k.x, k.y), k.z):
-				k.vz = 0.0; k.top = k.z; _go(k, "fall")
 	k.meow_t -= dt
 	if k.meow_t <= 0.0 and k.st in ["move", "wait", "gather", "eat"]:
 		_say(k, "happy" if k.st == "eat" else ("confused" if k.st == "wait" else "cute"))
@@ -791,10 +962,10 @@ func _stroll(k: Dictionary, dt: float) -> void:
 	if at != pos and not _fits(k, at, k.vyaw): at = pos
 	k.x = at.x; k.y = at.y
 	if k.v > 8.0: k.yaw = way.angle()
-	var under := surface(at.x, at.y)
+	var under := _floor_below(at.x, at.y, k.z + STEP + 15.0)
 	if under > k.z - 75.0 and under < k.z + STEP + 30.0: k.z = move_toward(k.z, under, 500.0 * dt)
-	elif not k.rail and not _held_up(at, k.z):        # the plank went away under it
-		k.vz = 0.0; k.top = k.z; _go(k, "fall"); return
+	elif not _held_up(at, k.z) and (not k.rail or not _held_up(Vector2(k.to.x, k.to.y), k.z)):        # the plank went away under it
+		_start_fall(k); return
 	k.u = clampf(1.0 - left / maxf(1.0, k.len), 0.0, 1.0)
 	k.dot_t -= dt
 	if k.dot_t <= 0.0 and show_paths:
@@ -882,9 +1053,9 @@ func _firm(p: Vector2, z: float) -> bool:
 
 
 func _held_up(p: Vector2, z: float) -> bool:
-	"""Whether there's anything under a kitten at all: under its middle or a paw."""
+	"""Whether there's anything under a kitten at all: under its middle or a paw (never a board overhead)."""
 	for d in [Vector2.ZERO, Vector2(50, 0), Vector2(-50, 0), Vector2(0, 50), Vector2(0, -50)]:
-		if surface(p.x + d.x, p.y + d.y) > z - 90.0: return true
+		if _floor_below(p.x + d.x, p.y + d.y, z + STEP) > z - 90.0: return true
 	return false
 
 
@@ -1034,10 +1205,11 @@ func _crowd(dt: float) -> void:
 	for turn in 4:
 		for i in kittens.size():
 			var a: Dictionary = kittens[i]
-			if a.st == "drop":                               # make room under it
+			if a.st == "drop" or (a.st == "fall" and a.popped):      # make room under a dropping or popped kitten
+				var pa := _balls(a).map(func(x): return [x[0], x[1] + 25.0])
 				for b in kittens:
-					if b.i != a.i and _solid(b) and a.top - b.z < 500.0 and not _jumping(b):
-						_apart(a, b, _balls(a), _balls(b), 0.0, 1.0, 300.0 * dt * 0.25)
+					if b.i != a.i and _solid(b) and absf(a.z - b.z) < 500.0 and not _jumping(b):
+						_apart(a, b, pa, _balls(b), 0.0, 1.0, 450.0 * dt * 0.25)
 				continue
 			if not _solid(a): continue
 			for j in kittens.size():
@@ -1135,6 +1307,11 @@ func _jump(k: Dictionary, dt: float) -> void:
 		"climb": k.z = lerpf(lerpf(k.z0, k.z1 - HANG_DROP, smoothstep(0.13, 0.28, u)), k.z1, smoothstep(0.56, 0.8, u))
 		"bound": k.z = lerpf(k.z0, k.z1, smoothstep(0.26, 0.52, u))      # the clip's own jump is on top of these
 		"hop": k.z = lerpf(k.z0, k.z1, smoothstep(0.45, 0.8, u))
+	if k.kind == "climb":
+		if k.u < 0.13 and not _held_up(Vector2(k.x, k.y), k.z):
+			_start_fall(k); return
+		if k.u >= 0.13 and _floor_below(k.to.x, k.to.y, k.z1 + STEP) < k.z1 - BOUND:
+			_start_fall(k); return
 	if k.kind == "fall" and u >= 0.5:
 		k.vz = 0.0; k.top = k.z0; _go(k, "fall"); return
 	if u >= 1.0: k.jam = 0; _arrive(k)
@@ -1249,15 +1426,7 @@ func _covered(k: Dictionary) -> bool:
 
 
 func _get_out(k: Dictionary) -> bool:
-	"""Something was built over it. With no headroom it wriggles up on top; otherwise it walks out from under."""
-	var top := surface(k.x, k.y)
-	var up := _ray(Vector3(k.x, k.y, k.z + 4.0), Vector3(k.x, k.y, k.z + 200.0))
-	if not up.is_empty() or surface(k.x, k.y, k.z + 190.0) < k.z - 75.0:
-		if top - k.z <= HOP:
-			k.from = Vector3(k.x, k.y, 0); k.to = k.from; k.to_bowl = false
-			k.z0 = k.z; k.z1 = top; k.u = 0.0; k.kind = "bound"; k.dur = BOUND_TIME; k.v = 0.0
-			_go(k, "move")
-			return true
+	"""A board sits well above it (overlapping solids are already popped by _pop_up): walk out from under it."""
 	var from := _tile_at(k)
 	var prev := {from: from}
 	var open: Array = [from]
@@ -1274,7 +1443,7 @@ func _get_out(k: Dictionary) -> bool:
 			var n: Vector2i = t + d
 			if n.x < 0 or n.y < 0 or n.x >= L.cols or n.y >= L.rows or prev.has(n): continue
 			var nc := centre(n)
-			if absf(surface(nc.x, nc.y, k.z + 170.0) - k.z) > 75.0 or not _open_between(c, nc, k.z): continue
+			if absf(_floor_below(nc.x, nc.y, k.z + HEADROOM) - k.z) > 75.0 or not _open_between(c, nc, k.z): continue
 			prev[n] = t
 			open.append(n)
 	return false
@@ -1414,13 +1583,12 @@ func _start_move(k: Dictionary) -> void:
 		if k.kind != "fall" and not (absf(angle_difference(k.vyaw, k.yaw)) < 0.25 and _room_at(k.to, k.yaw, k.z1, k, 14.0) and _way_clear(k)):      # it waits till there's room to land
 			if k.st != "line": k.lined = 0.0; _go(k, "line")
 			k.lined += k.t; k.t = 0.0
-			if k.lined > 2.5:
+			if k.lined > 1.5:
 				var was: Vector2i = k.next
 				_compare_notes(k)                          # their way may be the better one
-				if _outranked(k): _give_way(k)
-				else:
-					var better := plan(k)
-					if not better.is_empty() and better[0] != was: k.lined = 0.0; _choose(k)
+				var better := plan(k)
+				if not better.is_empty() and better[0] != was: k.lined = 0.0; _choose(k)
+				elif k.lined > 2.5 and _outranked(k): _give_way(k)
 			return
 	if k.kind == "climb": _say(k, "effort")
 	_go(k, "move")
@@ -1497,7 +1665,7 @@ func _pose(k: Dictionary, dt: float) -> void:
 	var walks := false
 	match k.st:
 		"drop", "fall":
-			if k.leapt and t < 0.6: kit.act("moves/Leap", 1.0, 0.06)
+			if (k.leapt and t < 0.6) or (k.popped and k.vz > 0.0): kit.act("moves/Leap", 1.0, 0.06)
 			else: kit.act("moves/Fall", 1.6 if k.leapt else 1.0, 0.15)
 			p.scale = smoothstep(0.0, 0.25, t) if k.st == "drop" else 1.0
 		"land":

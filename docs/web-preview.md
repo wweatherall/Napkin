@@ -138,16 +138,22 @@ Without the flag nothing changes.
 The kittens (`viewport/pips/kittens/`, branch pips-kittens) are William's own model, coats and clips, made in his Chibi Kitten
 folder; `Credits.txt` goes with them and the meows are Walter Santi's recordings. Kittens keep dropping without a run
 limit or bottom level strip (on touch screens only the `Keys` number-pad button stays): slowly at first (every 6 s, capped at
-6 in the yard at once so waiting kittens never pile up), and once the first reaches the bowl they drop faster (every 1.2 s while
+6 in the yard at once so waiting kittens never pile up, and the hatch waits instead of dropping onto a kitten below), and once the first reaches the bowl they drop faster (every 1.2 s while
 the way stays open). Above the dish a billboarding `0/4` count fills to `4/4` as kittens arrive; at `4/4` they eat and the
 Level done banner offers Next level. A kitten walks while its way has a gap, trots once it's whole and gallops near the bowl
 (4 tiles for the first, then 3 tiles earlier per arrival up to 13 tiles, as long as no climb or hop remains); it bounds up
-60-130 mm, catches the top of 130-200 mm and scrambles up, and at anything taller sits, looks at the player and meows. At a gap with no way over it waits, then leaps short of the far side, and its meow drops
+60-130 mm, catches the top of 130-200 mm and scrambles up, and at anything taller sits, looks at the player and meows. Whenever
+nothing holds a kitten up (a deleted, moved or refused board in any state) it falls at once and lands if there is ground below;
+a drawn solid that overlaps a kitten pops it into the air with a meow onto the top (leaving kittens under a board well above
+their head where they are). Tile sensing ignores 1–2 sample corner slivers over a solid middle and centres each tile's standing
+spot on its top, while path planning avoids deep irreversible hops below the bowl's height so wide overlapping stairs stay
+climbable. At a gap with no way over it waits, then leaps short of the far side, and its meow drops
 (Doppler) as it falls away. Napkin keeps sound off, so Pips is started with `--audio-driver`:
 the page does it, and `./Play Pips.command` does on a Mac. Kittens are solid: a
 head ball and a rump ball each (`_balls`, `_crowd`). They go round, queue, shoulder sitting ones along, wait for room to land,
 and in a jam the one with the weaker claim backs off (`_claim`, `_give_way`). Round the bowl they shuffle up for whoever comes.
-The suite in parts, to run side by side: `PIPS_MOVES_ONLY=1` (moves, progressive gallop, 0/4..4/4, 5-minute yard cap, edge cases),
+The suite in parts, to run side by side: `PIPS_MOVES_ONLY=1` (moves, progressive gallop, 0/4..4/4, 5-minute yard cap, edge cases,
+and H913's five regressions plus three 8-kitten runs of the 185453 stairs; `=h913` runs H913 alone),
 `=crowds` (crowds and replays), `=snaps` (snapping to landforms), `=no` (the levels)
 with `PIPS_TOOLS_ONLY=1` or `PIPS_SOLVED_ONLY=1`; `PIPS_SOLVE=8,8,8` repeats levels, `PIPS_TRACE=1` says who is slow and why.
 

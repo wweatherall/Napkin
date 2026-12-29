@@ -26,7 +26,13 @@ func run() -> void:
 		print("PIPSTEST replayed")
 		harness.get_tree().quit(0)
 		return
-	var only := OS.get_environment("PIPS_MOVES_ONLY")       # "crowds", "plays" or "snaps": just those (crowds brings the plays); "no": just the levels; else the moves
+	var only := OS.get_environment("PIPS_MOVES_ONLY")       # "crowds", "plays", "snaps" or "h913": just those (crowds brings the plays); "no": just the levels; else the moves
+	if only == "h913":
+		await _h913_bugs()
+		_solid_check()
+		print("PIPSTEST %d passed, %d failed" % [passed, failed])
+		harness.get_tree().quit(1 if failed else 0)
+		return
 	if only in ["", "snaps"]: await _snaps()
 	if only == "snaps":
 		print("PIPSTEST %d passed, %d failed" % [passed, failed])
@@ -275,6 +281,7 @@ func _moves() -> void:
 	for i in range(0, pitch.size(), 8): print("   meow at %.2f s: pitch %.2f, %.1f dB" % pitch[i])
 	_check(pitch.size() > 20 and pitch[-1][1] < 0.6 and pitch[-1][2] < -3.0, "its meow drops and fades as it falls away")
 	await _continuous()
+	await _h913_bugs()
 	p.levels = p.levels.slice(0, 8)
 
 
@@ -599,3 +606,294 @@ func _level(i: int, name: String, should_win: bool, build: Callable, all := fals
 		for k in p.kittens:
 			print("  kitten %d: %s tile %s z %.0f waited %.1f blocked %.1f path %s" % [k.i, k.st, k.tile, k.z, k.waited, k.stuck, k.path])
 	print("PIPS %s L%d %s: %.0f s home %d lost %d ended %s ops %d" % ["ok" if ok else "FAIL", i + 1, name, p.t_run, p.home, p.lost, p.ended, m.doc.ops.size()])
+
+
+func _build_185453_stairs() -> void:
+	"""The exact Level 8 stairs from William's 2026-12-28 185453/185526/185536 ops.json."""
+	var doc := m.doc
+	var r: Dictionary = doc.add_op("rect", {
+		"corner": [0.0, -919.689819335938],
+		"plane": {"on": {"body": "b1", "normal": [0.0, 0.0, 1.0], "point": [900.0, 468.970306396484, 0.0]}},
+		"size": [477.353881835938, 919.689819335938],
+		"x": [-0.108020670711994, 0.9941486120224, 0.0],
+	}, false)
+	var b: Dictionary = doc.add_op("new_board", {
+		"body": doc.next_id("b"),
+		"distance": 94.0,
+		"support": "b1",
+		"target": {"rect": r.id},
+	}, false)
+	doc.add_op("move", {
+		"copy": true,
+		"count": 4,
+		"divide": false,
+		"selection": false,
+		"targets": [b.body],
+		"vector": [232.756958007812, 0.0, 100.0],
+	}, false)
+	doc.sync()
+	await harness._wait_until(func(): return not doc.busy(), 20000, "185453 stairs built", "185453")
+	await harness._frames(4)
+	await harness.get_tree().physics_frame
+	p.sense()
+
+
+func _h913_bugs() -> void:
+	"""H913: falling when a board goes in every state, popping out of overlapping solids (and edge cases),
+	waiting hatch when blocked, and William's 185453 Level 8 stairs solved by 8 kittens in a row (3 runs)."""
+	var doc := m.doc
+	var pres = m.pres
+	p.set_physics_process(false)
+
+	# --- Bug 1 (185407): kittens in every state fall when the board beneath is deleted (incl. under an overhead board) ---
+	p.levels = p.levels.slice(0, 8)
+	p.levels.append({"name": "H913_1", "cols": 16, "rows": 5, "ent": [1, 2], "exit": [14, 2],
+		"ground": [[0, 0, 16, 5, 0]], "wood": [], "hint": ""})
+	p.load_level(8)
+	for n in 600:
+		if p._opening == "": break
+		await harness._frames(1)
+	await harness._frames(4)
+	var r1: Dictionary = doc.add_op("rect", {"plane": {"normal": [0, 0, 1], "origin": [200, 0, 0]}, "size": [2600, 1000]}, false)
+	var b1: Dictionary = doc.add_op("new_board", {"target": {"rect": r1.id}, "distance": 160.0, "body": doc.next_id("b")}, false)
+	var r1_hi: Dictionary = doc.add_op("rect", {"plane": {"normal": [0, 0, 1], "origin": [2000, 0, 450]}, "size": [600, 1000]}, false)
+	doc.add_op("new_board", {"target": {"rect": r1_hi.id}, "distance": 50.0, "body": doc.next_id("b")}, false)
+	doc.sync()
+	await harness._wait_until(func(): return not doc.busy(), 20000, "bug1 platforms built", "bug1")
+	await harness._frames(3); await harness.get_tree().physics_frame
+	p.sense()
+	# Space kittens >= 350 mm apart on two rows so they don't touch each other
+	var test_states := [
+		["wait", 400.0, 250.0], ["blocked", 800.0, 250.0], ["peek", 1200.0, 250.0],
+		["teeter", 1600.0, 250.0], ["line", 2000.0, 250.0], ["land", 400.0, 750.0],
+		["splat", 800.0, 750.0], ["yield", 1200.0, 750.0], ["out", 1600.0, 750.0],
+		["move", 2000.0, 750.0], ["wait", 2350.0, 500.0], # last one is under the z=450..500 overhead board
+	]
+	for idx in test_states.size():
+		p._spawn()
+		var k: Dictionary = p.kittens[idx]
+		k.x = test_states[idx][1]; k.y = test_states[idx][2]
+		k.z = 160.0; k.top = 160.0
+		k.st = test_states[idx][0]; k.t = 0.0
+		k.tile = p._tile_at(k)
+		k.next = k.tile + Vector2i(1, 0)
+		k.from = Vector3(k.x, k.y, 0)
+		k.to = Vector3(k.x + 200.0, k.y, 0)
+		k.z0 = 160.0; k.z1 = 160.0; k.kind = "walk" if k.st == "move" else "bound"
+		k.out = [Vector2(k.x + 200.0, k.y)]
+		k.flee = Vector2(1, 0); k.flee_for = 5.0
+	doc.add_op("delete", {"targets": [b1.body]})
+	await harness._wait_until(func(): return not doc.busy(), 20000, "bug1 platform deleted", "bug1")
+	await harness._frames(3); await harness.get_tree().physics_frame
+	p.sense()
+	p.sim(0.6)
+	var stuck_air: Array = []
+	for idx in test_states.size():
+		var k: Dictionary = p.kittens[idx]
+		if k.z > 40.0:
+			stuck_air.append("%d(%s,z=%.0f,st=%s)" % [idx, test_states[idx][0], k.z, k.st])
+	_check(stuck_air.is_empty(), "H913 #1: deleting board drops kittens in every state (stuck in air: %s)" % [stuck_air])
+
+	# --- Bug 2 (191217): drawn solid overlapping kitten pops it up with a meow; high board leaves it ---
+	await _yard([[0, 0, 12, 3, 0]], 12)
+	p.sense()
+	p._spawn(); p._spawn()
+	var k_in: Dictionary = p.kittens[0]
+	k_in.x = 700.0; k_in.y = 300.0; k_in.z = 0.0; k_in.st = "wait"; k_in.t = 0.0; k_in.tile = p._tile_at(k_in)
+	var k_under: Dictionary = p.kittens[1]
+	k_under.x = 1300.0; k_under.y = 300.0; k_under.z = 0.0; k_under.st = "wait"; k_under.t = 0.0; k_under.tile = p._tile_at(k_under)
+	var r2a: Dictionary = doc.add_op("rect", {"plane": {"normal": [0, 0, 1], "origin": [500, 100, 0]}, "size": [400, 400]}, false)
+	doc.add_op("new_board", {"target": {"rect": r2a.id}, "distance": 113.0, "body": doc.next_id("b")}, false)
+	var r2b: Dictionary = doc.add_op("rect", {"plane": {"normal": [0, 0, 1], "origin": [1100, 100, 300]}, "size": [400, 400]}, false)
+	doc.add_op("new_board", {"target": {"rect": r2b.id}, "distance": 50.0, "body": doc.next_id("b")}, false)
+	doc.sync()
+	await harness._wait_until(func(): return not doc.busy(), 20000, "bug2 solids built", "bug2")
+	await harness._frames(3); await harness.get_tree().physics_frame
+	p.sense()
+	var max_z_in := 0.0
+	var meowed_in := false
+	var max_z_under := 0.0
+	for pl in p.players: pl.stop()
+	for i in 90:
+		p.step(1.0 / 60.0)
+		max_z_in = maxf(max_z_in, k_in.z)
+		max_z_under = maxf(max_z_under, k_under.z)
+		if p.players.any(func(pl): return pl.playing): meowed_in = true
+	_check(max_z_in > 160.0 and absf(k_in.z - 113.0) < 15.0 and meowed_in,
+		"H913 #2: overlapping solid pops kitten into air with meow and lands on top (max_z=%.0f, end_z=%.0f, meowed=%s)" % [max_z_in, k_in.z, meowed_in])
+	_check(max_z_under < 20.0 and absf(k_under.z) < 15.0,
+		"H913 #2: board well above head does not pop kitten (max_z=%.0f, end_z=%.0f)" % [max_z_under, k_under.z])
+
+	# --- Edge cases for Bug 2: under another board (high & low), into another kitten, mid-air, over bowl, row of copies ---
+	await _yard([[0, 0, 14, 3, 0]], 14)
+	p.sense()
+	# (a) Popped under a high ceiling [340, 390] + overlapping [0, 100] -> stays below ceiling, lands on 100
+	# (b) Popped under a low stacked board [0, 100] + [140, 200] -> clears both, lands on 200
+	# (c) Popped into another kitten already standing on top of [0, 100] -> arcs clear with no overlap
+	# (d) Board [100, 250] drawn through a kitten in the air (z=150) -> pops above 250 and lands on 250
+	for i in 5: p._spawn()
+	var ka: Dictionary = p.kittens[0]; ka.x = 500.0; ka.y = 300.0; ka.z = 0.0; ka.st = "wait"; ka.tile = p._tile_at(ka)
+	var kb: Dictionary = p.kittens[1]; kb.x = 1100.0; kb.y = 300.0; kb.z = 0.0; kb.st = "wait"; kb.tile = p._tile_at(kb)
+	var kc_bot: Dictionary = p.kittens[2]; kc_bot.x = 1700.0; kc_bot.y = 300.0; kc_bot.z = 0.0; kc_bot.st = "wait"; kc_bot.tile = p._tile_at(kc_bot)
+	var kc_top: Dictionary = p.kittens[3]; kc_top.x = 1700.0; kc_top.y = 300.0; kc_top.z = 100.0; kc_top.st = "wait"; kc_top.tile = p._tile_at(kc_top)
+	var kd_air: Dictionary = p.kittens[4]; kd_air.x = 2300.0; kd_air.y = 300.0; kd_air.z = 150.0; kd_air.top = 200.0; kd_air.st = "fall"; kd_air.vz = -100.0
+	for spec in [
+		[300, 100, 0, 400, 400, 100.0], [300, 100, 340, 400, 400, 50.0],
+		[900, 100, 0, 400, 400, 100.0], [900, 100, 140, 400, 400, 60.0],
+		[1500, 100, 0, 400, 400, 100.0],
+		[2100, 100, 100, 400, 400, 150.0],
+	]:
+		var rr: Dictionary = doc.add_op("rect", {"plane": {"normal": [0, 0, 1], "origin": [spec[0], spec[1], spec[2]]}, "size": [spec[3], spec[4]]}, false)
+		doc.add_op("new_board", {"target": {"rect": rr.id}, "distance": spec[5], "body": doc.next_id("b")}, false)
+	doc.sync()
+	await harness._wait_until(func(): return not doc.busy(), 20000, "bug2 edge solids built", "bug2-edges")
+	await harness._frames(3); await harness.get_tree().physics_frame
+	p.sense()
+	var max_a := 0.0; var max_b := 0.0; var max_d := 0.0
+	for i in 90:
+		p.step(1.0 / 60.0)
+		max_a = maxf(max_a, ka.z); max_b = maxf(max_b, kb.z); max_d = maxf(max_d, kd_air.z)
+	var sep_c := Vector2(kc_bot.x - kc_top.x, kc_bot.y - kc_top.y).length()
+	_check(max_a > 130.0 and max_a <= 200.0 and absf(ka.z - 100.0) < 15.0,
+		"H913 edge: popped under high ceiling stays under ceiling and lands on 100 (max=%.0f, end=%.0f)" % [max_a, ka.z])
+	_check(max_b > 240.0 and absf(kb.z - 200.0) < 15.0,
+		"H913 edge: popped under low stacked board clears both and lands on 200 (max=%.0f, end=%.0f)" % [max_b, kb.z])
+	_check(absf(kc_bot.z - 100.0) < 15.0 and absf(kc_top.z - 100.0) < 15.0 and sep_c > 120.0,
+		"H913 edge: popped into another kitten separates on top (z=%.0f/%.0f, sep=%.0f mm)" % [kc_bot.z, kc_top.z, sep_c])
+	_check(max_d > 290.0 and absf(kd_air.z - 250.0) < 15.0,
+		"H913 edge: board drawn through kitten in the air pops it on top (max=%.0f, end=%.0f)" % [max_d, kd_air.z])
+
+	# (e) Board made over the bowl + row of copies landing on several kittens at once
+	await _yard([[0, 0, 12, 3, 0]], 12)
+	p.sense()
+	for i in 3: p._spawn()
+	for i in 3:
+		var k: Dictionary = p.kittens[i]
+		k.x = 700.0 + i * 400.0; k.y = 300.0; k.z = 0.0; k.st = "wait"; k.tile = p._tile_at(k)
+	# Also one kitten gathering at the bowl
+	p._spawn()
+	var k_bowl: Dictionary = p.kittens[3]
+	var bc: Vector3 = p.centre(p.goal())
+	k_bowl.x = bc.x - p.BOWL_R; k_bowl.y = bc.y; k_bowl.z = 0.0; k_bowl.to_bowl = true
+	p._arrive(k_bowl)
+	var home_before: int = p.home
+	var r_src: Dictionary = doc.add_op("rect", {"plane": {"normal": [0, 0, 1], "origin": [150, 150, 0]}, "size": [300, 300]}, false)
+	var b_src: Dictionary = doc.add_op("new_board", {"target": {"rect": r_src.id}, "distance": 100.0, "body": doc.next_id("b")}, false)
+	doc.add_op("move", {"copy": true, "count": 3, "divide": false, "selection": false, "targets": [b_src.body], "vector": [400.0, 0.0, 0.0]}, false)
+	var r_bowl: Dictionary = doc.add_op("rect", {"plane": {"normal": [0, 0, 1], "origin": [bc.x - 350.0, bc.y - 300.0, 0]}, "size": [700, 600]}, false)
+	doc.add_op("new_board", {"target": {"rect": r_bowl.id}, "distance": 100.0, "body": doc.next_id("b")}, false)
+	doc.sync()
+	await harness._wait_until(func(): return not doc.busy(), 20000, "row copies + bowl board", "bug2-row")
+	await harness._frames(3); await harness.get_tree().physics_frame
+	p.sense()
+	var max_row := [0.0, 0.0, 0.0, 0.0]
+	var min_home: int = p.home
+	for i in 90:
+		p.step(1.0 / 60.0)
+		min_home = mini(min_home, p.home)
+		for j in 4: max_row[j] = maxf(max_row[j], p.kittens[j].z)
+	var all_popped: bool = max_row.all(func(z): return z > 150.0) and p.kittens.slice(0, 4).all(func(k): return absf(k.z - 100.0) < 15.0)
+	_check(all_popped and home_before == 1 and min_home == 0,
+		"H913 edge: row of copies pops all 3 kittens at once and board over bowl pops gatherer (peaks=%s, home=%d->min %d)" % [max_row, home_before, min_home])
+
+	# (f) Refused draft: kitten pops onto draft, FreeCAD refuses it, kitten falls back down and is never left in the air
+	await _yard([[0, 0, 10, 3, 0]], 10)
+	p.sense()
+	p._spawn()
+	var k_ref: Dictionary = p.kittens[0]
+	k_ref.x = 700.0; k_ref.y = 300.0; k_ref.z = 0.0; k_ref.st = "wait"; k_ref.tile = p._tile_at(k_ref)
+	await harness._view(Vector3(700, 300, 0), -18, -40, 2.0)
+	await harness._rect(Vector3(500, 100, 0), Vector3(900, 500, 0), "400,400")
+	await harness._wait_until(func(): return not doc.busy(), 20000, "refused rect", "bug2-refuse")
+	await harness._frames(3)
+	doc.test_delay_ms = 800
+	var dl = pres.draft_layer
+	dl.draft_tests.reject_next = true
+	var ops_before: int = doc.ops.size()
+	for at in [Vector3(580, 180, 0), Vector3(620, 220, 0), Vector3(700, 300, 0)]:
+		await _pull(at, at + Vector3(0, 0, 120), "120")
+		if doc.ops.size() > ops_before: break
+	await harness._frames(2); await harness.get_tree().physics_frame
+	var popped_on_draft := 0.0
+	for i in 30:
+		p.step(1.0 / 60.0)
+		popped_on_draft = maxf(popped_on_draft, k_ref.z)
+	doc.test_delay_ms = 0
+	await harness._wait_wave()
+	await harness._wait_until(func(): return not doc.busy(), 20000, "refusal settled", "bug2-refuse")
+	await harness._frames(3); await harness.get_tree().physics_frame
+	p.sim(0.8)
+	_check(doc.ops.size() == ops_before and popped_on_draft > 140.0 and absf(k_ref.z) < 15.0,
+		"H913 edge: refused draft pops kitten then drops it back to ground (ops=%d/%d, peak=%.0f, end_z=%.0f)" % [doc.ops.size(), ops_before, popped_on_draft, k_ref.z])
+
+	# --- Bug 5 (follow-up landon): new kitten must not land on one still waiting under the hatch ---
+	await _yard([[0, 0, 5, 3, 0], [7, 0, 12, 3, 0]], 12)
+	p.sense()
+	p._spawn()
+	var k_hatch: Dictionary = p.kittens[0]
+	var hc: Vector3 = p.centre(Vector2i(p.L.ent[0], p.L.ent[1]))
+	k_hatch.x = hc.x; k_hatch.y = hc.y; k_hatch.z = 0.0; k_hatch.st = "wait"; k_hatch.t = 0.0; k_hatch.waited = 0.0
+	p.t_spawn = 0.0
+	var max_hatch_over := 0.0
+	var spawned_while_blocked := 0
+	for i in 600:
+		k_hatch.x = hc.x; k_hatch.y = hc.y; k_hatch.waited = 0.0
+		var before_sp: int = p.spawned
+		p.step(1.0 / 60.0)
+		if p.spawned > before_sp: spawned_while_blocked += 1
+		for k in p.kittens:
+			if k.i == k_hatch.i: continue
+			if absf(k.z - k_hatch.z) < p.TALL:
+				for a in p._balls(k_hatch):
+					for b in p._balls(k):
+						max_hatch_over = maxf(max_hatch_over, _drawn(a[1]) + _drawn(b[1]) - a[0].distance_to(b[0]))
+	_check(spawned_while_blocked == 0 and max_hatch_over < 20.0,
+		"H913 #5: hatch waits while a kitten sits under it (spawned=%d, max_overlap=%.0f mm)" % [spawned_while_blocked, max_hatch_over])
+
+	# --- Bugs 3 & 4 (185453, 185526, 185536): William's Level 8 stairs solved by 8 kittens in a row, three runs ---
+	p.levels = p.levels.slice(0, 8)
+	var sense_ms := 0.0
+	for run_idx in 3:
+		p.load_level(7)
+		p.hold = true
+		for n in 600:
+			if p._opening == "": break
+			await harness._frames(1)
+		await harness._wait_until(func(): return not doc.busy(), 20000, "L8 loaded", "185453")
+		await harness._frames(4); await harness.get_tree().physics_frame
+		if run_idx == 2:
+			# Run 3: let kittens start walking first before building the stairs, as in William's session
+			p.hold = false
+			p.sim(14.0)
+			p.hold = true
+		await _build_185453_stairs()
+		if run_idx == 0:
+			var t0 := Time.get_ticks_usec()
+			for _s in 10: p.sense()
+			sense_ms = float(Time.get_ticks_usec() - t0) / 10000.0
+			print("   185453 sense() timing: %.2f ms per call" % sense_ms)
+		p.hold = false
+		var arrived := 0
+		var seen_arrived := {}
+		var t := 0.0
+		while t < 110.0 and arrived < 8:
+			p.step(1.0 / 60.0)
+			t += 1.0 / 60.0
+			if p.t_eat >= 0.0:                      # four are home: count afresh, or the hatch would stop at them
+				p.t_eat = -1.0
+				p.home = 0
+			for k in p.kittens:
+				if k.st in ["gather", "eat"] and not seen_arrived.has(k.i):
+					seen_arrived[k.i] = true
+					arrived += 1
+			# Once the bowl holds 4+ kittens and yard is at MAX_IN_YARD, let the oldest eater finish so kittens 7 & 8 spawn
+			if p.kittens.size() >= p.MAX_IN_YARD and arrived < 8:
+				var eaters: Array = p.kittens.filter(func(k): return k.st in ["gather", "eat"] and k.t > 2.0)
+				if not eaters.is_empty():
+					var done_k: Dictionary = eaters[0]
+					done_k.rig.root.queue_free()
+					done_k.dots.queue_free()
+					p.kittens.erase(done_k)
+		_check(arrived == 8 and p.lost == 0,
+			"H913 #3/#4: 185453 stairs solved by 8 kittens in a row (run %d/3: arrived=%d, lost=%d, %.1f s, why=%s)" % [run_idx + 1, arrived, p.lost, t, p.lost_why])
+	p.set_physics_process(true)
