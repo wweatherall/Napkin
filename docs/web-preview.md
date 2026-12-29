@@ -136,17 +136,22 @@ boards draw on no render layer and an action that would change them is taken bac
 Without the flag nothing changes.
 
 The kittens (`viewport/pips/kittens/`, branch pips-kittens) are William's own model, coats and clips, made in his Chibi Kitten
-folder; `Credits.txt` goes with them and the meows are Walter Santi's recordings. A kitten walks while its way has a gap,
-trots once it's whole and gallops near the bowl; it bounds up 60-130 mm, catches the top of 130-200 mm and scrambles up, and
-at anything taller sits, looks at the player and meows. At a gap with no way over it waits, then leaps short of the far side, and its meow drops
+folder; `Credits.txt` goes with them and the meows are Walter Santi's recordings. Kittens keep dropping without a run
+limit or bottom level strip (on touch screens only the `Keys` number-pad button stays): slowly at first (every 6 s, capped at
+6 in the yard at once so waiting kittens never pile up), and once the first reaches the bowl they drop faster (every 1.2 s while
+the way stays open). Above the dish a billboarding `0/4` count fills to `4/4` as kittens arrive; at `4/4` they eat and the
+Level done banner offers Next level. A kitten walks while its way has a gap, trots once it's whole and gallops near the bowl
+(4 tiles for the first, then 3 tiles earlier per arrival up to 13 tiles, as long as no climb or hop remains); it bounds up
+60-130 mm, catches the top of 130-200 mm and scrambles up, and at anything taller sits, looks at the player and meows. At a gap with no way over it waits, then leaps short of the far side, and its meow drops
 (Doppler) as it falls away. Napkin keeps sound off, so Pips is started with `--audio-driver`:
 the page does it, and `./Play Pips.command` does on a Mac. Kittens are solid: a
 head ball and a rump ball each (`_balls`, `_crowd`). They go round, queue, shoulder sitting ones along, wait for room to land,
 and in a jam the one with the weaker claim backs off (`_claim`, `_give_way`). Round the bowl they shuffle up for whoever comes.
-The suite in parts, to run side by side: `PIPS_MOVES_ONLY=1` (one kitten's moves), `=crowds` (eight at once), `=no` (the levels)
+The suite in parts, to run side by side: `PIPS_MOVES_ONLY=1` (moves, progressive gallop, 0/4..4/4, 5-minute yard cap, edge cases),
+`=crowds` (crowds and replays), `=snaps` (snapping to landforms), `=no` (the levels)
 with `PIPS_TOOLS_ONLY=1` or `PIPS_SOLVED_ONLY=1`; `PIPS_SOLVE=8,8,8` repeats levels, `PIPS_TRACE=1` says who is slow and why.
 
-Test: `probes/pips/freecad_web_in_node.cjs <port>` runs the slim FreeCAD web build's `worker.js` in Node as a TCP worker (folder
+Test: in a fresh worktree, import Pips's models and sounds once first (`bash -c '. tools/find_programs.sh; "$GD" --headless --path viewport --import'`). `probes/pips/freecad_web_in_node.cjs <port>` runs the slim FreeCAD web build's `worker.js` in Node as a TCP worker (folder
 beside it: `fc/` = the FreeCAD build, `worker/` = Napkin's worker files plus `files.json`; start a fresh one per test run, as its
 files outlive the run), then `Godot --path viewport -- --pips --pipstest --port=<port> --shots=<dir>` plays the levels.
 `tools/BUILD_THE_WEB_PAGE.sh` also makes `dist/web/tutorial/` (`tools/MAKE_THE_TUTORIAL_FOLDER.py`): its own page and pack (preset Tutorial), with

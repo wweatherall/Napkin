@@ -577,7 +577,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T647 | The hopper, its watcher, the integrator and the night run move to the Linux box (Willia... | Open |
 | T650 | While placing a hole, show and type its distances from the two nearest edges, and chang... | Parked |
 | T659 | A copy in Move snaps to the board it was copied from, so stairs can be pointed (William... | Open |
-| T661 | Kittens keep dropping until four have eaten, and the level strip goes | On the board (H912) |
 | T662 | A kitten falls when its board goes, pops out of a new solid, and finds its way up stairs | On the board (H913) |
 | T664 | Our tools: start the job that was asked for, let a returned job be retaken, and list ev... | On the board (H915) |
 | T665 | Napkin's web page fits a phone held upright | On the board (H916) |

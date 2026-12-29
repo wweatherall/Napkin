@@ -14,7 +14,8 @@ extends Node3D
 ## While its way has a gap in it a kitten walks; once its way goes all the way to the bowl it trots, and near the bowl it
 ## gallops. It bounds up a small height, catches the top of a bigger one and scrambles up, and at one too big it sits,
 ## looks at the player and meows. The kittens, their moves and the meows are in pips/kittens/.
-## At the bowl they sit and wait until every kitten still in the level is there, then all eat, and the level is done.
+## At the bowl they sit and wait until four have arrived, then all eat, and the level is done. Kittens keep dropping
+## slowly until the first reaches the bowl, then drop faster and gallop from further back with each kitten that arrives.
 ## The ground is also a Napkin board per block, so tools snap to the grass; those boards are drawn see-through and any
 ## action that would change them is taken back. The stone and grass you see are the game's own.
 ## Entry points: load_level, go, sim, won (tests and the page's hooks).
@@ -34,15 +35,19 @@ const FALLMAX := 1000.0     # mm a kitten survives
 const WALK := 170.0         # mm/s while there's no whole way to the bowl yet
 const TROT := 290.0         # mm/s once its way goes all the way
 const GALLOP := 720.0       # mm/s when dinner is close
-const GALLOP_TILES := 4     # how close
+const GALLOP_TILES := 4     # how close the first kitten gets before it gallops
+const GALLOP_STEP := 3      # extra tiles earlier each kitten gallops after the one before arrives
+const GALLOP_MAX := 13      # furthest back a kitten starts galloping
 const ACCEL := 900.0        # mm/s²
 # the clips' own speeds at KS, mm/s: a clip plays at speed / its own, so the paws don't slide
 const CLIP_SPEED := {"moves/Kitten walk": 143.0, "moves/Trot": 275.0, "moves/Gallop": 858.0}
 const GRAV := 5200.0        # mm/s²
-const SPAWN_EVERY := 1.4    # s
+const GOAL_KITTENS := 4     # kittens at the bowl to finish any level
+const MAX_IN_YARD := 6      # most kittens in the yard at once; dropping pauses when full
+const SPAWN_SLOW := 6.0     # s between drops before a kitten has made it (or while the way is broken)
+const SPAWN_FAST := 1.2     # s between drops once a kitten has reached the bowl and the way is open
 const FIRST_DROP := 1.0     # s after a level opens
 const PATIENCE := 12.0      # s a kitten waits for a way home before it jumps
-const TIME_LIMIT := 180.0   # s after the last kitten drops in, a backstop: whoever isn't at the bowl by then is out
 const GIVE_UP := 8.0        # s a kitten that gave up waiting looks for any way at all before it's out
 const SIGHT := 3            # tiles a kitten sees round it
 const EAT_FOR := 3.0        # s everyone eats before the level is done
@@ -94,30 +99,31 @@ const MEOWS := {"cute": [1.0, -5.0], "happy": [1.08, -3.0], "effort": [1.16, -9.
 const MEOW_PEAKS := [0.193, 0.185, 0.161, 0.222, 0.203, 0.255, 0.183, 0.242, 0.191, 0.22]     # s to each one's loudest
 
 var m                       # Main
+var doc                     # document.gd
+var status                  # status.gd
+var ui                      # ui.gd
 var levels: Array = Levels.all()
 var li := 0
 var L: Dictionary
 var ground_ids: Array = []
 var heights := {}           # Vector2i tile -> mm (VOID for a hole)
 var heights_rev := 0
+var _open_way := false      # whether heights currently has a whole way from hatch to bowl
 var spots := {}             # Vector2i tile -> where on it a kitten stands, from its middle (mm)
 var kittens: Array = []
 var running := false
 var ended := false
 var hold := false           # tests: the kittens wait while a test builds
-var fast := false
-var head_r := 78.0         # mm: cheeks and ears and all; a little less when eight share a bowl, or they wouldn't fit round it
+var head_r := 78.0          # mm: cheeks and ears and all
 var watch: Callable        # tests: called on every step
 var spawned := 0
 var t_spawn := 0.0
 var t_run := 0.0
 var t_sense := 0.0
-var home := 0               # kittens at the bowl
+var home := 0               # kittens at the bowl (0..GOAL_KITTENS)
 var t_eat := -1.0           # s of dinner left, or -1 before it
 var show_paths := true
-var lost_why: Array = []     # tests: how each kitten was lost
-var ui_paths: Button
-var ui_panel: PanelContainer
+var lost_why: Array = []     # tests: how each kitten was lost (capped)
 var touch                   # pips/touch.gd: fingers, a narrow screen's toolbar, the number pad
 var lost := 0
 var ready_to_play := false
@@ -131,10 +137,7 @@ var _kept_home := false
 
 var scenery: Node3D
 var kitten_root: Node3D
-var ui_title: Label
-var ui_status: Label
-var ui_go: Button
-var ui_fast: Button
+var bowl_label: Label3D
 var banner: PanelContainer
 var banner_title: Label
 var banner_text: Label
@@ -147,8 +150,11 @@ var players: Array = []
 var rng := RandomNumberGenerator.new()
 
 
-func _init(main) -> void:
+func _init(main, document = null, status_bar = null, main_ui = null) -> void:
 	m = main
+	doc = document if document != null else main.doc
+	status = status_bar if status_bar != null else main.status
+	ui = main_ui if main_ui != null else main.ui
 	name = "Pips"
 
 
@@ -159,8 +165,8 @@ func _ready() -> void:
 	m.camera_rig.fit_on_open = false          # each level sets its own view
 	# a phone's screen is fine enough that edges smoothed twice look like edges smoothed four times, for half the memory
 	if DisplayServer.is_touchscreen_available(): get_viewport().msaa_3d = Viewport.MSAA_2X
-	m.doc.op_added.connect(_on_op_added)
-	m.doc.undo_floor_reached.connect(func(): m.status.quiet.call_deferred("That's how the level starts: Reset level starts it again."))
+	doc.op_added.connect(_on_op_added)
+	doc.undo_floor_reached.connect(func(): status.quiet.call_deferred("That's how the level starts."))
 	_web_hooks()
 	for i in 6:
 		var p := AudioStreamPlayer.new()
@@ -176,8 +182,8 @@ func _ready() -> void:
 	if m.test_mode:
 		_start()
 	else:
-		ui_title.text = "Pips: getting the workshop ready…"
-		m.doc.model_opened.connect(func(_resp, _adopt): if not ready_to_play: _start.call_deferred(), CONNECT_ONE_SHOT)
+		status.quiet("Pips: getting the workshop ready…")
+		doc.model_opened.connect(func(_resp, _adopt): if not ready_to_play: _start.call_deferred(), CONNECT_ONE_SHOT)
 		get_tree().create_timer(45.0).timeout.connect(func(): if not ready_to_play: _start())
 
 
@@ -190,8 +196,9 @@ func _start() -> void:
 func load_level(i: int) -> void:
 	li = posmod(i, levels.size())
 	L = levels[li]
+	bowl_label = null
 	_reset_run()
-	head_r = 78.0 if L.count <= 6 else 70.0
+	head_r = 78.0
 	banner.visible = false
 	for c in scenery.get_children(): c.queue_free()
 	for g in L.ground: _block(g)
@@ -199,10 +206,10 @@ func load_level(i: int) -> void:
 	# each start is a fresh model file: FreeCAD writes every board anew, and nothing of the last level lingers
 	_load_seq += 1
 	if _level_dir == "":
-		if not m.doc.model_path.get_file().begins_with("pips-"): _home_model = m.doc.model_path
-		_level_dir = m.doc.model_path.get_base_dir()        # a page's own scratch folder
+		if not doc.model_path.get_file().begins_with("pips-"): _home_model = doc.model_path
+		_level_dir = doc.model_path.get_base_dir()        # a page's own scratch folder
 		if not OS.has_feature("web"):                       # on a desktop: the first model's outputs, not beside the
-			_level_dir = m.doc.out_dir.path_join("pips")    # user's own models (a test run: its own --out folder)
+			_level_dir = doc.out_dir.path_join("pips")    # user's own models (a test run: its own --out folder)
 			DirAccess.make_dir_recursive_absolute(_level_dir)
 	_opening = _level_dir.path_join("pips-%d.FCStd" % _load_seq)
 	_kept_home = false
@@ -212,15 +219,17 @@ func load_level(i: int) -> void:
 	_keep_home()
 	var w: float = L.cols * TILE
 	var d: float = L.rows * TILE
+	var view: Vector2 = get_viewport().get_visible_rect().size
+	var portrait_fit := maxf(1.0, (view.y / maxf(1.0, view.x)) * 1.05) if view.x < view.y else 1.0
 	m.camera_rig.target = Geo.m2g(Vector3(w * 0.5, d * 0.5, 0))
 	m.camera_rig.yaw = deg_to_rad(-18.0)
 	m.camera_rig.pitch = deg_to_rad(-40.0)
-	m.camera_rig.dist = maxf(w, d) * 0.0011 + 0.7
+	m.camera_rig.dist = (maxf(w, d) * 0.0011 + 0.7) * portrait_fit
 	m.camera_rig.update_camera()
-	ui_title.text = "Level %d of %d: %s" % [li + 1, levels.size(), L.name]
 	heights.clear()
+	spots.clear()
+	_open_way = false
 	t_sense = 0.0
-	_status()
 
 
 func _fill_level() -> void:
@@ -230,16 +239,15 @@ func _fill_level() -> void:
 	var made := Levels.model_ops(L)
 	ground_ids = made.ground_ids
 	m.measure.set_units("mm:1")             # bare typed numbers are millimetres, as every hint says
-	m.doc.ops.append_array(made.ops)
-	m.doc.restore_counters()
-	m.doc.undo_floor = m.doc.ops.size()     # the level's own boards can't be undone away
+	doc.ops.append_array(made.ops)
+	doc.restore_counters()
+	doc.undo_floor = doc.ops.size()         # the level's own boards can't be undone away
 	m.pres.board_view.rebuild_history_drawings()     # a drawn rectangle shows (and Push/Pull finds it) at once
-	level_floor = m.doc.ops.size()
-	m.doc.sync()
+	level_floor = doc.ops.size()
+	doc.sync()
 	m.set_tool("push" if L.wood.size() == 1 else "rect")
 	running = true
 	t_spawn = FIRST_DROP
-	_status()
 
 
 func _notification(what: int) -> void:
@@ -275,17 +283,16 @@ func _mentions(v, ids: Array) -> bool:
 
 
 func _process(dt: float) -> void:
-	_place_panel()
 	if _opening != "":
 		_open_wait += dt
-		if m.doc.model_path == _opening and not _kept_home:
+		if doc.model_path == _opening and not _kept_home:
 			_kept_home = true
 			_keep_home()                                # the switch has happened (it waits for the last level's save)
-		if m.doc.opened and m.doc.model_path == _opening and not m.prompts.leaving(): _fill_level()
+		if doc.opened and doc.model_path == _opening and not m.prompts.leaving(): _fill_level()
 		elif _open_wait > 30.0 and not m.prompts.leaving():     # not while a save is asked about; never fill the last level's model
 			_opening = ""
 			_keep_home()
-			ui_title.text = "Level %d didn't open. Reset level tries again." % (li + 1)
+			status.error("Level %d didn't open." % (li + 1))
 	# the ground's own boards are only there to snap to: drawn see-through, the stone and grass show instead
 	for root in [m.bodies_root, m.drafts_root]:
 		if root == null: continue
@@ -373,14 +380,23 @@ func _bowl() -> void:
 		kib.material_override = _mat(Color("9a5b2c"))
 		kib.position = Geo.m2g(Vector3(c.x + cos(a) * 55.0 * (i % 3) / 2.0, c.y + sin(a) * 55.0 * (i % 3) / 2.0, z + 42))
 		scenery.add_child(kib)
-	var lab := Label3D.new()
-	lab.text = "food"
-	lab.font_size = 64
-	lab.pixel_size = 0.0011
-	lab.outline_size = 12
-	lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lab.position = Geo.m2g(Vector3(c.x, c.y, z + 170))
-	scenery.add_child(lab)
+	bowl_label = Label3D.new()
+	bowl_label.text = "0/%d" % GOAL_KITTENS
+	bowl_label.font_size = 96
+	bowl_label.pixel_size = 0.0016
+	bowl_label.outline_size = 18
+	bowl_label.modulate = Color("ffffff")
+	bowl_label.outline_modulate = Color("14232d")
+	bowl_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	bowl_label.position = Geo.m2g(Vector3(c.x, c.y, z + 250))
+	scenery.add_child(bowl_label)
+
+
+func _update_bowl_label() -> void:
+	if bowl_label == null or not is_instance_valid(bowl_label): return
+	var n := mini(home, GOAL_KITTENS)
+	bowl_label.text = "%d/%d" % [n, GOAL_KITTENS]
+	bowl_label.modulate = Color("ffd23f") if n >= GOAL_KITTENS else Color("ffffff")
 
 
 
@@ -424,7 +440,38 @@ func sense() -> void:
 					for k in kittens: k.known[t] = h      # they see what the player builds or takes away, wherever they are
 				heights[t] = h
 				changed = true
-	if changed: heights_rev += 1
+	if changed:
+		heights_rev += 1
+		var was_open := _open_way
+		_open_way = _check_way_open()
+		if _open_way and not was_open and home > 0:
+			t_spawn = minf(t_spawn, SPAWN_FAST)
+
+
+func _check_way_open() -> bool:
+	"""Whether the yard currently has a whole way from the hatch to the bowl (no gap, tall wall or bad fall)."""
+	if L.is_empty() or heights.is_empty(): return false
+	var start := Vector2i(L.ent[0], L.ent[1])
+	var g := goal()
+	if heights.get(start, VOID) <= VOID or heights.get(g, VOID) <= VOID: return false
+	var seen := {start: true}
+	var open: Array = [start]
+	while not open.is_empty():
+		var t: Vector2i = open.pop_front()
+		if t == g: return true
+		var h: float = heights[t]
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = t + d
+			if seen.has(n) or not heights.has(n): continue
+			var nh: float = heights[n]
+			if nh <= VOID or classify(nh - h) in ["tall", "fall"]: continue
+			seen[n] = true
+			open.append(n)
+	return false
+
+
+func _spawn_every() -> float:
+	return SPAWN_FAST if home > 0 and _open_way else SPAWN_SLOW
 
 
 # ---------------- what a kitten knows, and its way (after kitten-paths) ----------------
@@ -565,11 +612,16 @@ func step(dt: float) -> void:
 		sense()
 		t_sense = SENSE_EVERY
 	if hold: return
-	if running and spawned < L.count:
-		t_spawn -= dt
-		if t_spawn <= 0.0 and (t_spawn < -5.0 or _clear_below()):
-			_spawn()
-			t_spawn = SPAWN_EVERY
+	if running and not ended:
+		t_run += dt
+		if t_eat < 0.0:
+			if kittens.size() < MAX_IN_YARD:
+				t_spawn -= dt
+				if t_spawn <= 0.0 and (t_spawn < -5.0 or _clear_below()):
+					_spawn()
+					t_spawn = _spawn_every()
+			else:
+				t_spawn = maxf(t_spawn - dt, 0.0)
 	for k in kittens: _kitten_step(k, dt)
 	_crowd(dt)
 	if watch.is_valid(): watch.call()
@@ -577,23 +629,16 @@ func step(dt: float) -> void:
 		k.rig.root.queue_free()
 		k.dots.queue_free()
 		kittens.erase(k)
-	if running and spawned == L.count: t_run += dt
-	if running and not ended and spawned == L.count:
-		if t_eat < 0.0 and t_run > TIME_LIMIT:
-			for k in kittens:
-				if not k.st in ["gather", "lost", "ouch", "poof"]: _poof(k)            # out of time: whoever isn't at the bowl won't make it now
-		if t_eat < 0.0 and kittens.all(func(k): return k.st == "gather"):
-			if home == 0:
-				ended = true; running = false; _finish_run()
-			else:
-				t_eat = EAT_FOR                           # everyone who can make it is here: dinner
-				for k in kittens: _go(k, "eat")
-				_say(kittens[0], "happy")
+	if running and not ended:
+		if t_eat < 0.0 and home >= GOAL_KITTENS:
+			t_eat = EAT_FOR                           # four kittens are at the bowl: dinner
+			var eaters := kittens.filter(func(k): return k.st == "gather")
+			for k in eaters: _go(k, "eat")
+			if not eaters.is_empty(): _say(eaters[0], "happy")
 		elif t_eat >= 0.0:
 			t_eat -= dt
 			if t_eat < 0.0:
 				ended = true; running = false; _finish_run()
-	if running: _status()
 
 
 func _go(k: Dictionary, st: String) -> void:
@@ -604,6 +649,7 @@ func _go(k: Dictionary, st: String) -> void:
 func _lose(k: Dictionary, st: String) -> void:
 	lost_why.append("kitten %d %s while %s (%s u %.2f stuck %.1f) on tile %s at %s z %.0f (fell from %.0f) after %.0f s, path %s" % [
 		k.i, st, k.st, k.kind, k.u, k.stuck, k.tile, Vector2(k.x, k.y).round(), k.z, k.top, t_run, k.path.slice(0, 4)])
+	if lost_why.size() > 32: lost_why.pop_front()
 	_go(k, st)
 	lost += 1
 	k.path = []
@@ -685,10 +731,22 @@ func _kitten_step(k: Dictionary, dt: float) -> void:
 			elif k.rev != heights_rev or k.t > 1.5: _choose(k)
 		"move":
 			_walk(k, dt)
-		"gather":                                    # at the bowl, waiting for everyone who can still come
+		"gather":                                    # at the bowl, waiting for four to arrive
 			k.yaw = lerp_angle(k.yaw, _face_bowl(k), minf(1.0, dt * 6.0))
+			var under := surface(k.x, k.y, k.z + STEP)
+			if under > k.z - 90.0 and under < k.z + STEP + 30.0:
+				k.z = move_toward(k.z, under, 500.0 * dt)
+			elif not _held_up(Vector2(k.x, k.y), k.z):
+				home = maxi(0, home - 1)
+				_update_bowl_label()
+				k.vz = 0.0; k.top = k.z; _go(k, "fall")
 		"eat":
 			k.yaw = _face_bowl(k)
+			var under := surface(k.x, k.y, k.z + STEP)
+			if under > k.z - 90.0 and under < k.z + STEP + 30.0:
+				k.z = move_toward(k.z, under, 500.0 * dt)
+			elif not _held_up(Vector2(k.x, k.y), k.z):
+				k.vz = 0.0; k.top = k.z; _go(k, "fall")
 	k.meow_t -= dt
 	if k.meow_t <= 0.0 and k.st in ["move", "wait", "gather", "eat"]:
 		_say(k, "happy" if k.st == "eat" else ("confused" if k.st == "wait" else "cute"))
@@ -1079,8 +1137,12 @@ func _jump(k: Dictionary, dt: float) -> void:
 func _arrive(k: Dictionary) -> void:
 	"""The end of a move: at the bowl, or on a tile with the next one to choose."""
 	if k.to_bowl:
-		_go(k, "gather")
-		home += 1
+		_go(k, "eat" if t_eat >= 0.0 else "gather")
+		if home < GOAL_KITTENS:
+			home += 1
+			_update_bowl_label()
+			if home == 1 and _open_way:
+				t_spawn = minf(t_spawn, SPAWN_FAST)
 		_say(k, "happy")
 		k.path = []
 		_draw_path(k)
@@ -1161,9 +1223,13 @@ func way_is_whole(k: Dictionary) -> bool:
 	return true
 
 
+func _gallop_tiles() -> int:
+	return mini(GALLOP_TILES + home * GALLOP_STEP, GALLOP_MAX)
+
+
 func _pace(k: Dictionary) -> float:
 	if not way_is_whole(k): return WALK
-	if k.path.size() > GALLOP_TILES: return TROT
+	if k.path.size() > _gallop_tiles(): return TROT
 	var h: float = _here(k)
 	for t in k.path:                                  # nothing left to climb on the way
 		if classify(heights.get(t, VOID) - h) != "step": return TROT
@@ -1601,24 +1667,17 @@ func _draw_path(k: Dictionary) -> void:
 		mm.set_instance_transform(i, Transform3D(Basis(), Geo.m2g(at[i] + Vector3(0, 0, 12))))
 
 
-func _toggle_paths() -> void:
-	show_paths = not show_paths
-	ui_paths.text = "Paths: on" if show_paths else "Paths: off"
-	for k in kittens: k.dots.visible = show_paths
-
-
 # ---------------- runs ----------------
 func _physics_process(dt: float) -> void:
-	for i in (3 if fast else 1): step(dt)
+	step(dt)
 
 
 func go() -> void:
-	"""Go / Again: the kittens start over (the build stays)."""
+	"""Restart the kitten stream with the build kept (used by test hooks)."""
 	banner.visible = false
 	_reset_run()
 	running = true
 	t_spawn = FIRST_DROP
-	_status()
 
 
 func _reset_run() -> void:
@@ -1626,29 +1685,22 @@ func _reset_run() -> void:
 		k.rig.root.queue_free()
 		k.dots.queue_free()
 	kittens.clear()
+	for w in wailers: w.stop()
+	for p in players: p.stop()
 	running = false; ended = false; spawned = 0; t_spawn = 0.0; t_run = 0.0; home = 0; lost = 0; t_eat = -1.0; lost_why = []
-	_status()
+	_update_bowl_label()
 
 
 func _finish_run() -> void:
-	var won_now := home >= int(L.need)
 	banner.visible = true
-	if won_now:
-		banner_title.text = "You built it all!" if li == levels.size() - 1 else "Level done"
-		banner_text.text = "%d of %d kittens made it to the bowl and ate." % [home, L.count]
-		banner_button.text = "Next level" if li < levels.size() - 1 else "Play again"
-	else:
-		banner_title.text = "Not quite"
-		banner_text.text = ("No kitten could reach the bowl" if home == 0 else "%d made it to the bowl" % home) + \
-			", and %d need to. Your build is still there: change it and send the kittens again." % L.need
-		banner_button.text = "Send them again"
-	_status()
+	banner_title.text = "You built it all!" if li == levels.size() - 1 else "Level done"
+	banner_text.text = "All %d kittens made it to the bowl and ate." % GOAL_KITTENS
+	banner_button.text = "Next level" if li < levels.size() - 1 else "Play again"
 
 
 func _banner_pressed() -> void:
 	banner.visible = false
-	if ended and home >= int(L.need): load_level(li + 1)
-	else: go()
+	load_level(li + 1)
 
 
 func sim(seconds: float) -> void:
@@ -1657,7 +1709,7 @@ func sim(seconds: float) -> void:
 
 
 func won() -> bool:
-	return ended and home >= int(L.need)
+	return ended and home >= GOAL_KITTENS
 
 
 # ---------------- the page's test hooks ----------------
@@ -1673,10 +1725,11 @@ func _web_hooks() -> void:
 		var at: Vector2 = m.cam.unproject_position(Geo.m2g(Vector3(float(args[0]), float(args[1]), float(args[2]))))
 		win.pipsOut = JSON.stringify([at.x, at.y]))
 	var state := JavaScriptBridge.create_callback(func(_args):
-		win.pipsOut = JSON.stringify({"level": li + 1, "home": home, "lost": lost, "ended": ended, "won": won(), "ops": m.doc.ops.size(),
+		win.pipsOut = JSON.stringify({"level": li + 1, "home": home, "need": GOAL_KITTENS, "lost": lost, "ended": ended, "won": won(), "ops": doc.ops.size(),
 			"kittens": kittens.size(), "spawned": spawned, "eating": t_eat >= 0.0,
+			"label": bowl_label.text if bowl_label != null and is_instance_valid(bowl_label) else "",
 			"cam": [m.camera_rig.dist, m.camera_rig.yaw, m.camera_rig.pitch, m.camera_rig.target.x, m.camera_rig.target.z],
-			"tool": m.tool, "phone": touch.touched, "flowed": touch.flowed, "toolbar_h": m.ui._bar.size.y,
+			"tool": m.tool, "phone": touch.touched, "flowed": touch.flowed, "toolbar_h": ui._bar.size.y,
 			"view": get_viewport().get_visible_rect().size}))
 	var level := JavaScriptBridge.create_callback(func(args): load_level(int(args[0]) - 1))
 	var start := JavaScriptBridge.create_callback(func(_args): go())
@@ -1685,9 +1738,10 @@ func _web_hooks() -> void:
 		var c: Control = null
 		var what := String(args[0])
 		if what == "keys": c = touch.pad_button
+		elif what == "banner": c = banner_button
 		elif what.begins_with("pad:"):
 			for b in touch.pad.get_child(0).get_children(): if b.text == what.substr(4): c = b
-		elif what.begins_with("tool:"): c = m.ui.tool_buttons.get(what.substr(5))
+		elif what.begins_with("tool:"): c = ui.tool_buttons.get(what.substr(5))
 		var r := c.get_global_rect() if c != null and c.is_visible_in_tree() else Rect2()
 		win.pipsOut = JSON.stringify([r.position.x, r.position.y, r.size.x, r.size.y]))
 	_js_callbacks = [screen, state, level, start, pause, rect]
@@ -1700,16 +1754,6 @@ func _web_hooks() -> void:
 
 
 # ---------------- interface ----------------
-func _status() -> void:
-	if ui_status == null or L.is_empty(): return
-	ui_status.text = "At the bowl %d of %d   Need %d   Lost %d" % [home, L.count, L.need, lost]
-
-
-func _toggle_fast() -> void:
-	fast = not fast
-	ui_fast.text = "Fast: on" if fast else "Fast"
-
-
 func _button(text: String, on_press: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
@@ -1719,71 +1763,13 @@ func _button(text: String, on_press: Callable) -> Button:
 	return b
 
 
-func _place_panel() -> void:
-	"""The level's strip, along the bottom beside Napkin's on-screen keys: it covered them (William, 2026-12-27). It wraps
-	in the room between the keys and Properties, and sits above the keys when there's hardly any."""
-	if ui_panel == null or touch == null or touch.touched: return
-	var view: Vector2 = get_viewport().get_visible_rect().size
-	var foot: float = m.ui._status.get_global_rect().position.y - 10.0
-	var left := 12.0
-	var keys: Control = m.ui.key_overlay
-	var props: Control = m.ui.properties_panel
-	var right: float = (props.get_global_rect().position.x if props != null and props.visible and props.get_global_rect().end.y > foot - 100.0 else view.x) - 12.0
-	if keys != null and keys.visible:
-		var r := keys.get_global_rect()
-		if right - r.end.x - 12.0 >= 230.0: left = r.end.x + 12.0
-		else: foot = r.position.y - 8.0
-	var row: Control = ui_title.get_parent()
-	var full := 12.0
-	for c in row.get_children():
-		if c.visible: full += c.get_combined_minimum_size().x + 8.0
-	ui_panel.offset_left = left
-	ui_panel.offset_right = left + minf(full, right - left)
-	ui_panel.offset_bottom = foot - view.y
-	ui_panel.offset_top = ui_panel.offset_bottom - 10.0           # it grows up to its contents' height
-
-
 func _make_ui() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 5
 	add_child(layer)
-	var panel := PanelContainer.new()
-	ui_panel = panel
-	panel.anchor_left = 0.0; panel.anchor_top = 1.0; panel.anchor_bottom = 1.0
-	panel.offset_left = 12; panel.offset_bottom = -44; panel.offset_top = -54; panel.offset_right = 860
-	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("1d2b36e6"); sb.set_corner_radius_all(8); sb.set_content_margin_all(6)
-	panel.add_theme_stylebox_override("panel", sb)
-	layer.add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
-	panel.add_child(box)
-	ui_title = Label.new()
-	ui_title.add_theme_font_size_override("font_size", 15)
-	ui_title.add_theme_color_override("font_color", Color("ffd23f"))
-	var row := HFlowContainer.new()             # wraps on a narrow screen
-	row.add_theme_constant_override("h_separation", 8)
-	row.add_theme_constant_override("v_separation", 6)
-	box.add_child(row)
-	row.add_child(ui_title)                     # no instructions: they covered the controls (William, 2026-12-27)
-	row.add_child(_button("Back", func(): load_level(li - 1)))
-	ui_go = _button("Again", go)
-	ui_go.tooltip_text = "Send the kittens again (your build stays)"
-	row.add_child(ui_go)
-	ui_fast = _button("Fast", _toggle_fast)
-	row.add_child(ui_fast)
-	ui_paths = _button("Paths: on", _toggle_paths)
-	ui_paths.tooltip_text = "Show the way each kitten means to go"
-	row.add_child(ui_paths)
-	row.add_child(_button("Reset level", func(): load_level(li)))
-	row.add_child(_button("Next", func(): load_level(li + 1)))
-	ui_status = Label.new()
-	ui_status.add_theme_color_override("font_color", Color("eaf2f7"))
-	row.add_child(ui_status)
-	touch = load("res://pips/touch.gd").new(m, self)
+	touch = load("res://pips/touch.gd").new(m, self, ui)
 	add_child(touch)
-	touch.make_pad(layer, row)
+	touch.make_pad(layer)
 	banner = PanelContainer.new()
 	banner.set_anchors_preset(Control.PRESET_CENTER)
 	banner.grow_horizontal = Control.GROW_DIRECTION_BOTH; banner.grow_vertical = Control.GROW_DIRECTION_BOTH

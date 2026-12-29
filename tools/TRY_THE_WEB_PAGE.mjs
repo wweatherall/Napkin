@@ -162,7 +162,7 @@ if (tutorial && !desk.errors.length) {
   desk.pyAudit = null;
   await desk.goto(url + 'tutorial/');
   await until(desk, "location.pathname.endsWith('/tutorial/') && document.getElementById('loading')?.hidden && window.pipsState", 90, 'The tutorial never started');
-  await until(desk, "(pipsState(), JSON.parse(pipsOut).level === 1 && JSON.parse(pipsOut).ops >= 5 && heard.boxes > 0)", FREECAD_S, "The tutorial's first level never stood");
+  await until(desk, "(pipsState(), JSON.parse(pipsOut).level === 1 && JSON.parse(pipsOut).ops >= 5 && JSON.parse(pipsOut).label === '0/4' && heard.boxes > 0)", FREECAD_S, "The tutorial's first level never stood");
   await assertNoPyCompiled(desk, 'desktop /napkin/tutorial/');
   await checkCanvas(desk, 1500, 900, 1, 'desktop tutorial 1x');
   await click(desk, 1480, 120);      // wake the page's AudioContext so the tutorial's sound worklet runs
@@ -194,7 +194,7 @@ if (tutorial && !phone.errors.length) {
   await phone.size(390, 844);
   await phone.goto(url + 'tutorial/');
   await until(phone, "location.pathname.endsWith('/tutorial/') && document.getElementById('loading')?.hidden && window.pipsState", 90, 'Phone tutorial never started');
-  await until(phone, "(pipsState(), JSON.parse(pipsOut).level === 1 && JSON.parse(pipsOut).ops >= 5 && heard.boxes > 0)", FREECAD_S, 'Phone tutorial level 1 never stood');
+  await until(phone, "(pipsState(), JSON.parse(pipsOut).level === 1 && JSON.parse(pipsOut).ops >= 5 && JSON.parse(pipsOut).label === '0/4' && heard.boxes > 0)", FREECAD_S, 'Phone tutorial level 1 never stood');
   await checkCanvas(phone, 390, 844, 2, 'phone tutorial 3x portrait');
   await ask(phone, 'window.pipsHold(true)');
   await until(phone, "(pipsState(), JSON.parse(pipsOut).view === '(390.0, 844.0)')", 10, 'Phone tutorial logical view size changed');
@@ -203,6 +203,8 @@ if (tutorial && !phone.errors.length) {
     if (!r || !(r[2] > 0 && r[3] > 0)) await end(`Phone tutorial control not found: ${name}`);
     await tap(phone, r[0] + r[2] / 2, r[1] + r[3] / 2);
   };
+  await until(phone, "(pipsRect('keys'), JSON.parse(pipsOut)[2] > 0)", 10, 'Phone tutorial Keys button missing in portrait');
+  if (picture) await phone.shot(picture.replace(/(\.png)?$/, '-phone-tutorial.png'));
   await tapRect('tool:rect');
   await until(phone, "(pipsState(), JSON.parse(pipsOut).tool === 'rect')", 10, 'Phone tap on Rectangle tool button missed');
   await tapRect('tool:push');

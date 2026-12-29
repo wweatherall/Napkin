@@ -14,7 +14,11 @@ var failed := 0
 
 
 func run() -> void:
-	p = m.get_node("Pips")
+	p = m.get_node_or_null("Pips")
+	if p == null:
+		push_error("PIPSTEST failed: Pips failed to load (in a fresh worktree, run Godot --headless --path viewport --import first)")
+		harness.get_tree().quit(1)
+		return
 	await harness._frames(5)
 	p.watch = _touching
 	if OS.get_environment("PIPS_REPLAY") != "":
@@ -34,7 +38,7 @@ func run() -> void:
 		if only != "plays": await _crowds()
 		for q in PLAYED:
 			await _replay(q[1])
-			_check(p.home == 6 and p.lost == 0, "everyone gets to the bowl: %s (home %d, lost %d)" % [q[0], p.home, p.lost])
+			_check(p.won() and p.home == p.GOAL_KITTENS, "four kittens get to the bowl and win: %s (home %d, lost %d, ended %s)" % [q[0], p.home, p.lost, p.ended])
 		p.set_physics_process(true)
 	if not only in ["", "no"]:
 		_solid_check()
@@ -42,7 +46,7 @@ func run() -> void:
 		harness.get_tree().quit(1 if failed else 0)
 		return
 	if OS.get_environment("PIPS_ONLY") == "":
-		await _level(0, "untouched level is lost", false, func(): pass)
+		await _level(0, "untouched level keeps dropping without ending", false, func(): pass)
 	await _level(0, "pull the drawn rectangle up", true, func():
 		await _pull(Vector3(1400, 700, 0), Vector3(1400, 700, 80), "50"))
 	await _level(1, "draw a bridge and pull it up", true, func():
@@ -173,10 +177,10 @@ func _solid_check() -> void:
 	_check(deep < 40.0 and deep_for < 2.0, "kittens don't pass through each other: at most %.0f mm, %.1f s over 20 mm (%s)" % [deep, deep_for, deep_what])
 
 
-func _yard(ground: Array, cols: int, count := 1) -> void:
-	"""A yard of its own for the moves test, with one kitten."""
+func _yard(ground: Array, cols: int) -> void:
+	"""A yard of its own for the moves and continuous-stream tests."""
 	p.levels = p.levels.slice(0, 8)
-	p.levels.append({"name": "Moves", "cols": cols, "rows": 3, "count": count, "need": 1, "ent": [1, 1], "exit": [cols - 2, 1],
+	p.levels.append({"name": "Moves", "cols": cols, "rows": 3, "ent": [1, 1], "exit": [cols - 2, 1],
 		"ground": ground, "wood": [], "hint": ""})
 	p.load_level(8)
 	for n in 600:
@@ -186,8 +190,10 @@ func _yard(ground: Array, cols: int, count := 1) -> void:
 
 
 func _moves() -> void:
-	"""William, 2026-12-27: they walk while the way has a gap, trot once it's whole, gallop near the bowl; bound up a small
-	height, catch the top of a bigger one and scramble up; at one too big they sit, look at the player and meow."""
+	"""William, 2026-12-27 & 2026-12-28: they walk while the way has a gap, trot once it's whole, gallop near the bowl
+	(and earlier with each kitten after the first); bound up a small height, catch the top of a bigger one and scramble
+	up; at one too big they sit, look at the player and meow."""
+	var cam := m.cam
 	await _yard([[0, 0, 5, 3, 0], [5, 0, 8, 3, 100], [8, 0, 18, 3, 270]], 18)
 	await harness._view(Vector3(1350, 300, 200), -8, -10, 1.7)
 	var seen := {}
@@ -198,7 +204,7 @@ func _moves() -> void:
 		await harness.get_tree().physics_frame
 		if p.kittens.is_empty(): continue
 		var k: Dictionary = p.kittens[0]
-		if k.st == "eat": break
+		if k.st in ["gather", "eat"]: break
 		if k.st == "move":
 			seen[k.kind] = true
 			var c: String = k.rig.kitten._clip
@@ -216,9 +222,9 @@ func _moves() -> void:
 	_check(seen.has("climb"), "a 170 mm step is caught and scrambled up")
 	_check(clips.has("moves/Trot") and clips.has("moves/Gallop"), "a whole way: trots, then gallops (%s)" % [clips])
 	for n in 900:
-		if p.home == 1: break
+		if p.home >= 1: break
 		await harness.get_tree().physics_frame
-	_check(p.home == 1, "it got to the bowl")
+	_check(p.home >= 1, "it got to the bowl")
 	await _yard([[0, 0, 6, 3, 0], [6, 0, 12, 3, 260]], 12)
 	await harness._view(Vector3(1000, 300, 100), -30, -20, 1.6)
 	var fastest := 0.0
@@ -238,7 +244,7 @@ func _moves() -> void:
 		var k: Dictionary = p.kittens[0]
 		var skel: Skeleton3D = k.rig.kitten._skel
 		var head: Transform3D = skel.global_transform * skel.get_bone_global_pose(skel.find_bone("Head"))
-		var facing := head.basis.z.normalized().dot((m.cam.global_position - head.origin).normalized())
+		var facing := head.basis.z.normalized().dot((cam.global_position - head.origin).normalized())
 		_check(facing > 0.8, "it looks at the player (%.2f)" % facing)
 		_check(k.said, "it meows")
 	# a gap it can't get over: once it has waited, it leaps, and its meow falls away with it
@@ -252,45 +258,158 @@ func _moves() -> void:
 	p.watch = func():      # on every step, playing or not: the sound runs in real time, and is over sooner than the fall on a busy computer
 		_touching()
 		for f in p.kittens:
-			if f.leapt and f.wail != null: pitch.append([f.t, f.wail.pitch_scale / f.base, f.wail.volume_db])
+			if f.i == 0 and f.leapt and f.wail != null: pitch.append([f.t, f.wail.pitch_scale / f.base, f.wail.volume_db])
 	for n in 1500:
 		await harness.get_tree().physics_frame
-		if p.kittens.is_empty(): break
-		var k: Dictionary = p.kittens[0]
+		var first_arr: Array = p.kittens.filter(func(x): return x.i == 0)
+		if first_arr.is_empty(): break
+		var k: Dictionary = first_arr[0]
 		if k.st == "teeter" and k.t > 0.4 and not shots.has("w"): shots["w"] = true; await harness._shot("pips_leap_0")
 		if k.leapt:
 			high = maxf(high, k.z); out = maxf(out, k.x)
 			for w in [0.12, 0.3, 0.5, 0.8]:
 				if k.t >= w and not shots.has(w): shots[w] = true; await harness._shot("pips_leap_%d" % (w * 100))
 	p.watch = _touching
-	# the level's strip never covers the on-screen keys, with Properties open or not
-	var keys: Control = m.ui.key_overlay
-	var read: Callable = keys.read
-	keys.read = func(): return keys.IDLE
-	var were_on: bool = keys.LeftHand.keys_enabled
-	keys.LeftHand.keys_enabled = true
-	for open in [false, true]:
-		m.ui.properties_panel.visible = open
-		keys.refresh()
-		await harness._frames(6)
-		var strip: Rect2 = p.ui_panel.get_global_rect()
-		var clear: bool = not strip.intersects(keys.get_global_rect()) and not (open and strip.intersects(m.ui.properties_panel.get_global_rect()))
-		_check(keys.visible and clear and strip.size.y > 20.0, "the level strip is clear of the keys%s (%s, keys %s)" % [" and Properties" if open else "", strip, keys.get_global_rect()])
-		await harness._shot("pips_strip_%s" % ("props" if open else "keys"))
-	m.ui.properties_panel.visible = false
-	keys.read = read
-	keys.LeftHand.keys_enabled = were_on
-	keys.refresh()
 	_check(high > 100.0 and out > 1150.0 and out < 1400.0, "it leaps at a gap and falls short (up %.0f, out to %.0f of 1400)" % [high, out])
-	_check(p.lost == 1, "it's lost")
+	_check(p.lost >= 1, "it's lost")
 	for i in range(0, pitch.size(), 8): print("   meow at %.2f s: pitch %.2f, %.1f dB" % pitch[i])
 	_check(pitch.size() > 20 and pitch[-1][1] < 0.6 and pitch[-1][2] < -3.0, "its meow drops and fades as it falls away")
+	await _continuous()
 	p.levels = p.levels.slice(0, 8)
+
+
+func _continuous() -> void:
+	"""H912: continuous drops, faster after the first arrives, galloping earlier each time, 0/4..4/4 above the dish,
+	no bottom strip, 5-minute yard cap, and failure modes."""
+	var doc := m.doc
+	p.set_physics_process(false)
+	# 1. Count 0/4 -> 4/4, level done banner, faster drops after first arrival, second kitten gallops earlier than first
+	await _yard([[0, 0, 18, 3, 0]], 18)
+	await harness._view(Vector3(1800, 300, 0), -18, -32, 3.0)
+	_check(p.get("ui_panel") == null, "the bottom level strip is gone")
+	_check(p.bowl_label != null and p.bowl_label.text == "0/4", "bowl starts at 0/4 (%s)" % [p.bowl_label.text if p.bowl_label else "null"])
+	var labels_seen: Array = [p.bowl_label.text]
+	var gallop_at := {}       # kitten i -> [path.size(), x] when it first gallops
+	var spawn_at := {}        # kitten i -> t_run when it spawned
+	var last_spawned := 0
+	var t := 0.0
+	while t < 60.0 and not p.ended:
+		p.step(1.0 / 60.0)
+		t += 1.0 / 60.0
+		if p.spawned > last_spawned:
+			for i in range(last_spawned, p.spawned): spawn_at[i] = t
+			last_spawned = p.spawned
+		if p.bowl_label.text != labels_seen.back(): labels_seen.append(p.bowl_label.text)
+		for k in p.kittens:
+			if k.st == "move" and k.kind == "walk" and not gallop_at.has(k.i) and p._pace(k) == p.GALLOP:
+				gallop_at[k.i] = [k.path.size(), k.x]
+	_check(labels_seen == ["0/4", "1/4", "2/4", "3/4", "4/4"], "bowl count goes 0/4 to 4/4 (%s)" % [labels_seen])
+	_check(p.won() and p.ended and p.banner.visible and p.banner_button.text in ["Next level", "Play again"], "at 4/4 they eat and the Level done banner appears")
+	_check(gallop_at.has(0) and gallop_at.has(1) and gallop_at[1][1] < gallop_at[0][1] - 300.0 and gallop_at[1][0] > gallop_at[0][0],
+		"the second kitten starts to gallop earlier than the first (1st: %s, 2nd: %s)" % [gallop_at.get(0), gallop_at.get(1)])
+	_check(gallop_at.has(2) and gallop_at[2][1] < gallop_at[1][1] - 200.0,
+		"the third kitten starts to gallop earlier than the second (2nd: %s, 3rd: %s)" % [gallop_at.get(1), gallop_at.get(2)])
+	var slow_gap: float = spawn_at.get(1, 0.0) - spawn_at.get(0, 0.0)
+	var fast_gap: float = spawn_at.get(3, 0.0) - spawn_at.get(2, 0.0)
+	_check(slow_gap >= p.SPAWN_SLOW - 0.5 and fast_gap <= p.SPAWN_FAST + 1.0 and fast_gap < slow_gap * 0.5,
+		"dropping starts slow (%.1f s) and speeds up after first arrival (%.1f s)" % [slow_gap, fast_gap])
+
+	# 2. 5 minutes with no way across: dropping keeps going, never ends, yard stays at/under MAX_IN_YARD
+	await _yard([[0, 0, 5, 3, 0], [7, 0, 12, 3, 0]], 12)
+	var max_yard := 0
+	for i in 300 * 60:
+		p.step(1.0 / 60.0)
+		max_yard = maxi(max_yard, p.kittens.size())
+	_check(not p.ended and not p.won() and not p.banner.visible, "5 minutes with no way: never ends or shows Not quite")
+	_check(max_yard <= p.MAX_IN_YARD and p.kittens.size() > 0, "5 minutes with no way: yard stays within limit (%d <= %d, live %d)" % [max_yard, p.MAX_IN_YARD, p.kittens.size()])
+	_check(p.spawned >= 30 and p.lost >= 25 and p.bowl_label.text == "0/4", "5 minutes with no way: kittens keep dropping (%d spawned, %d lost, label %s)" % [p.spawned, p.lost, p.bowl_label.text])
+
+	# 3. Broken way slows dropping back down, repaired way speeds it up again
+	await _yard([[0, 0, 5, 3, 0], [7, 0, 12, 3, 0]], 12)
+	var br: Dictionary = doc.add_op("rect", {"plane": {"normal": [0, 0, 1], "origin": [1000, 100, 0]}, "size": [400, 400]}, false)
+	var bb: Dictionary = doc.add_op("new_board", {"target": {"rect": br.id}, "distance": 50.0, "body": doc.next_id("b")}, false)
+	doc.sync()
+	await harness._wait_until(func(): return not doc.busy(), 20000, "bridge built", "broken-way")
+	await harness._frames(2); await harness.get_tree().physics_frame
+	p.sense()
+	for i in 25 * 60:
+		p.step(1.0 / 60.0)
+		if p.home >= 1: break
+	var fast_when_open: bool = p._spawn_every() == p.SPAWN_FAST
+	doc.add_op("delete", {"targets": [bb.body]})
+	await harness._wait_until(func(): return not doc.busy(), 20000, "bridge deleted", "broken-way")
+	await harness._frames(2); await harness.get_tree().physics_frame
+	p.sense()
+	var slow_when_broken: bool = p._spawn_every() == p.SPAWN_SLOW
+	_check(fast_when_open and slow_when_broken, "breaking the way after a success slows dropping back down")
+
+	# 4. Last kitten arriving while another falls, and four arriving at once
+	await _yard([[0, 0, 12, 3, 0]], 12)
+	p.sense()
+	for i in 5: p._spawn()
+	var bowl_c: Vector3 = p.centre(p.goal())
+	for i in 4:
+		var k: Dictionary = p.kittens[i]
+		var a := i * TAU / 4.0
+		k.x = bowl_c.x + cos(a) * p.BOWL_R; k.y = bowl_c.y + sin(a) * p.BOWL_R; k.z = 0.0
+		k.to_bowl = true; k.st = "move"; k.kind = "walk"; k.leg = 1
+	# fifth kitten is mid-fall
+	var faller: Dictionary = p.kittens[4]
+	faller.x = 200.0; faller.y = 300.0; faller.z = -500.0; faller.top = 0.0; faller.st = "fall"; faller.leapt = true
+	for i in 4: p._arrive(p.kittens[i])
+	p.step(1.0 / 60.0)
+	_check(p.home == 4 and p.bowl_label.text == "4/4" and p.t_eat >= 0.0 and faller.st == "fall",
+		"four arriving at once start dinner while a falling kitten keeps falling (home %d, t_eat %.2f, faller %s)" % [p.home, p.t_eat, faller.st])
+	p.sim(p.EAT_FOR + 0.5)
+	_check(p.won() and p.banner.visible, "banner appears after four arrive while another falls")
+
+	# 5. Board under a kitten taken away while it eats: kitten drops down and banner still appears
+	await _yard([[0, 0, 10, 3, 0]], 10)
+	var pr: Dictionary = doc.add_op("rect", {"plane": {"normal": [0, 0, 1], "origin": [1400, 0, 0]}, "size": [600, 600]}, false)
+	var pb: Dictionary = doc.add_op("new_board", {"target": {"rect": pr.id}, "distance": 160.0, "body": doc.next_id("b")}, false)
+	doc.sync()
+	await harness._wait_until(func(): return not doc.busy(), 20000, "platform built", "eat-drop")
+	await harness._frames(2); await harness.get_tree().physics_frame
+	p.sense()
+	for i in 4: p._spawn()
+	var bc: Vector3 = p.centre(p.goal())
+	for i in 4:
+		var k: Dictionary = p.kittens[i]
+		var a := i * TAU / 4.0
+		k.x = bc.x + cos(a) * p.BOWL_R; k.y = bc.y + sin(a) * p.BOWL_R; k.z = 160.0
+		k.to_bowl = true; p._arrive(k)
+	p.step(1.0 / 60.0)     # starts dinner (t_eat = EAT_FOR)
+	doc.add_op("delete", {"targets": [pb.body]})
+	await harness._wait_until(func(): return not doc.busy(), 20000, "platform deleted", "eat-drop")
+	await harness._frames(2); await harness.get_tree().physics_frame
+	p.sim(0.6)
+	var settled: bool = p.kittens.all(func(k): return k.z < 50.0)
+	p.sim(p.EAT_FOR + 0.5)
+	_check(settled and p.won() and p.banner.visible, "board removed while eating: kittens drop off it and banner still comes (settled %s, won %s)" % [settled, p.won()])
+
+	# 6. Level switched while kittens are in the air: clears cleanly and silences wailers
+	await _yard([[0, 0, 5, 3, 0], [7, 0, 12, 3, 0]], 12)
+	p.sim(2.0)
+	p.load_level(0)
+	for n in 600:
+		if p._opening == "": break
+		await harness._frames(1)
+	await harness._frames(5)
+	var silent: bool = p.wailers.all(func(w): return not w.playing)
+	_check(p.kittens.is_empty() and p.home == 0 and p.bowl_label.text == "0/4" and silent,
+		"level switch mid-air clears kittens, resets bowl to 0/4 and silences wailers")
+	# Check bowl label visible from four sides on level 1
+	await harness._shot("pips_L1_computer")
+	for yaw in [-18, 72, 162, -108]:
+		await harness._view(p.centre(p.goal()), yaw, -32, 2.2)
+		await harness._frames(2)
+	_check(p.bowl_label.visible and p.bowl_label.billboard == BaseMaterial3D.BILLBOARD_ENABLED, "bowl count billboards to face every side")
+	p.set_physics_process(true)
 
 
 ## William's own play, 2026-12-27, from his feedback bundles.
 const PLAYED := [
-	["a plank that stops 97 mm short (\"glitch for the siamese cat\")", {"level": 2, "end": 48.0, "ops": [
+	["a plank that stops 97 mm short (\"glitch for the siamese cat\")", {"level": 2, "end": 65.0, "ops": [
 		[7.7, {"type": "resize_stock", "distance": 203.0, "target": {"face": {"body": "b3", "normal": [1.0, 0.0, 0.0], "point": [1500.0, 649.833, 28.135]}}}],
 		[30.9, {"type": "resize_stock", "distance": -28.0, "target": {"face": {"body": "b3", "normal": [1.0, 0.0, 0.0], "point": [1703.0, 601.61, 21.072]}}}],
 		[32.6, {"type": "resize_stock", "distance": 82.0, "target": {"face": {"body": "b3", "normal": [1.0, 0.0, 0.0], "point": [1675.0, 588.341, 28.037]}}}]]}],
@@ -338,17 +457,18 @@ func _replay(r: Dictionary) -> void:
 
 
 func _crowds() -> void:
-	"""William, 2026-12-27: kittens don't phase through each other. Eight at once, watched on every step."""
+	"""William, 2026-12-27: kittens don't phase through each other. Crowds watched on every step."""
+	var cam := m.cam
 	for yard in [["corridor", [[0, 0, 4, 3, 0], [4, 1, 8, 2, 0], [8, 0, 13, 3, 0]], 13, Vector3(1700, 300, 0)],
 			["stairs", [[0, 0, 4, 3, 0], [4, 0, 6, 3, 100], [6, 0, 8, 3, 270], [8, 0, 13, 3, 270]], 13, Vector3(1500, 300, 150)],
 			["gap", [[0, 0, 5, 3, 0], [7, 0, 12, 3, 0]], 12, Vector3(800, 300, 0)]]:
-		await _yard(yard[1], yard[2], 8)
+		await _yard(yard[1], yard[2])
 		await harness._view(yard[3], -30, -38, 2.4)
 		var looked := 0
 		var leapt := {}
 		var t := 0.0
 		var shot := 0
-		while t < 75.0 and not p.ended:
+		while t < 75.0 and not p.ended and not (yard[0] == "gap" and p.lost >= 5):
 			for n in 5:
 				p.step(1.0 / 60.0)
 				t += 1.0 / 60.0
@@ -359,14 +479,15 @@ func _crowds() -> void:
 					leapt[-1 - k.i] = true
 					var skel: Skeleton3D = k.rig.kitten._skel
 					var head: Transform3D = skel.global_transform * skel.get_bone_global_pose(skel.find_bone("Head"))
-					if head.basis.z.normalized().dot((m.cam.global_position - head.origin).normalized()) > 0.75: looked += 1
+					if head.basis.z.normalized().dot((cam.global_position - head.origin).normalized()) > 0.75: looked += 1
 					else: print("   kitten %d didn't look: turned %.2f, wants %.2f, player at %.2f, edge %.2f, at %s, inside %.0f" % [k.i, k.vyaw, k.yaw, p._yaw_to_player(k), k.face, Vector2(k.x, k.y), p._inside(k, Vector2(k.x, k.y), k.vyaw)]); await harness._shot("pips_crowd_nolook")
 					if looked == 1: await harness._shot("pips_crowd_plea")
 			if t > 6.0 + shot * 5.0 and shot < 8: await harness._shot("pips_crowd_%s_%d" % [yard[0], shot]); shot += 1
 		print("   %s: %.0f s, home %d lost %d; deepest %.0f mm, %.1f s over 20 mm (%s)" % [yard[0], t, p.home, p.lost, deep, deep_for, deep_what])
 		if yard[0] == "gap":
-			_check(p.lost == 8 and looked == 8, "each looks at the player before its last leap (%d of %d)" % [looked, p.lost])
-		else: _check(p.home == 8, "eight kittens all get to the bowl: %s" % yard[0])
+			_check(p.lost >= 4 and looked >= p.lost and not p.ended and p.kittens.size() <= p.MAX_IN_YARD,
+				"each looks at the player before its last leap (%d of %d, live %d)" % [looked, p.lost, p.kittens.size()])
+		else: _check(p.won() and p.home == p.GOAL_KITTENS and p.lost == 0, "four kittens get to the bowl cleanly: %s" % yard[0])
 	p.levels = p.levels.slice(0, 8)
 
 
@@ -425,7 +546,10 @@ func _level(i: int, name: String, should_win: bool, build: Callable, all := fals
 	for n in 600:
 		if p._opening == "": break
 		await harness._frames(1)
-	await harness._frames(10)
+	var doc := m.doc
+	await harness._wait_until(func(): return not doc.busy(), 20000, "the level's starting boards are built", name)
+	await harness._frames(4)
+	await harness.get_tree().physics_frame
 	await harness._view(Vector3(p.L.cols * 100.0, p.L.rows * 100.0, 0), -18, -40, maxf(p.L.cols, p.L.rows) * 0.22 + 0.7)
 	await build.call()
 	await harness._frames(8)
@@ -436,7 +560,8 @@ func _level(i: int, name: String, should_win: bool, build: Callable, all := fals
 	p.sim(9.0)
 	await harness._frames(2)
 	if not all: await harness._shot("pips_L%d_%s_walking" % [i + 1, "win" if should_win else "lose"])
-	for s in 200:
+	var limit := 120 if should_win else 35
+	for s in limit:
 		p.sim(1.0)
 		if OS.get_environment("PIPS_TRACE") != "" and p.t_run > 35.0 and s % 2 == 0:
 			for k in p.kittens: if not k.st in ["gather", "eat"]: print("   trace %.0f s: %d %s %s u %.2f stuck %.1f jam %d lined %.1f tile %s at %s path %s" % [p.t_run, k.i, k.st, k.kind, k.u, k.stuck, k.jam, k.lined, k.tile, Vector2(k.x, k.y).round(), k.path.slice(0, 5)])
@@ -445,7 +570,9 @@ func _level(i: int, name: String, should_win: bool, build: Callable, all := fals
 			if not all: await harness._shot("pips_L%d_eating" % (i + 1))
 			p.sim(5.0)
 			break
-	var ok: bool = p.won() == should_win and (not should_win or p.home == int(p.L.count))     # a way there: every kitten eats
+		if p.ended: break
+	var ok: bool = (p.won() and p.home == p.GOAL_KITTENS and p.lost == 0 and p.banner.visible) if should_win else \
+		(not p.won() and not p.ended and p.home == 0 and p.lost >= 1 and p.kittens.size() <= p.MAX_IN_YARD)
 	if ok: passed += 1
 	else:
 		failed += 1

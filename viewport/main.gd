@@ -360,7 +360,15 @@ func _ready() -> void:
 	doc.send_open()
 	if DisplayServer.get_name() != "headless":
 		RenderingServer.frame_post_draw.connect(_on_first_frame, CONNECT_ONE_SHOT)
-	if pips: add_child(load("res://pips/pips.gd").new(self))
+	if pips:
+		var script = load("res://pips/pips.gd")
+		if script == null or not script.can_instantiate():
+			push_error("Pips failed to load (in a fresh worktree, run Godot --headless --path viewport --import first)")
+			if test_mode:
+				get_tree().quit(1)
+				return
+		else:
+			add_child(script.new(self, doc, status, ui))
 	if test_mode:                     # scripted tests live in tests.gd (T4)
 		var t: Node = load("res://tests.gd").new()
 		t.name = "Tests"

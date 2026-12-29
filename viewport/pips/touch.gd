@@ -7,13 +7,14 @@ extends Node
 ## can't finish it. A second finger after a press drops the action (as Esc does) and lets go where it went down. Two fingers: pinch to zoom
 ## (spread = closer, as on any phone) and drag to orbit. Three fingers: drag to slide the view sideways.
 ## Godot's own touch-to-mouse is turned off: it would press for a pinch's first finger.
-## On a touch screen: the toolbar as one wrapping flow, Pips's panel folded into a small bar, a number pad for typing.
+## On a touch screen: the toolbar as one wrapping flow, and a Keys button with a number pad for typing.
 
 const TAP_PX := 14.0            # a finger that moves less than this (in interface pixels) hasn't dragged yet
 const PRESS_WAIT := 0.12        # s a finger waits for a second one before it presses
 
 var m                           # Main
 var pips                        # pips.gd
+var ui                          # ui.gd
 var touches := {}               # finger index -> where it is (interface pixels)
 var _tap_at := Vector2.ZERO
 var _down_t := 0.0
@@ -29,15 +30,14 @@ var touched := false            # a finger has touched the screen: phone mode is
 var flowed := false
 var pad: PanelContainer
 var pad_button: Button
-var chip: PanelContainer         # the folded panel: level, kittens at the bowl, the full panel, Keys
-var chip_level: Button
-var chip_count: Label
+var keys_box: PanelContainer    # on touch screens: just the Keys button for the number pad
 var _flow: HFlowContainer
 
 
-func _init(main, game) -> void:
+func _init(main, game, main_ui = null) -> void:
 	m = main
 	pips = game
+	ui = main_ui if main_ui != null else main.ui
 	name = "PipsTouch"
 
 
@@ -194,9 +194,7 @@ func _button(p: Vector2, down: bool) -> void:
 func _phone_on() -> void:
 	if touched: return
 	touched = true
-	pips.ui_panel.visible = false        # it covered the yard on a phone (William, 2026-12-28): a small bar instead
-	pips.ui_panel.offset_bottom = -88.0  # opened from the bar, it sits above it
-	chip.visible = true
+	if keys_box != null: keys_box.visible = true
 	_flow_toolbar()
 	_fit()
 
@@ -205,7 +203,6 @@ func _flow_toolbar() -> void:
 	"""The toolbar as one flow that wraps at the screen's edge: the tools one by one, then the rest. Napkin's own
 	layout (one row, or two) is wider than a phone held upright."""
 	if flowed: return
-	var ui = m.ui
 	if ui._toolbar_stack == null: return
 	flowed = true
 	if ui.root.resized.is_connected(ui._layout_toolbar): ui.root.resized.disconnect(ui._layout_toolbar)
@@ -231,62 +228,47 @@ func _flow_toolbar() -> void:
 
 
 func _fit() -> void:
-	"""Fit Pips's own panel, the number pad and Napkin's Properties to the screen's width."""
-	if pips.ui_panel == null: return
+	"""Fit the toolbar and Napkin's Properties to the screen's width."""
 	var w: float = get_viewport().get_visible_rect().size.x
-	if not flowed and w < m.ui.toolbar_single_row_width() - 200.0: _flow_toolbar()
-	if not touched: return                                 # pips.gd places it beside the on-screen keys
-	var panel: Control = pips.ui_panel
-	panel.offset_left = 12.0
-	var wide := minf(648.0, w - 24.0)
-	panel.offset_right = 12.0 + wide
-	panel.offset_top = panel.offset_bottom - 10.0         # the panel takes its contents' height again
-	var props: Control = m.ui.properties_panel
+	if not flowed and w < ui.toolbar_single_row_width() - 200.0: _flow_toolbar()
+	if not touched: return
+	var props: Control = ui.properties_panel
 	if props != null: props.offset_left = -minf(360.0, w - 20.0)
 
 
 func _process(_dt: float) -> void:
-	if flowed and m.ui._toolbar_overflow.visible: m.ui._toolbar_overflow.visible = false
+	if flowed and ui._toolbar_overflow.visible: ui._toolbar_overflow.visible = false
 	if _waiting and not _click_mode and touches.size() == 1 and _now() - _down_t > PRESS_WAIT:
 		_waiting = false
 		_pointer(_tap_at)
 		_button(_tap_at, true)                                   # no second finger came: press
-	if chip != null and chip.visible and not pips.L.is_empty():
-		chip_level.text = ("Level %d: hide" if pips.ui_panel.visible else "Level %d") % (pips.li + 1)
-		chip_count.text = "%d of %d at the bowl" % [pips.home, pips.L.count]
-	if pad == null or not pad.visible: return
-	var panel: Control = pips.ui_panel if pips.ui_panel.visible else chip
 	var view: Vector2 = get_viewport().get_visible_rect().size
+	var foot: float = ui._status.get_global_rect().position.y - 8.0 if ui._status != null else view.y - 44.0
+	if keys_box != null and keys_box.visible:
+		keys_box.offset_bottom = foot - view.y
+		keys_box.offset_top = keys_box.offset_bottom - 10.0
+	if pad == null or not pad.visible: return
 	var x := view.x - pad.size.x - 12.0
-	var beside: bool = panel.get_global_rect().end.x + 12.0 <= x           # room beside the panel (a phone on its side)
-	var y: float = (view.y - 44.0 - pad.size.y) if beside else (panel.global_position.y - pad.size.y - 8.0)
-	pad.position = Vector2(x, maxf(y, m.ui._bar.get_global_rect().end.y + 8.0))
+	var beside: bool = keys_box == null or keys_box.get_global_rect().end.x + 12.0 <= x
+	var y: float = (foot - pad.size.y) if beside else (keys_box.global_position.y - pad.size.y - 8.0)
+	pad.position = Vector2(x, maxf(y, ui._bar.get_global_rect().end.y + 8.0))
 
 
 # ---------------- the number pad ----------------
-func make_pad(layer: CanvasLayer, row: Container) -> void:
-	"""A Keys button in Pips's row, and the pad it opens: digits and what typed values use (, - x . Enter)."""
-	chip = PanelContainer.new()
+func make_pad(layer: CanvasLayer) -> void:
+	"""A Keys button on touch screens, and the pad it opens: digits and what typed values use (, - x . Enter)."""
+	keys_box = PanelContainer.new()
 	var cs := StyleBoxFlat.new()
 	cs.bg_color = Color("1d2b36e6"); cs.set_corner_radius_all(10); cs.set_content_margin_all(6)
-	chip.add_theme_stylebox_override("panel", cs)
-	chip.anchor_top = 1.0; chip.anchor_bottom = 1.0
-	chip.offset_left = 8; chip.offset_bottom = -40; chip.offset_top = -40
-	chip.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	chip.visible = false
-	layer.add_child(chip)
-	var bar := HBoxContainer.new()
-	bar.add_theme_constant_override("separation", 6)
-	chip.add_child(bar)
-	chip_level = pips._button("Level 1", func(): pips.ui_panel.visible = not pips.ui_panel.visible)
-	chip_level.tooltip_text = "The level's buttons"
-	bar.add_child(chip_level)
+	keys_box.add_theme_stylebox_override("panel", cs)
+	keys_box.anchor_top = 1.0; keys_box.anchor_bottom = 1.0
+	keys_box.offset_left = 8; keys_box.offset_bottom = -40; keys_box.offset_top = -40
+	keys_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	keys_box.visible = touched
+	layer.add_child(keys_box)
 	pad_button = pips._button("Keys", func(): pad.visible = not pad.visible)
 	pad_button.tooltip_text = "Type a length or a count"
-	bar.add_child(pad_button)
-	chip_count = Label.new()
-	chip_count.add_theme_color_override("font_color", Color("eaf2f7"))
-	bar.add_child(chip_count)
+	keys_box.add_child(pad_button)
 	pad = PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color("1d2b36e6"); sb.set_corner_radius_all(12); sb.set_content_margin_all(8)
