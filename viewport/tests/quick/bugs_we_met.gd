@@ -72,6 +72,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"outline_opens_on_the_clicked_copy", "a_pull_outside_the_edge_stands_alone",
 	"outline_opens_on_the_clicked_copy",
 	"the_whole_bookshelf_stays_whole_in_the_file", "a_copy_snaps_to_the_board_it_was_copied_from", "a_free_move_stays_by_the_pointer",
+	"exports_include_the_last_pull", "a_shallow_arc_looks_round", "zoom_to_fit_leaves_room_for_properties", "turning_does_not_change_an_edge_pick",
 	"a_tap_then_a_drag_ends_the_gesture", "a_rectangle_from_the_edge_outwards_is_drawn",
 ]
 
@@ -3650,6 +3651,119 @@ func a_free_move_stays_by_the_pointer() -> void:
 			await harness._key(KEY_ESCAPE)
 		harness._ok("%s: the board stays near the pointer" % name, said[1][0] < 5.0, said)
 	I.view_planes = was
+
+
+func exports_include_the_last_pull() -> void:
+	"""H918: exports overtook the pull queued behind the drawing's sync."""
+	await _start(_plank())
+	var doc := m.doc
+	var exports := m.exports
+	var counts := {}
+	# Count the real files' boards without launching the slicer, browser or Blender.
+	var count_boards := func(reply, run):
+		counts[run.cmd] = int(reply.objects)
+		exports.done(run, "done")
+	var rect := doc.add_op("rect", _drawing_fields(500))
+	doc.add_action("new_board", {"target": {"rect": rect.id}, "distance": 20, "body": doc.next_id("b")})
+	for cmd in ["export_3mf", "export_web", "export_glb"]:
+		exports.send(exports.start(cmd, "Making…"), cmd, {}, count_boards)
+	await harness.until(func(): return exports.running.is_empty() and not doc.busy())
+	harness._ok("H918: all three exports include the board just pulled",
+		counts == {"export_3mf": 2, "export_web": 2, "export_glb": 2}, counts)
+	counts.clear()
+	rect = doc.add_op("rect", _drawing_fields(600))
+	var refused := doc.add_action("new_board", {"target": {"rect": rect.id}, "distance": 0, "body": doc.next_id("b")})
+	exports.send(exports.start("3D print", "Making…"), "export_3mf", {}, count_boards)
+	await harness.until(func(): return exports.running.is_empty() and doc.op_of(refused.id).is_empty() and not doc.busy())
+	harness._ok("H918: a refused pull still lets the print through",
+		counts == {"export_3mf": 2} and doc.op_of(refused.id).is_empty(), counts)
+
+
+func a_shallow_arc_looks_round() -> void:
+	"""H918: the seat's five-inch dish looked like two lines meeting in a corner."""
+	var half := 2.5 * 25.4
+	var rise := 3.0 / 32.0 * 25.4
+	var radius := (half * half + rise * rise) / (2.0 * rise)
+	var centre := Vector3(0, rise - radius, 0)
+	const Profiles := preload("res://profiles.gd")
+	var pts := Profiles.arc_points(Vector3.LEFT * half, Vector3.UP * rise, Vector3.RIGHT * half)
+	var error := 0.0
+	for i in range(1, pts.size()):
+		error = maxf(error, radius - centre.distance_to(pts[i - 1].lerp(pts[i], 0.5)))
+	harness._ok("H918: each chord stays within 0.02 mm of the seat's arc", pts.size() > 2 and error <= 0.0201, [pts.size(), error])
+	for scale in [0.0001, 1.0e9]:
+		pts = Profiles.arc_points(Vector3.LEFT * scale, Vector3.UP * scale, Vector3.RIGHT * scale)
+		harness._ok("H918: a semicircle of radius %s mm has a bounded number of chords" % scale,
+			pts.size() >= 33 and pts.size() <= 513 and pts[0] == Vector3.LEFT * scale and pts[-1] == Vector3.RIGHT * scale, pts.size())
+
+
+func zoom_to_fit_leaves_room_for_properties() -> void:
+	"""H918: the end of a wide board disappeared behind Properties."""
+	await _start(harness._plank(1, Vector3.ZERO, Vector3(800, 40, 20)))
+	var window := m.get_window()
+	var size := window.size
+	var panel := m.properties_panel
+	var was_open := panel.visible
+	var rig = m.camera_rig
+	var cam := m.cam
+	var pres = m.pres
+	var corners: PackedVector3Array = pres.body_verts[harness.id("b1")]
+	for width in [1000, 680]:
+		window.size = Vector2i(width, 760)
+		for opened in [true, false]:
+			panel.visible = opened
+			await harness._view(Vector3(400, 20, 10), 0, -5, 1.0)
+			rig.zoom_to_fit()
+			var seen := Rect2(cam.unproject_position(Main.m2g(corners[0])), Vector2.ZERO)
+			for p in corners: seen = seen.expand(cam.unproject_position(Main.m2g(p)))
+			var right := panel.get_global_rect().position.x if opened else cam.get_viewport().get_visible_rect().size.x
+			harness._ok("H918: wide board fits with Properties %s at %d" % ["open" if opened else "closed", width],
+				seen.position.x >= 0 and seen.end.x <= right and seen.size.x > right * 0.4, [seen, right])
+			var turn := InputEventPanGesture.new()
+			turn.delta = Vector2(40, 10)
+			rig.handle_input(turn)
+			var centre := cam.unproject_position(Main.m2g(Vector3(400, 20, 10)))
+			harness._ok("H918: the board turns about the middle of the available width", absf(centre.x - right * 0.5) < 1.0, centre)
+			if opened:
+				var touch = load("res://pips/touch.gd").new(m, null)
+				touch.touches = {0: Vector2(80, 300), 1: Vector2(220, 300)}
+				touch._regrip()
+				for finger in touch.touches: touch.touches[finger] += Vector2(10, 5)
+				touch._gesture(2)
+				touch.free()
+				centre = cam.unproject_position(Main.m2g(Vector3(400, 20, 10)))
+				harness._ok("H918: a two-finger turn keeps the board beside Properties", absf(centre.x - right * 0.5) < 1.0, centre)
+	panel.visible = was_open
+	window.size = size
+
+
+func turning_does_not_change_an_edge_pick() -> void:
+	"""H918: even a zero sideways translation changed the next view's ray on an exact edge."""
+	var rig = load("res://camera_rig.gd").new(m)
+	var cam := Camera3D.new()
+	var plain := Camera3D.new()
+	cam.fov = 45
+	plain.fov = 45
+	m.add_child(cam)
+	m.add_child(plain)
+	rig.camera = cam
+	rig.update_camera()
+	plain.position = cam.position
+	plain.look_at(rig.target, Vector3.UP)
+	rig.target = Main.m2g(Vector3(300, 200, 0))
+	rig.yaw = deg_to_rad(-20)
+	rig.pitch = deg_to_rad(-45)
+	rig.dist = 1.65
+	for i in 2:
+		rig.update_camera()
+		plain.position = cam.position
+		plain.look_at(rig.target, Vector3.UP)
+	var edge := Main.m2g(Vector3(80, 0, 380))
+	var ray := cam.project_ray_normal(cam.unproject_position(edge))
+	var expected := plain.project_ray_normal(plain.unproject_position(edge))
+	harness._ok("H918: a centred view picks the same edge as an unshifted camera", ray == expected, ray.distance_to(expected))
+	plain.free()
+	cam.free()
 
 
 func a_tap_then_a_drag_ends_the_gesture() -> void:

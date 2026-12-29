@@ -10,6 +10,8 @@ const Geo := preload("res://tool_geometry.gd")
 const RevolveShape := preload("res://revolve_shape.gd")
 # A viewport approximation only. The op contains the radius; FreeCAD keeps an exact sketch circle.
 const CIRCLE_SEGMENTS := 64
+const ARC_SAG_MM := 0.02
+const MAX_ARC_SEGMENTS := 512
 
 var pres                            # presenter.gd
 var rects := {}                     # profile id (rectangle, circle or polygon) -> {"tris","n","on","pts"}
@@ -39,7 +41,11 @@ static func arc_points(a: Vector3, mid: Vector3, b: Vector3) -> PackedVector3Arr
 	var side := sag / height
 	var half_sweep := 2.0 * atan2(height, half)
 	var radius := (half * half + height * height) / (2.0 * height)
-	var count := maxi(2, ceili(CIRCLE_SEGMENTS * half_sweep / PI))
+	# A long shallow arc can look like a corner even with small angles. For half-angle t per chord,
+	# the gap at its middle is radius * (1 - cos(t)) <= radius * t² / 2.
+	var by_gap := half_sweep * sqrt(radius / (2.0 * ARC_SAG_MM))
+	var by_angle := CIRCLE_SEGMENTS * half_sweep / PI
+	var count := ceili(clampf(maxf(by_angle, by_gap), 2.0, MAX_ARC_SEGMENTS))
 	var points := PackedVector3Array([a])
 	for i in range(1, count):
 		var angle := (2.0 * float(i) / count - 1.0) * half_sweep

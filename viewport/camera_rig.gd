@@ -44,6 +44,8 @@ var pres             # presenter.gd: the boards' surfaces (`body_tris`) and draw
 var sel              # selection.gd: what's selected, and what's hidden (`is_hidden`)
 var fit_on_open := true      # a model opens fitted; main turns it off in test mode, where each test sets its view
 var _fit_pending := false
+var properties_panel: Control
+var _fit_shift := 0.0        # sideways camera displacement per metre of orbit distance
 var view_area := Callable()  # ui.view_area: what the toolbar and the status bar leave of the window (H880)
 const FIT_MARGIN := 1.1      # tunable [Zoom to fit margin]: Zoom to fit leaves this much room round what it frames (1 = touching the edges). (H787)
 
@@ -76,8 +78,14 @@ func zoom_to_fit(whole := false) -> String:
 	var vp: Viewport = camera.get_viewport() if camera != null else null
 	var size := vp.get_visible_rect().size if vp != null else Vector2(1280, 720)
 	var tan_v := tan(deg_to_rad(camera.fov if camera != null else 45.0) / 2.0)
-	var half_h := atan(tan_v * size.x / maxf(size.y, 1.0))
-	# The turning point stays in the middle of the window, so the nearer bar decides (H880: a leg's top was behind the toolbar)
+	var tan_h := tan_v * maxf(size.x, 1.0) / maxf(size.y, 1.0)
+	var width := 1.0
+	if properties_panel != null and properties_panel.visible:
+		width = minf(1.0, maxf(properties_panel.get_global_rect().position.x, 1.0) / maxf(size.x, 1.0))
+	# Pan to centre the model in the remaining width, even if Properties covers the window centre.
+	# The left edge is the tighter limit: the pan leaves this fraction of the distance to its plane.
+	var horizontal := sin(atan(tan_h)) * width
+	# The turning point stays halfway up the window, so the nearer bar decides (H880: a leg's top was behind the toolbar)
 	var clear := size.y / 2.0
 	if view_area.is_valid():
 		var area: Rect2 = view_area.call()
@@ -85,8 +93,9 @@ func zoom_to_fit(whole := false) -> String:
 	var half_v := atan(tan_v * clear / maxf(size.y / 2.0, 1.0))
 	var radius := maxf(box.size.length() / 2.0, 0.001)
 	target = box.get_center()
-	dist = clampf(radius * FIT_MARGIN / sin(minf(half_v, half_h)), DIST_MIN, DIST_MAX)
-	update_camera()
+	dist = clampf(radius * FIT_MARGIN / minf(sin(half_v), horizontal), DIST_MIN, DIST_MAX)
+	_fit_shift = tan_h * (1.0 - width)
+	place_camera()
 	return framed
 
 
@@ -161,7 +170,7 @@ func step_fly(delta: float, shift: bool) -> bool:
 			target += move.normalized() * speed * delta
 			moved = true
 	if moved:
-		update_camera()
+		place_camera()
 	return moved
 
 
@@ -185,7 +194,7 @@ func handle_input(e: InputEvent) -> bool:
 		else:
 			yaw -= e.delta.x * 0.008 * trackpad_px
 			pitch = clampf(pitch - e.delta.y * 0.008 * trackpad_px, -1.5, 1.5)
-		update_camera()
+		place_camera()
 	elif e is InputEventMagnifyGesture:
 		_zoom(1.0 / maxf(e.factor, 0.01), e.position)      # pinch out = closer, toward the cursor
 	elif e is InputEventMouseMotion:
@@ -198,11 +207,11 @@ func handle_input(e: InputEvent) -> bool:
 		if orbiting:
 			yaw -= e.relative.x * 0.008
 			pitch = clampf(pitch - e.relative.y * 0.008, -1.5, 1.5)
-			update_camera()
+			place_camera()
 		elif panning:
 			var k := dist * 0.0012
 			target += (-camera.global_transform.basis.x * e.relative.x + camera.global_transform.basis.y * e.relative.y) * k
-			update_camera()
+			place_camera()
 		else:
 			return false
 	else:
@@ -235,7 +244,7 @@ func _zoom(f: float, screen: Vector2) -> void:
 		var at := Geo.m2g(p["point"])
 		target = at + (target - at) * (new_dist / dist)
 	dist = new_dist
-	update_camera()
+	place_camera()
 
 
 func _zoom_point(screen: Vector2) -> Dictionary:
@@ -263,9 +272,20 @@ func face(at: Vector3, normal: Vector3) -> void:
 
 
 func update_camera() -> void:
+	"""Set a fresh view centred on the target."""
+	_fit_shift = 0.0
+	place_camera()
+
+
+func place_camera() -> void:
+	"""Apply a gesture, keeping the framing chosen by Zoom to fit."""
 	var off := Vector3(0, 0, dist).rotated(Vector3.RIGHT, pitch).rotated(Vector3.UP, yaw)
 	camera.position = target + off
 	camera.look_at(target, Vector3.UP)
+	# Keep the model as the pivot through an orbit. Scaling the shift with distance also keeps a zoom on its pick.
+	# translate_object_local rewrites the basis even for a zero shift, changing later rays on exact edges.
+	if _fit_shift != 0.0:
+		camera.position += camera.basis.x * (dist * _fit_shift)
 	if grid_mat != null:       # the grid fades out past a few orbit distances (no shimmer toward the horizon)
 		var fade := Vector2(dist * 1.5 + 0.5, dist * 3.5 + 1.5)  # tunable [Grid fade]: Where the grid starts and finishes fading out. (W12)
 		grid_mat.set_shader_parameter("fade_start", fade.x)

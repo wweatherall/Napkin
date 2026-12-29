@@ -61,7 +61,9 @@ func _arc_example() -> Dictionary:
 	var mid := Vector3(870, 50, 20)
 	var end := Vector3(850, 100, 20)
 	var facets := Profiles.arc_points(start, mid, end)
-	check("arc facets use the circle's angular density", facets.size() == 17, facets.size())
+	var small := Profiles.arc_points(start * 0.1, mid * 0.1, end * 0.1)
+	check("a small arc uses the circle's angular density", small.size() == 17, small.size())
+	check("a larger arc of the same angle gets finer chords", facets.size() > small.size(), facets.size())
 	var stock := tris(PackedVector3Array([Vector3(800, 0, 20), Vector3(900, 0, 20),
 		Vector3(900, 100, 20), Vector3(800, 100, 20)]), n)
 	var line := {"a": start, "b": end, "pts": facets}

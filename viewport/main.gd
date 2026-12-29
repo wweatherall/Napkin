@@ -256,6 +256,7 @@ func _ready() -> void:
 	menus.bind_zoom(camera_rig.zoom_to_fit)
 	menus.bind_unfinished(_unfinished)
 	camera_rig.view_area = ui.view_area
+	camera_rig.properties_panel = ui.properties_panel
 	menus.make_menus()
 	files._set_title()
 	if not test_mode: files._remember_model(doc.model_path)

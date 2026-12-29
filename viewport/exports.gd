@@ -61,6 +61,10 @@ func start(what: String, text: String, fraction := -1.0, replaces := false) -> R
 
 func send(run: Run, cmd: String, fields: Dictionary, then: Callable) -> void:
 	"""Ask FreeCAD for it. The reply is matched by `seq`, so a late one never reaches another export."""
+	# A pull can still be queued behind its drawing. Keep each request (and its selection) until both land.
+	while _document.busy():
+		await _document.idle
+		if not has(run): return     # replaced, lost the worker or switched models while waiting
 	_last_seq += 1
 	run.cmd = cmd
 	run.seq = _last_seq

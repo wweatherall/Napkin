@@ -165,7 +165,7 @@ func _gesture(n: int) -> void:
 		var basis: Basis = m.cam.global_transform.basis
 		rig.target += (-basis.x * d.x + basis.y * d.y) * rig.dist * 0.0012
 	_mid = mid
-	rig.update_camera()
+	rig.place_camera()
 
 
 func _window(p: Vector2) -> Vector2:

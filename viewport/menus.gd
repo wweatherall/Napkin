@@ -240,9 +240,7 @@ func run_export(tag: String) -> void:
 func open_plans() -> void:
 	if _document.model_path == "" or _exports == null: return
 	var export = _exports.start("Plans", "… opening the plans in FreeCAD", 0)
-	if export == null: return
-	if _document.busy(): await _document.idle
-	if _exports.has(export): _exports.send(export, "export_plans", {}, _on_plans_reply)     # else it ended while it waited
+	if export != null: _exports.send(export, "export_plans", {}, _on_plans_reply)
 
 
 static func _launch_plans(app: Dictionary, macro: String) -> int:
