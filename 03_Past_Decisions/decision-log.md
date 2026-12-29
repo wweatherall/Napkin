@@ -584,6 +584,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T664 | Our tools: start the job that was asked for, let a returned job be retaken, and list ev... | Open |
 | T665 | Napkin's web page fits a phone held upright | Open |
 | T666 | A new group stays selected, and boards can be grouped inside a group | Open |
+| T667 | Exports wait for the last action, shallow arcs look round, and Shift+Z allows for Prope... | Open |
 
 ## Tunables
 
