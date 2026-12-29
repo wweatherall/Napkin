@@ -292,6 +292,7 @@ func _continuous() -> void:
 	var gallop_at := {}       # kitten i -> [path.size(), x] when it first gallops
 	var spawn_at := {}        # kitten i -> t_run when it spawned
 	var last_spawned := 0
+	var lost_one := -1
 	var t := 0.0
 	while t < 60.0 and not p.ended:
 		p.step(1.0 / 60.0)
@@ -300,9 +301,15 @@ func _continuous() -> void:
 			for i in range(last_spawned, p.spawned): spawn_at[i] = t
 			last_spawned = p.spawned
 		if p.bowl_label.text != labels_seen.back(): labels_seen.append(p.bowl_label.text)
+		if p.home == 1 and lost_one < 0:                  # one of those on their way is lost: one more drops in for it
+			var coming: Array = p.kittens.filter(p._will_arrive)
+			if p.spawned == 4 and coming.size() == 3:
+				lost_one = coming.back().i
+				p._lose(coming.back(), "poof")
 		for k in p.kittens:
 			if k.st == "move" and k.kind == "walk" and not gallop_at.has(k.i) and p._pace(k) == p.GALLOP:
 				gallop_at[k.i] = [k.path.size(), k.x]
+	_check(lost_one >= 0 and p.spawned == 5, "only as many drop as are needed: four, and one for the one that was lost (%d dropped, lost %d)" % [p.spawned, lost_one])
 	_check(labels_seen == ["0/4", "1/4", "2/4", "3/4", "4/4"], "bowl count goes 0/4 to 4/4 (%s)" % [labels_seen])
 	_check(p.won() and p.ended and p.banner.visible and p.banner_button.text in ["Next level", "Play again"], "at 4/4 they eat and the Level done banner appears")
 	_check(gallop_at.has(0) and gallop_at.has(1) and gallop_at[1][1] < gallop_at[0][1] - 300.0 and gallop_at[1][0] > gallop_at[0][0],

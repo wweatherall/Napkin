@@ -470,6 +470,12 @@ func _check_way_open() -> bool:
 	return false
 
 
+func _will_arrive(k: Dictionary) -> bool:
+	"""On its way to the bowl with nothing in between: no other needs to drop in for it (William, 2026-12-28)."""
+	if k.st in ["gather", "eat", "fall", "lost", "ouch", "poof"]: return false       # there already (`home`), or gone
+	return _open_way if k.st == "drop" or k.path.is_empty() else way_is_whole(k)
+
+
 func _spawn_every() -> float:
 	return SPAWN_FAST if home > 0 and _open_way else SPAWN_SLOW
 
@@ -568,7 +574,7 @@ func plan(k: Dictionary, desperate := false) -> Array:
 func _clear_below() -> bool:
 	"""Whether the spot under the hatch is empty, and nobody will have walked there by the time a kitten lands."""
 	var c := centre(Vector2i(L.ent[0], L.ent[1]))
-	return kittens.all(func(o): return not _solid(o) or Vector2(o.x - c.x, o.y - c.y).length() > 240.0)
+	return kittens.all(func(o): return not _solid(o) or Vector2(o.x - c.x, o.y - c.y).length() > 320.0)
 
 
 func _spawn() -> void:
@@ -615,7 +621,7 @@ func step(dt: float) -> void:
 	if running and not ended:
 		t_run += dt
 		if t_eat < 0.0:
-			if kittens.size() < MAX_IN_YARD:
+			if kittens.size() < MAX_IN_YARD and home + kittens.filter(_will_arrive).size() < GOAL_KITTENS:
 				t_spawn -= dt
 				if t_spawn <= 0.0 and (t_spawn < -5.0 or _clear_below()):
 					_spawn()
