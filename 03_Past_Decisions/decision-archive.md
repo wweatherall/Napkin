@@ -731,6 +731,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T667 | Exports wait for the last action, shallow arcs look round, and Shift+Z allows for Prope... | Done |
 | T668 | A drag after a tap always ends the rectangle (circle, pull, move), and a rectangle may ... | Done |
 | T669 | Move on a plane: Tab steps only through snap points that can matter there | Done |
+| T670 | The Linux box can build, try and publish Napkin's web page after a push, as the Mac doe... | Done |
 
 ## Details
 

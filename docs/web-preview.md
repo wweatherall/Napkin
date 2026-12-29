@@ -109,16 +109,25 @@ and give the tool `http://127.0.0.1:8974/`.
 
 ## 5. Keeping the website's page up to date
 
-After each push of main the merge tool runs `tools/PUBLISH_THE_WEB_PAGE.py --after-push`. In the background it builds the page
-from the pushed main with the FreeCAD in `web/freecad/` (not in git), tries it (above), uploads it as a file of the release
-`web-page`, starts the site's own build, and waits until the site shows it. If any step before the upload fails, the page that's
-up stays. The next merge says how the last one went; the log is `.git/napkin-web-page.log`.
+After each push of main on either the Mac or the Linux box, the merge tool runs `tools/PUBLISH_THE_WEB_PAGE.py --after-push`.
+In the background it builds the page from the pushed main with the FreeCAD in `web/freecad/` (not in git), tries it (above),
+checks that the site isn't already showing this commit or a newer one (rebuilding if `main` moved on while building), uploads it
+as a file of the release `web-page`, starts the site's own build, and waits until the site shows this commit or a later one. If
+any step before the upload fails, the page that's up stays. The next merge says how the last one went; the log is
+`.git/napkin-web-page.log`.
 
-On since 25 Dec 2026; `publish = false` in `web/publish.toml` turns it off. A new FreeCAD: replace the folder in `web/freecad/`
-(built files from the branch `claude/napkin-web-build` of wweatherall/FreeCAD, plus `SOURCE.txt`, whose first line is the link to its
-source) and run `tools/PUBLISH_THE_WEB_PAGE.py --try`. That FreeCAD has no TechDraw, STEP or IGES and can't start another process,
-so the worker must not need them to draw or save; `web/freecad_start.js` hides a browser feature its loader trips over.
-The save check never runs in the page: it belongs to serve.py's socket loop, which the page doesn't use.
+To set up a computer once, run `tools/PUBLISH_THE_WEB_PAGE.py --set-up` in the main checkout: it fetches the pinned FreeCAD web
+files from `freecad_repo` at `freecad_commit` in `web/publish.toml` (leaving matching existing files alone and stopping if any
+differ), writes `web/freecad/SOURCE.txt` from `freecad_source`, extracts `web_nothreads_release.zip` for the installed Godot
+version from Godot's export templates archive (deleting the big archive afterwards), and reports the install command if no
+Chromium/Chrome browser is present. When something is missing during `--try` or publishing, the publisher points you to
+`--set-up` and never downloads by itself after a push.
+
+On since 25 Dec 2026; `publish = false` in `web/publish.toml` turns it off. A new FreeCAD: update `freecad_commit` and
+`freecad_source` in `web/publish.toml`, replace the folder in `web/freecad/` (or remove the old files and run `--set-up`), and
+run `tools/PUBLISH_THE_WEB_PAGE.py --try`. That FreeCAD has no TechDraw, STEP or IGES and can't start another process, so the
+worker must not need them to draw or save; `web/freecad_start.js` hides a browser feature its loader trips over. The save check
+never runs in the page: it belongs to serve.py's socket loop, which the page doesn't use.
 
 William's five-panel door (51 actions) from nothing, 25 Dec 2026, same Mac with other work running: 5.4-6.7 s on desktop FreeCAD,
 6.0 s in Chrome. FreeCAD is ready in the page about 2 s after it starts, when the files are already on the computer.

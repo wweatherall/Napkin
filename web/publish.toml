@@ -3,3 +3,6 @@ publish = true                           # false stops it; the page that's up st
 site = "wweatherall/ghostsofdone"        # its workflow pages.yml adds the page to the site
 page = "https://www.ghostsofdone.com/napkin/"
 release = "wweatherall/Napkin"           # the built page waits here, as a file of the release web-page: never in a repo's history
+freecad_repo = "wweatherall/FreeCAD"
+freecad_commit = "5ffa552adcb501c0a95fe0c121b11da6332ccd62"
+freecad_source = "https://github.com/wweatherall/FreeCAD/tree/7b1024f98dcc189de9d09bfe0c3d8d2199f49043"

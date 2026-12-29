@@ -578,7 +578,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T650 | While placing a hole, show and type its distances from the two nearest edges, and chang... | Parked |
 | T659 | A copy in Move snaps to the board it was copied from, so stairs can be pointed (William... | Open |
 | T664 | Our tools: start the job that was asked for, let a returned job be retaken, and list ev... | Open |
-| T670 | The Linux box can build, try and publish Napkin's web page after a push, as the Mac doe... | On the board (H922) |
 
 ## Tunables
 

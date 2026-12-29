@@ -6,16 +6,20 @@
 # With a FreeCAD folder, also needs Node on PATH to compile FreeCAD's Python and build ready.marshal (web/lean/pack_freecad.cjs).
 # That folder's SOURCE.txt holds the link to the FreeCAD source it was built from, for the licences page.
 # Needs Godot's web template, once: web_nothreads_release.zip from Godot's export templates, in
-# ~/Library/Application Support/Godot/export_templates/<version>/.
+# ~/Library/Application Support/Godot/export_templates/<version>/ (macOS) or
+# ~/.local/share/godot/export_templates/<version>/ (Linux).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 FREECAD="${1:-}"; SOURCE=""
 if [ -n "$FREECAD" ]; then
   [ -f "$FREECAD/worker.js" ] || { echo "FreeCAD folder '$FREECAD' has no worker.js."; exit 1; }
   command -v node >/dev/null 2>&1 || { echo "Need node on PATH to compile FreeCAD's Python and build ready.marshal (install Node, or run without a FreeCAD folder for a Godot-only page)."; exit 1; }
+  [ -f "$FREECAD/SOURCE.txt" ] && SOURCE=$(head -1 "$FREECAD/SOURCE.txt")
 fi
-[ -f "$FREECAD/SOURCE.txt" ] && SOURCE=$(head -1 "$FREECAD/SOURCE.txt")
-GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
+if [ -z "${GODOT:-}" ]; then
+  . tools/find_programs.sh
+  GODOT="$GD"
+fi
 OUT=dist/web
 rm -rf "$OUT"; mkdir -p "$OUT/resources/materials"
 "$GODOT" --headless --path viewport --import > /dev/null 2>&1 || true
