@@ -578,6 +578,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T650 | While placing a hole, show and type its distances from the two nearest edges, and chang... | Parked |
 | T658 | Move slides on the plane you face, not always the ground, and lets go of axes and edges... | Open |
 | T659 | A copy in Move snaps to the board it was copied from, so stairs can be pointed (William... | Open |
+| T661 | Kittens keep dropping until four have eaten, and the level strip goes | Open |
 
 ## Tunables
 
