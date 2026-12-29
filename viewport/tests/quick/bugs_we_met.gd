@@ -69,6 +69,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"a_pull_aimed_at_a_boards_top_stops_at_its_side",
 	"rotate_catches_a_round_end_from_any_side_and_never_says_centre", "a_position_typed_for_a_turned_leg_moves_it_there",
 	"the_whole_bookshelf_stays_whole_in_the_file", "a_copy_snaps_to_the_board_it_was_copied_from",
+	"outline_opens_on_the_clicked_copy", "a_pull_outside_the_edge_stands_alone",
 	"outline_opens_on_the_clicked_copy",
 	"the_whole_bookshelf_stays_whole_in_the_file", "a_copy_snaps_to_the_board_it_was_copied_from", "a_free_move_stays_by_the_pointer",
 ]
@@ -3596,6 +3597,27 @@ func a_pull_aimed_at_a_boards_top_stops_at_its_side() -> void:
 		var box: Array = harness._bbox(harness.id("b1"))
 		harness._ok("a pull aimed at the top of %s stops at its side" % c[0], "Touch" in tip and m.doc.ops.back().get("type", "") == "fit"
 			and box.size() == 6 and absf(box[3] - 1800.0) < 1.0, [tip, m.doc.ops.back(), box])
+
+
+func a_pull_outside_the_edge_stands_alone() -> void:
+	"""H914: a first corner on the edge gave the whole outward rectangle a support it never rested on."""
+	await _start(_plank() + [{"type": "rect", "id": "r2", "plane": {"on": {"body": "b1",
+		"normal": [0, 0, 1], "point": [200, 20, 18]}}, "size": [60, 60]}])
+	var pres = m.pres
+	pres.board_view.rebuild_history_drawings()
+	await harness._view(Vector3(160, 50, 18), -30, -40, 0.8)
+	await harness.get_tree().physics_frame
+	var tools := m.tools
+	var doc := m.doc
+	tools.push.set_variant("separate")
+	await harness._push(Vector3(230, 50, 18), Vector3(230, 50, 48), "45")
+	await harness._wait_confirm()
+	var notes := m.rejections
+	var op: Dictionary = doc.ops.back()
+	var piece: Dictionary = harness._bodies().get(op.get("body", ""), {})
+	harness._ok("H914: the outward pull stands on its own", op.type == "new_board"
+		and not op.has("support") and not op.has("copies") and not piece.get("support", "")
+		and is_equal_approx(piece.get("volume_mm3", 0.0), 60.0 * 60 * 45), [op, piece, notes.reject_note])
 func a_free_move_stays_by_the_pointer() -> void:
 	"""William, 2026-12-28: "once you get almost perpendicular to the plane ... your piece will rocket out to infinity".
 	The pointer goes round the grabbed corner, 150 px out; how far does the board go, against 150 px in the plane of the screen?"""

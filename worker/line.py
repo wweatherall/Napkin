@@ -36,6 +36,7 @@ CONTRACT = {
     "type": "line",
     "fields": {
         "plane": {"required": True, "kind": "Plane"},
+        "face_point": {"required": False, "kind": "[number, number, number]", "unit": "length", "movement": "Point"},
         "end": {"required": True, "kind": "[number, number, number]", "unit": "length", "movement": "Point"},
         "outline": {"required": False, "kind": "[[number, number, number]]", "unit": "length", "movement": "[Point]"},
         "snap_start": {"required": False, "kind": "bool", "default": False, "viewport_only": True},
@@ -212,9 +213,19 @@ class LineActions:
         return origin, x, y, n, on, projected
 
     def op_line(self, op):
-        origin, x, y, n, on, (end,) = self.project_to_plane(
-            op["plane"], (vec(op["end"]),), "line needs a finite nonzero endpoint on its plane"
+        plane = op["plane"]
+        points = [vec(op["end"])]
+        if "face_point" in op:
+            if "on" not in plane:
+                raise OpError("a line's face point needs a board")
+            points.insert(0, vec(plane["on"]["point"]))
+            plane = dict(plane, on=dict(plane["on"], point=op["face_point"]))
+        origin, x, y, n, on, projected = self.project_to_plane(
+            plane, points, "line needs a finite nonzero endpoint on its plane"
         )
+        if "face_point" in op:
+            origin = projected[0]
+        end = projected[-1]
         delta = end - origin
         if delta.Length < TOL:
             raise OpError("line needs a finite nonzero endpoint on its plane")
@@ -315,6 +326,12 @@ class LineActions:
         if not world_face.Vertexes or not world_face.Edges:
             return
         n = unit(n)
+        if not on and "rect" not in tgt and "region" in tgt:
+            # An outward loop has no support. Its sketches still belong to the original drawing plane.
+            ids = set(tgt["region"].get("lines", []))
+            owners = {obj.OnBody for obj in self.doc.Objects if getattr(obj, "SSLineId", "") in ids}
+            if len(owners) == 1:
+                on = owners.pop()
         plane_objs = self._plane_loose_lines(world_face.Vertexes[0].Point, n, on)
         if not plane_objs:
             return

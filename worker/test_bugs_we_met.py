@@ -444,6 +444,18 @@ def pulled_lines_go(folder):
     see("Undo brings the lines back", drawn_lines(s) == ["l0", "l1", "l2"], drawn_lines(s))
 
 
+@bug("H914", "a loop pulled beyond the edge left its drawing on the board")
+def outward_loop_takes_its_lines(folder):
+    s = Session(None)
+    points = [[100, 10, 20], [125, 25, 20], [100, 40, 20]]
+    lines = [dict(id=f"l{i}", type="line", plane=dict(on=dict(body="b1", normal=Z, point=points[a])),
+                  end=points[b]) for i, (a, b) in enumerate([(0, 1), (2, 1), (2, 0)])]
+    region = dict(normal=Z, outline=points, holes=[], lines=[line["id"] for line in lines])
+    s.sync(board("b1") + lines + [dict(id="n", type="new_board", body="b2", distance=15, target=dict(region=region))])
+    see("a separate board and no loose lines", boards(s) == ["b1", "b2"] and not drawn_lines(s),
+        (refused(s), drawn_lines(s)))
+
+
 @bug("H897", "pulling a slice of a circle left its arcs behind, or took lines before other areas could be pulled")
 def pulled_slice_of_a_circle_takes_its_arcs(folder):
     r = 12.7

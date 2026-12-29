@@ -723,6 +723,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T657 | One command measures the pages' and the app's memory and start time on this Mac (Willia... | Done |
 | T658 | Move slides on the plane you face, not always the ground, and lets go of axes and edges... | Done |
 | T660 | Push/Pull: a pull aimed at a board's top stops at the side it reaches first, not refuse... | Done |
+| T663 | A rectangle drawn from a board's edge outwards pulls up into a board | Done |
 
 ## Details
 

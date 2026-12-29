@@ -133,6 +133,12 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         if "plain" not in shared:
             shared["plain"] = _make_board(m, "plain")
         op["targets"] = [shared["plain"]]
+    elif op_type == "line" and include_optional:
+        # The closing segment starts beyond the edge. The first pick still locates the face.
+        bid = _make_board(m, "line")
+        op.update(plane={"on": {"body": bid, "normal": [0, 0, 1], "point": [125, 50, 18]}},
+                  face_point=[100, 25, 18], end=[100, 25, 18],
+                  outline=[[100, 25, 18], [100, 50, 18], [125, 50, 18]])
     elif op_type in ("delete", "make_component"):
         bid = _make_board(m, op_type)
         if "targets" in op:

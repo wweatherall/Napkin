@@ -16,6 +16,7 @@ var rects := {}                     # profile id (rectangle, circle or polygon) 
 var _drawing_edits := {}
 var _move_owners := {}              # drawing move history key -> predicted or confirmed owner
 var _has_pending_divided := false   # a divided profile was just pulled and waits for a non-area-pull action (H897)
+var outward_loops := []             # pickable fills beyond the face used to start a drawing
 var loose_lines := {}               # line id -> {a, b, n, on}; rebuilt from journal
 var _profile_from_op := {"rect": rect_profile, "circle": circle_profile, "polygon": polygon_profile}
 var _stroke_from_op := {"line": line_prediction, "arc": arc_prediction, "curve": curve_prediction}
@@ -173,7 +174,7 @@ func draw_stroke(op: Dictionary, prediction: Dictionary, refresh := true) -> voi
 	if refresh:
 		var profile: Dictionary = prediction.get("profile", {})
 		if not profile.is_empty(): draw_profile(op, profile)
-		if stroke.on == "": _refresh_loop_drafts()
+		_refresh_loop_drafts()
 
 
 func drawing_ids() -> Array:
@@ -243,12 +244,12 @@ func _canonical_normal(n: Vector3) -> Vector3:
 	return -u if u.z < 0.0 else u
 
 
-func _point_in_ground_line_draft(pt: Vector3, normal: Vector3) -> bool:
+func _point_in_line_draft(pt: Vector3, normal: Vector3, owner: String) -> bool:
 	var basis := Geo.plane_basis(normal)
 	for rid in rects:
 		if not pres.draft_layer.drafts.has(rid): continue
 		var r: Dictionary = rects[rid]
-		if r.get("kind", "") != "line" or r.get("on", "") != "": continue
+		if r.get("kind", "") != "line" or r.get("on", "") != owner: continue
 		if absf(r.n.normalized().dot(normal)) < 0.9999: continue
 		var tris: PackedVector3Array = r.tris
 		if tris.size() < 3 or absf((pt - tris[0]).dot(normal)) > Regions.EPS: continue
@@ -271,22 +272,22 @@ func region_pushed(op: Dictionary) -> void:
 
 
 func _refresh_loop_drafts() -> void:
-	"""Translucent fill for closed ground loops of loose_lines not already shown by a line-profile rect draft."""
+	"""Fill closed loops without a face or a line profile beneath them."""
+	outward_loops.clear()
 	drop_draft("line:loops")
 	var groups := []
 	for id in loose_lines:
 		var line: Dictionary = loose_lines[id]
-		if line.on != "": continue
-		var n := _canonical_normal(line.n)
+		var n: Vector3 = _canonical_normal(line.n) if line.on == "" else line.n
 		var d: float = line.a.dot(n)
 		var placed := false
 		for g in groups:
-			if absf(g.n.dot(n)) > 0.9999 and absf(g.d - d) <= Regions.EPS:
+			if g.on == line.on and g.n.dot(n) > 0.9999 and absf(g.d - d) <= Regions.EPS:
 				g.lines.append(line)
 				placed = true
 				break
 		if not placed:
-			groups.append({"n": n, "d": d, "lines": [line]})
+			groups.append({"on": line.on, "n": n, "d": d, "lines": [line]})
 	var all_tris := PackedVector3Array()
 	for g in groups:
 		if g.lines.size() < 2: continue
@@ -294,8 +295,12 @@ func _refresh_loop_drafts() -> void:
 			var tris: PackedVector3Array = face.tris
 			if tris.size() < 3: continue
 			var sample: Vector3 = (tris[0] + tris[1] + tris[2]) / 3.0
-			if _point_in_ground_line_draft(sample, g.n): continue
+			if _point_in_line_draft(sample, g.n, g.on): continue
 			if _in_pulled_region(sample): continue
+			if g.on != "":
+				var body: PackedVector3Array = pres.body_tris.get(g.on, PackedVector3Array())
+				if not outside_face(body, g.n, face): continue
+				outward_loops.append({"body": g.on, "normal": g.n, "tris": tris})
 			all_tris.append_array(tris)
 	if all_tris.is_empty(): return
 	var mi := MeshInstance3D.new()
@@ -537,6 +542,7 @@ func rebuild_rect_drafts(ops: Array, used: Dictionary) -> void:
 
 
 func reset_drawing_edits() -> void:
+	outward_loops.clear()
 	_drawing_edits.clear()
 	_move_owners.clear()
 	_has_pending_divided = false
@@ -890,9 +896,13 @@ func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false, nati
 					var owner := ""
 					if target.has("face"):
 						owner = target.face.body
-					elif target.has("rect") and sources.has(target.rect):
-						var prior = edits.get(target.rect, {})
-						owner = prior.get("on", sources[target.rect].plane.get("on", {}).get("body", "")) if prior != null else ""
+					else:
+						# A free loop can still have been drawn from a board's edge.
+						var ids: Array = region.get("lines", [])
+						var source: String = target.get("rect", "" if ids.is_empty() else ids[0])
+						if sources.has(source):
+							var prior = edits.get(source, {})
+							owner = prior.get("on", sources[source].plane.get("on", {}).get("body", "")) if prior != null else ""
 					var normal := _point(region.normal).normalized()
 					if target.has("rect"):
 						var rid: String = String(target.rect)
@@ -1082,6 +1092,36 @@ func _predict_face_attachment(id: String, owner: String, offset: Vector3, delta:
 		elif _polyline_on_face(moved, face) and _polyline_on_face(original, face, false):
 			return true
 	return false
+
+
+static func outside_face(body: PackedVector3Array, normal: Vector3, region: Dictionary, profile := {}) -> bool:
+	"""H914: the drawing plane can start on a board even when the chosen shape lies entirely beyond its edge."""
+	var outline: PackedVector3Array = region.outline if not region.is_empty() else profile.pts
+	var origin := outline[0]
+	var basis := Geo.plane_basis(normal)
+	var flat := func(p: Vector3) -> Vector2: return Vector2(p.dot(basis[0]), p.dot(basis[1]))
+	var faces := _face_patches(body, origin, normal, flat)
+	if faces.is_empty(): return false    # no matching plane: leave a lost support for FreeCAD to report
+	if region.is_empty() and profile.get("kind") == "circle":
+		# Even the small cap between two vertices of the preview counts.
+		var center: Vector2 = flat.call((outline[CIRCLE_SEGMENTS / 2] - origin) * 0.5)
+		for face in faces:
+			for triangle in face:
+				if Geometry2D.is_point_in_polygon(center, triangle): return false
+				for i in 3:
+					var closest := Geometry2D.get_closest_point_to_segment(center, triangle[i - 1], triangle[i])
+					if center.distance_squared_to(closest) < center.length_squared(): return false
+		return true
+	var rings := []
+	for ring in [outline] + region.get("holes", []):
+		var polygon := PackedVector2Array()
+		for p in ring: polygon.append(flat.call(p - origin))
+		rings.append(polygon)
+	for face in faces:
+		var area := _covered_area(rings[0], face)
+		for i in range(1, rings.size()): area -= _covered_area(rings[i], face)
+		if area > 0.0: return false
+	return true
 
 
 static func _face_patches(body: PackedVector3Array, origin: Vector3, normal: Vector3, flat: Callable) -> Array:

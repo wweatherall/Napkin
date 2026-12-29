@@ -346,6 +346,9 @@ class ModelCapability extends _Capability:
 	func drawing(id: String) -> Dictionary:
 		return _profiles.drawing(id) if _profiles != null else {}
 
+	func outward_loops() -> Array:
+		return _profiles.outward_loops.duplicate(true)
+
 	func lines_on(body: String, normal: Vector3, point: Vector3) -> Array:
 		"""Saved segment snapshots on this body/plane, including ids."""
 		return _profiles.lines_on(body, normal, point)

@@ -249,6 +249,9 @@ func _commit(single: bool) -> void:
 	var plane := Geo.on_touch(Geo.plane_ref(a, state.n, state.on, xdir), state.get("touch", {}))
 	var op := {"type": "line", "plane": plane, "end": Geo.point3(b), "snap_start": state.get("start_snap", false), "snap_end": state.get("snapped", false)}
 	var chain: Array = state.chain
+	# Later segments can start beyond the board. Keep the pick that defines the plane.
+	if chain.size() > 1 and state.on != "" and state.touch.is_empty():
+		op["face_point"] = Geo.point3(state.plane_point)
 	var closed := chain.size() >= 3 and b.distance_to(chain[0]) < GEOMETRY_TOLERANCE_MM
 	if closed: op["outline"] = chain.map(Geo.point3)
 	ctx.ui.clear_rejection()

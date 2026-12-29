@@ -128,6 +128,7 @@ func run() -> void:
 	await _check_tilted_face()
 	await _check_separate_icon_and_selection()
 	await _tab_conforms()
+	await _edge_drawings()
 
 
 func _last_pull_starts_the_next() -> void:
@@ -1334,3 +1335,103 @@ func _tab_conforms() -> void:
 	await harness._wait_confirm()
 	var fit_op: Dictionary = m.doc.ops.back()
 	harness._ok("H672: curved Conform commits without cutting the post", fit_op.get("type", "") == "fit" and fit_op.get("fit_mode", -1) == 1 and float(harness._bodies()[harness.id("b2")].volume_mm3) > 160000.0, fit_op)
+
+
+func _edge_drawing(drawings: Array) -> void:
+	await harness._fresh("edge_drawings", harness._plank(1, Vector3.ZERO, Vector3(200, 100, 18)) + drawings)
+	var presenter = m.pres
+	presenter.board_view.rebuild_history_drawings()
+	await harness._view(Vector3(160, 50, 18), -30, -40, 0.8)
+	await harness.get_tree().physics_frame
+
+
+func _edge_drawings() -> void:
+	var plane := {"on": {"body": "b1", "normal": [0, 0, 1], "point": [200, 20, 18]}}
+	var rect := {"type": "rect", "id": "r2", "plane": plane, "size": [60, 60]}
+	var doc := m.doc
+	var notes := m.rejections
+	var at := Vector3(230, 50, 18)
+	var up := at + Vector3.BACK * 30
+	await _edge_drawing([rect])
+	await harness._push(at, up, "45", true)
+	await harness._wait_confirm()
+	harness._ok("Join explains why edge contact alone cannot make a solid", doc.ops.back().type == "rect"
+		and notes.reject_note.contains("Join needs"), [doc.ops.back(), notes.reject_note])
+	await harness._push(at, at - Vector3.BACK * 30, "45")
+	await harness._wait_wave()
+	var down: Dictionary = doc.ops.back()
+	var bid: String = down.get("body", "")
+	harness._ok("pushing outside the edge makes a board below the drawing", down.type == "new_board"
+		and down.distance == -45 and not down.has("support") and harness._bbox(bid)[2] == -27, down)
+	m.undo()
+	await harness._wait_wave()
+	m.redo()
+	await harness._wait_wave()
+	harness._ok("the free board comes back on Redo", doc.ops.back() == down and harness._bodies().has(bid), doc.ops)
+	await _edge_drawing([rect])
+	await harness._push(at, up, "45")
+	await harness._wait_wave()
+	bid = doc.ops.back().get("body", "")
+	doc.add_op("move", {"targets": [harness.id("b1")], "vector": [-25, 0, 0]})
+	await harness._wait_wave()
+	harness._ok("the free board stays where it was drawn", harness._bodies().has(bid) and harness._bbox(bid)[0] == 200, doc.ops)
+	var copy := {"id": "mv1", "type": "move", "targets": ["b1"], "vector": [0, 180, 0], "copy": true, "new_ids": ["b2"]}
+	await _edge_drawing([copy, rect])
+	await harness._push(at, up, "45")
+	await harness._wait_wave()
+	var single: Dictionary = doc.ops.back()
+	harness._ok("a drawing beyond a linked board makes just one piece", single.type == "new_board"
+		and not single.has("support") and not single.has("copies") and harness._bodies().size() == 3, single)
+	var thin := rect.duplicate(true)
+	thin.plane.on.point[0] = 199.99
+	await _edge_drawing([thin])
+	await harness._push(at, up, "45")
+	await harness._wait_wave()
+	var tied: Dictionary = doc.ops.back()
+	bid = tied.get("body", "")
+	harness._ok("even 0.01 mm on the face keeps the attachment", tied.get("support") == harness.id("b1")
+		and harness._bodies().get(bid, {}).get("support") == harness.id("b1"), [tied, notes.reject_note])
+	doc.add_op("move", {"targets": [harness.id("b1")], "vector": [-25, 0, 0]})
+	await harness._wait_wave()
+	harness._ok("the narrow overlap carries the new board along", harness._bodies().has(bid)
+		and is_equal_approx(harness._bbox(bid)[0], 174.99), doc.ops)
+	var arc := {"type": "arc", "id": "a1", "plane": plane, "mid": [230, 50, 18], "end": [200, 80, 18]}
+	for shape in [
+		[{"type": "circle", "id": "c1", "plane": plane, "center": [30, 30], "radius": 30}],
+		[{"type": "polygon", "id": "p1", "plane": plane, "center": [30, 30], "radius": 30, "sides": 6}],
+		[{"type": "line", "id": "l1", "plane": plane, "end": [230, 50, 18]},
+			{"type": "line", "id": "l2", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [200, 80, 18]}}, "end": [230, 50, 18]},
+			{"type": "line", "id": "l3", "plane": plane, "end": [200, 80, 18],
+				"outline": [[200, 20, 18], [230, 50, 18], [200, 80, 18]]}],
+		[rect, arc],
+		[{"type": "line", "id": "l1", "plane": plane, "end": [200, 80, 18]}, arc],
+	]:
+		await _edge_drawing(shape)
+		var inside := Vector3(215, 50, 18)
+		await harness._push(inside, inside + Vector3.BACK * 30, "20")
+		await harness._wait_wave()
+		var op: Dictionary = doc.ops.back()
+		var made: Dictionary = harness._bodies().get(op.get("body", ""), {})
+		harness._ok("an outward %s pulls free" % shape[0].type, op.type == "new_board" and not op.has("support")
+			and not made.is_empty() and (shape.size() != 2 or absf(made.volume_mm3 - PI * 30 * 30 * 10) < 0.1),
+			[op, notes.reject_note, made.get("volume_mm3")])
+	await _edge_drawing([rect, {"type": "line", "id": "l1", "plane": {"on": {"body": "b1",
+		"normal": [0, 0, 1], "point": [200, 50, 18]}}, "end": [260, 50, 18]}])
+	for y in [65, 35]:  # pull the far half first so the near half stays visible
+		var cell := Vector3(230, y, 18)
+		await harness._push(cell, cell + Vector3.BACK * 30, "15")
+		await harness._wait_wave()
+	var last: Dictionary = doc.ops.back()
+	harness._ok("both halves of an outward drawing pull separately", last.type == "new_board"
+		and not last.has("support") and harness._bodies().size() == 3, [doc.ops, notes.reject_note])
+	await _edge_drawing([])
+	m.set_tool("select")
+	await harness._key(KEY_L)
+	for pt in [Vector3(198, 2, 18), Vector3(260, 0, 18), Vector3(260, 100, 18), Vector3(200, 100, 18), Vector3(200, 0, 18)]:
+		await harness._click_at(pt)
+	await harness._wait_confirm()
+	await harness._push(at, up, "45")
+	await harness._wait_wave()
+	var chain: Dictionary = doc.ops.back()
+	harness._ok("a continuous Line chain can leave the face and pull as a board", chain.type == "new_board"
+		and doc.ops.size() == 7 and doc.ops[2].plane.has("on") and not chain.has("support"), [doc.ops, notes.reject_note])

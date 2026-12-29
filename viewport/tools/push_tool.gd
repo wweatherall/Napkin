@@ -20,6 +20,7 @@ const TOOL := {"id": "push", "label": "Push/Pull", "key": KEY_P, "order": 40, "s
 const Computer := preload("res://computer.gd")
 const Followers := preload("res://followers.gd")
 const Ties := preload("res://ties.gd")
+const Profiles := preload("res://profiles.gd")
 const Regions := preload("res://regions.gd")
 const Way := preload("res://tools/push_way.gd")
 const WAYS := {"connect": preload("res://tools/push_connect.gd"), "sweep": preload("res://tools/push_sweep.gd"),
@@ -130,6 +131,8 @@ func click(screen: Vector2) -> void:
 			state["drawing_lines"] = _hover_cache.lines
 			state["drawing_owner"] = _hover_cache.on
 			state["region_sample"] = _hover_cache.hover.anchor
+		if profile.get("on", "") != "" and not _curved_drawing():
+			state["beyond_edge"] = Profiles.outside_face(ctx.model.triangles(profile.on), state.n, state.get("region", {}), profile)
 		state["active"] = true
 		state["dist"] = 0.0
 		state["depths"] = depths_behind(state)
@@ -286,6 +289,7 @@ func _separate_now() -> bool:
 
 func _on_board() -> String:
 	"""The board whose face, or a drawing on it, is being pulled."""
+	if state.get("beyond_edge", false): return ""
 	return ctx.model.profile(state.rect).get("on", "") if state.get("rect", "") != "" else state.get("body", "")
 
 
@@ -437,6 +441,7 @@ func _curved_drawing() -> bool:
 func depths_behind(pulled: Dictionary) -> Array:
 	"""How far behind the pushed face each face of the same board lies (the back face, a pocket's floor), as
 	negative push distances, deepest last. Measured straight through the board, so hidden faces count here."""
+	if pulled.get("beyond_edge", false): return []
 	var bid: String = pulled["body"] if pulled.get("rect", "") == "" else ctx.model.profile(pulled["rect"]).on
 	var tris: PackedVector3Array = ctx.model.triangles(bid)
 	var n: Vector3 = pulled["n"]
@@ -476,8 +481,23 @@ func _snap_to_face_behind(screen: Vector2) -> void:
 			return
 
 
+func _loop_hit(screen: Vector2, hit: Dictionary) -> Dictionary:
+	# A closed loop beyond the board has no solid face for the usual pick to hit.
+	var loops := ctx.model.outward_loops()
+	if loops.is_empty() or hit.get("rect", "") != "": return hit
+	var ray := ctx.pick.ray(screen)
+	var nearest: float = INF if hit.get("body", "") == "" else ray.origin.distance_to(hit.point)
+	for loop in loops:
+		if ctx.selection.is_hidden(loop.body): continue
+		var pt = Plane(loop.normal, loop.tris[0]).intersects_ray(ray.origin, ray.direction)
+		if pt == null or ray.origin.distance_to(pt) >= nearest or not _point_in_tris(pt, loop.tris): continue
+		nearest = ray.origin.distance_to(pt)
+		hit = {"hit": true, "body": loop.body, "normal": loop.normal, "point": pt, "rect": "", "beyond_edge": true}
+	return hit
+
+
 func hover_face(screen: Vector2) -> void:
-	var p := ctx.pick.hit(screen)
+	var p := _loop_hit(screen, ctx.pick.hit(screen))
 	ctx.view.hide_marker()
 	if not p.get("hit", false):
 		hover = {}
@@ -509,7 +529,7 @@ func hover_face(screen: Vector2) -> void:
 	var tris := PackedVector3Array()
 	if p["rect"] != "":
 		tris = source_tris
-	elif p["body"] != "":
+	elif p["body"] != "" and not p.has("beyond_edge"):
 		tris = coplanar_region(p["body"], n, pt)
 	var region: Dictionary = ctx.model.drawn_region(tris, on, n, pt)
 	if not region.is_empty(): tris = region.tris
@@ -517,11 +537,13 @@ func hover_face(screen: Vector2) -> void:
 	_hover_recomputes += 1
 	hover = {"rect": p["rect"], "body": p["body"], "n": n, "anchor": pt, "tris": tris}
 	if not region.is_empty(): hover["region"] = region
+	if p.has("beyond_edge"): hover["beyond_edge"] = true
 	_hover_cache = {"key": key, "on": on, "source_tris": source_tris, "lines": lines, "hover": hover.duplicate()}
 	ctx.view.preview(tris, "hover")
 
 
 func _open_edge(screen: Vector2) -> bool:
+	if hover.has("beyond_edge"): return false
 	var hit := ctx.pick.drawing_hit(screen, {})
 	if hit.is_empty(): return false
 	var drawing := ctx.model.drawing(hit.body)
@@ -554,7 +576,7 @@ func _changed_drawn_region(profile: Dictionary) -> bool:
 	var lines := ctx.model.lines_on(owner, normal, point)
 	if lines == state.drawing_lines: return false
 	var source: PackedVector3Array = profile.get("tris", PackedVector3Array())
-	if state.rect == "" and owner != "":
+	if state.rect == "" and owner != "" and not state.get("beyond_edge", false):
 		source = coplanar_region(owner, normal, point)
 	var current := ctx.model.drawn_region(source, owner, normal, point)
 	if current.is_empty() or current.outline != state.region.outline or current.holes != state.region.holes:
@@ -733,12 +755,12 @@ func _edge_inference(pt: Dictionary, screen: Vector2) -> void:
 	var source_size := 0.0
 	var on_board := ""
 	if state.has("region") or state.get("hole", 0.0) > 0.0:
-		on_board = state.get("body", "")
+		on_board = _on_board()
 		if on_board == "": return
 	elif state.rect != "":
 		var profile := ctx.model.profile(state.rect)
 		if profile.get("kind", "rect") not in ["rect", "circle", "polygon"]: return
-		if profile.on != "" and not (ctx.ui.new_board() and state.dist > 0): on_board = profile.on
+		if not (ctx.ui.new_board() and state.dist > 0): on_board = _on_board()
 	else:
 		var src := ctx.model.stock_frame(state.body)
 		if src.is_empty() or not src.has("axes"): return
@@ -953,7 +975,7 @@ func _fillet_follow_tris(d: float) -> PackedVector3Array:
 
 func _push_style(d: float) -> String:
 	# The cap and outer walls of a cut along a drawing lie exactly on the stock (T389).
-	if d >= 0: return "draft"
+	if d >= 0 or state.get("beyond_edge", false): return "draft"
 	return "cut_highlight" if state.has("region") else "cut"
 
 
@@ -1123,12 +1145,14 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 		}
 	else:
 		var target := {}
+		on = _on_board()
+		if state.get("beyond_edge", false) and d > 0 and not ctx.ui.new_board() and not _separate_now():
+			_reject_push("Join needs some of the drawing on the board’s face. Choose Separate piece.")
+			return
 		if state["rect"] != "":
 			target = {"rect": state["rect"]}
-			on = profile.on
 		else:
 			target = {"face": Geo.face_ref(state["body"], state["n"], state["anchor"])}
-			on = state["body"]
 		if state.has("region"):
 			var r: Dictionary = state.region
 			var array3 := func(v: Vector3) -> Array: return [v.x, v.y, v.z]
