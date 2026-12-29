@@ -100,7 +100,10 @@ a publish, and a cached old `start.js` hitting a 404 on a replaced pack shows a 
 `/tmp/napkin/Untitled.FCStd` and its outdir is under `/tmp/napkin/out`.
 
 To try a page: `node tools/TRY_THE_WEB_PAGE.mjs dist/web picture.png` (for a local compiled build, it also counts `.py` files
-compiled in FreeCAD's Python on both pages and fails if any `.py` compiles or `ready_made()` is skipped). With the desktop
+compiled in FreeCAD's Python on both pages and fails if any `.py` compiles or `ready_made()` is skipped; on a pretend phone it
+also checks via `window.napkinLayout()` that every tool button and variant arrow fits inside the screen in portrait and landscape,
+the bottom status bar stays at most two lines with the full 150 px measurements box, and rotation transitions cleanly between
+`ui.gd`'s shared wrapping flow and desktop's two-row toolbar). With the desktop
 FreeCAD in the page's place: start `worker/replay.py` in `freecadcmd` with `SERVE_PORT` set, then `node probes/web-preview/bridge.mjs dist/web <port>`,
 and give the tool `http://127.0.0.1:8974/`.
 

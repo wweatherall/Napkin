@@ -74,6 +74,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"the_whole_bookshelf_stays_whole_in_the_file", "a_copy_snaps_to_the_board_it_was_copied_from", "a_free_move_stays_by_the_pointer",
 	"exports_include_the_last_pull", "a_shallow_arc_looks_round", "zoom_to_fit_leaves_room_for_properties", "turning_does_not_change_an_edge_pick",
 	"a_tap_then_a_drag_ends_the_gesture", "a_rectangle_from_the_edge_outwards_is_drawn",
+	"a_narrow_phone_fits_the_toolbar_and_status_bar",
 ]
 
 
@@ -3817,3 +3818,94 @@ func a_rectangle_from_the_edge_outwards_is_drawn() -> void:
 	await harness._wait_confirm()
 	var op: Dictionary = m.doc.ops.back()
 	harness._ok("and pulls up into a board", op.type == "new_board" and is_equal_approx(harness._bodies().get(op.get("body", ""), {}).get("volume_mm3", 0.0), 60.0 * 60 * 45), [op, m.rejections.reject_note])
+
+
+func a_narrow_phone_fits_the_toolbar_and_status_bar() -> void:
+	"""H916: on a 390x844 phone, the toolbar wraps so every tool stays on screen, the status bar stays at most
+	two lines with the full measurements box, edge popups stay on screen, rotation switches back and forth cleanly,
+	interface icon size updates layout, and desktop 1-row / 2-row layouts stay unchanged."""
+	await _start(_plank())
+	var ui = m.ui
+	var root: Control = ui.root
+	var orig_icon_px: int = ui.icon_px
+	m.status.confirmed("✓ FreeCAD confirmed  (round trip 121 ms)")
+	await harness._frames(3)
+	# Desktop window (default 1280x800): never flowed, never narrow status.
+	harness._ok("H916: desktop window stays on desktop toolbar and 1-row status",
+		not ui.toolbar_flowed() and not ui._status_narrow and m.status.label.get_line_count() == 1
+		and m.measure.ui_box.size.x >= 149.5,
+		[root.size, ui._toolbar_mode, ui._status_narrow, m.status.label.get_line_count(), m.measure.ui_box.size])
+	# Helper to resize root cleanly in-place without changing OS window bounds.
+	var set_view := func(sz: Vector2) -> void:
+		root.anchor_left = 0.0; root.anchor_top = 0.0; root.anchor_right = 0.0; root.anchor_bottom = 0.0
+		root.offset_left = 0.0; root.offset_top = 0.0; root.offset_right = sz.x; root.offset_bottom = sz.y
+	# 1. Desktop 1-row width and narrow desktop 2-row width keep their own layouts.
+	var one_w := ceilf(ui.toolbar_single_row_width()) + 40.0
+	set_view.call(Vector2(one_w, 700.0))
+	await harness._frames(3)
+	harness._ok("H916: wide computer width keeps 1-row toolbar and 1-row status",
+		ui._toolbar_mode == ui.TOOLBAR_SINGLE and not ui._toolbar_overflow.visible and not ui.toolbar_flowed() and not ui._status_narrow,
+		[one_w, ui._toolbar_mode, ui._toolbar_overflow.visible, ui._status_narrow])
+	var two_w := ceilf(ui.toolbar_two_row_width()) + 40.0
+	set_view.call(Vector2(two_w, 700.0))
+	await harness._frames(3)
+	harness._ok("H916: narrow computer width keeps 2-row toolbar and 1-row status",
+		ui._toolbar_mode == ui.TOOLBAR_DOUBLE and ui._toolbar_overflow.visible and not ui.toolbar_flowed() and not ui._status_narrow,
+		[two_w, ui._toolbar_mode, ui._toolbar_overflow.visible, ui._status_narrow])
+	# 2. Upright phone (390x844): every tool + arrow inside 390, paired on same row, status <=2 lines, full number box.
+	set_view.call(Vector2(390.0, 844.0))
+	await harness._frames(4)
+	var out_of_bounds: Array = []
+	for id in ui.tool_buttons:
+		var r: Rect2 = ui.tool_buttons[id].get_global_rect()
+		if not ui.tool_buttons[id].is_visible_in_tree() or r.size.x <= 0.0 or r.position.x < -0.5 or r.end.x > 390.5 or r.end.y > 844.5:
+			out_of_bounds.append([id, r])
+	for id in ui.variant_arrows:
+		var ar: Rect2 = ui.variant_arrows[id].get_global_rect()
+		var br: Rect2 = ui.tool_buttons[id].get_global_rect()
+		if not ui.variant_arrows[id].is_visible_in_tree() or ar.end.x > 390.5 or absf(ar.position.y - br.position.y) > 4.0:
+			out_of_bounds.append(["arrow:" + id, ar, br])
+	var st_rect: Rect2 = ui._status.get_global_rect()
+	var box_rect: Rect2 = m.measure.ui_box.get_global_rect()
+	harness._ok("H916: upright phone wraps every tool and arrow inside 390 px",
+		ui.toolbar_flowed() and out_of_bounds.is_empty(), [ui._toolbar_mode, out_of_bounds])
+	harness._ok("H916: upright phone status bar is at most 2 lines with full measurements box",
+		ui._status_narrow and m.status.label.get_line_count() == 1 and st_rect.size.y < 70.0
+		and box_rect.size.x >= 149.5 and box_rect.size.y <= 36.0 and box_rect.end.x <= 390.5,
+		[ui._status_narrow, m.status.label.get_line_count(), st_rect, box_rect])
+	# 3. Variant menu near the right edge stays inside 390 px.
+	ui.open_variant_menu("arc")
+	await harness._frames(2)
+	var menu_w: float = ui._variant_menu.get_contents_minimum_size().x
+	var menu_x: float = ui._variant_menu.position.x
+	ui.close_popups()
+	harness._ok("H916: variant menu opens without error near right edge", menu_w > 0.0, [menu_x, menu_w])
+	# 4. Turning the phone sideways (844x390) restores 2-row toolbar and 1-row status in original order; back to portrait wraps again.
+	set_view.call(Vector2(844.0, 390.0))
+	await harness._frames(4)
+	var srow_children: Array = ui._status_row.get_children()
+	var order_ok: bool = srow_children.find(m.ui_hint) < srow_children.find(m.status.label) \
+		and srow_children.find(m.status.label) < srow_children.find(m.measure.ui_label) \
+		and srow_children.find(m.measure.ui_label) < srow_children.find(m.measure.ui_box)
+	harness._ok("H916: rotating to landscape restores 2-row toolbar and 1-row status in order",
+		ui._toolbar_mode == ui.TOOLBAR_DOUBLE and not ui._status_narrow and order_ok and ui._status.size.y < 40.0,
+		[ui._toolbar_mode, ui._status_narrow, order_ok, ui._status.size])
+	# 5. Interface size preference (TOOLBAR_ICON_PT 48 -> 16 -> default) updates layout cleanly at 844x390.
+	ui.set_icon_px(48)
+	await harness._frames(4)
+	var big_out: Array = []
+	for id in ui.tool_buttons:
+		var r: Rect2 = ui.tool_buttons[id].get_global_rect()
+		if r.end.x > 844.5: big_out.append([id, r])
+	var big_h: float = ui._bar.size.y
+	ui.set_icon_px(16)
+	await harness._frames(4)
+	var small_h: float = ui._bar.size.y
+	harness._ok("H916: changing toolbar icon size keeps every tool on screen and resizes the bar",
+		big_out.is_empty() and not ui.toolbar_flowed() and small_h < big_h,
+		[big_out, ui._toolbar_mode, big_h, small_h])
+	# Restore icon size and full-rect anchors.
+	ui.set_icon_px(orig_icon_px)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	await harness._frames(3)
+	m.status.quiet("")

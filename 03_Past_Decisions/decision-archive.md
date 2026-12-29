@@ -726,6 +726,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T661 | Kittens keep dropping until four have eaten, and the level strip goes | Done |
 | T662 | A kitten falls when its board goes, pops out of a new solid, and finds its way up stairs | Done |
 | T663 | A rectangle drawn from a board's edge outwards pulls up into a board | Done |
+| T665 | Napkin's web page fits a phone held upright | Done |
 | T666 | A new group stays selected, and boards can be grouped inside a group | Done |
 | T667 | Exports wait for the last action, shallow arcs look round, and Shift+Z allows for Prope... | Done |
 | T668 | A drag after a tap always ends the rectangle (circle, pull, move), and a rectangle may ... | Done |

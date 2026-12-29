@@ -2,8 +2,8 @@
 // mesh of it. Then, when it has a tutorial/ folder, opens that, waits for the first level to stand (meshes and all), and
 // checks that its sound worklet receives sliced chunks instead of whole-buffer views. When testing a local compiled folder,
 // also counts .py files compiled in FreeCAD's Python on both pages and fails if any .py was compiled or ready_made() was
-// skipped. Also checks a pretend phone (touch, 3x) draws at 2 dots per point with working taps and rotation, while desktop
-// and <=2x touch screens stay unchanged.
+// skipped. Also checks a pretend phone (touch, 3x) draws at 2 dots per point with working taps, every tool button inside
+// the screen, a <=2-line status bar with full measurements box, and rotation, while desktop and <=2x touch screens stay unchanged.
 // Exit 0 when all of it comes, 1 with the reason when it doesn't.
 //   node tools/TRY_THE_WEB_PAGE.mjs <dist/web or a link> [picture.png]
 import fs from 'node:fs';
@@ -132,6 +132,49 @@ async function checkCanvas(t, w, h, dpr, label) {
   await until(t, `(() => { const c = document.getElementById('canvas'); return c && c.width === ${Math.round(w * dpr)} && c.height === ${Math.round(h * dpr)} && window.devicePixelRatio === ${dpr}; })()`, 15,
     `${label}: expected ${Math.round(w * dpr)}x${Math.round(h * dpr)} at dpr=${dpr}, got ${JSON.stringify(await ask(t, "(() => { const c = document.getElementById('canvas'); return { dpr: window.devicePixelRatio, w: c?.width, h: c?.height, coarse: matchMedia('(pointer: coarse)').matches }; })()"))}`);
 }
+async function checkLayout(t, label, { expectFlow = null, expectNarrowStatus = null, maxStatusLines = 2 } = {}) {
+  await until(t, 'typeof window.napkinLayout === "function"', 15, `${label}: window.napkinLayout missing`);
+  let lay = null;
+  for (let i = 0; i < 20; i++) {
+    lay = await ask(t, '(window.napkinLayout(), JSON.parse(window.napkinOut))');
+    if (lay && lay.view && lay.view[0] > 0 && (expectFlow === null || (lay.toolbar_mode === 2) === expectFlow) &&
+        (expectNarrowStatus === null || lay.status_narrow === expectNarrowStatus)) break;
+    await sleep(150);
+  }
+  if (!lay) await end(`${label}: napkinLayout returned nothing`);
+  const [vw, vh] = lay.view;
+  if (expectFlow !== null && (lay.toolbar_mode === 2) !== expectFlow) {
+    await end(`${label}: expected toolbar flow=${expectFlow}, got mode=${lay.toolbar_mode} at ${vw}x${vh}`);
+  }
+  if (expectNarrowStatus !== null && lay.status_narrow !== expectNarrowStatus) {
+    await end(`${label}: expected status_narrow=${expectNarrowStatus}, got ${lay.status_narrow} at ${vw}x${vh}`);
+  }
+  const toolEntries = Object.entries(lay.tools || {});
+  if (toolEntries.length < 10) await end(`${label}: expected >=10 tool buttons, got ${toolEntries.length}`);
+  for (const [id, r] of [...toolEntries, ...Object.entries(lay.arrows || {}).map(([k, v]) => ['arrow:' + k, v])]) {
+    const [x, y, w, h] = r;
+    if (!(w > 0 && h > 0)) await end(`${label}: button ${id} is not visible (${JSON.stringify(r)})`);
+    if (x < -0.5 || y < -0.5 || x + w > vw + 0.5 || y + h > vh + 0.5) {
+      await end(`${label}: button ${id} overflows screen ${vw}x${vh}: ${JSON.stringify(r)}`);
+    }
+  }
+  if (lay.status_lines > maxStatusLines) {
+    await end(`${label}: status bar wrapped to ${lay.status_lines} lines (limit ${maxStatusLines}), rect=${JSON.stringify(lay.status)}`);
+  }
+  const [bx, by, bw, bh] = lay.measure_box || [0, 0, 0, 0];
+  if (!(bw >= 149.5 && bh > 0 && bh <= 38 && bx >= 0 && bx + bw <= vw + 0.5 && by + bh <= vh + 0.5)) {
+    await end(`${label}: measurements box clipped or stretched: ${JSON.stringify(lay.measure_box)} in ${vw}x${vh}`);
+  }
+  const [sx, sy, sw, sh] = lay.status || [0, 0, 0, 0];
+  if (sy + sh > vh + 1.0 || sh > vh * 0.1) {
+    await end(`${label}: status bar too tall or off bottom: ${JSON.stringify(lay.status)} in ${vw}x${vh}`);
+  }
+  const [nx, ny, nw, nh] = lay.note || [0, 0, 0, 0];
+  if (nw > 0 && (nx < -0.5 || nx + nw > vw + 0.5)) {
+    await end(`${label}: toolbar note overflows screen ${vw}x${vh}: ${JSON.stringify(lay.note)}`);
+  }
+  return lay;
+}
 const mouse = (t, type, x, y) => t.send('Input.dispatchMouseEvent', {
   type, x, y, button: type === 'mouseMoved' ? 'none' : 'left',
   buttons: type === 'mousePressed' ? 1 : 0, clickCount: type === 'mouseMoved' ? 0 : 1,
@@ -160,6 +203,7 @@ await desk.key('p');
 await sleep(500);
 await click(desk, 720, 610); await click(desk, 720, 480);
 await until(desk, 'heard.boxes > 0', 30, "FreeCAD's mesh of the box never came");
+await checkLayout(desk, 'desktop /napkin/', { expectFlow: false, expectNarrowStatus: false, maxStatusLines: 1 });
 await assertNoPyCompiled(desk, 'desktop /napkin/');
 await sleep(1500);
 if (picture) await desk.shot(picture);
@@ -187,14 +231,22 @@ await until(phone, "document.getElementById('loading')?.hidden", 60, 'Phone Napk
 await checkCanvas(phone, 390, 844, 2, 'phone 3x portrait');
 await until(phone, 'napkinWorker.ready', FREECAD_S, 'Phone FreeCAD never got ready');
 await sleep(2000);
+const pLay = await checkLayout(phone, 'phone /napkin/ portrait', { expectFlow: true, expectNarrowStatus: true, maxStatusLines: 2 });
 await tap(phone, 130, 570); await tap(phone, 270, 480); await sleep(800);
-await phone.key('p'); await sleep(400);
+// Tap Push/Pull directly on the wrapped toolbar (reachable on upright phone).
+const pushBtn = pLay.tools.push;
+await tap(phone, pushBtn[0] + pushBtn[2] / 2, pushBtn[1] + pushBtn[3] / 2); await sleep(400);
 await phone.touch('touchStart', [[200, 525]]); await sleep(120);
 for (let i = 1; i <= 8; i++) { await phone.touch('touchMove', [[200, 525 - i * 14]]); await sleep(40); }
 await phone.touch('touchEnd', []);
 await until(phone, 'heard.boxes > 0', 30, 'Phone tap/drag on /napkin/ never made a box');
+await checkLayout(phone, 'phone /napkin/ portrait after box', { expectFlow: true, expectNarrowStatus: true, maxStatusLines: 2 });
 await phone.size(844, 390);
 await checkCanvas(phone, 844, 390, 2, 'phone 3x landscape');
+await checkLayout(phone, 'phone /napkin/ landscape', { expectFlow: false, expectNarrowStatus: false, maxStatusLines: 1 });
+await phone.size(390, 844);
+await checkCanvas(phone, 390, 844, 2, 'phone 3x back to portrait');
+await checkLayout(phone, 'phone /napkin/ back to portrait', { expectFlow: true, expectNarrowStatus: true, maxStatusLines: 2 });
 if (tutorial && !phone.errors.length) {
   await phone.size(390, 844);
   await phone.goto(url + 'tutorial/');
@@ -209,6 +261,7 @@ if (tutorial && !phone.errors.length) {
     await tap(phone, r[0] + r[2] / 2, r[1] + r[3] / 2);
   };
   await until(phone, "(pipsRect('keys'), JSON.parse(pipsOut)[2] > 0)", 10, 'Phone tutorial Keys button missing in portrait');
+  await checkLayout(phone, 'phone /napkin/tutorial/ portrait', { expectFlow: true, expectNarrowStatus: true, maxStatusLines: 2 });
   if (picture) await phone.shot(picture.replace(/(\.png)?$/, '-phone-tutorial.png'));
   await tapRect('tool:rect');
   await until(phone, "(pipsState(), JSON.parse(pipsOut).tool === 'rect')", 10, 'Phone tap on Rectangle tool button missed');
@@ -224,8 +277,12 @@ if (tutorial && !phone.errors.length) {
   await phone.size(844, 390);
   await checkCanvas(phone, 844, 390, 2, 'phone tutorial 3x landscape');
   await until(phone, "(pipsState(), JSON.parse(pipsOut).view === '(844.0, 390.0)')", 10, 'Phone tutorial landscape view size wrong');
+  await checkLayout(phone, 'phone /napkin/tutorial/ landscape', { expectFlow: false, expectNarrowStatus: false, maxStatusLines: 1 });
   await tapRect('keys');
   await until(phone, "(pipsRect('pad:5'), JSON.parse(pipsOut)[2] > 0)", 10, 'Phone tap on Keys button missed after rotation');
+  await phone.size(390, 844);
+  await checkCanvas(phone, 390, 844, 2, 'phone tutorial 3x back to portrait');
+  await checkLayout(phone, 'phone /napkin/tutorial/ back to portrait', { expectFlow: true, expectNarrowStatus: true, maxStatusLines: 2 });
 }
 if (phone.errors.length) await end('the phone page threw: ' + phone.errors[0].slice(0, 300));
 await closeTab(phone);

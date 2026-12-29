@@ -20,8 +20,15 @@ const LeftHand := preload("res://left_hand.gd")
 const Commands := preload("res://commands.gd")
 const KeyOverlay := preload("res://key_overlay.gd")
 
+const TOOLBAR_SINGLE := 0
+const TOOLBAR_DOUBLE := 1
+const TOOLBAR_FLOW := 2
+const STATUS_TWO_ROW_WIDTH := 620.0
+
 var m                                # main.gd: scene, tool registry and commands
 var _document: Document
+var _measure: MeasureBox
+var _status_label: Label
 var dark := false
 var accent := Color(0.0, 0.48, 1.0)
 var tool_buttons := {}
@@ -30,9 +37,20 @@ var _bar: PanelContainer
 var _toolbar_stack: VBoxContainer
 var _toolbar_row: HBoxContainer
 var _toolbar_overflow: HBoxContainer
+var _toolbar_flow: HFlowContainer
 var _tools_track: Control
+var _tools_row: HBoxContainer
+var _tools_items: Array[Control] = []
+var _toolbar_spacer: Control
 var _toolbar_trailing: Array[Control] = []
+var _toolbar_mode := -1
 var _status: PanelContainer
+var _status_stack: VBoxContainer
+var _status_top: HBoxContainer
+var _status_row: HBoxContainer
+var _status_top_items: Array[Control] = []
+var _status_narrow := false
+var _web_cb: Array = []
 var _toolbar_note: PanelContainer
 var _toolbar_note_text: Label
 var key_overlay
@@ -227,7 +245,7 @@ func set_icon_px(px: int) -> void:
 		b.text = ""
 		b.icon = icon
 		b.add_theme_constant_override("icon_max_width", _icon_width(b))
-	_layout_toolbar()
+	_layout_toolbar(true)
 
 
 func _variant_arrow(tool_id: String) -> Button:
@@ -241,6 +259,18 @@ func _variant_arrow(tool_id: String) -> Button:
 	a.pressed.connect(open_variant_menu.bind(tool_id))
 	variant_arrows[tool_id] = a
 	return a
+
+
+func _popup_under(menu: PopupMenu, left_x: float, bottom_y: float) -> void:
+	"""Open a toolbar popup menu under its button, clamped inside the viewport so a button near an edge stays on screen."""
+	menu.reset_size()
+	var w: float = menu.get_contents_minimum_size().x
+	if w <= 0.0: w = float(menu.size.x) / maxf(1.0, menu.content_scale_factor)
+	var h: float = menu.get_contents_minimum_size().y
+	if h <= 0.0: h = float(menu.size.y) / maxf(1.0, menu.content_scale_factor)
+	var x := clampf(left_x, 8.0, maxf(8.0, root.size.x - w - 8.0))
+	var y := clampf(bottom_y, 8.0, maxf(8.0, root.size.y - h - 8.0))
+	menu.popup(Rect2i(Vector2i(int(roundf(x)), int(roundf(y))), Vector2i.ZERO))
 
 
 func open_variant_menu(tool_id: String) -> void:
@@ -257,8 +287,7 @@ func open_variant_menu(tool_id: String) -> void:
 		i += 1
 	var arrow: Button = variant_arrows[tool_id]
 	var r := arrow.get_global_rect()
-	menu.reset_size()
-	menu.popup(Rect2i(Vector2i(int(tool_buttons[tool_id].get_global_rect().position.x), int(r.end.y) + 2), Vector2i.ZERO))
+	_popup_under(menu, tool_buttons[tool_id].get_global_rect().position.x, r.end.y + 2.0)
 
 
 func _variant_picked(index: int) -> void:
@@ -334,10 +363,12 @@ func open_solid_menu(at := Vector2i(-1, -1)) -> void:
 		menu.set_item_disabled(i, not ready)
 		menu.set_item_tooltip(i, kind["tip"])
 		i += 1
-	menu.reset_size()
 	menu.allow_search = at.x < 0          # opened by holding a key, that key's repeats would search the list
-	var where := Vector2i(int(solid_button.get_global_rect().position.x), int(solid_arrow.get_global_rect().end.y) + 2)
-	menu.popup(Rect2i(where if at.x < 0 else at, Vector2i.ZERO))
+	if at.x < 0:
+		_popup_under(menu, solid_button.get_global_rect().position.x, solid_arrow.get_global_rect().end.y + 2.0)
+	else:
+		menu.reset_size()
+		menu.popup(Rect2i(at, Vector2i.ZERO))
 
 
 func pick_solid(index: int) -> void:
@@ -382,8 +413,7 @@ func open_group_menu() -> void:
 		menu.add_item(item.label, i)
 		menu.set_item_disabled(i, item.disabled)
 		menu.set_item_tooltip(i, item.tooltip)
-	menu.reset_size()
-	menu.popup(Rect2i(Vector2i(int(group_button.get_global_rect().position.x), int(group_arrow.get_global_rect().end.y) + 2), Vector2i.ZERO))
+	_popup_under(menu, group_button.get_global_rect().position.x, group_arrow.get_global_rect().end.y + 2.0)
 
 
 func pick_group(index: int) -> void:
@@ -444,9 +474,8 @@ func _drops(button: Button, rows: Callable, picked: Callable) -> void:
 			menu.set_item_disabled(i, row.get("off", false))
 			menu.set_item_metadata(i, row.get("tag"))
 		if menu.item_count == 0: return
-		menu.reset_size()
 		var under := button.get_global_rect()
-		menu.popup(Rect2i(Vector2i(int(minf(under.position.x, root.size.x - menu.size.x - 8)), int(under.end.y) + 2), Vector2i.ZERO)))
+		_popup_under(menu, under.position.x, under.end.y + 2.0))
 
 
 func sync_export_face() -> void:
@@ -506,8 +535,7 @@ func open_export_menu() -> void:
 		menu.add_radio_check_item(paper["name"], PAPER_ID + k)
 		menu.set_item_checked(menu.get_item_index(PAPER_ID + k), paper["checked"])
 		menu.set_item_tooltip(menu.get_item_index(PAPER_ID + k), "The paper the drawing is made on; its scale fits the model to it")
-	menu.reset_size()
-	menu.popup(Rect2i(Vector2i(int(export_button.get_global_rect().position.x), int(export_arrow.get_global_rect().end.y) + 2), Vector2i.ZERO))
+	_popup_under(menu, export_button.get_global_rect().position.x, export_arrow.get_global_rect().end.y + 2.0)
 
 
 func pick_export(index: int) -> void:
@@ -535,10 +563,17 @@ func _segments(items: Array, toggles: bool) -> PanelContainer:
 		b.toggle_mode = true
 		b.focus_mode = Control.FOCUS_NONE
 		if not toggles: b.button_group = group
-		b.pressed.connect(m.menus.run.bind(id))
-		row.add_child(b)
+		b.pressed.connect(run_menu.bind(id))
 		(_toggle_buttons if toggles else tool_buttons)[id] = b
-		if not toggles and not m.tool_info[id]["variants"].is_empty(): row.add_child(_variant_arrow(id))
+		if not toggles and not m.tool_info[id]["variants"].is_empty():
+			# Keep a tool button and its variant arrow paired so flow wrapping never orphans the arrow.
+			var pair := HBoxContainer.new()
+			pair.add_theme_constant_override("separation", 2)
+			pair.add_child(b)
+			pair.add_child(_variant_arrow(id))
+			row.add_child(pair)
+		else:
+			row.add_child(b)
 	return track
 
 
@@ -862,7 +897,20 @@ func update_toolbar_hint(text: String) -> void:
 
 
 func _place_toolbar_hint() -> void:
-	if not _toolbar_note.visible: return
+	if not _toolbar_note.visible or root == null: return
+	var max_w := maxf(120.0, root.size.x - 12.0)
+	var font := _toolbar_note_text.get_theme_font("font")
+	var font_size := _toolbar_note_text.get_theme_font_size("font_size")
+	var single_w := font.get_string_size(_toolbar_note_text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 16.0 if font != null else 0.0
+	if single_w > max_w:
+		if _toolbar_note_text.autowrap_mode != TextServer.AUTOWRAP_WORD_SMART or not is_equal_approx(_toolbar_note_text.custom_minimum_size.x, max_w - 14.0):
+			_toolbar_note_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_toolbar_note_text.custom_minimum_size.x = max_w - 14.0
+			_toolbar_note.reset_size()
+	elif _toolbar_note_text.autowrap_mode != TextServer.AUTOWRAP_OFF:
+		_toolbar_note_text.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_toolbar_note_text.custom_minimum_size.x = 0.0
+		_toolbar_note.reset_size()
 	var button: Button = tool_buttons[m.tool]
 	var x := button.get_global_rect().get_center().x - _toolbar_note.size.x * 0.5
 	if model_history_panel != null and model_history_panel.visible:
@@ -873,7 +921,11 @@ func _place_toolbar_hint() -> void:
 	if _level_trail != null and _level_trail.visible:
 		var trail := _level_trail.get_global_rect()
 		if Rect2(Vector2(x, y), _toolbar_note.size).intersects(trail):
-			x = trail.end.x + 6
+			if trail.end.x + 6 + _toolbar_note.size.x <= root.size.x - 6:
+				x = trail.end.x + 6
+			else:
+				y = trail.end.y + 4
+	x = clampf(x, 6.0, maxf(6.0, root.size.x - _toolbar_note.size.x - 6.0))
 	_toolbar_note.global_position = Vector2(x, y)
 
 
@@ -892,6 +944,7 @@ func _make_toolbar_hint(parent: Control, bar_color: Color) -> void:
 		button.item_rect_changed.connect(_place_toolbar_hint)
 	_bar.item_rect_changed.connect(_place_toolbar_hint)
 	_toolbar_note.resized.connect(_place_toolbar_hint)
+	root.resized.connect(_place_toolbar_hint)
 
 
 func make_ui(document: Document, restore_history: Callable, measure: MeasureBox, amber: Color,
@@ -930,9 +983,17 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	_toolbar_overflow.add_theme_constant_override("separation", 8)
 	_toolbar_overflow.visible = false
 	_toolbar_stack.add_child(_toolbar_overflow)
+	_toolbar_flow = HFlowContainer.new()
+	_toolbar_flow.add_theme_constant_override("h_separation", 4)
+	_toolbar_flow.add_theme_constant_override("v_separation", 4)
+	_toolbar_flow.visible = false
+	_toolbar_stack.add_child(_toolbar_flow)
 	var row := _toolbar_row
 	var apart := func(t): return t.get("apart", false)
 	_tools_track = _segments(m.tool_list.filter(func(t): return not apart.call(t)), false)
+	_tools_row = _tools_track.get_child(0) as HBoxContainer
+	_tools_items.clear()
+	for child in _tools_row.get_children(): _tools_items.append(child as Control)
 	row.add_child(_tools_track)
 	_toolbar_trailing.clear()
 	_toolbar_trailing.append(_make_solid_group(row))
@@ -946,9 +1007,9 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 		row.add_child(b)
 		_toolbar_trailing.append(b)
 	if not Commands.play_only: _toolbar_trailing.append(_make_export_button(row))
-	var gap := Control.new(); gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(gap)
-	_toolbar_trailing.append(gap)
+	_toolbar_spacer = Control.new(); _toolbar_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _toolbar_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(_toolbar_spacer)
+	_toolbar_trailing.append(_toolbar_spacer)
 	var toggles_track := _segments([Commands.find("grid"), Commands.find("newboard")], true)
 	row.add_child(toggles_track)
 	_toolbar_trailing.append(toggles_track)
@@ -982,7 +1043,7 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	row.add_child(apart_track)
 	_toolbar_trailing.append(apart_track)
 	root.resized.connect(_layout_toolbar)
-	_layout_toolbar()
+	_layout_toolbar(true)
 	_variant_menu = PopupMenu.new()
 	_variant_menu.add_theme_constant_override("icon_max_width", 22)
 	_variant_menu.id_pressed.connect(_variant_picked)
@@ -1031,6 +1092,8 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 			fit_outline.mesh = outline.mesh
 			outline.free())
 	# status bar with the measurements field
+	_measure = measure
+	_status_label = status_label
 	_status = PanelContainer.new()
 	_status.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_status.grow_vertical = Control.GROW_DIRECTION_BEGIN          # grow up from the bottom edge
@@ -1038,20 +1101,33 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	st_style.border_width_top = 1; st_style.border_color = c(Color(0.82, 0.82, 0.84), Color(0.07, 0.07, 0.08))
 	_status.add_theme_stylebox_override("panel", st_style)
 	root.add_child(_status)
-	var srow := HBoxContainer.new()
-	srow.add_theme_constant_override("separation", 14)
-	_status.add_child(srow)
+	_status_stack = VBoxContainer.new()
+	_status_stack.add_theme_constant_override("separation", 3)
+	_status.add_child(_status_stack)
+	_status_top = HBoxContainer.new()
+	_status_top.add_theme_constant_override("separation", 8)
+	_status_top.visible = false
+	_status_stack.add_child(_status_top)
+	_status_row = HBoxContainer.new()
+	_status_row.add_theme_constant_override("separation", 14)
+	_status_stack.add_child(_status_row)
 	m.ui_hint = Label.new(); m.ui_hint.theme_type_variation = "Quiet"; m.ui_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	m.ui_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; m.ui_hint.clip_text = true
 	m.ui_saved = Label.new(); m.ui_saved.theme_type_variation = "Quiet"
-	srow.add_child(m.ui_hint); srow.add_child(status_label); srow.add_child(status_bar); srow.add_child(m.ui_saved)
+	m.ui_saved.visible = not Commands.play_only
+	_status_row.add_child(m.ui_hint); _status_row.add_child(status_label); _status_row.add_child(status_bar); _status_row.add_child(m.ui_saved)
+	_status_top_items = [status_label, status_bar, m.ui_saved]
 	measure.name = "MeasureBox"
 	measure.m = m
 	measure.ui = self
 	measure.init_units("" if m.test_mode else ModelFiles.SETTINGS, Units.TEST_SPEC if m.test_mode else Units.DEFAULT_SPEC)
 	m.menus.init_paper("" if m.test_mode else ModelFiles.SETTINGS)
 	m.add_child(measure)
-	measure.build(srow)
+	measure.build(_status_row)
+	measure.ui_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	root.resized.connect(_layout_status)
+	_layout_status()
+	_web_hooks()
 	# tooltip by the cursor
 	m.ui_tip = Label.new()
 	m.ui_tip.add_theme_font_size_override("font_size", 11)
@@ -1141,8 +1217,10 @@ func _dock_history() -> void:
 	model_history_panel.offset_left = -width if right else 0.0
 	model_history_panel.offset_right = 0.0 if right else width
 	var inset := (ModelHistoryRail.HOVER_WIDTH if ticks else width) if right else 0.0
-	properties_panel.offset_left = -360 - inset
+	var panel_w := minf(360.0, maxf(240.0, root.size.x - 20.0 - inset)) if root != null and root.size.x > 0.0 else 360.0
+	properties_panel.offset_left = -panel_w - inset
 	properties_panel.offset_right = -10 - inset
+	properties_panel.offset_top = (_bar.get_global_rect().end.y + 8.0) if toolbar_flowed() else 60.0
 	_place_history()
 	_place_level_trail()
 	_place_toolbar_hint()
@@ -1196,9 +1274,12 @@ func trim_area() -> Rect2:
 
 
 func _place_history() -> void:
+	var bar_bottom := _bar.position.y + _bar.size.y
 	for control in [model_history_rail, model_history_panel]:
-		control.offset_top = _bar.position.y + _bar.size.y
+		control.offset_top = bar_bottom
 		control.offset_bottom = _status.position.y - root.size.y
+	if properties_panel != null:
+		properties_panel.offset_top = (bar_bottom + 8.0) if toolbar_flowed() else 60.0
 
 
 func history_covers(screen: Vector2) -> bool:
@@ -1211,36 +1292,177 @@ func offer_history_redo(choices: Array) -> void:
 	model_history_panel.open_chooser(choices, model_history_panel if model_history_panel.visible else model_history_rail)
 
 
+func toolbar_flowed() -> bool:
+	return _toolbar_mode == TOOLBAR_FLOW
+
+
+func _tools_track_width() -> float:
+	"""The minimum horizontal width of the tools segment track, whether its items are in the track or flowed."""
+	if _tools_track == null or _tools_row == null: return 0.0
+	var track_style: StyleBox = _tools_track.get_theme_stylebox("panel")
+	var pad_x: float = (track_style.content_margin_left + track_style.content_margin_right) if track_style != null else 0.0
+	var sep: int = _tools_row.get_theme_constant("separation")
+	var w := pad_x + maxi(0, _tools_items.size() - 1) * sep
+	for item in _tools_items:
+		w += item.get_combined_minimum_size().x
+	return w
+
+
 func toolbar_single_row_width() -> float:
 	"""The minimum horizontal width needed to lay out the entire toolbar on a single row."""
 	if _bar == null or _tools_track == null or _toolbar_row == null: return 0.0
 	var style: StyleBox = _bar.get_theme_stylebox("panel")
 	var pad_x: float = (style.content_margin_left + style.content_margin_right) if style != null else 0.0
 	var sep: int = _toolbar_row.get_theme_constant("separation")
-	var w := pad_x + _tools_track.get_combined_minimum_size().x + sep * _toolbar_trailing.size()
+	var w := pad_x + _tools_track_width() + sep * _toolbar_trailing.size()
 	for item in _toolbar_trailing:
 		w += item.get_combined_minimum_size().x
 	return w
 
 
-func _layout_toolbar() -> void:
-	"""Keep the toolbar on one row when it fits; wrap the trailing controls onto a second row in narrow windows."""
-	if _bar == null or root == null or _toolbar_row == null or _toolbar_overflow == null: return
-	var avail := root.size.x
-	var wrap := avail > 0.0 and avail < toolbar_single_row_width()
-	var target: HBoxContainer = _toolbar_overflow if wrap else _toolbar_row
-	var moved := _toolbar_overflow.visible != wrap
+func toolbar_two_row_width() -> float:
+	"""The minimum horizontal width needed to keep the toolbar's desktop two-row layout without clipping."""
+	if _bar == null or _tools_track == null or _toolbar_row == null: return 0.0
+	var style: StyleBox = _bar.get_theme_stylebox("panel")
+	var pad_x: float = (style.content_margin_left + style.content_margin_right) if style != null else 0.0
+	var sep: int = _toolbar_row.get_theme_constant("separation")
+	var row1 := pad_x + _tools_track_width()
+	var row2 := pad_x + sep * maxi(0, _toolbar_trailing.size() - 1)
 	for item in _toolbar_trailing:
-		if item.get_parent() != target:
-			item.get_parent().remove_child(item)
-			target.add_child(item)
-			moved = true
-	if not moved: return
-	_toolbar_overflow.visible = wrap
-	_bar.offset_left = 0.0
-	_bar.offset_right = 0.0
-	_bar.offset_top = 0.0
-	_bar.offset_bottom = 0.0
+		row2 += item.get_combined_minimum_size().x
+	return maxf(row1, row2)
+
+
+func _layout_toolbar(force := false) -> void:
+	"""Keep the toolbar on one row when it fits, two rows in narrow desktop windows, and a wrapping flow only when
+	even two rows would run off the edge (e.g. a phone held upright)."""
+	if _bar == null or root == null or _toolbar_row == null or _toolbar_overflow == null or _toolbar_flow == null: return
+	var avail := root.size.x
+	var mode := TOOLBAR_SINGLE
+	if avail > 0.0:
+		if avail < toolbar_two_row_width():
+			mode = TOOLBAR_FLOW
+		elif avail < toolbar_single_row_width():
+			mode = TOOLBAR_DOUBLE
+	if mode != _toolbar_mode:
+		_toolbar_mode = mode
+		if mode == TOOLBAR_FLOW:
+			var idx := 0
+			for item in _tools_items:
+				if item.get_parent() != _toolbar_flow:
+					item.get_parent().remove_child(item)
+					_toolbar_flow.add_child(item)
+				_toolbar_flow.move_child(item, idx)
+				idx += 1
+			for item in _toolbar_trailing:
+				if item == _toolbar_spacer: continue
+				if item.get_parent() != _toolbar_flow:
+					item.get_parent().remove_child(item)
+					_toolbar_flow.add_child(item)
+				_toolbar_flow.move_child(item, idx)
+				idx += 1
+			_toolbar_row.visible = false
+			_toolbar_overflow.visible = false
+			_toolbar_flow.visible = true
+		else:
+			for i in _tools_items.size():
+				var item := _tools_items[i]
+				if item.get_parent() != _tools_row:
+					item.get_parent().remove_child(item)
+					_tools_row.add_child(item)
+				_tools_row.move_child(item, i)
+			var target: HBoxContainer = _toolbar_overflow if mode == TOOLBAR_DOUBLE else _toolbar_row
+			var insert_at := 1 if target == _toolbar_row else 0
+			for item in _toolbar_trailing:
+				if item.get_parent() != target:
+					item.get_parent().remove_child(item)
+					target.add_child(item)
+				target.move_child(item, insert_at)
+				insert_at += 1
+			_toolbar_flow.visible = false
+			_toolbar_row.visible = true
+			_toolbar_overflow.visible = (mode == TOOLBAR_DOUBLE)
+		force = true
+	if force or mode == TOOLBAR_FLOW:
+		_bar.offset_left = 0.0
+		_bar.offset_right = 0.0
+		_bar.offset_top = 0.0
+		_bar.offset_bottom = 0.0
+		if mode == TOOLBAR_FLOW:
+			_bar.set_deferred("offset_bottom", 0.0)
+	if properties_panel != null and model_history_panel != null:
+		_dock_history()
+
+
+func _layout_status() -> void:
+	"""Keep the status bar on one row on desktop and landscape screens; on a narrow screen (e.g. a phone held upright),
+	put the status message on its own full-width line above the tool hint and the full measurements box."""
+	if _status == null or root == null or _status_row == null or _status_top == null: return
+	var avail := root.size.x
+	var narrow := avail > 0.0 and avail < STATUS_TWO_ROW_WIDTH
+	if narrow == _status_narrow: return
+	_status_narrow = narrow
+	_status_top.visible = narrow
+	_status_row.add_theme_constant_override("separation", 8 if narrow else 14)
+	if narrow:
+		for item in _status_top_items:
+			if item.get_parent() != _status_top:
+				item.get_parent().remove_child(item)
+				_status_top.add_child(item)
+	else:
+		for extra in _status_top.get_children():
+			if not _status_top_items.has(extra):
+				_status_top.remove_child(extra)
+				_status_row.add_child(extra)
+		var insert_at := 1  # right after m.ui_hint
+		for item in _status_top_items:
+			if item.get_parent() != _status_row:
+				item.get_parent().remove_child(item)
+				_status_row.add_child(item)
+			_status_row.move_child(item, insert_at)
+			insert_at += 1
+	_status.offset_left = 0.0
+	_status.offset_right = 0.0
+	_status.offset_top = 0.0
+	_status.offset_bottom = 0.0
+
+
+func _web_hooks() -> void:
+	"""In a page: window.napkinLayout() writes toolbar, tool button, status bar and measurements box bounds to
+	window.napkinOut as JSON for automated layout checks (TRY_THE_WEB_PAGE.mjs)."""
+	if not OS.has_feature("web"): return
+	var win = JavaScriptBridge.get_interface("window")
+	var layout := JavaScriptBridge.create_callback(func(_args):
+		var tools := {}
+		for id in tool_buttons:
+			var b: Button = tool_buttons[id]
+			var r := b.get_global_rect() if b.is_visible_in_tree() else Rect2()
+			tools[id] = [r.position.x, r.position.y, r.size.x, r.size.y]
+		var arrows := {}
+		for id in variant_arrows:
+			var a: Button = variant_arrows[id]
+			var r := a.get_global_rect() if a.is_visible_in_tree() else Rect2()
+			arrows[id] = [r.position.x, r.position.y, r.size.x, r.size.y]
+		var bar_r := _bar.get_global_rect()
+		var st_r := _status.get_global_rect()
+		var box_r := _measure.ui_box.get_global_rect() if _measure != null and _measure.ui_box != null else Rect2()
+		var lbl_lines := _status_label.get_line_count() if _status_label != null else 0
+		var note_r := _toolbar_note.get_global_rect() if _toolbar_note != null and _toolbar_note.visible else Rect2()
+		win.napkinOut = JSON.stringify({
+			"view": [root.size.x, root.size.y],
+			"toolbar": [bar_r.position.x, bar_r.position.y, bar_r.size.x, bar_r.size.y],
+			"toolbar_mode": _toolbar_mode,
+			"tools": tools,
+			"arrows": arrows,
+			"status": [st_r.position.x, st_r.position.y, st_r.size.x, st_r.size.y],
+			"status_lines": lbl_lines + (1 if _status_narrow else 0),
+			"status_label_lines": lbl_lines,
+			"status_narrow": _status_narrow,
+			"measure_box": [box_r.position.x, box_r.position.y, box_r.size.x, box_r.size.y],
+			"note": [note_r.position.x, note_r.position.y, note_r.size.x, note_r.size.y],
+		}))
+	_web_cb = [layout]
+	win.napkinLayout = layout
 
 
 func update_toggles() -> void:

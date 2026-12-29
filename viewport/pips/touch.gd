@@ -7,7 +7,7 @@ extends Node
 ## can't finish it. A second finger after a press drops the action (as Esc does) and lets go where it went down. Two fingers: pinch to zoom
 ## (spread = closer, as on any phone) and drag to orbit. Three fingers: drag to slide the view sideways.
 ## Godot's own touch-to-mouse is turned off: it would press for a pinch's first finger.
-## On a touch screen: the toolbar as one wrapping flow, and a Keys button with a number pad for typing.
+## On a touch screen: a Keys button with a number pad for typing (toolbar wrapping lives in ui.gd for every page).
 
 const TAP_PX := 14.0            # a finger that moves less than this (in interface pixels) hasn't dragged yet
 const PRESS_WAIT := 0.12        # s a finger waits for a second one before it presses
@@ -27,11 +27,11 @@ var _multi := false             # more than one finger has been down since the l
 var _mid := Vector2.ZERO
 var _span := 0.0
 var touched := false            # a finger has touched the screen: phone mode is on
-var flowed := false
+var flowed: bool:               # toolbar wrapping is shared in ui.gd (H916)
+	get: return ui != null and ui.toolbar_flowed()
 var pad: PanelContainer
 var pad_button: Button
 var keys_box: PanelContainer    # on touch screens: just the Keys button for the number pad
-var _flow: HFlowContainer
 
 
 func _init(main, game, main_ui = null) -> void:
@@ -195,43 +195,13 @@ func _phone_on() -> void:
 	if touched: return
 	touched = true
 	if keys_box != null: keys_box.visible = true
-	_flow_toolbar()
 	_fit()
 
 
-func _flow_toolbar() -> void:
-	"""The toolbar as one flow that wraps at the screen's edge: the tools one by one, then the rest. Napkin's own
-	layout (one row, or two) is wider than a phone held upright."""
-	if flowed: return
-	if ui._toolbar_stack == null: return
-	flowed = true
-	if ui.root.resized.is_connected(ui._layout_toolbar): ui.root.resized.disconnect(ui._layout_toolbar)
-	_flow = HFlowContainer.new()
-	_flow.add_theme_constant_override("h_separation", 4)
-	_flow.add_theme_constant_override("v_separation", 4)
-	ui._toolbar_stack.add_child(_flow)
-	ui._toolbar_stack.move_child(_flow, 0)
-	var tools_row: Node = ui._tools_track.get_child(0)
-	for b in tools_row.get_children():
-		tools_row.remove_child(b)
-		_flow.add_child(b)
-	ui._tools_track.visible = false
-	for item in ui._toolbar_trailing:
-		if item is Control and item.size_flags_horizontal & Control.SIZE_EXPAND and item.get_child_count() == 0:
-			item.visible = false                 # the spacer that pushed the rest to the right
-			continue
-		item.get_parent().remove_child(item)
-		_flow.add_child(item)
-	ui._toolbar_row.visible = false
-	ui._toolbar_overflow.visible = false
-	ui._toolbar_trailing.clear()          # Napkin's own layout (a preference change still calls it) has nothing to move back
-
-
 func _fit() -> void:
-	"""Fit the toolbar and Napkin's Properties to the screen's width."""
-	var w: float = get_viewport().get_visible_rect().size.x
-	if not flowed and w < ui.toolbar_single_row_width() - 200.0: _flow_toolbar()
+	"""Fit Napkin's Properties to the screen's width."""
 	if not touched: return
+	var w: float = get_viewport().get_visible_rect().size.x
 	var props: Control = ui.properties_panel
 	if props != null: props.offset_left = -minf(360.0, w - 20.0)
 
@@ -239,7 +209,6 @@ func _fit() -> void:
 func _process(_dt: float) -> void:
 	# an open menu is a window of its own, which fingers reach only as Godot's mouse
 	Input.emulate_mouse_from_touch = not get_tree().root.get_embedded_subwindows().filter(func(w): return w.visible).is_empty()
-	if flowed and ui._toolbar_overflow.visible: ui._toolbar_overflow.visible = false
 	if _waiting and not _click_mode and touches.size() == 1 and _now() - _down_t > PRESS_WAIT:
 		_waiting = false
 		_pointer(_tap_at)
