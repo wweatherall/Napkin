@@ -725,6 +725,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T660 | Push/Pull: a pull aimed at a board's top stops at the side it reaches first, not refuse... | Done |
 | T661 | Kittens keep dropping until four have eaten, and the level strip goes | Done |
 | T663 | A rectangle drawn from a board's edge outwards pulls up into a board | Done |
+| T666 | A new group stays selected, and boards can be grouped inside a group | Done |
 | T667 | Exports wait for the last action, shallow arcs look round, and Shift+Z allows for Prope... | Done |
 | T668 | A drag after a tap always ends the rectangle (circle, pull, move), and a rectangle may ... | Done |
 

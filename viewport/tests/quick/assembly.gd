@@ -57,6 +57,12 @@ func run() -> void:
 	var new_aid: String = m.sel.body_assembly.get(made[0], "") if made.size() == 2 else ""
 	harness._ok("copying an assembly makes a new assembly of its boards", m.doc.ops.size() == before + 1 and new_aid != "" and new_aid != old_aid
 		and m.sel.body_assembly.get(made[1], "") == new_aid and m.sel.unit_of(harness.id("b1"))["bodies"].size() == 2, [m.doc.ops.back(), m.sel.body_assembly])
+	var sel := m.sel
+	sel.enter_context_of(harness.id("b1"))
+	sel.set_selection([harness.id("b1"), harness.id("b2")])
+	harness._ok("H917: inside a linked group the reason explains why grouping would leave copies behind",
+		sel.group_block_reason().contains("linked"), sel.group_block_reason())
+	sel.leave_context()
 	# Ungroup (T238): Shift+Cmd+G on an assembly takes its boards out where they are, and the assembly goes
 	m.set_tool("select")
 	var count_assemblies := func() -> int:
@@ -74,3 +80,58 @@ func run() -> void:
 		and m.doc.ops.back()["type"] == "ungroup", [m.sel.body_assembly, m.doc.ops.back()])
 	harness._ok("its boards stay where they were", harness._bbox(harness.id("b1")) == b1_box, [b1_box, harness._bbox(harness.id("b1"))])
 	harness._ok("a board stands for itself again", m.sel.unit_of(harness.id("b1"))["bodies"].size() == 1, m.sel.unit_of(harness.id("b1")))
+
+	await _nested_groups()
+
+
+func _nested_groups() -> void:
+	var sel := m.sel
+	var doc := m.doc
+	var files := m.files
+	var boards := []
+	for i in 3: boards += harness._plank(i + 1, Vector3(0, 100 * i, 0), Vector3(100, 50, 18))
+	await harness._fresh("nested_groups", boards, true)
+	await harness._view(Vector3(50, 125, 0), -25, -50, 1.4)
+	await harness._tool("select")
+	await harness._key_cmd(KEY_A)
+	await harness._key_cmd(KEY_G)
+	await harness._wait_confirm()
+	var first := harness.id("b1")
+	var second := harness.id("b2")
+	var third := harness.id("b3")
+	var outer: String = sel.body_assembly[first]
+	await harness._double_click_at(Vector3(50, 25, 18))
+	await harness._click_at(Vector3(50, 25, 18))
+	await harness._key_state(KEY_SHIFT, true)
+	await harness._click_at(Vector3(50, 125, 18))
+	await harness._key_state(KEY_SHIFT, false)
+	await harness._key_cmd(KEY_G)
+	await harness._wait_confirm()
+	var inner: String = sel.body_assembly[first]
+	var nested := func() -> bool:
+		return inner != outer and sel.groups_of(first) == [outer, inner] and sel.groups_of(second) == [outer, inner] and sel.groups_of(third) == [outer]
+	harness._ok("H917: Cmd+G inside selects the new child and leaves the third board outside it", nested.call()
+		and sel.context_assembly() == outer and sel.selection == [first, second], [sel.selection, sel.context, sel.groups_of(first)])
+	m.undo()
+	await harness._wait_confirm()
+	harness._ok("H917: Undo removes only the child", sel.groups_of(first) == [outer], sel.groups_of(first))
+	m.redo()
+	await harness._wait_confirm()
+	harness._ok("H917: Redo restores the child", nested.call(), sel.groups_of(first))
+	var path: String = doc.model_path
+	files.switch_model(doc.out_dir.path_join("quick_shared.FCStd"), true)
+	await harness._wait_model()
+	files.switch_model(path)
+	await harness._wait_model(path)
+	await harness._wait_confirm()
+	harness._ok("H917: both levels reopen", nested.call(), sel.groups_of(first))
+	m.undo()
+	await harness._wait_confirm()
+	harness._ok("H917: Undo after reopen keeps the parent", sel.groups_of(first) == [outer], sel.groups_of(first))
+	m.redo()
+	await harness._wait_confirm()
+	sel.set_selection([first, second, third])
+	await harness._key_cmd_shift(KEY_G)
+	await harness._wait_confirm()
+	harness._ok("H917: Ungroup leaves the child together and all three selected", sel.groups_of(first) == [inner]
+		and sel.groups_of(second) == [inner] and sel.groups_of(third).is_empty() and sel.selection.size() == 3, [sel.selection, sel.groups_of(first)])

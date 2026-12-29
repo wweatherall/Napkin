@@ -3000,10 +3000,17 @@ func a_group_takes_the_pair_and_the_row() -> void:
 	harness._ok("H878: in it the sides are still a pair and the shelves a row", _levels_of("b1") == ["assembly", "assembly", "component"]
 		and _levels_of("b4") == ["assembly", "row", "component"] and m.sel.is_mirror_group(m.sel.body_assembly[harness.id("b2")]),
 		[_levels_of("b1"), _levels_of("b4")])
-	m.sel.set_selection(_named(SHELF))
+	harness._ok("H917: Cmd+G leaves the group selected", _picked() == _named(SHELF), _picked())
 	harness._ok("H878: a group picked whole isn't grouped again", m.sel.group_block_reason() == "Selected boards are already in a group", m.sel.group_block_reason())
+	var sel := m.sel
+	sel.enter_context_of(harness.id("b6"))
+	sel.set_selection(_named(["b1", "b4"]))
+	harness._ok("H917: Group takes a partial pair and row whole inside the group", _in_order(sel.boards_to_group()) == _named(SHELF.slice(0, 5)), sel.boards_to_group())
+	sel.leave_context()
+	sel.set_selection(_named(SHELF))
 	m.menus.run("ungroup")
 	await harness._wait_confirm()
+	harness._ok("H917: Ungroup leaves the parts selected", _picked() == _named(SHELF), _picked())
 	harness._ok("H878: Ungroup gives back the pair and the row", _levels_of("b1") == ["assembly", "component"]
 		and _levels_of("b4") == ["row", "component"] and _levels_of("b6") == ["component"]
 		and m.sel.is_mirror_group(m.sel.body_assembly[harness.id("b2")]) and m.sel.unit_of(harness.id("b1")).bodies.size() == 2
@@ -3023,11 +3030,14 @@ func a_group_takes_the_pair_and_the_row() -> void:
 	await harness._wait_confirm()
 	harness._ok("H878: a pair with a hidden side goes in whole, and the side stays hidden",
 		_in_order(m.sel.unit_of(harness.id("b6")).bodies) == _named(["b1", "b2", "b6"]) and m.sel.is_hidden(harness.id("b2")), m.sel.unit_of(harness.id("b6")))
-	m.sel.enter_context_of(harness.id("b6"))
-	m.sel.set_selection(_named(["b6"]))
-	harness._ok("H878: inside a group, Group says these are in one already", m.sel.group_block_reason() == "Selected boards are already in a group",
-		[m.sel.context, m.sel.group_block_reason()])
-	m.sel.leave_context()
+	sel.enter_context_of(harness.id("b6"))
+	sel.set_selection(_named(["b1", "b6"]))
+	await harness._key_cmd(KEY_G)
+	await harness._wait_confirm()
+	harness._ok("H917: grouping inside takes the hidden other side too", _picked() == _named(["b1", "b2", "b6"])
+		and _levels_of("b1") == ["assembly", "assembly", "assembly", "component"] and sel.is_hidden(harness.id("b2")),
+		[_picked(), _levels_of("b1"), sel.group_block_reason()])
+	sel.leave_context()
 
 
 func a_click_on_a_shelf_selects_its_group() -> void:
@@ -3151,7 +3161,6 @@ func the_whole_bookshelf_stays_whole_in_the_file() -> void:
 	await harness._key_cmd(KEY_A)
 	await harness._key_cmd(KEY_G)
 	await harness._wait_confirm()
-	await harness._key_cmd(KEY_A)
 	await harness._tool("move")
 	m.tools["move"].set_variant("copy")
 	m.tools["move"]._begin_move({"hit": true, "body": harness.id("b1"), "point": Vector3(20, 0, 700), "normal": Vector3(0, 0, 1)})

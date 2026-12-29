@@ -183,6 +183,8 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H878 | On the stool Cmd+A picked the Arc tool: a ⌘ key no command had ran the plain letter's | `a_command_key_never_picks_a_tool` (window) |
 | H878 | A selection box round a copied bookshelf left out its back, which is linked to the first one's | `a_box_takes_a_linked_board_alone` (window) |
 | H878 | Cmd+G on a bookshelf left out its sides, a mirrored pair | `a_group_takes_the_pair_and_the_row` (window), `ungroup_gives_back_the_pair_and_the_row`, `ungroup_leaves_the_inner_group`, `a_row_of_groups_goes_in_a_group` |
+| H917 | Cmd+G dropped the selection before Move or Copy | `a_group_takes_the_pair_and_the_row`, `the_whole_bookshelf_stays_whole_in_the_file` (window) |
+| H917 | Moving the only board beside a nested group took the group along | `grouping_inside_keeps_the_pair_and_row` |
 | H878 | In a group of a row and a back, a click on a shelf selected the back alone | `a_click_on_a_shelf_selects_its_group` (window), `a_row_in_a_group_says_so` |
 | H878 | A group made of mirrored pairs alone was taken for a pair | `a_group_of_pairs_copies_and_comes_apart` (window) |
 | H878 | U refused a whole selection: "Select a single linked board" | `unique_takes_the_whole_selection`, `the_whole_bookshelf_stays_whole_in_the_file` (window) |

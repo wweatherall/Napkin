@@ -20,9 +20,10 @@ CONTRACTS = [
             "targets": {"required": True, "kind": "[string]"},
             "new_id": {"required": True, "kind": "string"},
             "name": {"required": False, "kind": "string"},
+            "assembly": {"required": False, "kind": "string", "description": "The open group to put the new group in."},
             "box": {"required": False, "kind": "bool", "default": False},
         },
-        "refers_to": ["targets"],
+        "refers_to": ["targets", "assembly"],
         "creates": ["id", "new_id"],
         "tool": "viewport/selection.gd",
     },
@@ -210,33 +211,55 @@ class AssemblyActions:
                 if sub_pose is not None and sub_pose is not pose:
                     self.follow_assembly(sub_pose, "Placement.Base", pose)
 
+    def _group_parent(self, aid, selected):
+        parent = self.assemblies().get(aid)
+        if parent is None:
+            raise OpError(f"group '{aid}' no longer exists", about=[aid])
+        if getattr(parent, "SSKind", "") == "mirror":
+            raise OpError(MIRROR_STAYS, about=[aid])
+        leaves = {o.BodyId: o for o in self.assembly_leaf_members(parent)}
+        families = {self.definition(o).Name for o in leaves.values()}
+        if is_array_assembly(parent) or any(
+                bid not in leaves and self.definition(o).Name in families and self.assembly_of(o) is not None
+                for bid, o in self.bodies().items()):
+            raise OpError("Can't group here because the other linked groups wouldn't change", about=[aid])
+        if not selected <= leaves.keys():
+            raise OpError("Select boards inside the open group", about=[aid])
+        sources = self.row_sources()
+        rows = {self.row_of(leaves[bid], sources) for bid in selected} - {""}
+        if any(bid not in selected and self.row_of(o, sources) in rows for bid, o in leaves.items()):
+            raise OpError("Select the whole row to group it", about=[aid])
+        return parent
+
+    def _nest_group(self, group, parent):
+        if group not in parent.Group:
+            parent.addObject(group)
+        pose, outer = self.assembly_pose(group), self.assembly_pose(parent)
+        if pose is not None and outer is not None:
+            self.follow_assembly(pose, "Placement.Base", outer)
+
     def op_make_assembly(self, op):
         """Keep FreeCAD's group tree and store one native position for its members."""
         aid = op["new_id"]
-        if aid in self.assemblies():
-            raise OpError(f"assembly '{aid}' already exists", about=[aid])
         members = [self.body(t) for t in op["targets"]]
         selected = {obj.BodyId for obj in members}
+        parent = self._group_parent(op["assembly"], selected) if op.get("assembly") else None
         nodes = []
         seen_nodes = set()
         for obj in members:
             home = self.assembly_of(obj)
-            if home is not None:
-                node = self._outermost(home, selected)
+            if home is parent:
+                ref = self.board(obj)
+                node = ref.row_host if ref.is_station else obj
+            else:
+                node = self._outermost(home, selected, parent)
                 if node is None:
                     raise OpError(f"'{obj.BodyId}' is already in an assembly", about=[obj.BodyId])
-                if node.Name not in seen_nodes:
-                    seen_nodes.add(node.Name)
-                    nodes.append(node)
-                continue
-            ref = self.board(obj)
-            node = ref.row_host if ref.is_station else obj
             if node.Name not in seen_nodes:
                 seen_nodes.add(node.Name)
                 nodes.append(node)
-        g = self.doc.addObject("App::DocumentObjectGroup", "Assembly")
+        g = self._new_group(aid)
         g.Label = op.get("name", aid)
-        add_props(g, SSRole="assembly", AssemblyId=aid)
         for node in nodes:
             for other in list(node.InList):
                 if other.TypeId == "App::DocumentObjectGroup":
@@ -249,12 +272,16 @@ class AssemblyActions:
                            ((box.XMin, box.XMax), (box.YMin, box.YMax), (box.ZMin, box.ZMax)))
             anchor = min(members, key=nearest_corner) if op.get("box") else members[0]
             self.place_assembly(g, anchor.BodyId)
+            if parent is not None:
+                self._nest_group(g, parent)
         return list(op["targets"])
 
-    def _outermost(self, group, selected):
-        """The outermost thing `group` is in, itself or the row that repeats it, when every board of it is `selected`;
-        None when one isn't."""
-        while group is not None:
+    def _outermost(self, group, selected, parent=None):
+        """The whole child of the open parent (or model) containing group, including a row that repeats it.
+        Return None if any board of that child is missing from the selection."""
+        while group is not parent:
+            if group is None:
+                return None
             node, boards = group, self.assembly_leaf_members(group)
             if is_array_assembly(group) and group.outer is None:
                 node, boards = group.arr, self.draft_row_members(group.arr)
@@ -337,7 +364,7 @@ class AssemblyActions:
                     g.removeObject(sub)
                     if parent is not None:
                         parent.addObject(sub)
-                if inner and parent is not None:
+                if parent is not None:
                     kept.append(parent)
                 if pose is not None:
                     self.doc.removeObject(pose.Name)
@@ -350,6 +377,9 @@ class AssemblyActions:
         self.doc.recompute()
         for g in kept:                              # a departed anchor hands the frame to a member that stays
             self.place_assembly(g)
+            parent = self.assembly_of(g)
+            if parent is not None:
+                self._nest_group(g, parent)
         for bid in sorted(pieces):
             obj = self.body(bid)
             if getattr(obj, "SSPulledFrom", ""):
@@ -893,6 +923,8 @@ class AssemblyActions:
                     if outer not in made:                # a group of groups alone has no copied board to make it
                         made[outer] = (self._new_group(outer), "", {})
                     made[outer][0].addObject(made[aid][0])
+                elif inside[home]:
+                    self._nest_group(made[aid][0], self.assemblies()[inside[home]])
 
     def _group_depth(self, group):
         return 0 if group is None else 1 + self._group_depth(self.assembly_of(group))
@@ -935,7 +967,7 @@ class AssemblyActions:
         poses = {g.Name: self.assembly_pose(g) for g in groups.values()}
         names = {o.Name for o in members}
         whole = {name for name, pose in poses.items() if pose is not None and not pose.ExpressionEngine
-                 and all(o.Name in names for o in self.assembly_members(groups[name]))
+                 and all(o.Name in names for o in self.assembly_leaf_members(groups[name]))
                  and not (self.assembly_of(groups[name]) is not None
                           and any(getattr(o, "Replaced", False) for o in self.assembly_members(groups[name])))}
         moving_poses = [poses[name] for name in whole]

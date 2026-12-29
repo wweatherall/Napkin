@@ -413,3 +413,4 @@ One line per version, written by tools/number_protocol.py at merge (H643).
 - 135 (H906): H906: `drawing_at` replies include `drawing.copies` (`[{body, origin, x, y, n}]`) for linked copies sharing the edited drawing.
 - 136 (H905): - bodies.json entries carry `name`, what the part is called everywhere (what a person typed, else its shape and number: "Cylinder 5"); a Trim's note names the boards left out of it (H905).
 - 137 (H914): H914: line accepts face_point, the first pick on a board for a chain that continues beyond its edge.
+- 138 (H917): H917: make_assembly accepts assembly, the open parent group. Its direct boards, rows and child groups can be grouped inside it.

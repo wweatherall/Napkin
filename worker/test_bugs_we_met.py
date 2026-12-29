@@ -1981,6 +1981,27 @@ def ungroup_leaves_the_inner_group(folder):
         and levels(s, "side") == ["assembly:outer", "assembly:pair"], [refused(s), levels(s, "back"), levels(s, "side")])
 
 
+@bug("H917", "a pair and a shelf row could not be grouped inside their bookcase")
+def grouping_inside_keeps_the_pair_and_row(folder):
+    s = Session(None)
+    inside = dict(id="i", type="make_assembly", targets=SHELF[:-1], assembly="grp", new_id="inside")
+    s.sync(shelf(GROUP))
+    before = places(s)
+    for missing in ("other", "s3"):
+        s.sync(shelf(GROUP, dict(inside, targets=[b for b in SHELF[:-1] if b != missing])))
+        see("an incomplete pair or row leaves no child", refused(s) and "inside" not in s.model.assemblies()
+            and places(s) == before, (missing, refused(s)))
+    s.sync(shelf(GROUP, inside))
+    see("the pair and the row go in whole and the back stays outside them", not refused(s) and places(s) == before
+        and levels(s, "side") == ["assembly:grp", "assembly:inside", "assembly:pair"]
+        and levels(s, "s3") == ["assembly:grp", "assembly:inside", "row:s1"] and levels(s, "back") == ["assembly:grp"],
+        [refused(s), levels(s, "side"), levels(s, "s3"), levels(s, "back")])
+    s.sync(shelf(GROUP, inside, move("m", "back", 0, 50, 0)))
+    before["back"][1] += 50
+    before["back"][4] += 50
+    see("moving the remaining back leaves the child alone", not refused(s) and places(s) == before, places(s))
+
+
 @bug("H878", "a row of groups couldn't go in a group")
 def a_row_of_groups_goes_in_a_group(folder):
     six = ["a", "b", "a1", "a2", "b1", "b2"]

@@ -151,7 +151,8 @@ func _init() -> void:
 	s.make_assembly()
 	check("Group takes the pair and the row whole, with the loose board (H878)",
 		d.ops[0]["type"] == "make_assembly" and d.ops[0]["targets"] == ["b1", "b2", "b6", "b4", "b5"] and d.ops[0]["new_id"].begins_with("a1_")
-		and d.ops[0]["id"].begins_with("as1_") and s.selection.is_empty() and d.seq == 1)
+		and d.ops[0]["id"].begins_with("as1_") and s.selection == d.ops[0].targets and d.seq == 1)
+	s.set_selection([])
 	s.make_assembly()
 	check("Group with nothing selected says so", d.ops.size() == 1 and seen["say"].size() == 2)
 	s.set_selection(["b2"])
@@ -275,6 +276,12 @@ func _init() -> void:
 	s.enter_context_of("g1")
 	check("cut_reach inside outer group reaches one for direct board, nested group for nested board",
 		s.cut_reach("g1") == ["g1"] and sorted(s.cut_reach("g2")) == ["g2", "g3"])
+	s.set_selection(["g1", "g2"])
+	check("a copy inside takes the child, never its open parent", s.whole_groups(s.boards_to_group()) == ["a_in"])
+	s.make_assembly()
+	check("Group inside takes a child whole and keeps the new group selected", d.ops.back().get("assembly") == "a_out"
+		and d.ops.back().targets == ["g1", "g2", "g3"] and s.selection == d.ops.back().targets)
+	check("a copy before confirmation keeps both levels", s.whole_groups(s.selection) == [d.ops.back().new_id, "a_in"])
 	s.leave_context()
 	s.set_selection(["g1", "leg1"])
 	check("cut_reach uses selected boards when any are selected (I103 a)",

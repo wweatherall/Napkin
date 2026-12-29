@@ -148,6 +148,9 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
     elif op_type == "make_assembly":
         op["targets"] = [_make_board(m, "asm")]
         op["new_id"] = _next_tag("asm")
+        if include_optional:
+            op["assembly"] = _next_tag("parent")
+            m.apply({"id": _next_tag("as"), "type": "make_assembly", "targets": op["targets"], "new_id": op["assembly"]})
     elif op_type == "ungroup":
         pair = [_make_board(m, "ug"), _make_board(m, "ug")]
         group = _next_tag("ug_asm")

@@ -232,11 +232,21 @@ func groups_of(bid: String) -> Array:
 
 
 func whole_groups(boards: Array) -> Array:
-	"""The groups all of whose boards are among these, from outside: a copy of them all is a new group (I47)."""
+	"""Copy whole groups below the current level, keeping their nesting (I47)."""
 	var out := []
-	if context.begins_with("assembly:"): return out
+	var inside := context_assembly()
+	# Copy can start before FreeCAD has returned the new group's level paths.
+	if doc != null and not doc.ops.is_empty():
+		var last: Dictionary = doc.ops.back()
+		if last.type == "make_assembly" and not doc.confirmed_ids.has(last.id) and last.get("assembly", "") == inside \
+				and last.targets.all(func(b): return boards.has(b)):
+			out.append(last.new_id)
 	for b in boards:
-		for aid in groups_of(b):
+		var groups := groups_of(b)
+		if inside != "":
+			if not groups.has(inside): continue
+			groups = groups.slice(groups.find(inside) + 1)
+		for aid in groups:
 			if not out.has(aid) and members_of(aid).all(func(member): return boards.has(member)): out.append(aid)
 	return out
 
@@ -702,11 +712,29 @@ func group_block_reason() -> String:
 	var ids := boards_to_group()
 	if ids.is_empty():
 		return "Select boards (not drawings) to group"
-	var inside := context != "" and ids.any(func(b): return body_assembly.get(b, "") != "")
+	var inside := context_assembly()
+	if inside != "":
+		if ids.any(func(b): return not in_context(b)): return "Select boards inside the open group"
+		if is_mirror_group(inside): return "A mirror group stays together"
+		if context_path().any(func(level): return level.kind == "row") or _has_linked_group(inside):
+			return "Can't group here because the other linked groups wouldn't change"
+	elif context != "" and ids.any(func(b): return body_assembly.get(b, "") != ""):
+		return "Open the group to group boards inside it"
 	var unit := whole_of(ids[0])
-	if inside or (unit.kind == "assembly" and ids.all(func(b): return unit.bodies.has(b))):
+	if unit.kind == "assembly" and ids.all(func(b): return unit.bodies.has(b)):
 		return "Selected boards are already in a group"
 	return ""
+
+
+func _has_linked_group(inside: String) -> bool:
+	var members := members_of(inside)
+	var families := {}
+	for b in members:
+		var family: String = body_family.get(b, "")
+		if family != "": families[family] = true
+	for other in body_family:
+		if families.has(body_family[other]) and body_assembly[other] != "" and not members.has(other): return true
+	return false
 
 
 func boards_to_group() -> Array:
@@ -714,7 +742,15 @@ func boards_to_group() -> Array:
 	var out := []
 	for id in selection:
 		if out.has(id) or drawing_owner.call(id) != null: continue
-		for b in whole_of(id).bodies:
+		var boards: Array = whole_of(id).bodies
+		# Group takes a row whole even where a click can pick just one shelf.
+		var path: Array = _level_paths.get(id, [])
+		var depth := context_path().size()
+		if context_assembly() != "" and path.size() > depth and path[depth].kind == "row":
+			boards = members_of(context_assembly()).filter(func(b):
+				var levels: Array = _level_paths.get(b, [])
+				return levels.size() > depth and levels[depth] == path[depth])
+		for b in boards:
 			if not out.has(b) and not body_deleted.has(b): out.append(b)
 	return out
 
@@ -726,9 +762,10 @@ func make_assembly() -> void:
 	var ids := boards_to_group()
 	var aid: String = doc.next_id("a")
 	var op := {"targets": ids, "new_id": aid, "name": "Group %d" % doc.counters["a"]}
+	if context_assembly() != "": op["assembly"] = context_assembly()
 	if selection_from_box: op["box"] = true
 	doc.add_action("make_assembly", op)
-	set_selection([])
+	set_selection(ids.duplicate())
 	doc.flush_sync()
 	say.emit("Group of %d board%s: double-click it to edit inside" % [ids.size(), "" if ids.size() == 1 else "s"])
 
@@ -790,7 +827,7 @@ func ungroup() -> void:
 	var whole := inside == "" or exits
 	doc.add_action("ungroup", {"targets": ids, "apart": apart} if not apart.is_empty() else {"targets": ids})
 	if exits: leave_context()
-	set_selection(ids)
+	set_selection(ids.duplicate())
 	doc.flush_sync()
 	say.emit("%d board%s left the group" % [ids.size(), "" if ids.size() == 1 else "s"] if not whole
 			else "Ungrouped: %s" % _boards_word(ids.size()))
