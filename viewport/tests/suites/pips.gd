@@ -283,6 +283,18 @@ func _continuous() -> void:
 	no bottom strip, 5-minute yard cap, and failure modes."""
 	var doc := m.doc
 	p.set_physics_process(false)
+	# A finger reaches an open menu (William, 2026-12-29: Copy couldn't be tapped on a phone)
+	var root := m.get_tree().root
+	var embedded := root.gui_embed_subwindows
+	root.gui_embed_subwindows = true                      # as a page has them
+	m.ui.open_variant_menu("move")
+	await harness._frames(3)
+	var heard := Input.emulate_mouse_from_touch
+	m.ui._variant_menu.hide()
+	await harness._frames(3)
+	_check(heard and not Input.emulate_mouse_from_touch, "an open menu hears a finger, and only while it's open")
+	root.gui_embed_subwindows = embedded
+
 	# 1. Count 0/4 -> 4/4, level done banner, faster drops after first arrival, second kitten gallops earlier than first
 	await _yard([[0, 0, 18, 3, 0]], 18)
 	await harness._view(Vector3(1800, 300, 0), -18, -32, 3.0)

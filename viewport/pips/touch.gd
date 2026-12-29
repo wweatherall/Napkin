@@ -237,6 +237,8 @@ func _fit() -> void:
 
 
 func _process(_dt: float) -> void:
+	# an open menu is a window of its own, which fingers reach only as Godot's mouse
+	Input.emulate_mouse_from_touch = not get_tree().root.get_embedded_subwindows().filter(func(w): return w.visible).is_empty()
 	if flowed and ui._toolbar_overflow.visible: ui._toolbar_overflow.visible = false
 	if _waiting and not _click_mode and touches.size() == 1 and _now() - _down_t > PRESS_WAIT:
 		_waiting = false
