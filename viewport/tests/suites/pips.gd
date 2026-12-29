@@ -386,6 +386,7 @@ func _snaps() -> void:
 	"""A pull that ends on the ground stays (William, 2026-12-28: "you can't pull and snap to the landforms")."""
 	# [level index, the pulled end's x, the ground's x, the yaw it's aimed from, where on the ground the pointer ends]
 	for c in [[2, 1500.0, 1800.0, 50, Vector3(1800, 750, 0), "the far grass's edge"],
+			[2, 1500.0, 1800.0, 50, Vector3(1950, 700, 0), "the top of the far grass"],
 			[6, 1200.0, 2200.0, -50, Vector3(2200, 650, 25), "the foot of a terrace"],
 			[6, 1200.0, 2200.0, -50, Vector3(2200, 650, 130), "the middle of a terrace's side"],
 			[6, 1200.0, 2200.0, -50, Vector3(2200, 650, 260), "a terrace's side near its top"]]:

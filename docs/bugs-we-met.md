@@ -195,6 +195,7 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H905 | The Trim panel said "Cylinder" and "Row x3" where Properties said "Board 5" and "Array of 3 Board" | `a_part_is_called_its_shape_everywhere`, `a_part_has_one_name` (window) |
 | H905 | The Hole tool's choices opened under Properties, out of reach | `hole_choices_open_beside_properties` (window) |
 | Pips | Making stairs from one step, a copy wouldn't snap to the step it was copied from (William, 2026-12-27) | `a_copy_snaps_to_the_board_it_was_copied_from` (window) |
+| Pips | A pull aimed at the top of the board ahead said Touch, then was refused: "Target plane is parallel to this dimension" (William, 2026-12-28) | `a_pull_aimed_at_a_boards_top_stops_at_its_side` (window) |
 | H906 | Clicking in with Select on a copy drew the outline on the first copy, left the other copies solid teal, and showed no linked outlines | `outline_opens_on_the_asked_copy`, `outline_opens_on_the_clicked_copy` (window) |
 
 ## In, not checked yet

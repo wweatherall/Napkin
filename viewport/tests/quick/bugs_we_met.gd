@@ -66,6 +66,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"a_group_of_pairs_copies_and_comes_apart", "unique_takes_the_whole_selection", "copy_by_the_boxs_rounded_corner",
 	"the_whole_bookshelf_stays_whole_in_the_file",
 	"a_typed_angle_goes_the_way_the_turn_is_pulled", "a_new_rotate_starts_with_no_lock",
+	"a_pull_aimed_at_a_boards_top_stops_at_its_side",
 	"rotate_catches_a_round_end_from_any_side_and_never_says_centre", "a_position_typed_for_a_turned_leg_moves_it_there",
 	"the_whole_bookshelf_stays_whole_in_the_file", "a_copy_snaps_to_the_board_it_was_copied_from",
 	"outline_opens_on_the_clicked_copy",
@@ -3569,3 +3570,28 @@ func outline_opens_on_the_clicked_copy() -> void:
 		and linked_pts.call().is_empty() and node_of.call("leg").material_override != pres._faint
 		and node_of.call("leg3").material_override == pres._faint, [m.tool, tool.body, linked_pts.call().size()])
 	await harness._key(KEY_ESCAPE)
+
+
+func a_pull_aimed_at_a_boards_top_stops_at_its_side() -> void:
+	"""The kittens' third level (William, 2026-12-28): with the pointer on the far board's top, the pull said Touch at the right
+	distance, then FreeCAD was given the top to stop at and refused it."""
+	var plank := harness._plank(1, Vector3(1200, 500, 0), Vector3(300, 500, 50))
+	var post := [
+		{"id": "r_far", "type": "circle", "plane": {"origin": [2100, 750, -100], "normal": [0, 0, 1]}, "radius": 300},
+		{"id": "nb_far", "type": "new_board", "target": {"rect": "r_far"}, "distance": 100, "body": "b2"}]
+	for c in [["a board", harness._plank(2, Vector3(1800, 0, -100), Vector3(1000, 1400, 100)), Vector3(1950, 700, 0)],
+			["a round post", post, Vector3(2000, 700, 0)]]:
+		# the plank's lower half is level with the far board, so its end meets the far board's side
+		var ops: Array = plank.duplicate(true)
+		ops[0].plane.origin[2] = -25
+		await _start(ops + c[1])
+		await harness._view(Vector3(1650, 700, 0), 70, -40, 2.0)
+		await harness._tool("push")
+		await harness._drag_to(Vector3(1500, 700, 5), 6); await harness._press()
+		await harness._drag_to(c[2], 8)
+		var tip: String = m.tools["push"].tip()
+		await harness._press()
+		await harness._wait_confirm()
+		var box: Array = harness._bbox(harness.id("b1"))
+		harness._ok("a pull aimed at the top of %s stops at its side" % c[0], "Touch" in tip and m.doc.ops.back().get("type", "") == "fit"
+			and box.size() == 6 and absf(box[3] - 1800.0) < 1.0, [tip, m.doc.ops.back(), box])

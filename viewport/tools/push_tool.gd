@@ -756,19 +756,25 @@ func _edge_inference(pt: Dictionary, screen: Vector2) -> void:
 	var push: Vector3 = -state.n if (state.rect != "" or on_board != "") and state.dist < 0 else state.n
 	var last: Dictionary = state.get("last_hover", {})
 	var best := {}
+	# the pointer on a face that runs along the pull (a board's top): the pull stops at the side it reaches first
+	var along: bool = pt.has("normal") and absf(pt.normal.dot(push)) < 0.001
+	var first: float = _curved_depths(ctx.model.triangles(body), push).near if along else INF
 	var face_count: int = 6 if target.get("rectangular", true) else target.get("planar_faces", []).size()
 	for face in face_count:
 		var plane := _target_face_plane(target, face)
 		if plane.is_empty(): continue
 		var denom: float = plane.normal.dot(push)
 		if absf(denom) < 0.00001 or (on_board != "" and absf(denom) < 0.9999): continue
-		if pt.has("normal"):
+		if along:
+			if denom > 0.0: continue
+		elif pt.has("normal"):
 			if plane.normal.dot(pt.normal) < 0.999: continue
 		elif absf(plane.normal.dot(edge_point - plane.point)) > 0.002: continue
 		var depth := INF; var far := -INF
 		for corner in state.tris:
 			var cd: float = plane.normal.dot(plane.point - corner) / denom
 			depth = minf(depth, cd); far = maxf(far, cd)
+		if along and absf(depth - first) > 0.05: continue
 		if depth + source_size <= 0.001 or absf(depth) < GEOMETRY_TOLERANCE_MM: continue
 		var score := snappedf(absf(denom), 0.001)
 		var hovered: bool = last.get("body", "") == body and plane.normal.dot(last.normal) > 0.999
@@ -783,7 +789,7 @@ func _edge_inference(pt: Dictionary, screen: Vector2) -> void:
 			var d_near: float = depths.near; var d_far: float = depths.far
 			if d_near < INF and d_near + source_size > 0.001:
 				var pd := push.dot(state.n)
-				best = {"face": -1, "distance": d_near * pd, "far": (d_far if d_far > -INF else d_near) * pd, "normal": pt.get("normal", -push), "plane_point": pt.point, "curved": true}
+				best = {"face": -1, "distance": d_near * pd, "far": (d_far if d_far > -INF else d_near) * pd, "normal": -push if along else pt.get("normal", -push), "plane_point": pt.point, "curved": true}
 				state["edge_target_tris"] = target_tris
 		if best.is_empty():
 			state["unlinked"] = ("%s's face here is curved" if pt.has("normal") else
@@ -794,7 +800,7 @@ func _edge_inference(pt: Dictionary, screen: Vector2) -> void:
 	var through: bool = best.normal.dot(push) > 0.0 and on_board == "" and _curved_hit(ctx.model.triangles(body), state.anchor, push, false) < absf(best.far) - 0.5
 	state.merge({"edge_body": body, "edge_label": target.label, "edge_face_idx": best.face, "edge_dist": best.distance, "edge_far": best.far, "edge_plane_point": best.plane_point, "edge_normal": best.normal, "curved": best.get("curved", false), "far_face": through}, true)
 	_apply_edge_mode()
-	if not state.curved: ctx.view.face_highlight(coplanar_region(body, best.normal, edge_point))
+	if not state.curved: ctx.view.face_highlight(coplanar_region(body, best.normal, best.plane_point if along else edge_point))
 
 
 func _apply_edge_mode() -> void:
