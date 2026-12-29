@@ -43,6 +43,7 @@ Kept for history (P01: never deleted). Each names the decision that replaced it.
 | I12b | Mirror is Shift+M (M is Move). | Superseded |
 | I12c | No separate Mirror tool: in Move, tap Shift to toggle mirror (as Option toggles copy). | Superseded |
 | I13 | A typed mirror distance means: how far the plane sits past the board's outer face on th... | Superseded |
+| I17 | A free move slides on the horizontal plane through the grab point. | Superseded |
 | I26 | Extrude-to-face relationships persist: a push made up to a target face follows that fac... | Superseded |
 | I26b | A push or cut made up to a face stays tied to that face until you push that same face a... | Superseded |
 | I27 | Through-cuts follow relevant face changes: a feature extruded up to, or cut through, a ... | Superseded |
@@ -720,6 +721,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T655 | FreeCAD's side reads only the files with actions in them when it starts (William, 2026-... | Done |
 | T656 | The web pages bring FreeCAD's Python compiled and the worker's answers about its own co... | Done |
 | T657 | One command measures the pages' and the app's memory and start time on this Mac (Willia... | Done |
+| T658 | Move slides on the plane you face, not always the ground, and lets go of axes and edges... | Done |
 | T660 | Push/Pull: a pull aimed at a board's top stops at the side it reaches first, not refuse... | Done |
 
 ## Details

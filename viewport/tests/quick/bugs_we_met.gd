@@ -70,6 +70,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"rotate_catches_a_round_end_from_any_side_and_never_says_centre", "a_position_typed_for_a_turned_leg_moves_it_there",
 	"the_whole_bookshelf_stays_whole_in_the_file", "a_copy_snaps_to_the_board_it_was_copied_from",
 	"outline_opens_on_the_clicked_copy",
+	"the_whole_bookshelf_stays_whole_in_the_file", "a_copy_snaps_to_the_board_it_was_copied_from", "a_free_move_stays_by_the_pointer",
 ]
 
 
@@ -3595,3 +3596,34 @@ func a_pull_aimed_at_a_boards_top_stops_at_its_side() -> void:
 		var box: Array = harness._bbox(harness.id("b1"))
 		harness._ok("a pull aimed at the top of %s stops at its side" % c[0], "Touch" in tip and m.doc.ops.back().get("type", "") == "fit"
 			and box.size() == 6 and absf(box[3] - 1800.0) < 1.0, [tip, m.doc.ops.back(), box])
+func a_free_move_stays_by_the_pointer() -> void:
+	"""William, 2026-12-28: "once you get almost perpendicular to the plane ... your piece will rocket out to infinity".
+	The pointer goes round the grabbed corner, 150 px out; how far does the board go, against 150 px in the plane of the screen?"""
+	await _start(harness._plank(1, Vector3(1000, 500, 0), Vector3(200, 500, 50)))
+	var I := Inference
+	var was: bool = I.view_planes
+	var grab := Vector3(1000, 500, 50)
+	var views := {"the usual view": [40, -30], "front": [0, -3], "nearly front": [8, -12], "side": [90, -6], "between, low": [45, -5], "top": [0, -89], "nearly top": [10, -78]}
+	for name in views:
+		await harness._view(grab, views[name][0], views[name][1], 1.5)
+		var at: Vector2 = m.cam.unproject_position(Main.m2g(grab))
+		var mm: float = 150.0 / (m.cam.unproject_position(Main.m2g(grab) + m.cam.global_basis.x * 0.1) - at).length() * 100.0
+		var said := []
+		for on in [false, true]:
+			I.view_planes = on
+			await harness._tool("move")
+			await harness._click(grab + Vector3(3, 3, 0))
+			var worst := 0.0
+			var kinds := {}
+			var stood := 0
+			for i in 36:
+				var last: Vector3 = m.tools["move"].state.get("vec", Vector3.ZERO)
+				var ev := InputEventMouseMotion.new(); ev.position = at + Vector2.from_angle(TAU * i / 36.0 + 0.03) * 150.0; ev.global_position = ev.position
+				await harness._deliver([ev], ev.position, 1)
+				var st: Dictionary = m.tools["move"].state
+				if st.get("vec", Vector3.ZERO) == last: stood += 1
+				worst = maxf(worst, st.get("vec", Vector3.ZERO).length()); kinds[st.get("kind", "?")] = kinds.get(st.get("kind", "?"), 0) + 1
+			said.append([snappedf(worst / mm, 0.1), stood, kinds])
+			await harness._key(KEY_ESCAPE)
+		harness._ok("%s: the board stays near the pointer" % name, said[1][0] < 5.0, said)
+	I.view_planes = was

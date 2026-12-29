@@ -63,6 +63,16 @@ static var edge_px: float:
 	set(v): edge_pt = v / maxf(line_scale, 1.0)
 static var infer_deg := INFER_DEG
 static var release_deg := RELEASE_DEG
+## The closer the view is to square on to one of the three planes, the more a free move is a move on that plane (I173).
+## The ground gives way to the upright plane you face once it's seen at under GROUND_EDGE_DEG, and comes back a little above
+## that; an axis pointing away from you gets harder to catch, and can't be caught at all within AXIS_AWAY_DEG of straight
+## away. Nor can a point far along an edge that runs away from you. `-- --ground-moves` turns it off, to compare.
+static var view_planes := not OS.get_cmdline_user_args().has("--ground-moves")
+const GROUND_EDGE_DEG := 20.0
+const GROUND_BACK_DEG := 24.0
+const AXIS_AWAY_DEG := 20.0
+const AXIS_CLEAR_DEG := 40.0
+const EDGE_AWAY_DEG := 10.0       # a board's own edge, which has an end
 # live values (I63, preferences.gd) above; the constants stay the built-in defaults
 var cam: Camera3D
 var world: World3D                                  # the physics world the boards' collisions are in
@@ -446,6 +456,17 @@ func _screen_pos(v: Vector3) -> Variant:
 func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, not_on := {}, free_guides := false) -> Dictionary:
 	"""Point snaps scored in screen pixels by priority then distance, only for visible, on-screen geometry."""
 	return {} if snap_held.call() else _score_candidates(_collect_point_candidates(screen, exclude, plane, with_rects, not_on, free_guides), screen, true)
+
+
+func free_point(screen: Vector2, exclude: String) -> Dictionary:
+	"""`point` for a free move, which lets go of an axis or a straight edge that runs away from you."""
+	if not view_planes: return point(screen, exclude)
+	if snap_held.call(): return {}
+	var cands := []
+	for c in _collect_point_candidates(screen, exclude, {}, false, {}, false):
+		var least: float = AXIS_AWAY_DEG if c["body"] == "" else EDGE_AWAY_DEG
+		if c["kind"] != "on edge" or not c.has("edge_direction") or seen_at(screen, c["edge_direction"]) >= least: cands.append(c)
+	return _score_candidates(cands, screen, true)
 
 
 func drawn_end(screen: Vector2) -> Dictionary:
@@ -1177,7 +1198,7 @@ static func closest_on_segment_to_ray(p0: Vector3, p1: Vector3, o: Vector3, d: V
 	return p0 + u * s
 
 
-func axis(screen: Vector2, anchor: Vector3, axes: Array, current: int) -> int:
+func axis(screen: Vector2, anchor: Vector3, axes: Array, current: int, free_move := false) -> int:
 	var a2 := cam.unproject_position(Geo.m2g(anchor))
 	var dv := screen - a2
 	if dv.length() < 15.0: return -1
@@ -1189,10 +1210,36 @@ func axis(screen: Vector2, anchor: Vector3, axes: Array, current: int) -> int:
 		if dir.length() < 3.0: continue                 # axis points at the camera: nothing to follow on screen
 		var ang := rad_to_deg(dv.angle_to(dir))
 		ang = minf(absf(ang), 180.0 - absf(ang))        # either direction along the axis
-		var limit := release_deg if ax == current else infer_deg
+		var limit := (release_deg if ax == current else infer_deg) * (_axis_ease(a2, ax) if free_move else 1.0)
 		if ang < limit and ang < best_ang:
 			best_ang = ang; best = ax
 	return best
+
+
+func seen_at(screen: Vector2, dir: Vector3) -> float:
+	"""The angle in degrees between a line and the sight line through `screen`: 0 points straight away from you. For a
+	plane's normal, 90 less this is how steeply you see the plane."""
+	return rad_to_deg(acos(minf(1.0, absf(Geo.n_g2m(cam.project_ray_normal(screen)).normalized().dot(dir.normalized())))))
+
+
+func _axis_ease(at: Vector2, ax: int) -> float:
+	return clampf(inverse_lerp(AXIS_AWAY_DEG, AXIS_CLEAR_DEG, seen_at(at, Geo.axis_vector(ax))), 0.0, 1.0) if view_planes else 1.0
+
+
+func free_plane(anchor: Vector3, current: int) -> int:
+	"""Which plane a free move slides on, by its normal's axis: the ground, unless it's seen nearly edge on."""
+	if not view_planes: return 2
+	var at := cam.unproject_position(Geo.m2g(anchor))
+	var steep := 90.0 - seen_at(at, Vector3(0, 0, 1))
+	if steep > (GROUND_BACK_DEG if current in [0, 1] else GROUND_EDGE_DEG): return 2
+	var x := seen_at(at, Vector3(1, 0, 0)); var y := seen_at(at, Vector3(0, 1, 0))
+	if current in [0, 1] and absf(x - y) < 6.0: return current      # looking in between the two: stay on the one it's on
+	return 0 if x < y else 1
+
+
+func faces_you(screen: Vector2, normal: Vector3) -> bool:
+	"""False for a face seen so edge on that the pointer runs along it to the far end."""
+	return not view_planes or 90.0 - seen_at(screen, normal) > GROUND_EDGE_DEG
 
 
 func dir_dest(screen: Vector2, ref: Vector3, dir: Vector3, exclude := "") -> Variant:

@@ -1063,7 +1063,10 @@ func _move_move(screen: Vector2) -> void:
 			kind = axis_lock_label(state)
 	else:
 		var plane_n := axis_lock_plane_normal(state)
-		var pt := ctx.pick.point(screen, point_out)   # a hole can snap to its own board
+		if mode == "free":
+			state["free_plane"] = ctx.pick.free_plane(ref, state.get("free_plane", 2))
+			plane_n = Geo.axis_vector(state["free_plane"])
+		var pt := ctx.pick.free_point(screen, point_out) if mode == "free" else ctx.pick.point(screen, point_out)   # a hole can snap to its own board
 		if not pt.is_empty():
 			dest = pt["point"]
 			if mode == "plane":                       # stay on the locked plane
@@ -1072,7 +1075,7 @@ func _move_move(screen: Vector2) -> void:
 			point_snap = true
 		else:
 			var axes := axis_lock_axes(state)
-			var inf := ctx.pick.axis(screen, ref, axes, state.get("inferred", -1))
+			var inf := ctx.pick.axis(screen, ref, axes, state.get("inferred", -1), mode == "free")
 			state["inferred"] = inf
 			if inf >= 0:
 				dest = ctx.pick.axis_dest(screen, ref, inf, left_out)
@@ -1080,7 +1083,7 @@ func _move_move(screen: Vector2) -> void:
 				guide_axis = inf
 			else:
 				var hit := ctx.pick.hit(screen)
-				if hit.get("hit", false) and hit["body"] != "" and hit["body"] != left_out and mode == "free":
+				if hit.get("hit", false) and hit["body"] != "" and hit["body"] != left_out and mode == "free" and ctx.pick.faces_you(screen, hit["normal"]):
 					dest = hit["point"]                   # on another board's face
 					var fn: Vector3 = hit["normal"]
 					if ctx.pick.grid_enabled():
@@ -1095,6 +1098,7 @@ func _move_move(screen: Vector2) -> void:
 				else:
 					dest = ctx.pick.plane_dest(screen, ref, plane_n)
 					kind = axis_lock_label(state)
+					if mode == "free" and state["free_plane"] != 2: kind = "free, on the %s plane" % AXIS_LOCK_PLANES[state["free_plane"]]
 	if dest == null:
 		if mode == "axis":
 			# Never keep a stale off-axis vector when axis_dest returns null (e.g. looking down the locked axis).

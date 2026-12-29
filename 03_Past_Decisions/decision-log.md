@@ -42,7 +42,7 @@ One subject per decision; the Decisions column is generated.
 | Files, saving and undo | The .FCStd model and its journal, saving, opening, undo and redo. | A21, A23, A25, A28, A36, A39, A41, A43, A44, A45, A47, A48, A60, A62, A63, A64, A65, A66, A67, A68, A69, A70, A71, A74, A75, A76, A77, I38, I42, I54, I55, I78, U01, U02, U03, U04, U06, U07, U08, U09, U10 |
 | Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A58, A61, A73, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95, I98, I105, I118, I119, I122, I128, I129, I131, I132, I137, I144, I145, I146, I159, I160, I161, I162, I163, I166, I167, I168, I169, I171 |
 | Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77, I110, I111, I117, I123, I125, I126, I147, I150, I153, I155, I157, I165 |
-| Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100, I101, I102, I103, I107, I115, I116, I121, I124, I133, I135, I136, I138, I139, I140, I141, I142, I170 |
+| Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I13b, I14, I15, I16, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100, I101, I102, I103, I107, I115, I116, I121, I124, I133, I135, I136, I138, I139, I140, I141, I142, I170, I173 |
 | Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19, I104, I109, I112, I152, I164 |
 | Measurements | Typed values, units and the measurements box. | I35, I48, I57, I59, I62, I67, I70, I108, I143 |
 | View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, I113, I114, I148, I149, I151, I154, I156, I158, I172, U05, W10, W11, W12, W14, W16, W17 |
@@ -257,7 +257,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I14 | Move (M), SketchUp style: pick a point, arrows lock axes, click or type a distance. | Active |
 | I15 | Shift without copy flips the board itself (keeps its ID); Option + Shift makes a linked... | Active |
 | I16 | Axis-locked moves follow the closest point on the locked axis to the cursor; when you'r... | Active |
-| I17 | A free move slides on the horizontal plane through the grab point. | Active |
 | I20 | Tapping an arrow key cycles: lock to that axis → lock to the plane perpendicular to it ... | Active |
 | I21 | Move on a hole's wall grabs the hole (violet): move it on its board, or Option-copy it ... | Active |
 | I25 | Arrays and mirrors stay relationships. | Active |
@@ -290,6 +289,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I141 | A board that leaves a row which another board has trimmed whole keeps its trim. | Active |
 | I142 | Inside a row, Rotate (Q) turns one copy alone, whichever copy it is; it leaves the row,... | Active |
 | I170 | Rotate: a typed angle goes the way the preview is going and a minus reverses it, also w... | Active |
+| I173 | A free move slides on the plane you face: the ground, unless you see it nearly edge on ... | Active |
 
 ### Snapping
 
@@ -576,7 +576,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T646 | Your feedback from both computers lands in one place by itself (William, 2026-12-27) | Open |
 | T647 | The hopper, its watcher, the integrator and the night run move to the Linux box (Willia... | Open |
 | T650 | While placing a hole, show and type its distances from the two nearest edges, and chang... | Parked |
-| T658 | Move slides on the plane you face, not always the ground, and lets go of axes and edges... | Open |
 | T659 | A copy in Move snaps to the board it was copied from, so stairs can be pointed (William... | Open |
 | T661 | Kittens keep dropping until four have eaten, and the level strip goes | On the board (H912) |
 | T662 | A kitten falls when its board goes, pops out of a new solid, and finds its way up stairs | On the board (H913) |

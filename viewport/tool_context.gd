@@ -181,8 +181,11 @@ class PickCapability extends _Capability:
 	func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, not_on := {}) -> Dictionary:
 		return _infer.point(screen, exclude, plane, with_rects, not_on)
 
-	func axis(screen: Vector2, anchor: Vector3, axes: Array, current: int) -> int:
-		return _infer.axis(screen, anchor, axes, current)
+	func free_point(screen: Vector2, exclude: String) -> Dictionary: return _infer.free_point(screen, exclude)
+	func free_plane(anchor: Vector3, current: int) -> int: return _infer.free_plane(anchor, current)
+	func faces_you(screen: Vector2, normal: Vector3) -> bool: return _infer.faces_you(screen, normal)
+	func axis(screen: Vector2, anchor: Vector3, axes: Array, current: int, free_move := false) -> int:
+		return _infer.axis(screen, anchor, axes, current, free_move)
 
 	func axis_dest(screen: Vector2, ref: Vector3, ax: int, exclude := "") -> Variant:
 		return _infer.axis_dest(screen, ref, ax, exclude)
