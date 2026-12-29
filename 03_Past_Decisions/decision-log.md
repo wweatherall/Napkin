@@ -581,6 +581,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T664 | Our tools: start the job that was asked for, let a returned job be retaken, and list ev... | Open |
 | T665 | Napkin's web page fits a phone held upright | On the board (H916) |
 | T669 | Move on a plane: Tab steps only through snap points that can matter there | In progress |
+| T670 | The Linux box can build, try and publish Napkin's web page after a push, as the Mac doe... | Open |
 
 ## Tunables
 
