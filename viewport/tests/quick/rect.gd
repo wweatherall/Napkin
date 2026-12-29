@@ -470,7 +470,7 @@ func _move_screen(s: Vector2) -> void:
 
 func _check_support_and_signs() -> void:
 	"""H695 (T467, William 150054 / 150554): the tip says what the rectangle sits on, a minus on a typed side flips it,
-	and a typed rectangle wholly off its support face is refused at once, not later at Push/Pull."""
+	and a typed rectangle wholly off the face it starts on is made: Push/Pull pulls it since H914."""
 	await harness._fresh("rect_support", harness._plank(1, Vector3.ZERO, Vector3(50.8, 50.8, 600)), true)
 	await harness._view(Vector3(0, 0, 300), -30, -40, 1.6)
 	await harness._frames(2)
@@ -494,16 +494,11 @@ func _check_support_and_signs() -> void:
 		corners)
 
 	var made := 0
-	var refused := 0
 	for combo in ["10,20", "10,-20", "-10,20", "-10,-20"]:
 		var before: int = m.doc.ops.size()
-		m.rejections.reject_note = ""
 		await harness._mouse_to(Vector3(xf, 25.4, 600))
 		await harness._click(Vector3(xf, 25.4, 600))
 		await harness._type(combo + "\n")
-		if m.doc.ops.size() > before: made += 1
-		else:
-			refused += 1
-			await harness._key(KEY_ESCAPE)
-	harness._ok("a typed rectangle wholly past the top edge is refused before it is made; the ones back on the face are made",
-		made >= 1 and refused >= 1, [made, refused])
+		if m.doc.ops.size() > before and not tool.busy(): made += 1
+		else: await harness._key(KEY_ESCAPE)
+	harness._ok("typed rectangles from the top edge are made on both sides of it", made == 4, made)

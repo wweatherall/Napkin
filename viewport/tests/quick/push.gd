@@ -1084,7 +1084,7 @@ func _share_past_and_back() -> void:
 	for typed in ["/0", "/2 mm", "/0.5", "/-4"]:
 		var x0: float = spots[typed].x
 		var y0: float = spots[typed].y
-		await harness._rect(Vector3(x0, y0, 18), Vector3(x0 + 25, y0 + 25, 18), "50,50")
+		await harness._rect(Vector3(x0 + 2, y0 + 2, 18), Vector3(x0 + 25, y0 + 25, 18), "50,50")      # just inside the top: right on the corner it may be another face's
 		await harness._wait_confirm()
 		var before: Dictionary = m.doc.ops.back()
 		var start: float = volume.call()

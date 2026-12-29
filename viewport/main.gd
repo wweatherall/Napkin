@@ -690,12 +690,21 @@ func tool_move(screen: Vector2) -> void:
 	frames.stop("hover")
 
 
+func _press_tool(press: Callable, screen: Vector2) -> void:
+	"""A press the tool's gesture didn't end with (it hasn't gone anywhere yet) can still become the drag that ends it:
+	tap, then press there and drag, as trackpads teach."""
+	var t = press.get_object()
+	var going: bool = t.in_gesture()
+	press.call(screen)
+	if going and t.in_gesture(): t.press_started(screen)
+
+
 func tool_click(screen: Vector2) -> void:
 	for k in tools:          # a click elsewhere ends retyping any other tool's last action
 		if k != tool: tools[k].forget_last()
 	var before := [sel.context, doc.ops.size(), sel.selection.duplicate()]
 	frames.start("click")
-	tools[tool].click(screen)
+	_press_tool(tools[tool].click, screen)
 	frames.stop("click")
 	# A click the tool didn't use (nothing started, made or picked), outside the entered level, leaves it as Esc does
 	# (T433). A drawing tool's click on empty space starts drawing, so it stays inside; Select has its own rule.
@@ -1309,7 +1318,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				return
 	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_LEFT and e.pressed and e.double_click:
-			tools[tool].double_click(e.position)
+			_press_tool(tools[tool].double_click, e.position)
 		elif e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
 			measure.stop_typing()      # picking in the view again gives Delete back to the model (I48)
 			if tools["guide"].tape_for.is_empty() or taping_a_pull():

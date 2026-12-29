@@ -28,7 +28,6 @@ var stage := Stage.IDLE
 var rotated := false
 var _support := ""    # what a first click would start on, for the tip: "on right face of b1" / "freestanding on the ground" (H695)
 var _hovering := false  # the support face is tinted
-var _off_face := false  # the drawn rectangle lies wholly off the face it started on (H695)
 var _last_face := {}  # the board face the pointer was last over before the first click: {body, normal, point}
 
 
@@ -39,7 +38,6 @@ func reset_shape() -> void:
 	_last_face = {}
 	_support = ""
 	_hovering = false
-	_off_face = false
 	if ctx != null: ctx.view.clear_preview()
 
 
@@ -67,7 +65,6 @@ func shape_tip() -> String:
 func tip() -> String:
 	var out := super.tip()
 	if not draw_plane.held() and not draw_plane.is_active() and _support != "": out += "\n" + _support
-	if _off_face: out += "\nnothing of it lies on the face: it would hang in the air, and Push/Pull could not pull it"
 	return out
 
 
@@ -82,11 +79,6 @@ static func support_text(p: Dictionary, face_name: String) -> String:
 		if n.y > 0.999: return "in vertical frame plane (green)"
 		return "in vertical frame plane"
 	return "freestanding on the ground" if absf(Vector3(p["normal"]).z) > 0.999 else "freestanding (plane through the point)"
-
-
-static func overlaps_face(tris: PackedVector3Array, n: Vector3, origin: Vector3, x: Vector3, y: Vector3, du: float, dv: float) -> bool:
-	"""Whether a rectangle drawn in the face's plane has any of its area on the face."""
-	return DrawPlane.overlaps(tris, n, _samples(origin, x, y, du, dv))
 
 
 static func _samples(origin: Vector3, x: Vector3, y: Vector3, du: float, dv: float) -> PackedVector3Array:
@@ -199,8 +191,6 @@ func shape_click(screen: Vector2) -> void:
 				"du": 0.0, "dv": 0.0, "rotated": false, "point_snap": false, "tilted": tilted, "xdir": xdir}
 			state["start"] = plane_of(state)
 			state["clicked"] = p.get("clicked", on)
-			if on != "" and p["rect"] == "" and not tilted and touch.is_empty():
-				state["face"] = {"body": on, "normal": n, "point": p["point"]}
 			stage = Stage.WIDTH
 			press_started(screen)
 	elif stage == Stage.EDGE:
@@ -339,16 +329,6 @@ func _rect_drag(screen: Vector2) -> void:
 	ctx.ui.refresh_measurements()
 
 
-func _face_miss(du: float, dv: float) -> bool:
-	"""True when the rectangle began on a board's face but none of it lies on that face (H695)."""
-	var f: Dictionary = state.get("face", {})
-	if f.is_empty() or state.get("on", "") != f["body"] or not Vector3(state["n"]).is_equal_approx(f["normal"]): return false
-	if not ctx.model.has_body(f["body"]): return false
-	var tris := ctx.model.face_triangles(f)
-	if tris.is_empty(): return false
-	return not overlaps_face(tris, state["n"], state["origin"], state["x"], state["y"], du, dv)
-
-
 func _locked_face(du: float, dv: float) -> Dictionary:
 	"""The board face an axis-locked rectangle lies on, or {} (H788, drawing.gd `board_for`)."""
 	if state.is_empty() or absf(du) < GEOMETRY_TOLERANCE_MM or absf(dv) < GEOMETRY_TOLERANCE_MM: return {}
@@ -356,10 +336,6 @@ func _locked_face(du: float, dv: float) -> Dictionary:
 
 
 func _preview_rect(du: float, dv: float) -> void:
-	var miss := _face_miss(du, dv) if stage == Stage.WIDTH and not state.get("rotated", false) else false
-	if miss != _off_face:
-		_off_face = miss
-		ctx.ui.refresh_tip(ctx.pick.cursor())
 	note_lands(_locked_face(du, dv))
 	var pts := Geo.rect_points(state["origin"], state["x"], state["y"], du, dv)
 	var tris := PackedVector3Array([pts[0], pts[1], pts[2], pts[0], pts[2], pts[3]])
@@ -374,9 +350,6 @@ func _finish_rect() -> void:
 
 func commit_rect(du: float, dv: float, reuse_oid := "") -> void:
 	if absf(du) < GEOMETRY_TOLERANCE_MM or absf(dv) < GEOMETRY_TOLERANCE_MM: return
-	if reuse_oid == "" and not state.get("rotated", rotated) and _face_miss(du, dv):
-		ctx.ui.show_rejection("no part of that rectangle lies on the face it started on: it would hang in the air and Push/Pull could not pull it. Try the other sign on a side, or start it further in")
-		return
 	var is_rotated: bool = state.get("rotated", rotated)
 	var board := _locked_face(du, dv)
 	if not board.is_empty():
@@ -400,7 +373,6 @@ func commit_rect(du: float, dv: float, reuse_oid := "") -> void:
 	drop_turn_grid()
 	state = {}
 	stage = Stage.IDLE
-	_off_face = false
 	lands = {}
 	_support = ""
 	draw_plane.end_gesture()

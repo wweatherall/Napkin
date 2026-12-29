@@ -72,6 +72,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"outline_opens_on_the_clicked_copy", "a_pull_outside_the_edge_stands_alone",
 	"outline_opens_on_the_clicked_copy",
 	"the_whole_bookshelf_stays_whole_in_the_file", "a_copy_snaps_to_the_board_it_was_copied_from", "a_free_move_stays_by_the_pointer",
+	"a_tap_then_a_drag_ends_the_gesture", "a_rectangle_from_the_edge_outwards_is_drawn",
 ]
 
 
@@ -3649,3 +3650,47 @@ func a_free_move_stays_by_the_pointer() -> void:
 			await harness._key(KEY_ESCAPE)
 		harness._ok("%s: the board stays near the pointer" % name, said[1][0] < 5.0, said)
 	I.view_planes = was
+
+
+func a_tap_then_a_drag_ends_the_gesture() -> void:
+	"""William, 2026-12-28, his sister on a trackpad: "it would just drag around all the time ... she wouldn't be able to
+	end the rectangle". A tap, then a press in the same place and a drag; the release didn't end it."""
+	var from := {"rect": Vector3(40, 40, 18), "circle": Vector3(60, 30, 18), "push": Vector3(100, 60, 18), "move": Vector3(200, 0, 18)}
+	var to := {"rect": Vector3(120, 90, 18), "circle": Vector3(90, 30, 18), "push": Vector3(100, 60, 60), "move": Vector3(300, 0, 18)}
+	for id in from:
+		for quick in [false, true]:         # the second press comes slowly, or so soon it's called a double-click
+			await _start(_plank())
+			await harness._view(Vector3(100, 60, 18), -30, -40, 0.8)
+			await harness._tool(id)
+			var before: int = m.doc.ops.size()
+			await harness._drag_to(from[id], 4)
+			await harness._press()
+			var ev := InputEventMouseButton.new()
+			ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = true; ev.double_click = quick
+			ev.position = m.cam.unproject_position(Main.m2g(from[id])); ev.global_position = ev.position
+			await harness._deliver([ev], ev.position, 1)
+			var going: bool = m.tools[id].in_gesture()
+			await harness._drag_to(to[id], 6)
+			await harness._button(false)
+			harness._ok("%s: a tap, then a %s press and a drag, ends when let go" % [id, "quick" if quick else "slow"],
+				going and not m.tools[id].in_gesture() and m.doc.ops.size() == before + 1, [going, m.tools[id].in_gesture(), m.doc.ops.size() - before, m.doc.ops.back()])
+			await harness._key(KEY_ESCAPE)
+			await harness._wait_confirm()
+
+
+func a_rectangle_from_the_edge_outwards_is_drawn() -> void:
+	"""The kittens' gap, 2026-12-28: a rectangle from the grass's edge out over the gap was refused at every click and
+	stayed on the pointer. Push/Pull pulls it since H914."""
+	await _start(_plank())
+	await harness._view(Vector3(220, 60, 18), -30, -40, 0.9)
+	await harness._tool("rect")
+	var before: int = m.doc.ops.size()
+	await harness._drag_to(Vector3(200, 20, 18), 4); await harness._press()
+	await harness._drag_to(Vector3(260, 80, 18), 6); await harness._press()
+	harness._ok("a rectangle from the edge outwards is drawn", m.doc.ops.size() == before + 1 and not m.tools["rect"].busy(), m.doc.ops.back())
+	await harness._wait_confirm()
+	await harness.get_tree().physics_frame
+	await harness._push(Vector3(230, 50, 18), Vector3(230, 50, 48), "45")
+	await harness._wait_confirm()
+	var op: Dictionary = m.doc.ops.back()
+	harness._ok("and pulls up into a board", op.type == "new_board" and is_equal_approx(harness._bodies().get(op.get("body", ""), {}).get("volume_mm3", 0.0), 60.0 * 60 * 45), [op, m.rejections.reject_note])

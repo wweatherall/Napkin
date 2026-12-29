@@ -198,6 +198,8 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | Pips | A pull aimed at the top of the board ahead said Touch, then was refused: "Target plane is parallel to this dimension" (William, 2026-12-28) | `a_pull_aimed_at_a_boards_top_stops_at_its_side` (window) |
 | H906 | Clicking in with Select on a copy drew the outline on the first copy, left the other copies solid teal, and showed no linked outlines | `outline_opens_on_the_asked_copy`, `outline_opens_on_the_clicked_copy` (window) |
 | H914 | Pulling a rectangle drawn outward from an edge failed because it had no area on its support face | `a_pull_outside_the_edge_stands_alone` (window), `outward_loop_takes_its_lines` (worker) |
+| Trackpad | A tap, then a press in the same place and a drag, didn't end when let go: the rectangle (circle, pull, move) stayed on the pointer (William's sister, 2026-12-28) | `a_tap_then_a_drag_ends_the_gesture` (window) |
+| Trackpad | A rectangle drawn from a board's edge outwards was refused at every click and stayed on the pointer | `a_rectangle_from_the_edge_outwards_is_drawn` (window) |
 
 ## In, not checked yet
 
