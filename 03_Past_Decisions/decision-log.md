@@ -578,13 +578,13 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T650 | While placing a hole, show and type its distances from the two nearest edges, and chang... | Parked |
 | T658 | Move slides on the plane you face, not always the ground, and lets go of axes and edges... | Open |
 | T659 | A copy in Move snaps to the board it was copied from, so stairs can be pointed (William... | Open |
-| T661 | Kittens keep dropping until four have eaten, and the level strip goes | Open |
-| T662 | A kitten falls when its board goes, pops out of a new solid, and finds its way up stairs | Open |
-| T663 | A rectangle drawn from a board's edge outwards pulls up into a board | Open |
-| T664 | Our tools: start the job that was asked for, let a returned job be retaken, and list ev... | Open |
-| T665 | Napkin's web page fits a phone held upright | Open |
-| T666 | A new group stays selected, and boards can be grouped inside a group | Open |
-| T667 | Exports wait for the last action, shallow arcs look round, and Shift+Z allows for Prope... | Open |
+| T661 | Kittens keep dropping until four have eaten, and the level strip goes | On the board (H912) |
+| T662 | A kitten falls when its board goes, pops out of a new solid, and finds its way up stairs | On the board (H913) |
+| T663 | A rectangle drawn from a board's edge outwards pulls up into a board | On the board (H914) |
+| T664 | Our tools: start the job that was asked for, let a returned job be retaken, and list ev... | On the board (H915) |
+| T665 | Napkin's web page fits a phone held upright | On the board (H916) |
+| T666 | A new group stays selected, and boards can be grouped inside a group | On the board (H917) |
+| T667 | Exports wait for the last action, shallow arcs look round, and Shift+Z allows for Prope... | On the board (H918) |
 
 ## Tunables
 
