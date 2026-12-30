@@ -256,6 +256,7 @@ An ordinary on-edge snap wins over an on-guide snap. Guides stay in the model jo
 - Never draw with PRIMITIVE_LINES: 1-pixel GL lines get no anti-aliasing and vanish. Use `pres.lines()` or a tool's `ctx.view.preview()` (W12).
 - Godot 4.6 delivers an injected gesture (Input.parse_input_event) twice per frame; `_repeat_gesture` drops the copy.
 - When spawning a child with `OS.execute_with_pipe`, drain its stdout/stderr pipes in a loop until the child exits (reading once after exit can lose output).
+- UI overlays created in `make_ui()` sit behind `Control` nodes added directly to `ui.root` later in `main.gd` (e.g. `level_trail`); call `root.move_child(overlay, root.get_child_count() - 1)` when opening an overlay (as `open_more()` does).
 - Test hooks (`delay_ms`, forced rejection, `--*test`) are for testing only (P02).
 
 ## Tests

@@ -741,6 +741,8 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T676 | Fillets and chamfers that refused, and the wrong reason they gave (William's notes, 202... | Done |
 | T677 | Add and remove edges and faces of a fillet or chamfer after it's made (William's notes,... | Done |
 | T678 | Guides and snaps that missed or went another way (William's notes, 2026-12-29) | Done |
+| T679 | A typed minus that didn't go back, a push that switched direction, and measurements wit... | Done |
+| T680 | ⌘S names the file, a print says where it is, and panels don't overlap (William's notes,... | Done |
 
 ## Details
 
