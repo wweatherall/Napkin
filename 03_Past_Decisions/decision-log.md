@@ -580,7 +580,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T664 | Our tools: start the job that was asked for, let a returned job be retaken, and list ev... | Open |
 | T671 | Speak a feedback note instead of typing it: the feedback window records and this comput... | Open |
 | T672 | A debug mode for the tutorial: go between levels, talk while showing views, build level... | On the board (H924, H925) |
-| T674 | Fewer tools on a phone: the ones the tutorial uses, and the rest behind More (William, ... | Open |
+| T674 | Fewer tools on a phone: the ones the tutorial uses, and the rest behind More (William, ... | On the board (H927) |
 
 ## Tunables
 
