@@ -1109,6 +1109,8 @@ func _on_first_frame() -> void:
 func _exit_tree() -> void:
 	if RenderingServer.frame_post_draw.is_connected(_on_first_frame):
 		RenderingServer.frame_post_draw.disconnect(_on_first_frame)
+	if feedback != null:
+		feedback.shutdown()
 	worker.shutdown_worker()
 
 

@@ -11,6 +11,7 @@ extends RefCounted
 ## Entry points: bind_ui, record_input, record_rejection, open, cancel, send, is_open.
 
 const Computer := preload("res://computer.gd")
+const Speech := preload("res://speech.gd")
 const MAX_KEYS := 300
 const MAX_MOUSE := 2048
 const MAX_AGE_MS := 60000
@@ -70,8 +71,20 @@ var _markup_bar: HBoxContainer
 var _undo_btn: Button
 var _clear_btn: Button
 var _info_label: Label
+var _record_btn: Button
+var _speech_status: Label
+var _cancel_btn: Button
+var _send_btn: Button
 var _strokes: Array = []    # Array of PackedVector2Array in normalized [0..1] coords
 var _drawing := false
+
+var speech = Speech.new()
+var _voice_files: Array = []
+var _voice_dir := ""
+var _voice_count := 0
+var _pending_send := false
+var _speech_problem := ""      # why the last recording has no words in the note
+var _speech_polling := false
 
 
 func _init(main, doc, sel, measure, worker, ui, rejections, pick_fn: Callable, say_status_fn: Callable, pres = null, rig = null) -> void:
@@ -92,6 +105,9 @@ func _init(main, doc, sel, measure, worker, ui, rejections, pick_fn: Callable, s
 	init_app_hash()
 	_log_marker = "NAPKIN window pid %d (%d)" % [OS.get_process_id(), Time.get_ticks_usec()]
 	print(_log_marker)
+	speech.level_changed.connect(_on_speech_level)
+	speech.stopped.connect(_on_speech_stopped)
+	speech.transcribed.connect(_on_speech_transcribed)
 
 
 func bind_ui(root: Control, frames = null) -> void:
@@ -339,6 +355,8 @@ func open() -> void:
 	_update_markup_buttons()
 	if _canvas != null: _canvas.queue_redraw()
 	_text.text = ""
+	_reset_voice_state()
+	_connect_speech_poll()
 	_overlay.show()
 	_text.grab_focus()
 
@@ -349,64 +367,100 @@ func cancel() -> void:
 	_drawing = false
 	_strokes.clear()
 	_snapshot = {}
+	_disconnect_speech_poll()
+	speech.cancel()
+	_cleanup_voice_dir()
+	_reset_voice_state()
 	if _canvas != null: _canvas.queue_redraw()
 	_update_markup_buttons()
 	if _overlay != null: _overlay.hide()
 	if _text != null: _text.text = ""
 
 
+func shutdown() -> void:
+	_disconnect_speech_poll()
+	speech.shutdown()
+	_cleanup_voice_dir()
+
+
 func send() -> String:
 	if not _open: return ""
+	if speech.is_recording():
+		speech.stop_recording(true)      # silence or a failure is reported before this returns: nothing to wait for then
+	if speech.is_transcribing():
+		_pending_send = true
+		_show_waiting_for_speech()
+		return ""
+	return _finish_send()
+
+
+func _finish_send() -> String:
 	var note := _text.text if _text != null else ""
 	var send_ms := Time.get_ticks_msec()
 	if _frames != null: _frames.skip()      # writing the bundle is not a slow frame
-	var bundle_dir := _next_bundle_dir()
-	if bundle_dir.is_empty():
+	var final_dir := _next_bundle_dir_path()
+	if final_dir.is_empty():
 		cancel()
 		return ""
-	_write_text(bundle_dir.path_join("note.txt"), note)
+	var stage_dir := final_dir.get_base_dir().path_join("." + final_dir.get_file() + ".tmp")
+	if DirAccess.make_dir_recursive_absolute(stage_dir) != OK:
+		cancel()
+		return ""
+	_write_text(stage_dir.path_join("note.txt"), note)
 	var img: Image = _snapshot.get("image")
 	if img != null:
-		img.save_png(bundle_dir.path_join("screenshot.png"))
+		img.save_png(stage_dir.path_join("screenshot.png"))
 		if not _strokes.is_empty():
-			_render_markup(img).save_png(bundle_dir.path_join("markup.png"))
+			_render_markup(img).save_png(stage_dir.path_join("markup.png"))
 	var input_data := {
 		"opened_ms": int(_snapshot.get("open_ms", send_ms)) - send_ms,
 		"camera": _relative_times(_snapshot.get("camera", []), send_ms),
 		"keys": _relative_times(_snapshot.get("keys", []), send_ms),
 		"mouse": _relative_times(_snapshot.get("mouse", []), send_ms),
 	}
-	_write_text(bundle_dir.path_join("input.json"), JSON.stringify(input_data))
-	_write_text(bundle_dir.path_join("frames.json"), JSON.stringify(_frames_before_send(send_ms)))
-	_write_json(bundle_dir.path_join("state.json"), _snapshot.get("state", {}))
-	_write_json(bundle_dir.path_join("ops.json"), {
+	_write_text(stage_dir.path_join("input.json"), JSON.stringify(input_data))
+	_write_text(stage_dir.path_join("frames.json"), JSON.stringify(_frames_before_send(send_ms)))
+	_write_json(stage_dir.path_join("state.json"), _snapshot.get("state", {}))
+	_write_json(stage_dir.path_join("ops.json"), {
 		"total_ops": int(_snapshot.get("total_ops", 0)),
 		"ops": _snapshot.get("ops", []),
 		"statuses": _snapshot.get("statuses", []),
 		"branches": _snapshot.get("branches", []),
 	})
-	_write_text(bundle_dir.path_join("worker.log"), _tail_file(_worker.worker_log if _worker != null else ""))
+	_write_text(stage_dir.path_join("worker.log"), _tail_file(_worker.worker_log if _worker != null else ""))
 	var log_args: PackedStringArray = OS.get_cmdline_args() if test_cmdline_args == null else PackedStringArray(test_cmdline_args)
 	var default_log: String = test_default_log if not test_default_log.is_empty() else ProjectSettings.globalize_path(str(ProjectSettings.get_setting("debug/file_logging/log_path", "user://logs/godot.log")))
-	_write_text(bundle_dir.path_join("godot.log"), _godot_log_text(log_args, default_log))
+	_write_text(stage_dir.path_join("godot.log"), _godot_log_text(log_args, default_log))
 	var rej_list := _session_rejections.duplicate()
 	if _rejections != null and _rejections.last_reject_note != "":
 		var last_msg := str(_rejections.last_reject_note)
 		if rej_list.is_empty() or rej_list.back().get("message", "") != last_msg:
 			rej_list.append({"t_ms": send_ms, "message": last_msg})
-	_write_json(bundle_dir.path_join("session_notes.json"), {
+	_write_json(stage_dir.path_join("session_notes.json"), {
 		"rejections": rej_list,
 		"mismatches": _session_mismatches(),
 	})
-	last_bundle_dir = bundle_dir
+	for wav_path: String in _voice_files:
+		if FileAccess.file_exists(wav_path):
+			var dest := stage_dir.path_join(wav_path.get_file())
+			if DirAccess.rename_absolute(wav_path, dest) != OK:
+				DirAccess.copy_absolute(wav_path, dest)
+				DirAccess.remove_absolute(wav_path)
+	# Atomic rename so SEND_FEEDBACK_TO_THE_LINUX_BOX.py only sees the bundle once every file is written.
+	if DirAccess.rename_absolute(stage_dir, final_dir) != OK:
+		_remove_dir_recursive(stage_dir)
+		cancel()
+		return ""
+	last_bundle_dir = final_dir
+	var problem := _speech_problem
 	cancel()
-	var shown := bundle_dir
+	var shown := final_dir
 	var home := OS.get_environment("HOME")
 	if not home.is_empty() and shown.begins_with(home):
 		shown = "~" + shown.substr(home.length())
 	if _say_status_fn.is_valid():
-		_say_status_fn.call("Saved feedback to " + shown)
-	return bundle_dir
+		_say_status_fn.call("Saved feedback to " + shown + ("" if problem.is_empty() else ". The recording is in it, but not its words: " + problem))
+	return final_dir
 
 
 func _frames_before_send(send_ms: int) -> Dictionary:
@@ -518,20 +572,197 @@ func _ensure_dialog() -> void:
 
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 8)
-	actions.alignment = BoxContainer.ALIGNMENT_END
 	col.add_child(actions)
 
-	var cancel_btn := Button.new()
-	cancel_btn.name = "FeedbackCancel"
-	cancel_btn.text = "Cancel (Esc)"
-	cancel_btn.pressed.connect(cancel)
-	actions.add_child(cancel_btn)
+	_record_btn = Button.new()
+	_record_btn.name = "FeedbackRecord"
+	_record_btn.text = "Record"
+	_record_btn.pressed.connect(toggle_record)
+	_record_btn.visible = not OS.has_feature("web")      # a page can start neither ffmpeg nor the script
+	actions.add_child(_record_btn)
 
-	var send_btn := Button.new()
-	send_btn.name = "FeedbackSend"
-	send_btn.text = Computer.words("Send ({cmd}↩)")
-	send_btn.pressed.connect(send)
-	actions.add_child(send_btn)
+	_speech_status = Label.new()
+	_speech_status.name = "FeedbackSpeechStatus"
+	_speech_status.theme_type_variation = "Quiet"
+	_speech_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_speech_status.clip_text = true
+	_speech_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	actions.add_child(_speech_status)
+
+	_cancel_btn = Button.new()
+	_cancel_btn.name = "FeedbackCancel"
+	_cancel_btn.text = "Cancel (Esc)"
+	_cancel_btn.pressed.connect(cancel)
+	actions.add_child(_cancel_btn)
+
+	_send_btn = Button.new()
+	_send_btn.name = "FeedbackSend"
+	_send_btn.text = Computer.words("Send ({cmd}↩)")
+	_send_btn.pressed.connect(send)
+	actions.add_child(_send_btn)
+
+
+func toggle_record() -> void:
+	if not _open: return
+	if speech.is_recording():
+		speech.stop_recording(true)
+		if speech.is_transcribing():
+			if _record_btn != null:
+				_record_btn.text = "Record"
+				_record_btn.disabled = true
+			if _speech_status != null:
+				_speech_status.text = "Writing down what you said..."
+		else:
+			if _record_btn != null:
+				_record_btn.text = "Record"
+				_record_btn.disabled = false
+		return
+	if speech.is_transcribing():
+		return
+	if not speech.is_set_up():
+		if _speech_status != null:
+			_speech_status.text = speech.setup_hint()
+		return
+	if _voice_dir.is_empty():
+		var base := _feedback_base_dir()
+		_voice_dir = base.path_join(".voice-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()])
+		if DirAccess.make_dir_recursive_absolute(_voice_dir) != OK:
+			if _speech_status != null:
+				_speech_status.text = "Could not create temporary recording folder."
+			return
+	_voice_count += 1
+	var wav := _voice_dir.path_join("voice-%d.wav" % _voice_count)
+	if speech.start_recording(wav):
+		_voice_files.append(wav)
+		if _record_btn != null:
+			_record_btn.text = "Stop"
+			_record_btn.disabled = false
+		if _speech_status != null:
+			_speech_status.text = "0:00  " + Speech.level_meter_text(0.0)
+	else:
+		_voice_count -= 1
+		if _speech_status != null:
+			_speech_status.text = speech.last_error
+
+
+func _show_waiting_for_speech() -> void:
+	if _speech_status != null:
+		_speech_status.text = "Waiting for speech before sending..."
+	if _record_btn != null: _record_btn.disabled = true
+	if _send_btn != null: _send_btn.disabled = true
+
+
+func _reset_voice_state() -> void:
+	_voice_files.clear()
+	_voice_dir = ""
+	_voice_count = 0
+	_pending_send = false
+	_speech_problem = ""
+	if _record_btn != null:
+		_record_btn.text = "Record"
+		_record_btn.disabled = false
+	if _send_btn != null:
+		_send_btn.disabled = false
+	if _speech_status != null:
+		_speech_status.text = ""
+
+
+func _connect_speech_poll() -> void:
+	if _speech_polling or _ui_root == null: return
+	var tree := _ui_root.get_tree()
+	if tree == null: return
+	tree.process_frame.connect(_poll_speech)
+	_speech_polling = true
+
+
+func _disconnect_speech_poll() -> void:
+	if not _speech_polling: return
+	_speech_polling = false
+	if _ui_root != null and _ui_root.get_tree() != null and _ui_root.get_tree().process_frame.is_connected(_poll_speech):
+		_ui_root.get_tree().process_frame.disconnect(_poll_speech)
+
+
+func _poll_speech() -> void:
+	speech.poll()
+
+
+func _on_speech_level(lvl: float, ms: int) -> void:
+	if not _open or _speech_status == null: return
+	_speech_status.text = "%s  %s" % [Speech.format_elapsed(ms), Speech.level_meter_text(lvl)]
+
+
+func _on_speech_stopped(_wav_path: String, is_silent: bool) -> void:
+	if not _open: return
+	if _record_btn != null:
+		_record_btn.text = "Record"
+	if is_silent and _speech_status != null:
+		_speech_status.text = Speech.SILENCE_MSG
+
+
+func _on_speech_transcribed(ok: bool, text: String, _segments: Array, error: String, _wav_path: String) -> void:
+	if not _open: return
+	if _record_btn != null:
+		_record_btn.text = "Record"
+		_record_btn.disabled = false
+	if _send_btn != null:
+		_send_btn.disabled = false
+	_speech_problem = "" if ok else error
+	if ok:
+		var trimmed := text.strip_edges()
+		if not trimmed.is_empty() and _text != null:
+			_insert_at_cursor(trimmed)
+		if _speech_status != null:
+			_speech_status.text = ""
+	else:
+		# Keep the recording in _voice_files and leave typed text untouched.
+		if _speech_status != null:
+			_speech_status.text = error if not error.is_empty() else "Could not write down speech; the recording was kept."
+	if _pending_send:
+		_pending_send = false
+		_finish_send()
+
+
+func _insert_at_cursor(words: String) -> void:
+	if _text == null: return
+	var line_idx := _text.get_caret_line()
+	var col_idx := _text.get_caret_column()
+	var prefix := ""
+	if col_idx > 0 and line_idx < _text.get_line_count():
+		var before := _text.get_line(line_idx).substr(col_idx - 1, 1)
+		if before != " " and before != "\t" and before != "\n":
+			prefix = " "
+	var suffix := ""
+	if line_idx < _text.get_line_count():
+		var line_text := _text.get_line(line_idx)
+		if col_idx < line_text.length():
+			var after := line_text.substr(col_idx, 1)
+			if after != " " and after != "\t" and after != "\n":
+				suffix = " "
+	_text.insert_text_at_caret(prefix + words + suffix)
+
+
+func _cleanup_voice_dir() -> void:
+	if _voice_dir.is_empty(): return
+	_remove_dir_recursive(_voice_dir)
+	_voice_dir = ""
+
+
+static func _remove_dir_recursive(path: String) -> void:
+	if path.is_empty() or not DirAccess.dir_exists_absolute(path): return
+	var dir := DirAccess.open(path)
+	if dir != null:
+		dir.list_dir_begin()
+		var entry := dir.get_next()
+		while not entry.is_empty():
+			if entry != "." and entry != "..":
+				var full := path.path_join(entry)
+				if dir.current_is_dir():
+					_remove_dir_recursive(full)
+				else:
+					DirAccess.remove_absolute(full)
+			entry = dir.get_next()
+		dir.list_dir_end()
+	DirAccess.remove_absolute(path)
 
 
 func undo_mark() -> void:
@@ -789,8 +1020,14 @@ func _expand_selected_groups() -> Dictionary:
 	return groups
 
 
-func _next_bundle_dir() -> String:
-	var base := output_dir if not output_dir.is_empty() else OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS).path_join("Napkin/Feedback")
+func _feedback_base_dir() -> String:
+	return output_dir if not output_dir.is_empty() else OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS).path_join("Napkin/Feedback")
+
+
+func _next_bundle_dir_path() -> String:
+	var base := _feedback_base_dir()
+	if DirAccess.make_dir_recursive_absolute(base) != OK:
+		return ""
 	var dt := Time.get_datetime_dict_from_system()
 	var stamp := "%04d-%02d-%02d %02d%02d%02d" % [dt["year"], dt["month"], dt["day"], dt["hour"], dt["minute"], dt["second"]]
 	var candidate := base.path_join(stamp)
@@ -798,8 +1035,6 @@ func _next_bundle_dir() -> String:
 	while DirAccess.dir_exists_absolute(candidate):
 		candidate = base.path_join("%s-%d" % [stamp, n])
 		n += 1
-	if DirAccess.make_dir_recursive_absolute(candidate) != OK:
-		return ""
 	return candidate
 
 

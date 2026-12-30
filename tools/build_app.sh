@@ -22,7 +22,7 @@ for f in worker/*.py; do                       # every worker script but the tes
   case "$(basename "$f")" in test_*) ;; *) cp "$f" "$C/Resources/worker/" ;; esac
 done
 cp -R worker/web_viewer "$C/Resources/worker/"     # the browser model's viewer (H508)
-mkdir -p "$C/Resources/tools" && cp tools/render.py "$C/Resources/tools/"     # Blender runs it (H509)
+mkdir -p "$C/Resources/tools" && cp tools/render.py tools/WRITE_DOWN_SPEECH.py "$C/Resources/tools/"     # Blender runs render.py (H509); feedback/tutorial run WRITE_DOWN_SPEECH.py (H923)
 # FreeCAD imports .py entry points before their code can disable bytecode. A macro runs directly.
 cp worker/replay.py "$C/Resources/worker/replay.FCMacro"
 mkdir -p "$C/Resources/materials" && cp -R materials/textures "$C/Resources/materials/"     # wood (T15)
@@ -52,6 +52,7 @@ cat > "$C/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>$VERSION</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>Napkin records your voice when you speak a feedback note. Audio stays on this computer.</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.graphics-design</string>
 </dict>
 </plist>

@@ -228,7 +228,185 @@ func run() -> void:
 	await _pull_and_orbit(fb, doc, m.camera_rig)
 	await _frame_rate(fb)
 	await _pull_fit_mode(fb)
+	await _speech_checks(fb)
 	fb.output_dir = ""
+
+
+func _speech_checks(fb) -> void:
+	"""H923: speak a feedback note with stand-in script + lavfi audio (no real mic or model)."""
+	var sp = fb.speech
+	var saved_script: String = sp.script_path
+	var saved_input: Array = sp.record_input_args.duplicate()
+	var saved_timeout: int = sp.timeout_ms
+	var work: String = str(fb.output_dir).path_join("_speech_standins")
+	DirAccess.make_dir_recursive_absolute(work)
+
+	var ok_py: String = work.path_join("ok.py")
+	var fail_py: String = work.path_join("fail.py")
+	var slow_py: String = work.path_join("slow.py")
+	_write_file(ok_py, "print('Push/Pull the tenon')\n")
+	_write_file(fail_py, "import sys\nprint('Model missing', file=sys.stderr)\nsys.exit(1)\n")
+	_write_file(slow_py, "import time\ntime.sleep(0.5)\nprint('delayed words')\n")
+
+	var tone_input := ["-re", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000"]
+	var silent_input := ["-re", "-f", "lavfi", "-i", "anullsrc=channel_layout=mono:sample_rate=48000"]
+
+	# 1. Record -> Stop -> inserts at cursor (never replaces typed words), saves voice-1.wav + voice-2.wav (16 kHz mono).
+	sp.script_path = ok_py
+	sp.record_input_args = tone_input
+	sp.timeout_ms = 5000
+	await harness._menu("feedback")
+	await harness._frames(2)
+	fb._text.text = "Before. After."
+	fb._text.set_caret_line(0)
+	fb._text.set_caret_column(7) # right after "Before."
+	fb.toggle_record()
+	harness._ok("speech Record starts recording", sp.is_recording() and fb._record_btn.text == "Stop")
+	await harness.get_tree().create_timer(0.45, true, false, true).timeout
+	await harness._frames(2)
+	fb.toggle_record()
+	await harness._wait_until(func(): return not sp.is_busy(), 4000, "speech ok transcription")
+	await harness._frames(1)
+	harness._ok("speech inserts transcript at cursor without replacing typed text",
+		fb._text.text == "Before. Push/Pull the tenon After.", fb._text.text)
+
+	# Second recording adds voice-2.wav and more words.
+	fb._text.set_caret_column(fb._text.text.length())
+	fb.toggle_record()
+	await harness.get_tree().create_timer(0.35, true, false, true).timeout
+	fb.toggle_record()
+	await harness._wait_until(func(): return not sp.is_busy(), 4000, "speech second transcription")
+	await harness._frames(1)
+	var voice_bundle: String = fb.send()
+	await harness._frames(1)
+	var v1 := voice_bundle.path_join("voice-1.wav")
+	var v2 := voice_bundle.path_join("voice-2.wav")
+	harness._ok("bundle keeps voice-1.wav and voice-2.wav as 16 kHz mono WAV",
+		FileAccess.file_exists(v1) and FileAccess.file_exists(v2) and _wav_is_16k_mono(v1) and _wav_is_16k_mono(v2),
+		[v1, v2])
+
+	# 2. Check: speech_silence_is_reported
+	sp.script_path = ok_py
+	sp.record_input_args = silent_input
+	await harness._menu("feedback")
+	await harness._frames(2)
+	fb._text.text = "Typed fallback"
+	fb.toggle_record()
+	await harness.get_tree().create_timer(0.35, true, false, true).timeout
+	fb.toggle_record()
+	await harness._frames(2)
+	harness._ok("speech_silence_is_reported",
+		not sp.is_busy() and fb._speech_status.text.to_lower().contains("silence") and fb._text.text == "Typed fallback",
+		[fb._speech_status.text, fb._text.text])
+	fb.cancel()
+	await harness._frames(1)
+
+	# Send while a silent recording runs: one note with the typed words, and it says nothing was written down.
+	await harness._menu("feedback")
+	await harness._frames(2)
+	fb._text.text = "Sent while silent"
+	fb.toggle_record()
+	await harness.get_tree().create_timer(0.35, true, false, true).timeout
+	var notes_before := _saved_notes(fb).size()
+	var silent_bundle: String = fb.send()
+	await harness._frames(2)
+	harness._ok("speech_send_while_silent_saves_one_note",
+		not fb.is_open() and _saved_notes(fb).size() == notes_before + 1
+		and FileAccess.get_file_as_string(silent_bundle.path_join("note.txt")) == "Sent while silent"
+		and FileAccess.file_exists(silent_bundle.path_join("voice-1.wav")),
+		[silent_bundle, notes_before, _saved_notes(fb)])
+
+	# 3. Check: speech_cancel_stops_recording
+	sp.record_input_args = tone_input
+	await harness._menu("feedback")
+	await harness._frames(2)
+	fb.toggle_record()
+	var rec_pid: int = sp._rec_pid
+	var rec_dir: String = fb._voice_dir
+	await harness._frames(2)
+	fb.cancel()
+	await harness._frames(2)
+	harness._ok("speech_cancel_stops_recording",
+		not sp.is_recording() and (rec_pid <= 0 or not OS.is_process_running(rec_pid)) and not DirAccess.dir_exists_absolute(rec_dir),
+		[sp.is_recording(), rec_pid, rec_dir])
+
+	# 4. Check: speech_failure_keeps_the_note
+	sp.script_path = fail_py
+	sp.record_input_args = tone_input
+	await harness._menu("feedback")
+	await harness._frames(2)
+	fb._text.text = "Keep this typed note"
+	fb.toggle_record()
+	await harness.get_tree().create_timer(0.35, true, false, true).timeout
+	fb.toggle_record()
+	await harness._wait_until(func(): return not sp.is_busy(), 4000, "speech fail transcription")
+	await harness._frames(1)
+	var fail_status: String = fb._speech_status.text
+	var fail_note: String = fb._text.text
+	var fail_bundle: String = fb.send()
+	await harness._frames(1)
+	harness._ok("speech_failure_keeps_the_note",
+		fail_note == "Keep this typed note" and fail_status.contains("Model missing") and FileAccess.file_exists(fail_bundle.path_join("voice-1.wav")),
+		[fail_note, fail_status, fail_bundle])
+
+	# 5. Send pressed while transcribing waits, says so, then saves atomically with transcript + wav.
+	sp.script_path = slow_py
+	sp.record_input_args = tone_input
+	await harness._menu("feedback")
+	await harness._frames(2)
+	fb.toggle_record()
+	await harness.get_tree().create_timer(0.35, true, false, true).timeout
+	fb.toggle_record()
+	var send_ret: String = fb.send()
+	var waiting_msg: String = fb._speech_status.text
+	var still_open: bool = fb.is_open()
+	await harness._wait_until(func(): return not fb.is_open(), 4000, "delayed send completes")
+	var slow_bundle: String = fb.last_bundle_dir
+	var slow_note := FileAccess.get_file_as_string(slow_bundle.path_join("note.txt"))
+	var folder := DirAccess.open(fb.output_dir)
+	folder.include_hidden = true
+	var leftover_tmp := Array(folder.get_directories()).filter(func(n): return n.begins_with("."))
+	harness._ok("Send waits for speech and saves atomically with transcript and voice-1.wav",
+		send_ret == "" and still_open and waiting_msg.contains("Waiting")
+		and slow_note.contains("delayed words") and FileAccess.file_exists(slow_bundle.path_join("voice-1.wav"))
+		and leftover_tmp.is_empty(),
+		[send_ret, still_open, waiting_msg, slow_note, leftover_tmp])
+
+	sp.script_path = saved_script
+	sp.record_input_args = saved_input
+	sp.timeout_ms = saved_timeout
+
+
+static func _saved_notes(fb) -> Array:
+	return Array(DirAccess.get_directories_at(fb.output_dir)).filter(func(n): return not n.begins_with("."))
+
+
+static func _write_file(path: String, text: String) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(text)
+		f.close()
+
+
+static func _wav_is_16k_mono(path: String) -> bool:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null or f.get_length() < 44: return false
+	var riff := f.get_buffer(4).get_string_from_ascii()
+	f.get_32()
+	var wave := f.get_buffer(4).get_string_from_ascii()
+	if riff != "RIFF" or wave != "WAVE": return false
+	var pos := 12
+	while pos + 8 <= f.get_length():
+		f.seek(pos)
+		var cid := f.get_buffer(4).get_string_from_ascii()
+		var csize := f.get_32()
+		if cid == "fmt " and csize >= 16:
+			var audio_fmt := f.get_16()
+			var channels := f.get_16()
+			var sample_rate := f.get_32()
+			return audio_fmt == 1 and channels == 1 and sample_rate == 16000
+		pos += 8 + csize + (csize % 2)
+	return false
 
 
 func _pull_fit_mode(fb) -> void:
