@@ -582,6 +582,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T672 | A debug mode for the tutorial: go between levels, talk while showing views, build level... | On the board (H924, H925) |
 | T674 | Fewer tools on a phone: the ones the tutorial uses, and the rest behind More (William, ... | On the board (H927) |
 | T675 | Union, cuts and drawings that failed while William made a printed part (William's notes... | Open |
+| T676 | Fillets and chamfers that refused, and the wrong reason they gave (William's notes, 202... | Open |
 
 ## Tunables
 
