@@ -578,7 +578,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T650 | While placing a hole, show and type its distances from the two nearest edges, and chang... | Parked |
 | T659 | A copy in Move snaps to the board it was copied from, so stairs can be pointed (William... | Open |
 | T664 | Our tools: start the job that was asked for, let a returned job be retaken, and list ev... | Open |
-| T671 | Speak a feedback note instead of typing it: the feedback window records and this comput... | Open |
 | T672 | A debug mode for the tutorial: go between levels, talk while showing views, build level... | On the board (H925) |
 | T675 | Union, cuts and drawings that failed while William made a printed part (William's notes... | On the board (H930) |
 | T676 | Fillets and chamfers that refused, and the wrong reason they gave (William's notes, 202... | On the board (H931) |
