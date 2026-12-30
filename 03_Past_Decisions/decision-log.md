@@ -581,13 +581,13 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T671 | Speak a feedback note instead of typing it: the feedback window records and this comput... | Open |
 | T672 | A debug mode for the tutorial: go between levels, talk while showing views, build level... | On the board (H924, H925) |
 | T674 | Fewer tools on a phone: the ones the tutorial uses, and the rest behind More (William, ... | On the board (H927) |
-| T675 | Union, cuts and drawings that failed while William made a printed part (William's notes... | Open |
-| T676 | Fillets and chamfers that refused, and the wrong reason they gave (William's notes, 202... | Open |
-| T677 | Add and remove edges and faces of a fillet or chamfer after it's made (William's notes,... | Open |
-| T678 | Guides and snaps that missed or went another way (William's notes, 2026-12-29) | Open |
-| T679 | A typed minus that didn't go back, a push that switched direction, and measurements wit... | Open |
-| T680 | ⌘S names the file, a print says where it is, and panels don't overlap (William's notes,... | Open |
-| T681 | Undo and redo under the left hand (William's notes, 2026-12-29) | Open |
+| T675 | Union, cuts and drawings that failed while William made a printed part (William's notes... | On the board (H930) |
+| T676 | Fillets and chamfers that refused, and the wrong reason they gave (William's notes, 202... | On the board (H931) |
+| T677 | Add and remove edges and faces of a fillet or chamfer after it's made (William's notes,... | On the board (H932) |
+| T678 | Guides and snaps that missed or went another way (William's notes, 2026-12-29) | On the board (H933) |
+| T679 | A typed minus that didn't go back, a push that switched direction, and measurements wit... | On the board (H934) |
+| T680 | ⌘S names the file, a print says where it is, and panels don't overlap (William's notes,... | On the board (H935) |
+| T681 | Undo and redo under the left hand (William's notes, 2026-12-29) | On the board (H936) |
 
 ## Tunables
 
