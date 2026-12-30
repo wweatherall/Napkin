@@ -29,7 +29,7 @@ func _init(live_prefs = null) -> void:
 	title = "Preferences"
 	close_requested.connect(hide)
 	var root := VBoxContainer.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 16)
 	add_child(root)
 	_tabs = TabContainer.new()
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -43,10 +43,17 @@ func _init(live_prefs = null) -> void:
 			scroll.name = group
 			scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 			scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			var margin := MarginContainer.new()
+			margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			margin.add_theme_constant_override("margin_left", 16)
+			margin.add_theme_constant_override("margin_right", 16)
+			margin.add_theme_constant_override("margin_top", 12)
+			margin.add_theme_constant_override("margin_bottom", 12)
 			var page := VBoxContainer.new()
 			page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			page.add_theme_constant_override("separation", 6 if group == "Colours" else 10)
-			scroll.add_child(page)
+			margin.add_child(page)
+			scroll.add_child(margin)
 			_tabs.add_child(scroll)
 			_pages[group] = page
 		if entry.has("subgroup"):
@@ -135,6 +142,7 @@ func _row(entry: Dictionary) -> Control:
 		var text := Label.new()
 		text.text = entry["description"]
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		text.modulate = Color(1, 1, 1, 0.7)
 		box.add_child(text)
 	return box

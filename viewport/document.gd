@@ -28,6 +28,8 @@ signal answered(resp: Dictionary)   # accepted sync or reload; last_answer is re
 signal sync_failed(error: String)   # the worker couldn't run the sync
 signal steps_refused(ids: Array)    # it couldn't, because of steps brought back from another path: they go (H862)
 signal save_changed                 # pending_rev, saved_rev or save_error moved
+signal save_confirmed               # explicit save (begin_save): requested revision is durable on disk (H935)
+signal save_blocked(reason: String) # explicit save: sync or disk save failed, or saving is on hold (H935)
 signal close_ready                  # closing (begin_close): the latest revision is on disk, the window may go
 signal close_blocked(reason: String)   # closing: the latest revision couldn't be saved (I55: ask what to do)
 signal op_added(op: Dictionary)     # a new action, before any sync
@@ -98,9 +100,13 @@ var _first_open := true
 var pending_rev := 0                # the model revision the last confirmed change will be saved as
 var saved_rev := 0                  # the revision the worker last said it saved
 var save_error := ""                # why the last save failed ("" once a save lands): the indicator says so (I54)
+var sync_error := ""                # why the last sync failed ("" once a sync succeeds): explicit save retries it (H935)
 var mismatch_log = null            # MismatchLog (Main's): a save that didn't reopen the same is logged there (H281)
 var op_contracts: Dictionary = {}   # op_type -> {"creates", "refers_to"} from hello (H298)
 var closing := false                # begin_close(): waiting for the latest revision to be saved (I55)
+var saving := false                 # begin_save(): waiting for the requested revision to be durable on disk (H935)
+var _save_needs_sync := false
+var _save_target_seq := 0
 var test_delay_ms := 0              # test hook (P02): ask the worker to sit on its next answer
 # Outside saves (A36, T64): FreeCAD saved this model. Once nothing is on its way the worker reloads it; while a
 # reload is out, syncs wait (they'd build on the old file) and actions drawn meanwhile go on top of the reloaded one.
@@ -188,6 +194,8 @@ func on_sync_reply(resp: Dictionary) -> void:
 	requests.awaiting.erase("sync")
 	if not ok:
 		if _refuse_branch_steps(str(resp.get("error", "?"))): return
+		var err_reason := short_reason(str(resp.get("error", "?")))
+		sync_error = err_reason
 		if not requests.dirty and Requests.seq_of(resp) == seq:
 			history_pending = false
 			history_changed.emit()
@@ -197,8 +205,17 @@ func on_sync_reply(resp: Dictionary) -> void:
 			_hold("FreeCAD couldn't take Napkin's last actions")
 			outside_waiting.emit()
 			return
+		if not requests.dirty:
+			if closing:
+				closing = false
+				close_blocked.emit(err_reason)
+			if saving:
+				saving = false
+				_save_needs_sync = false
+				save_blocked.emit(err_reason)
 	elif not requests.dirty and (Requests.seq_of(resp) == seq or requests.awaiting.has("keep_mine")):
 		var res: Dictionary = resp["result"]
+		sync_error = ""
 		answer_seq = Requests.seq_of(resp)                  # H702: which desired state this answer is for
 		var ok_ids := {}
 		history_confirmed = ModelHistoryTree.ROOT
@@ -248,6 +265,7 @@ func _after_answer(landed := false) -> void:
 		idle.emit()
 		requests.send_waiting(true)
 		_flush_when_closing()
+		_flush_when_saving()
 
 
 func _record_answer(boards: Array, accepted_ops: Array, dir: String) -> void:
@@ -301,14 +319,17 @@ func unsaved() -> bool:
 	return opened and (pending_rev > saved_rev or save_error != "")
 
 
-# ---------------- closing the window (I55) ----------------
+# ---------------- closing the window (I55) & explicit save (H935) ----------------
 func begin_close() -> bool:
 	"""Closing: true if the window can go now. Otherwise wait for what's in flight, ask the worker to save this
 	model, and answer with close_ready or close_blocked. Calling it again (Retry) asks again."""
-	if not unsaved() and not busy() and outside.is_empty(): return true
+	if requests.queued: flush_sync()
+	if not unsaved() and not busy() and outside.is_empty() and sync_error == "": return true
 	closing = true
 	requests.awaiting.erase("flush")
-	if requests.dirty and not requests.in_flight and outside.is_empty():
+	if sync_error != "" and not busy() and outside.is_empty():
+		sync()
+	elif requests.dirty and not requests.in_flight and outside.is_empty():
 		_send()
 	_flush_when_closing()
 	return false
@@ -316,7 +337,36 @@ func begin_close() -> bool:
 
 func cancel_close() -> void:
 	closing = false
-	requests.awaiting.erase("flush")
+	if not saving: requests.awaiting.erase("flush")
+
+
+func begin_save() -> bool:
+	"""Explicit save (⌘S, same-path save): true only when the current state is already synced and durable on disk.
+	Otherwise flushes any queued/dirty sync, waits for sync + worker flush, and emits save_confirmed or save_blocked."""
+	if not opened:
+		save_blocked.emit("the model isn't open yet")
+		return false
+	if holding() or not outside.is_empty():
+		save_blocked.emit("on hold until FreeCAD's save is settled")
+		return false
+	if client != null and not client.connected:
+		save_blocked.emit("the FreeCAD worker isn't connected")
+		return false
+	if requests.queued: flush_sync()
+	if sync_error != "" and not busy():
+		sync()
+	if not unsaved() and not busy() and sync_error == "":
+		return true
+	var already_flushing: bool = saving and requests.awaiting.has("flush") and not busy()
+	saving = true
+	_save_needs_sync = busy()
+	_save_target_seq = seq
+	if not already_flushing:
+		requests.awaiting.erase("flush")
+	if requests.dirty and not requests.in_flight and outside.is_empty():
+		_send()
+	_flush_when_saving()
+	return false
 
 
 func _flush_when_closing() -> void:
@@ -324,22 +374,45 @@ func _flush_when_closing() -> void:
 		requests.send("flush")      # numbered like the latest sync, without making its answer out of date
 
 
+func _flush_when_saving() -> void:
+	if saving and not requests.awaiting.has("flush") and not busy() and outside.is_empty():
+		requests.send("flush")
+
+
 func on_flush_reply(resp: Dictionary) -> void:
-	"""flush's answer: saved and failed lists (T79). While closing, it decides whether the window may go."""
+	"""flush's answer: saved and failed lists (T79). Decides closing (I55) and explicit save confirmation (H935)."""
+	for s in resp.get("saved", []):
+		on_saved(s)
 	for f in resp.get("failed", []):
 		on_save_failed(f)
-	if not closing or not requests.current("flush", resp): return
+	if (not closing and not saving) or not requests.current("flush", resp): return
 	requests.awaiting.erase("flush")
 	if busy() or not outside.is_empty(): return
-	closing = false                 # when asking, Retry calls begin_close again
-	if resp.get("ok", false) and pending_rev <= saved_rev:
-		close_ready.emit()
-	else:
-		close_blocked.emit(save_error if save_error != "" else short_reason(str(resp.get("error", "it isn't saved yet"))))
+	var reason := save_error if save_error != "" else (sync_error if sync_error != "" else short_reason(str(resp.get("error", "it isn't saved yet"))))
+	if closing:
+		closing = false                 # when asking, Retry calls begin_close again
+		if resp.get("ok", false) and pending_rev <= saved_rev and save_error == "" and sync_error == "":
+			close_ready.emit()
+		else:
+			close_blocked.emit(reason)
+	if saving:
+		var durable: bool = resp.get("ok", false) and pending_rev <= saved_rev and save_error == "" and sync_error == "" \
+			and (not _save_needs_sync or answer_seq >= _save_target_seq)
+		saving = false
+		_save_needs_sync = false
+		if durable:
+			save_confirmed.emit()
+		else:
+			save_blocked.emit(reason)
 
 
 func on_link_down() -> void:
 	requests.link_lost()
+	if saving:
+		saving = false
+		_save_needs_sync = false
+		requests.awaiting.erase("flush")
+		save_blocked.emit("the FreeCAD worker stopped")
 
 
 func on_link_up() -> void:
@@ -402,6 +475,11 @@ func on_outside_save(resp: Dictionary) -> void:
 	for field in ["hold_sync", "held_because"]:
 		if outside.has(field): notice[field] = outside[field]
 	outside = notice
+	if saving:
+		saving = false
+		_save_needs_sync = false
+		requests.awaiting.erase("flush")
+		save_blocked.emit("on hold until FreeCAD's save is settled")
 	if busy() or holding():
 		outside_waiting.emit()
 	else:
@@ -532,6 +610,7 @@ func on_reload_reply(resp: Dictionary) -> void:
 		if not prev_in_freecad.has(id): last_reload_in_freecad += 1
 	saved_rev = int(resp.get("rev", 0)); pending_rev = saved_rev
 	save_error = ""
+	sync_error = ""
 	_reset_history(resp.get("tree", {}), later_predictions, later_groups)
 	dropped = resp.get("dropped", [])
 	restore_counters()
@@ -620,6 +699,9 @@ func on_opened(resp: Dictionary, adopt: bool) -> void:
 	session_id = String(resp.get("session_id", ""))
 	saved_rev = int(resp.get("rev", 0)); pending_rev = saved_rev
 	save_error = ""
+	sync_error = ""
+	saving = false
+	_save_needs_sync = false
 	save_changed.emit()
 	if not adopt: return
 	reserve_values(resp.get("reserved_ids", []))
@@ -646,6 +728,10 @@ func reset() -> void:
 	"""Forget this model's actions (switching models). A reply still on its way is for the old one: ignored."""
 	requests.forget()
 	save_error = ""
+	sync_error = ""
+	saving = false
+	_save_needs_sync = false
+	_save_target_seq = 0
 	session_id = ""
 	outside = {}
 	_next_outside = {}

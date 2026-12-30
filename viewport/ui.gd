@@ -672,6 +672,7 @@ func show_pick_list(rows: Array, on_hover: Callable, on_remove: Callable) -> voi
 		_pick_rows.add_child(row)
 	_pick_list.reset_size()
 	_pick_list.show()
+	_place_strips()
 
 
 func pick_list_rows() -> Array:
@@ -691,12 +692,11 @@ func _make_pick_list(root: Control) -> void:
 	_pick_list.add_child(_pick_rows)
 	root.add_child(_pick_list)
 	_pick_list.hide()
-	var place := func():        # top centre, under the toolbar note and clear of the level trail on the left
-		_pick_list.position = Vector2(roundf((root.size.x - _pick_list.size.x) * 0.5), _bar.get_global_rect().end.y + 30)
-	_bar.item_rect_changed.connect(place)
-	_pick_list.resized.connect(place)
-	root.resized.connect(place)
-	place.call()
+	_bar.item_rect_changed.connect(_place_strips)
+	_pick_list.resized.connect(_place_strips)
+	_pick_list.visibility_changed.connect(_place_strips)
+	root.resized.connect(_place_strips)
+	_place_strips()
 
 
 class ProfileGlyph extends Control:
@@ -791,12 +791,9 @@ func _make_profile_strip(root: Control) -> void:
 	_profile_strip.add_child(_profile_row)
 	root.add_child(_profile_strip)
 	_profile_strip.hide()
-	var place := func():        # top right, level with the pick list
-		_profile_strip.position = Vector2(_beside_properties(_profile_strip), _bar.get_global_rect().end.y + 30)
-	_bar.item_rect_changed.connect(place)
-	_profile_strip.resized.connect(place)
-	root.resized.connect(place)
-	place.call()
+	_profile_strip.resized.connect(_place_strips)
+	_profile_strip.visibility_changed.connect(_place_strips)
+	_place_strips()
 
 
 func show_option_strip(title: String, rows: Array, on_pick: Callable) -> void:
@@ -878,30 +875,53 @@ func _make_option_strip(root: Control) -> void:
 	_option_strip.add_child(_option_rows)
 	root.add_child(_option_strip)
 	_option_strip.hide()
-	var place := func():        # top right, as the profile strip, and under it when both show
-		var top := _bar.get_global_rect().end.y + 30
-		if _profile_strip != null and _profile_strip.visible: top += _profile_strip.size.y + 6
-		_option_strip.position = Vector2(_beside_properties(_option_strip), top)
-	_bar.item_rect_changed.connect(place)
-	_option_strip.resized.connect(place)
-	if _profile_strip != null:
-		_profile_strip.resized.connect(place)
-		_profile_strip.visibility_changed.connect(place)
-	root.resized.connect(place)
-	place.call()
+	_option_strip.resized.connect(_place_strips)
+	_option_strip.visibility_changed.connect(_place_strips)
+	_place_strips()
 
 
-## Where a strip at the top right goes: at the window's edge, or beside Properties while that is open, never under it
-## (H905).
+## Place the pick list, profile strip and option strip so they never overlap each other or Properties,
+## even at a 1000-wide window (H935).
 func _beside_properties(strip: Control) -> float:
-	var right := root.size.x - 12
-	if properties_panel != null and properties_panel.visible: right = properties_panel.position.x - 8
+	var right := root.size.x - 12.0
+	if properties_panel != null and properties_panel.visible: right = properties_panel.position.x - 8.0
 	return maxf(right - strip.size.x, 8.0)
 
 
 func _place_strips() -> void:
+	if root == null or _bar == null: return
+	var top := _bar.get_global_rect().end.y + 30.0
+	var left_bound := 12.0
+	var right_bound := root.size.x - 12.0
+	if properties_panel != null and properties_panel.visible:
+		right_bound = properties_panel.position.x - 8.0
+	var strip_bottom := top
+	var min_right_x := right_bound
 	for strip in [_profile_strip, _option_strip]:
-		if strip != null and strip.visible: strip.position.x = _beside_properties(strip)
+		if strip == null or not strip.visible: continue
+		var x := maxf(right_bound - strip.size.x, left_bound)
+		strip.position = Vector2(x, strip_bottom)
+		min_right_x = minf(min_right_x, x)
+		strip_bottom += strip.size.y + 6.0
+	if _pick_list != null and _pick_list.visible:
+		var pick_w := _pick_list.size.x
+		var cx := roundf((root.size.x - pick_w) * 0.5)
+		var pick_y := top
+		var centred := Rect2(Vector2(cx, pick_y), _pick_list.size)
+		var hits_right := false
+		for panel in [_profile_strip, _option_strip, properties_panel]:
+			if panel != null and panel.visible and centred.intersects(Rect2(panel.position, panel.size)):
+				hits_right = true
+				break
+		if hits_right:
+			var beside_x := min_right_x - pick_w - 8.0
+			if beside_x >= left_bound:
+				cx = beside_x
+			else:
+				# Narrow window: stack pick list cleanly below the visible strips, left of Properties.
+				pick_y = strip_bottom
+				cx = clampf(cx, left_bound, maxf(left_bound, right_bound - pick_w))
+		_pick_list.position = Vector2(maxf(left_bound, cx), pick_y)
 
 
 func open_profile_editor(variant: String, entry: Dictionary, done: Callable, unit: String) -> void:
@@ -1196,8 +1216,9 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	m.ui_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; m.ui_hint.clip_text = true
 	m.ui_saved = Label.new(); m.ui_saved.theme_type_variation = "Quiet"
 	m.ui_saved.visible = not Commands.play_only
-	_status_row.add_child(m.ui_hint); _status_row.add_child(status_label); _status_row.add_child(status_bar); _status_row.add_child(m.ui_saved)
-	_status_top_items = [status_label, status_bar, m.ui_saved]
+	var action_btn: Button = m.status.create_action_button()
+	_status_row.add_child(m.ui_hint); _status_row.add_child(status_label); _status_row.add_child(action_btn); _status_row.add_child(status_bar); _status_row.add_child(m.ui_saved)
+	_status_top_items = [status_label, action_btn, status_bar, m.ui_saved]
 	measure.name = "MeasureBox"
 	measure.m = m
 	measure.ui = self

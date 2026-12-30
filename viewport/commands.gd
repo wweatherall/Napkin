@@ -30,6 +30,7 @@ static var LIST: Array = [
 	{"id": "newwindow", "files": true, "label": "New Window", "key": CMD | SHIFT | KEY_N, "at": {"File": 10}, "run": func(menus): menus.m.new_window()},
 	{"id": "new", "files": true, "label": "New…", "key": CMD | KEY_N, "at": {"File": 11}, "run": func(menus): menus._file_dialog(true)},
 	{"id": "open", "files": true, "label": "Open…", "key": CMD | KEY_O, "at": {"File": 12}, "run": func(menus): menus._file_dialog(false)},
+	{"id": "save", "files": true, "label": "Save…", "key": CMD | KEY_S, "at": {"File": 13}, "run": func(menus): menus.save_model()},
 	{"id": "reveal", "files": true, "label": "Show in {files}", "at": {"File": 20}, "run": func(menus): menus.show_in_finder()},
 
 	# File > Export and the toolbar's Export button (H507, D03): the last pick is the button's face
@@ -44,6 +45,9 @@ static var LIST: Array = [
 		"why_not": func(menus): return "" if menus.has_app(menus.BLENDER) else Computer.words("Render needs Blender {installed} (free, from blender.org)")},
 	{"id": "webmodel", "files": true, "label": "3D model for a browser", "at": {"Export": 14}, "run": func(menus): menus.web_model(),
 		"tip": "3D model for a browser: a folder with the model and a page that shows it (orbit, zoom), opened in your browser"},
+	{"id": "show_print", "files": true, "label": "Show the last print file", "at": {"Export": 15}, "run": func(menus): menus.show_last_print(),
+		"tip": Computer.words("Show the last 3MF print file in {files}"),
+		"why_not": func(menus): return "" if menus.last_print_path != "" and FileAccess.file_exists(menus.last_print_path) else "No print file has been made yet"},
 
 	{"id": "undo", "label": "Undo", "key": CMD | KEY_Z, "at": {"Edit": 10}, "run": func(menus): menus.m.undo()},
 	{"id": "redo", "label": "Redo", "key": CMD | SHIFT | KEY_Z, "at": {"Edit": 11}, "run": func(menus): menus.m.redo()},

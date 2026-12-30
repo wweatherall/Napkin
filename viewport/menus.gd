@@ -29,6 +29,7 @@ const DRAWING_PAPERS := [
 const SLICERS: Array = Preferences.DEFAULTS["slicers"]   # the built-in order; preferences.json "slicers" replaces it (H546)
 const BLENDER := ["Blender"]
 var export_last := "drawing"       # the Export button's face: the last item picked
+var last_print_path := ""          # the last 3MF path made by 3D print (shown in status & File > Export)
 var drawing_paper := "letter"      # DRAWING_PAPERS tag the drawing is made on
 var paper_settings := ""           # where the paper is remembered; "" in tests
 var launch_plans: Callable = _launch_plans
@@ -297,8 +298,19 @@ func on_export_progress(resp: Dictionary) -> void:
 func _on_print_reply(resp: Dictionary, export) -> void:
 	var path := String(resp.get("path", ""))
 	var count := int(resp.get("objects", 0))
+	if path != "": last_print_path = path
 	var said := await open_3mf(path, slicers, app_folders, _open_with, OS.shell_show_in_file_manager)
-	_exports.done(export, "✓ 3MF of %d board%s: %s" % [count, "" if count == 1 else "s", said])
+	var where := "" if path == "" else " (%s in %s)" % [path.get_file(), path.get_base_dir()]
+	_exports.done(export, "✓ 3MF of %d board%s%s: %s" % [count, "" if count == 1 else "s", where, said])
+	if path != "" and _status != null:
+		_status.show_action(Computer.words("Show in {files}"), func() -> void: OS.shell_show_in_file_manager(path))
+
+
+func show_last_print() -> void:
+	if last_print_path == "" or not FileAccess.file_exists(last_print_path):
+		if _status != null: _status.error("No print file has been made yet")
+		return
+	OS.shell_show_in_file_manager(last_print_path)
 
 
 func web_model() -> void:
@@ -1271,6 +1283,56 @@ static func dialog_start(model_path: String) -> String:
 
 
 var show_file_dialog: Callable = DisplayServer.file_dialog_show if DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE) else Callable()
+
+
+func save_model() -> void:
+	"""⌘S / File > Save…: name and place an Untitled model; once named, save and say where."""
+	if m.files == null: return
+	m.files.save_or_name(func() -> void: _save_dialog())
+
+
+func _save_dialog() -> void:
+	var assembly: bool = m.files.assembly
+	var start: String = dialog_start(_document.model_path.get_base_dir().get_base_dir() if assembly else _document.model_path)
+	var name: String = (m.files.project_name(_document.model_path) if assembly else _document.model_path.get_file())
+	var filters := PackedStringArray(["*.FCStd ; FreeCAD model"])
+	var mode := DisplayServer.FILE_DIALOG_MODE_SAVE_FILE
+	var title := "Save project as" if assembly else "Save model as"
+	var on_exists := func(dest: String, message: String) -> void: _ask_exists(dest, message)
+	var done := func(ok: bool, paths: PackedStringArray, _filter: int) -> void:
+		if ok and not paths.is_empty(): m.files.rename_model_to(paths[0], on_exists)
+	if show_file_dialog.is_valid():
+		show_file_dialog.call(title, start, name, false, mode, filters, done)
+	else:
+		var fd := FileDialog.new()
+		fd.access = FileDialog.ACCESS_FILESYSTEM
+		fd.file_mode = FileDialog.FILE_MODE_SAVE_FILE
+		fd.filters = filters
+		fd.current_dir = start
+		fd.current_file = name
+		fd.file_selected.connect(func(p: String) -> void: m.files.rename_model_to(p, on_exists); fd.queue_free())
+		m.add_child(fd)
+		fd.popup_centered_ratio(0.6)
+
+
+func _ask_exists(dest: String, message: String) -> void:
+	var text := "%s.\nNapkin never writes over an existing model — choose a different name." % message
+	if m.test_mode:
+		if _status != null: _status.error("✗ %s" % message)
+		return
+	if DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG):
+		DisplayServer.dialog_show("Name already in use", text, PackedStringArray(["Choose another name", "Cancel"]),
+			func(i: int) -> void:
+				if i == 0: _save_dialog())
+		return
+	var dlg := ConfirmationDialog.new()
+	dlg.title = "Name already in use"
+	dlg.dialog_text = text
+	dlg.ok_button_text = "Choose another name"
+	dlg.confirmed.connect(func() -> void: dlg.queue_free(); _save_dialog())
+	dlg.canceled.connect(func() -> void: dlg.queue_free())
+	m.add_child(dlg)
+	dlg.popup_centered()
 
 
 func _file_dialog(new: bool) -> void:

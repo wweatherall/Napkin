@@ -15,6 +15,8 @@ enum Activity { NONE, CLOSING_SAVE, LENGTH }
 
 var label: Label
 var bar: ProgressBar                # beside the line while an export runs; indeterminate when its length can't be known
+var action_button: Button           # optional inline button (e.g. "Show in {files}" after 3D print)
+var _action_cb: Callable
 var working := false                # an export is running: quiet and confirmed lines wait, errors still show
 var _activity := Activity.NONE
 var _shown_action_notes := {}       # an action's note appears once per open model (H394)
@@ -44,6 +46,30 @@ func create_bar() -> ProgressBar:
 	fill.bg_color = Palette.STATUS_WAITING
 	bar.add_theme_stylebox_override("fill", fill)
 	return bar
+
+
+func create_action_button() -> Button:
+	action_button = Button.new()
+	action_button.name = "StatusAction"
+	action_button.focus_mode = Control.FOCUS_NONE
+	action_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	action_button.visible = false
+	action_button.pressed.connect(func() -> void:
+		if _action_cb.is_valid(): _action_cb.call())
+	return action_button
+
+
+func show_action(text: String, on_press: Callable) -> void:
+	_action_cb = on_press
+	if action_button == null: return
+	action_button.text = text
+	action_button.visible = text != "" and on_press.is_valid()
+
+
+func clear_action() -> void:
+	_action_cb = Callable()
+	if action_button != null:
+		action_button.visible = false
 
 
 func export_working(text: String, fraction := -1.0) -> void:
@@ -200,6 +226,7 @@ func drawing(text: String) -> void:
 
 func _show(text: String, tone: Tone, activity := Activity.NONE) -> void:
 	if working and tone != Tone.ERROR and tone != Tone.INHERIT: return     # the export's line stays amber until it ends
+	clear_action()
 	_activity = activity
 	_note = ""
 	label.text = text

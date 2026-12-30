@@ -2612,8 +2612,9 @@ func a_slicer_is_found_on_linux() -> void:
 	Computer.system = "macOS"
 	m.menus.app_folders = folders
 	var opened := FileAccess.get_file_as_string(note).strip_edges() if FileAccess.file_exists(note) else ""
+	var want_line := "✓ 3MF of 1 board (%s in %s): opened in UltiMaker Cura" % [opened.get_file(), opened.get_base_dir()]
 	harness._ok("H894: on Linux 3D print opens the 3MF in Cura, and says so", opened.ends_with(".3mf") and FileAccess.file_exists(opened)
-		and m.status.label.text == "✓ 3MF of 1 board: opened in UltiMaker Cura", [opened, m.status.label.text])
+		and m.status.label.text == want_line, [opened, m.status.label.text])
 
 
 func hints_name_this_keyboards_keys() -> void:

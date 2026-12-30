@@ -75,7 +75,7 @@ func _go() -> void:
 
 func _check_commands(tools: Array) -> void:
 	"""Each command is found by its id and its key; the keys are typed out here so the table can't be wrong unseen."""
-	var keys := {"preferences": "⌘,", "newwindow": "⇧⌘N", "new": "⌘N", "open": "⌘O", "undo": "⌘Z", "redo": "⇧⌘Z", "select_all": "⌘A", "assemble": "⌘G",
+	var keys := {"preferences": "⌘,", "newwindow": "⇧⌘N", "new": "⌘N", "open": "⌘O", "save": "⌘S", "undo": "⌘Z", "redo": "⇧⌘Z", "select_all": "⌘A", "assemble": "⌘G",
 		"ungroup": "⇧⌘G", "unique": "U", "hide": "H", "unhide_all": "Shift+H", "grid": "G", "newboard": "B", "zoom_fit": "Shift+Z",
 		"turn_grain": "Shift+T", "drawing": "D", "feedback": "⇧⌘F", "delete": "⌫", "leave": "Esc"}
 	var got := {}
@@ -129,14 +129,17 @@ func _check_export() -> void:
 	said = await Menus.open_3mf("/x/m.3mf", [], [a, b], none_open, func(p): revealed.append(p))
 	check("no slicer and no app for .3mf: shown in Finder, with the reason", revealed == ["/x/m.3mf"] and said.contains("shown in Finder"), [said, revealed])
 	var tags: Array = Commands.listed("Export").map(func(i): return i["id"])
-	check("Export lists Drawing and cut list, 3D print, Render and the browser model, Drawing first", tags == ["drawing", "plans", "print3d", "render", "webmodel"], tags)
+	check("Export lists Drawing and cut list, 3D print, Render, the browser model and Show the last print file, Drawing first",
+		tags == ["drawing", "plans", "print3d", "render", "webmodel", "show_print"], tags)
 	var menus = Menus.new(null, null, Callable())
 	var greyed := func() -> Array: return menus.export_menu_items().map(func(i): return i["disabled"])
 	menus.app_folders = [a, b]
-	check("missing FreeCAD and Blender grey their exports with reasons (H509)",
-		greyed.call() == [false, true, false, true, false] and "FreeCAD" in menus.export_menu_items()[1]["tooltip"] and "Blender" in menus.export_menu_items()[3]["tooltip"], menus.export_menu_items())
+	check("missing FreeCAD, Blender and last print file grey their exports with reasons (H509, H935)",
+		greyed.call() == [false, true, false, true, false, true] and "FreeCAD" in menus.export_menu_items()[1]["tooltip"] and "Blender" in menus.export_menu_items()[3]["tooltip"]
+		and "No print file" in menus.export_menu_items()[5]["tooltip"], menus.export_menu_items())
 	DirAccess.make_dir_recursive_absolute(b.path_join("Blender.app"))
-	check("with Blender installed only the missing FreeCAD is greyed", greyed.call() == [false, true, false, false, false], menus.export_menu_items())
+	check("with Blender installed only the missing FreeCAD and last print file are greyed",
+		greyed.call() == [false, true, false, false, false, true], menus.export_menu_items())
 	DirAccess.remove_absolute(b.path_join("Blender.app"))
 	check("Render has its icon in light and dark",
 		_has_icon("render"))

@@ -271,6 +271,24 @@ func run() -> void:
 		d["slicers"].has("Napkin Test Slicer") and m.menus.slicers.has("Napkin Test Slicer"),
 		[d.get("slicers", null), m.menus.slicers])
 	win.reset_row("slicers")
+	# H935: Preferences horizontal padding is symmetric and >= 16 px on every tab at multiple widths.
+	var pad_ok := true
+	var pad_detail := []
+	for w in [480, 560, 760]:
+		win.size = Vector2i(w, 600)
+		await m.get_tree().process_frame
+		for tab in win._tabs.get_children():
+			var margin := tab.get_child(0) as MarginContainer
+			if margin == null:
+				pad_ok = false
+				pad_detail.append("missing MarginContainer on " + tab.name)
+				continue
+			var ml := margin.get_theme_constant("margin_left")
+			var mr := margin.get_theme_constant("margin_right")
+			if ml < 16 or mr < 16 or ml != mr:
+				pad_ok = false
+				pad_detail.append([tab.name, w, ml, mr])
+	harness._ok("Preferences tabs keep equal horizontal padding >= 16 px at all widths", pad_ok, pad_detail)
 	Palette.apply({})
 	m.apply_palette()
 	win.reset_row("units.default")
