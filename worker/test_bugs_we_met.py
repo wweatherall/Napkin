@@ -2288,6 +2288,121 @@ def a_part_is_called_its_shape_everywhere(folder):
     s.close()
 
 
+@bug("H930", "Union of a board with pieces pulled off its faces formed a cyclic dependency and failed, showing a Python error")
+def union_after_three_subtracts(folder):
+    # Pattern from William's 2026-12-29 210208 bundle: Board 1 with separate pieces pulled off its faces (attached via
+    # FlatFace AttachmentSupport), a linked copy, and a linear row; three subtracts, ungroup, then Union of the pieces.
+    ties = {"drawn_on_face": True, "between_faces": True, "copies_tie": True, "corner": True, "move_unties": True}
+    ops = [
+        rect("r1", -118, -46, 118, 46, 0),
+        dict(id="nb1", type="new_board", body="b1", distance=15.3, target=dict(rect="r1")),
+        rect("r2", -122, -49, 100, 52, -4),
+        dict(id="nb2", type="new_board", body="b2", distance=22.0, target=dict(rect="r2")),
+        # Pieces pulled off b1's faces (FlatFace attached to b1, like b12, b13/b15, b3..b11 in 210208)
+        dict(id="r12", type="rect", plane=dict(on=dict(body="b1", normal=[0, 1, 0], point=[-100, 0, 3])), size=[12, 8]),
+        dict(id="nb12", type="new_board", body="b12", distance=15.0, support="b1", target=dict(rect="r12"), ties=ties),
+        dict(id="r13", type="rect", plane=dict(on=dict(body="b1", normal=[0, -1, 0], point=[-90, -46, 3])), size=[10, 8]),
+        dict(id="nb13", type="new_board", body="b13", distance=15.0, support="b1", target=dict(rect="r13"), ties=ties),
+        dict(id="mv15", type="move", targets=["b13"], vector=[24, 0, 0], copy=True, count=1, divide=False, new_ids=["b15"]),
+        dict(id="r3", type="rect", plane=dict(on=dict(body="b1", normal=[0, 1, 0], point=[-80, 0, 4])), size=[8, 6]),
+        dict(id="nb3", type="new_board", body="b3", distance=15.0, support="b1", target=dict(rect="r3"), ties=ties),
+        dict(id="mv_row", type="move", targets=["b3"], vector=[75, 0, 0], copy=True, count=3, divide=True, new_ids=["b9", "b10", "b11"]),
+        dict(id="as1", type="make_assembly", targets=["b1", "b12", "b13", "b15", "b3", "b9", "b10", "b11"], new_id="a1", name="Group 1"),
+    ]
+    s = Session(os.path.join(folder, "u210208.FCStd"), fresh=True)
+    s.sync(ops)
+    see("setup builds cleanly", not refused(s) and len(boards(s)) == 9, (refused(s), boards(s)))
+    # Three subtract attempts (like sb6/sb15/sb28 and sb72..sb74 in 210208), then undo back before Union.
+    g1 = ["b1", "b12", "b13", "b15", "b3", "b9", "b10", "b11"]
+    subs = [dict(id=f"sb{i}", type="solid", kind="subtract", inside=False, targets=[cid, "b2"]) for i, cid in enumerate(g1, 70)]
+    grp = {op["id"]: "sb70" for op in subs}
+    b2_before = volume(s, "b2")
+    s.sync(ops + subs, groups=grp)
+    said = [st.get("message") for st in s.status() if st.get("message")]
+    see("H930 (205943): multi-cutter Subtract skips non-overlapping b11 and cuts b2 with the rest",
+        not refused(s) and volume(s, "b2") < b2_before and "b11" in boards(s) and "b1" not in boards(s)
+        and any("not included in the boolean" in m for m in said), (refused(s), volume(s, "b2"), boards(s), said))
+    # Undo subtract, then run three individual subtracts (b12, b15, b13 from b2) and undo before ungroup + union.
+    s.sync(ops)
+    three = [dict(id=f"sb{72 + k}", type="solid", kind="subtract", inside=False, targets=[cid, "b2"])
+             for k, cid in enumerate(["b12", "b15", "b13"])]
+    s.sync(ops + three)
+    see("three subtracts succeed", not refused(s) and volume(s, "b2") < b2_before, refused(s))
+    s.sync(ops)
+    ug = dict(id="ug1", type="ungroup", targets=g1, apart=["a1"])
+    s.sync(ops + [ug])
+    before_boards = boards(s)
+    before_vols = {b: volume(s, b) for b in before_boards}
+    union_op = dict(id="sb29", type="solid", kind="union", inside=False, targets=g1)
+    s.sync(ops + [ug, union_op])
+    sh = s.model.world_shape(s.model.body("b1"))
+    try:
+        acyclic = len(s.model.body("b1").OutListRecursive) > 0
+    except Exception as e:
+        acyclic = False
+    see("H930 (210208): Union of a board with pieces attached to its faces makes one valid solid with no cycle",
+        not refused(s) and sh.isValid() and len(sh.Solids) == 1 and sh.Volume > before_vols["b1"]
+        and acyclic and boards(s) == ["b1", "b2"],
+        (refused(s), sh.isValid(), len(sh.Solids), round(sh.Volume, 1), before_vols["b1"], acyclic, boards(s)))
+    # Undoing the Union restores all 9 boards with their original volumes.
+    s.sync(ops + [ug])
+    after_vols = {b: volume(s, b) for b in boards(s)}
+    see("H930 (210208): undoing Union restores all boards",
+        boards(s) == before_boards and after_vols == before_vols, (boards(s), after_vols, before_vols))
+    # Unexpected Python exceptions never leak raw class names (like "IndexError:") to William.
+    orig = s.model.op_guide
+    def boom(_op):
+        raise IndexError("DocumentObject::getOutListRecursive(): cyclic dependency detected!")
+    s.model.op_guide = boom
+    try:
+        s.sync(ops + [ug, dict(id="g_boom", type="guide", point=[0, 0, 0], direction=[1, 0, 0])])
+    finally:
+        s.model.op_guide = orig
+    fail = refused(s)
+    see("H930: an unexpected Python exception never shows its raw class name to William",
+        len(fail) == 1 and "IndexError" not in fail[0][1] and "getOutListRecursive" not in fail[0][1] and bool(fail[0][1]),
+        fail)
+    s.close()
+
+
+@bug("H930", "a line drawn across a board's face stayed behind after the cut it was drawn for")
+def cut_retires_face_line_keeps_partial(folder):
+    base = board("b1", 0, 0, 100, 50, 20)
+    corner = [
+        dict(id="l_corner", type="line", plane=dict(on=dict(body="b1", normal=Z, point=[80, 0, 20])), end=[100, 20, 20]),
+        dict(id="pp_corner", type="push_pull", distance=-20, through=True, target=dict(
+            face=dict(body="b1", normal=Z, point=[95, 5, 20]),
+            region=dict(outline=[[80, 0, 20], [100, 0, 20], [100, 20, 20]], holes=[], normal=Z, lines=["l_corner"]),
+        )),
+    ]
+    s = Session(os.path.join(folder, "cut_line.FCStd"), fresh=True)
+    s.sync(base + corner)
+    see("H930 (205807): cutting a corner off a face retires its line",
+        not refused(s) and drawn_lines(s) == [], (refused(s), drawn_lines(s)))
+    s.sync(base + corner[:1])
+    see("H930 (205807): undoing the cut brings the line back", drawn_lines(s) == ["l_corner"], drawn_lines(s))
+    # One part used, one part not (T-junction: l_full runs across the whole face, l_half splits the top half).
+    t_draw = [
+        dict(id="l_full", type="line", plane=dict(on=dict(body="b1", normal=Z, point=[0, 25, 20])), end=[100, 25, 20]),
+        dict(id="l_half", type="line", plane=dict(on=dict(body="b1", normal=Z, point=[50, 25, 20])), end=[50, 50, 20]),
+    ]
+    cut_tl = dict(id="pp_tl", type="push_pull", distance=-20, through=True, target=dict(
+        face=dict(body="b1", normal=Z, point=[25, 37.5, 20]),
+        region=dict(outline=[[0, 25, 20], [50, 25, 20], [50, 50, 20], [0, 50, 20]], holes=[], normal=Z, lines=["l_full", "l_half"]),
+    ))
+    cut_tr = dict(id="pp_tr", type="push_pull", distance=-20, through=True, target=dict(
+        face=dict(body="b1", normal=Z, point=[75, 37.5, 20]),
+        region=dict(outline=[[50, 25, 20], [100, 25, 20], [100, 50, 20], [50, 50, 20]], holes=[], normal=Z, lines=["l_full"]),
+    ))
+    s.sync(base + t_draw + [cut_tl])
+    see("H930: a line with one part used and one part unused stays after the first cut",
+        not refused(s) and drawn_lines(s) == ["l_full"], (refused(s), drawn_lines(s)))
+    s.sync(base + t_draw + [cut_tl, cut_tr])
+    see("H930: cutting the remaining half retires the rest too",
+        not refused(s) and drawn_lines(s) == [], (refused(s), drawn_lines(s)))
+    s.close()
+
+
 def main():
     sys.path.insert(0, os.path.join(os.path.dirname(HERE), "tools"))
     from load_slack import run_load

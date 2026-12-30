@@ -229,11 +229,11 @@ func refresh_turn() -> void:
 	ctx.ui.refresh_tip(ctx.pick.cursor())
 
 
-## The board a locked plane puts the shape on (H788): `shape` is the tool's state, `samples` points over it.
+## The board a locked, turned, or unattached plane puts the shape on (H788, H930): `shape` is the tool's state, `samples` points over it.
 func board_for(shape: Dictionary, start: Vector3, samples: PackedVector3Array) -> Dictionary:
 	if shape.is_empty() or shape.get("on", "") != "" or shape.get("tilted", false): return {}
 	if not shape.has("board_cache"): shape["board_cache"] = {}
-	return draw_plane.board_under(start, samples, shape.get("clicked", ""), shape["board_cache"])
+	return draw_plane.board_under(start, samples, shape.get("clicked", ""), shape["board_cache"], shape.get("n", Vector3.ZERO))
 
 
 ## Put the shape on the board `board_for` found, if any.

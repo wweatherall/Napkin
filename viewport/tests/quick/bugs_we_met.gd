@@ -76,6 +76,8 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"a_tap_then_a_drag_ends_the_gesture", "a_rectangle_from_the_edge_outwards_is_drawn",
 	"a_narrow_phone_fits_the_toolbar_and_status_bar",
 	"a_grooves_floor_says_it_joins",
+	"a_line_that_ends_on_an_edge_closes_with_it",
+	"cut_retires_face_line_keeps_partial",
 ]
 
 
@@ -4014,3 +4016,93 @@ func a_grooves_floor_says_it_joins() -> void:
 	if m.new_board:
 		await harness._key(KEY_B)
 	push.set_variant("separate")
+
+
+func a_line_that_ends_on_an_edge_closes_with_it() -> void:
+	"""H930 (William's 2026-12-29 201023 & 201117): lines drawn across a board's corner from a guide crossing at the
+	edge were saved with on='' and Push/Pull refused them with 'region drawings do not form a closed loop'."""
+	var setup := [
+		{"id": "r1", "type": "rect", "corner": [-118.0, -46.0], "plane": {"normal": [0.0, 0.0, 1.0], "origin": [0.0, 0.0, 0.0]}, "size": [118.0, 46.0]},
+		{"id": "nb1", "type": "new_board", "body": "b1", "distance": 15.3, "target": {"rect": "r1"}},
+		{"id": "g2", "type": "guide", "direction": [1.0, 0.0, 0.0], "point": [-10.0, -34.5, 15.3]},
+		{"id": "g5", "type": "guide", "direction": [0.0, -1.0, 0.0], "point": [-116.7, -17.6, 15.3]},
+		# Exactly as 201023 saved them: r2, r3, r5 have no plane.on, lying flat on b1's top face from edge to edge.
+		{"id": "r2", "type": "line", "end": [-1.8, 0.0, 15.3], "plane": {"normal": [0.0, 0.0, 1.0], "origin": [0.0, -11.5, 15.3]}, "snap_start": false, "snap_end": false},
+		{"id": "r3", "type": "line", "end": [-1.8, -46.0, 15.3], "plane": {"normal": [0.0, 0.0, 1.0], "origin": [0.0, -34.5, 15.3]}, "snap_start": false, "snap_end": false},
+		{"id": "r5", "type": "line", "end": [-118.0, -34.5, 15.3], "plane": {"normal": [0.0, 0.0, 1.0], "origin": [-116.7, -46.0, 15.3]}, "snap_start": false, "snap_end": false},
+	]
+	await _start(setup)
+	var pres = m.pres
+	var doc = m.doc
+	var notes = m.rejections
+	pres.board_view.rebuild_history_drawings()
+	await harness._view(Vector3(-115, -42, 15.3), -45, -55, 0.07)
+	await harness._tool("push")
+	await m.get_tree().physics_frame
+	var b1 := harness.id("b1")
+	var vol_before: float = harness._bodies()[b1]["volume_mm3"]
+	notes.reset()
+	# Hover and push the corner enclosed by unattached line r5 and b1's edges (clicking near r5, where _open_edge fires).
+	await harness._push(Vector3(-117.6, -44.2, 15.3), Vector3(-117.6, -44.2, 0.0), "-15.3")
+	await harness._wait_wave()
+	var vol_after: float = harness._bodies()[b1]["volume_mm3"]
+	var cut_vol := 1.3 * 11.5 * 0.5 * 15.3
+	harness._ok("H930 (201023): Push/Pull closes unattached corner line r5 with b1's edges and cuts cleanly",
+		notes.last_reject_note == "" and absf((vol_before - vol_after) - cut_vol) < 1.0
+		and not pres.profiles.loose_lines.has("r5") and pres.profiles.loose_lines.has("r2") and pres.profiles.loose_lines.has("r3"),
+		[notes.last_reject_note, vol_before - vol_after, cut_vol, pres.profiles.loose_lines.keys()])
+	m.undo()
+	await harness._wait_confirm()
+	harness._ok("H930 (201023): undoing the corner cut restores r5 and the full board",
+		pres.profiles.loose_lines.has("r5") and absf(harness._bodies()[b1]["volume_mm3"] - vol_before) < 0.5,
+		[pres.profiles.loose_lines.keys(), harness._bodies()[b1]["volume_mm3"]])
+	# Also check drawing a new line starting from a guide crossing just outside b1's edge attaches to b1.
+	await _start([
+		{"id": "r1", "type": "rect", "plane": {"normal": [0.0, 0.0, 1.0], "origin": [0.0, 0.0, 0.0]}, "size": [100.0, 50.0]},
+		{"id": "nb1", "type": "new_board", "body": "b1", "distance": 20.0, "target": {"rect": "r1"}},
+		{"id": "g1", "type": "guide", "direction": [0.0, 1.0, 0.0], "point": [20.0, 25.0, 20.0]},
+	])
+	pres.board_view.rebuild_history_drawings()
+	await harness._view(Vector3(15, 10, 20), -30, -50, 0.25)
+	await harness._tool("line")
+	await m.get_tree().physics_frame
+	await harness._mouse_to(Vector3(20, -0.8, 20)); await harness._press()    # just outside the front edge, snapping to guide x edge
+	await harness._mouse_to(Vector3(0, 20, 20)); await harness._press()
+	await harness._key(KEY_ESCAPE)
+	await harness._wait_confirm()
+	var drawn: Dictionary = doc.ops.back()
+	harness._ok("H930 (201023): a line started on a guide at a board's edge attaches to that board",
+		drawn.get("type", "") == "line" and drawn.get("plane", {}).get("on", {}).get("body", "") == harness.id("b1"),
+		drawn)
+	await harness._tool("select")
+
+
+func cut_retires_face_line_keeps_partial() -> void:
+	"""H930 (William's 2026-12-29 205807): a line drawn across a face for a cut stayed behind after cutting;
+	fixing it must keep a line whose other part is still unused."""
+	var setup := harness._plank(1, Vector3.ZERO, Vector3(100, 50, 20)) + [
+		{"id": "l_full", "type": "line", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [0, 25, 20]}}, "end": [100, 25, 20]},
+		{"id": "l_half", "type": "line", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [50, 25, 20]}}, "end": [50, 50, 20]},
+	]
+	await _start(setup)
+	var pres = m.pres
+	pres.board_view.rebuild_history_drawings()
+	await harness._view(Vector3(50, 25, 20), -30, -55, 0.32)
+	await harness._tool("push")
+	await m.get_tree().physics_frame
+	# Cut top-left quadrant: l_half is fully used and retires; l_full still divides the right side so it MUST stay.
+	await harness._push(Vector3(25, 37.5, 20), Vector3(25, 37.5, 0), "-20")
+	await harness._wait_wave()
+	harness._ok("H930 (205807): cutting one half retires the used line and keeps the partially used line",
+		not pres.profiles.loose_lines.has("l_half") and pres.profiles.loose_lines.has("l_full"),
+		pres.profiles.loose_lines.keys())
+	# Cut top-right quadrant using the remaining part of l_full: now l_full retires too!
+	await harness._push(Vector3(75, 37.5, 20), Vector3(75, 37.5, 0), "-20")
+	await harness._wait_wave()
+	harness._ok("H930 (205807): cutting the second half retires the rest of the line too",
+		pres.profiles.loose_lines.is_empty(), pres.profiles.loose_lines.keys())
+	m.undo()
+	await harness._wait_confirm()
+	harness._ok("H930 (205807): undoing the second cut brings the shared line back",
+		pres.profiles.loose_lines.keys() == ["l_full"], pres.profiles.loose_lines.keys())
+	await harness._tool("select")

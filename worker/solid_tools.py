@@ -88,7 +88,14 @@ class SolidActions:
         cut = kind in ("subtract", "trim")
         if cut and not any(self._solid_overlap(shapes[0], other) for other in shapes[1:]):
             names = boards[1].Label if len(boards) == 2 else "any of the other boards"
-            raise OpError(f"{boards[0].Label} doesn't overlap {names}, so there is nothing to cut", about=ids)
+            why = f"{boards[0].Label} doesn't overlap {names}, so there is nothing to cut"
+            if not self.trim_may_miss:
+                raise OpError(why, about=ids)
+            self.trim_met = (ids, set(), why)
+            return []
+        if cut and self.trim_may_miss:
+            met = {ids[0]} | {tid for tid, sh in zip(ids[1:], shapes[1:]) if self._solid_overlap(shapes[0], sh)}
+            self.trim_met = (ids, met, "")
         if kind == "union" and self._solid_disjoint(shapes):
             return self._solid_component(op, boards)
         if not cut and not op.get("inside"):
@@ -103,9 +110,13 @@ class SolidActions:
                 return self._solid_in_links(op, boards, cut)
 
         outside = not op.get("inside") and any(self._solid_scope(ref.obj, kind) is not None for ref in refs)
+        tools = [cutter] if cut else boards[1:]
+        # A tool attached to or built from the receiver (e.g. a piece pulled off its face, H506) would form a
+        # dependency cycle if PartDesign::Boolean ran inside the receiver; `_solid_part` keeps the DAG acyclic (H930).
         if not outside and kind != "trim" and len(receivers) == 1 and all(
-                ref.is_body and ref.obj.getParentGeoFeatureGroup() is None for ref in refs):
-            self._solid_pd(op, receivers[0], [cutter] if cut else boards[1:])
+                ref.is_body and ref.obj.getParentGeoFeatureGroup() is None for ref in refs) and not any(
+                receivers[0] is t or receivers[0] in t.OutListRecursive for t in tools):
+            self._solid_pd(op, receivers[0], tools)
         else:
             self._solid_part(op, boards, cut, outside)
         return ids

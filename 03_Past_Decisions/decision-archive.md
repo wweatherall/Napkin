@@ -737,6 +737,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T672 | A debug mode for the tutorial: go between levels, talk while showing views, build level... | Done |
 | T673 | Research the best game and software tutorials for ideas for ours, by Codex (William, 20... | Done |
 | T674 | Fewer tools on a phone: the ones the tutorial uses, and the rest behind More (William, ... | Done |
+| T675 | Union, cuts and drawings that failed while William made a printed part (William's notes... | Done |
 
 ## Details
 

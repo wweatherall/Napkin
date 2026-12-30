@@ -286,6 +286,29 @@ func run() -> void:
 	menus.run_solid("trim")
 	await harness._fresh("solid trim reset", [], true)
 	harness._ok("H789 a new model has no panel or role colours", not panel.is_open() and view.solid_preview.is_empty())
+
+	# H930 (205943): clicked Subtract with a group keeps the group together as cutters, cuts with the overlapping
+	# member(s), and skips a non-overlapping member while naming it (I171).
+	await harness._fresh("solid subtract group partial", harness._plank(1, Vector3(0, 0, 0), Vector3(100, 100, 20))
+		+ harness._plank(2, Vector3(20, 20, 0), Vector3(30, 30, 30))
+		+ harness._plank(3, Vector3(200, 20, 0), Vector3(30, 30, 30)))
+	var target_b := harness.id("b1")
+	var hit_b := harness.id("b2")
+	var miss_b := harness.id("b3")
+	var target_was: float = harness._bodies()[target_b]["volume_mm3"]
+	document.add_op("make_assembly", {"targets": [hit_b, miss_b], "new_id": "a_cutters", "name": "Group 1"})
+	await harness._wait_confirm()
+	selection.set_selection([hit_b, miss_b, target_b])
+	menus.run_solid("subtract")
+	await harness._wait_wave()
+	var after_sub: Dictionary = harness._bodies()
+	harness._ok("H930 clicked Subtract keeps the group as cutters, cuts target, leaves non-overlapping board",
+		after_sub.has(target_b) and after_sub.has(miss_b) and not after_sub.has(hit_b)
+		and is_equal_approx(after_sub[target_b]["volume_mm3"], target_was - 30.0 * 30.0 * 20.0),
+		[after_sub.keys(), after_sub.get(target_b, {}).get("volume_mm3"), target_was])
+	m.undo()
+	await harness._wait_wave()
+	harness._ok("H930 undoing grouped Subtract restores all three boards", harness._bodies().size() == 3, harness._bodies().keys())
 	menus.trim_panel_seconds = hold
 
 

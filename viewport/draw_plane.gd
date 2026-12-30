@@ -344,13 +344,19 @@ func show_at(p: Dictionary) -> void:
 		ctx.view.face_highlight(ctx.model.face_triangles(lock["face"]))
 
 
-## The visible board face a shape on an axis-locked or turned plane lies on, or {} (H788). The first click takes the face beside
-## the corner it hits, so the lock's plane can be a board's own end without the pick saying so; left off that board, a
-## joined pull made a separate one. `samples`: points over the shape, its start at `start`; `first`: the board clicked,
-## which goes before others on the same plane; `cache`: a Dictionary kept for this shape.
-func board_under(start: Vector3, samples: PackedVector3Array, first: String, cache: Dictionary) -> Dictionary:
-	if (turned.is_empty() and not lock.has("axis")) or samples.is_empty(): return {}
-	var axis: Vector3 = Geo.axis_vector(int(lock["axis"])) if turned.is_empty() else turned["normal"]
+## The visible board face a shape on an axis-locked, turned, or unattached plane lies on, or {} (H788, H930). The first
+## click can start at a corner or guide crossing right on a board's edge without picking its face; `fallback_normal` lets
+## an unlocked `on == ""` stroke attach to the visible face it lies across too. `samples`: points over the shape, its
+## start at `start`; `first`: the board clicked, which goes before others on the same plane; `cache`: a Dictionary kept
+## for this shape.
+func board_under(start: Vector3, samples: PackedVector3Array, first: String, cache: Dictionary,
+		fallback_normal := Vector3.ZERO) -> Dictionary:
+	if samples.is_empty(): return {}
+	var axis: Vector3
+	if not turned.is_empty(): axis = turned["normal"]
+	elif lock.has("axis"): axis = Geo.axis_vector(int(lock["axis"]))
+	elif fallback_normal.length_squared() > 0.5: axis = fallback_normal.normalized()
+	else: return {}
 	var toward: float = Vector3(ctx.pick.ray(ctx.pick.cursor())["origin"] - start).dot(axis)
 	if absf(toward) < Tool.GEOMETRY_TOLERANCE_MM: return {}
 	var n := axis * signf(toward)      # only a face looking at the camera

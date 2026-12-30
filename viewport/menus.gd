@@ -433,9 +433,15 @@ func run_solid(kind: String) -> void:
 		var made := _apply_cut(kind, last_cutters, last_targets)
 		_open_trim_panel(kind, last_cutters, last_targets, "clicked", made)
 		return
-	if kind == "subtract":               # Subtract keeps I95's order: the first pick carves the rest
-		var made := _apply_cut(kind, ids.slice(0, 1), ids.slice(1))
-		_open_trim_panel(kind, ids.slice(0, 1), ids.slice(1), "clicked", made)
+	if kind == "subtract":               # Subtract keeps I95's order: the first picked unit carves the rest
+		var groups := _solid_role_groups(ids)      # a clicked row or group stays one unit (H930)
+		if groups.size() >= 2 and _trim_apart(groups):
+			_open_trim_panel(kind, ids, [], "box", [])
+			return
+		var first_cutters: Array = groups.front() if groups.size() >= 2 else ids.slice(0, 1)
+		var rest_targets: Array = ids.filter(func(id): return not first_cutters.has(id))
+		var made := _apply_cut(kind, first_cutters, rest_targets)
+		_open_trim_panel(kind, first_cutters, rest_targets, "clicked", made)
 		return
 	_commit_solid(kind, ids)
 
@@ -609,7 +615,7 @@ func _open_trim_panel(kind: String, cutters: Array, targets: Array, mode: String
 				children.append({"ids": members, "label": "Boards" if main_part else "Pieces"})
 		units.append({"ids": group, "label": label, "children": children})
 	# Clicked boards only: a box's boards wait to be sorted anyway, and Cut says why it can't (I128).
-	_trim_panel.apart = kind == "trim" and mode == "box" and ops_made.is_empty() and not _selection.selection_from_box \
+	_trim_panel.apart = kind in ["trim", "subtract"] and mode == "box" and ops_made.is_empty() and not _selection.selection_from_box \
 		and _trim_apart(_solid_role_groups(cutters + targets))
 	_trim_panel.open(kind, cutters, targets, mode, trim_panel_seconds, units, names, bounds)
 	_refresh_trim()
@@ -771,6 +777,7 @@ func _preview_union(op: Dictionary, ids: Array) -> void:
 func _preview_cut(op: Dictionary, kind: String, cutters: Array, targets: Array) -> void:
 	var pieces := []
 	var changed := []
+	var used_cutters := {}
 	var all_tris := PackedVector3Array()
 	for id in targets:
 		var board: PackedVector3Array = _presenter.body_tris.get(id, PackedVector3Array())
@@ -778,7 +785,9 @@ func _preview_cut(op: Dictionary, kind: String, cutters: Array, targets: Array) 
 		var tools := []
 		for cutter in cutters:
 			var tris: PackedVector3Array = _presenter.body_tris.get(cutter, PackedVector3Array())
-			if bounds.intersection(_mesh_aabb(tris)).has_volume(): tools.append(tris)
+			if bounds.intersection(_mesh_aabb(tris)).has_volume():
+				tools.append(tris)
+				used_cutters[cutter] = true
 		if tools.is_empty(): continue
 		var carved: PackedVector3Array
 		var piece := {"style": "cut", "line_color": Palette.CUT_CARVED_LINE, "body_id": id, "replace": true}
@@ -795,7 +804,8 @@ func _preview_cut(op: Dictionary, kind: String, cutters: Array, targets: Array) 
 		pieces.append(piece)
 	if changed.is_empty(): return
 	if kind == "subtract":
-		for id in cutters: pieces.append({"body_id": id, "remove": true})
+		for id in cutters:
+			if used_cutters.has(id): pieces.append({"body_id": id, "remove": true})
 	_presenter.draft_layer.present_draft(op, pieces, {"bodies": changed, "origin": all_tris[0],
 		"tris": all_tris, "is_new": false, "attach": "drafts", "oriented": true})
 

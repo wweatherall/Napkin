@@ -1526,8 +1526,11 @@ class Session:
             last_native = next((e["op"] for e in reversed(self.applied)
                                 if e["status"] == "ok" and e["type"] not in JOURNAL_ONLY_OPS), None)
             pending_rid = divided_pull_rect(last_native)
+            tgt = op.get("target") if isinstance(op.get("target"), dict) else {}
+            face_cut = (op.get("type") == "push_pull" and float(op.get("distance", 0) or 0) < 0
+                        and "face" in tgt and "region" in tgt)
             self.model._prior_ops = ([e["op"] for e in self.applied if e["status"] == "ok"]
-                                     if pending_rid and divided_pull_rect(op) != pending_rid else ())
+                                     if (pending_rid and divided_pull_rect(op) != pending_rid) or face_cut else ())
         else:
             self.model._prior_ops = ()
         self.model._last_named = getattr(self, "_last_named", {})
@@ -1550,11 +1553,17 @@ class Session:
             if native:
                 self._close_transaction(abort=True)
                 self.doc.recompute()
-            msg = str(e) if isinstance(e, (OpError, UnitMismatch)) or getattr(e, "plain", False) else f"{type(e).__name__}: {e}"
-            entry.update(status="failed", message=self._spoken(lengths_in(self.units, msg)) if isinstance(e, OpError) else msg)
+            raw = str(e) if isinstance(e, (OpError, UnitMismatch)) or getattr(e, "plain", False) else f"{type(e).__name__}: {e}"
+            if isinstance(e, OpError):
+                shown = self._spoken(lengths_in(self.units, raw))
+            elif isinstance(e, UnitMismatch) or getattr(e, "plain", False):
+                shown = raw
+            else:
+                shown = "FreeCAD couldn't complete that action"
+            entry.update(status="failed", message=shown)
             if isinstance(e, OpError) and e.about:
                 entry["about"] = list(e.about)
-            print(f"WORKER op failed: {canon(op)} -> {msg}", flush=True)
+            print(f"WORKER op failed: {canon(op)} -> {raw}", flush=True)
         finally:
             self.model._prior_ops = ()
             self.model._last_named = {}

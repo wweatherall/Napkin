@@ -366,7 +366,8 @@ func lines_on(body: String, normal: Vector3, point: Vector3) -> Array:
 	var result := []
 	for id in loose_lines:
 		var line: Dictionary = loose_lines[id]
-		if line.on != body: continue
+		# Free lines (on == "") coplanar with a board face still split that face when their ends meet its edges (H930).
+		if line.on != body and not (body != "" and line.on == ""): continue
 		var points: PackedVector3Array = line.get("pts", PackedVector3Array([line.a, line.b]))
 		var coplanar := not points.is_empty()
 		for p in points:
@@ -649,7 +650,7 @@ func _live_plane_strokes(sources: Dictionary, edits: Dictionary, owner: String, 
 		var make_pred: Callable = _stroke_from_op[src.type]
 		var stroke: Dictionary = make_pred.call(src).stroke
 		var on: String = edit.get("on", stroke.on)
-		if on != owner: continue
+		if on != owner and not (owner != "" and on == ""): continue
 		var xf := _edit_transform(edit)
 		var pts: PackedVector3Array = xf * stroke.get("pts", PackedVector3Array([stroke.a, stroke.b]))
 		if pts.size() < 2: continue
@@ -799,11 +800,21 @@ func _retire_pulled_strokes(sources: Dictionary, edits: Dictionary, pulled_shape
 	var n := normal.normalized()
 	var outer: PackedVector3Array = rings[0]
 	var holes: Array = rings.slice(1)
-	var shape := {"owner": owner, "normal": n, "outline": outer, "holes": holes}
+	var shape := {"owner": owner, "normal": n, "outline": outer, "holes": holes, "cut": is_cut}
 	pulled_shapes.append(shape)
 	var plane_items := _live_plane_strokes(sources, edits, owner, outer[0], n)
 	if plane_items.is_empty(): return
+	var cut_rings := rings.duplicate()
+	if face_region and is_cut:
+		for ps in pulled_shapes:
+			if ps == shape or not ps.get("cut", false) or ps.owner != owner: continue
+			if absf(ps.normal.dot(n)) > 0.9999 and absf((ps.outline[0] - outer[0]).dot(n)) <= Regions.EPS:
+				cut_rings.append(ps.outline)
+				for h in ps.holes: cut_rings.append(h)
 	var candidates := plane_items.filter(func(item):
+		if cut_rings.size() > rings.size():
+			return _stroke_on_rings(item.pts, rings, false, item.stroke.snap_start, item.stroke.snap_end) \
+				and _stroke_on_rings(item.pts, cut_rings, true, item.stroke.snap_start, item.stroke.snap_end)
 		return _stroke_on_rings(item.pts, rings, true, item.stroke.snap_start, item.stroke.snap_end))
 	if candidates.is_empty(): return
 	var plane_strokes := plane_items.map(func(item): return item.stroke)
@@ -817,11 +828,7 @@ func _retire_pulled_strokes(sources: Dictionary, edits: Dictionary, pulled_shape
 			if _point_in_shape(sample, n, outer, holes) and absf(f.area - wanted) <= maxf(0.1, wanted * 0.01):
 				closed_by_drawings = true
 				break
-		if not closed_by_drawings:
-			if is_cut:
-				for c in candidates:
-					if c.type == "arc" and (op_index < 0 or int(last_named.get(c.id, -1)) <= op_index):
-						edits[c.id] = edits.get(c.id, {}).merged({"rim": true})
+		if not closed_by_drawings and not is_cut:
 			return
 	var unpulled_faces := []
 	for f in all_faces:

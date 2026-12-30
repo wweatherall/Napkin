@@ -274,10 +274,13 @@ class LineActions:
         return unpulled_cells
 
     def _plane_loose_lines(self, anchor, n, on):
-        """All live, free loose line/arc/curve sketches on `on` coplanar with `(anchor, n)`."""
+        """All live, free loose line/arc/curve sketches on `on` (or unattached) coplanar with `(anchor, n)`."""
         plane_objs = []
         for obj in list(self.doc.Objects):
-            if not getattr(obj, "SSLineId", "") or getattr(obj, "OnBody", "") != on:
+            if not getattr(obj, "SSLineId", ""):
+                continue
+            line_on = getattr(obj, "OnBody", "")
+            if line_on != on and not (on and line_on == ""):
                 continue
             if not self._free(obj, set()):
                 continue
@@ -336,9 +339,36 @@ class LineActions:
         if not plane_objs:
             return
         face_boundary = Part.Compound(world_face.Edges)
+        cut_edges = list(world_face.Edges)
+        if is_cut and "face" in tgt and "region" in tgt:
+            anchor = world_face.Vertexes[0].Point
+            for prior in getattr(self, "_prior_ops", ()):
+                if prior.get("type") != "push_pull" or float(prior.get("distance", 0) or 0) >= 0:
+                    continue
+                ptgt = prior.get("target")
+                if not isinstance(ptgt, dict) or "face" not in ptgt or "region" not in ptgt:
+                    continue
+                if ptgt["face"].get("body") != on:
+                    continue
+                try:
+                    pf, pn = self.region_face(ptgt["region"])
+                except (OpError, Part.OCCError):
+                    continue
+                if abs(pn.dot(n)) > 0.9999 and abs((pf.Vertexes[0].Point - anchor).dot(n)) <= TOL:
+                    cut_edges.extend(pf.Edges)
+        cut_boundary = Part.Compound(cut_edges) if len(cut_edges) > len(world_face.Edges) else face_boundary
         all_edges = [e for _, edges in plane_objs for e in edges]
 
         def _on_face(e):
+            if cut_boundary is not face_boundary:
+                if (self._edge_on_compound(e, face_boundary, wholly=False)
+                        and self._edge_on_compound(e, cut_boundary, wholly=True)):
+                    return True
+                if not is_line(e) and not e.isClosed():
+                    re = self._reaching(e, world_face, all_edges)
+                    return (self._edge_on_compound(re, face_boundary, wholly=False)
+                            and self._edge_on_compound(re, cut_boundary, wholly=True))
+                return False
             if self._edge_on_compound(e, face_boundary, wholly=True):
                 return True
             return (not is_line(e) and not e.isClosed()
@@ -352,7 +382,7 @@ class LineActions:
             closed_by_drawings = all(
                 self._edge_on_compound(be, all_compound, wholly=True) for be in world_face.OuterWire.Edges
             )
-            if not closed_by_drawings:
+            if not closed_by_drawings and not is_cut:
                 return
         if len(world_face.Wires) == 1 and len(candidates) == len(plane_objs):
             other_faces = []

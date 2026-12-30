@@ -589,11 +589,16 @@ func _open_edge(screen: Vector2) -> bool:
 	var point: Vector3 = hit.point
 	var normal: Vector3 = hit.normal
 	var owner: String = drawing.on
+	if owner == "" and hover.get("body", "") != "" and absf(hover.n.dot(normal)) > 0.9999 \
+			and absf((point - hover.anchor).dot(hover.n)) <= Regions.EPS:
+		owner = hover.body
+		normal = hover.n
 	var source := PackedVector3Array()
 	var profile := ctx.model.profile(hover.get("rect", ""))
-	if not profile.is_empty() and profile.on == owner and absf(profile.n.dot(normal)) > 0.9999 \
+	if not profile.is_empty() and (profile.on == owner or drawing.on == "") and absf(profile.n.dot(normal)) > 0.9999 \
 			and absf((point - profile.pts[0]).dot(normal)) <= Regions.EPS:
 		source = profile.tris
+		owner = profile.on
 	elif owner != "":
 		source = coplanar_region(owner, normal, point)
 	var lines := ctx.model.lines_on(owner, normal, point)
