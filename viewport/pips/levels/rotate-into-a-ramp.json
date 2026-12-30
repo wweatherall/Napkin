@@ -1,0 +1,23 @@
+{
+	"name": "Rotate into a ramp",
+	"cols": 14,
+	"rows": 7,
+	"ent": [1, 3],
+	"exit": [12, 3],
+	"ground": [
+		[0, 0, 8, 7, 0],
+		[8, 0, 14, 7, 300]
+	],
+	"wood": [
+		{
+			"type": "rect",
+			"plane": {"normal": [0, 0, 1], "origin": [1600, 500, 300]},
+			"size": [50, 500]
+		},
+		{
+			"type": "new_board",
+			"distance": 600
+		}
+	],
+	"hint": "The terrace is too high to climb. Tip the board into a ramp: Rotate (Q), point at its side, click its bottom corner by the edge, click its top, then swing it down (it snaps every 15°) and click at 120°."
+}

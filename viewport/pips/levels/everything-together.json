@@ -1,0 +1,14 @@
+{
+	"name": "Everything together",
+	"cols": 16,
+	"rows": 9,
+	"ent": [1, 1],
+	"exit": [14, 7],
+	"ground": [
+		[0, 0, 5, 9, 0],
+		[7, 0, 11, 9, 0],
+		[11, 0, 16, 9, 300]
+	],
+	"wood": [],
+	"hint": "A gap, then a terrace 300 high, and home is round the far corner. Bridge the gap, then build stairs or a ramp. Any tool you like."
+}

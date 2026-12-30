@@ -17,6 +17,10 @@ var ui
 var worker
 var sel
 var measure
+var set_tool_fn: Callable
+var get_tool_fn: Callable
+var cam: Camera3D
+var builder
 
 var output_dir := ""        # tests override this to save into a temp folder
 var autosave_dir := ""      # tests override this to isolate autosave/recovery
@@ -46,10 +50,12 @@ var _save_btn: Button
 var _status_label: Label
 var _recover_bar: HBoxContainer
 var _recover_label: Label
+var _mode_play_btn: Button
+var _mode_build_btn: Button
 var _updating_list := false
 
 
-func _init(pips_node, document, camera_rig, status_bar = null, main_ui = null, worker_proc = null, selection = null, measure_box = null) -> void:
+func _init(pips_node, document, camera_rig, status_bar = null, main_ui = null, worker_proc = null, selection = null, measure_box = null, set_tool: Callable = Callable(), get_tool: Callable = Callable(), camera_node: Camera3D = null) -> void:
 	pips = pips_node
 	doc = document
 	rig = camera_rig
@@ -58,6 +64,9 @@ func _init(pips_node, document, camera_rig, status_bar = null, main_ui = null, w
 	worker = worker_proc
 	sel = selection
 	measure = measure_box
+	set_tool_fn = set_tool
+	get_tool_fn = get_tool
+	cam = camera_node
 	name = "PipsDebug"
 	speech.want_json = true
 	speech.level_changed.connect(_on_speech_level)
@@ -87,19 +96,73 @@ func is_open() -> bool:
 	return _open
 
 
+func _exit_tree() -> void:
+	if ui != null and _panel != null and ui.get("extra_panels") is Array:
+		ui.extra_panels.erase(_panel)
+
+
 func open() -> void:
 	if OS.has_feature("web"): return
 	_open = true
 	if _panel != null:
 		_panel.visible = true
-		on_level_changed()
+		refresh_level_labels()
 		_refresh_controls()
 
 
 func close() -> void:
 	_open = false
+	if builder != null and builder.has_method("exit_build"):
+		builder.exit_build()
+	_refresh_mode_buttons()
 	if _panel != null:
 		_panel.visible = false
+
+
+func open_builder():
+	"""Desktop-only level builder (H925). Never loads in the web build."""
+	if OS.has_feature("web"): return null
+	if builder == null:
+		if not ResourceLoader.exists("res://pips/level_builder.gd"): return null
+		var script = load("res://pips/level_builder.gd")
+		if script == null or not script.can_instantiate(): return null
+		builder = script.new(pips, doc, rig, status, set_tool_fn, get_tool_fn, cam, ui)
+		builder.mode_changed.connect(func(_in_build: bool): _refresh_mode_buttons())
+		builder.drafts_changed.connect(refresh_level_labels)
+		add_child(builder)
+	builder.enter_build()
+	_refresh_mode_buttons()
+	refresh_level_labels()
+	return builder
+
+
+func set_mode_play() -> void:
+	if builder != null and builder.has_method("exit_build"):
+		builder.exit_build()
+	_refresh_mode_buttons()
+
+
+func _go_to_level(idx: int) -> void:
+	if pips == null or pips.levels.is_empty(): return
+	var target := posmod(idx, pips.levels.size())
+	if builder != null and builder.is_open() and builder.has_method("switch_to_level"):
+		builder.switch_to_level(target)
+	else:
+		pips.load_level(target)
+
+
+func _restart_level() -> void:
+	if pips == null: return
+	if builder != null and builder.is_open() and builder.has_method("restart_current"):
+		builder.restart_current()
+	else:
+		pips.load_level(pips.li)
+
+
+func _refresh_mode_buttons() -> void:
+	var in_build: bool = builder != null and builder.is_open()
+	if _mode_play_btn != null: _mode_play_btn.button_pressed = not in_build
+	if _mode_build_btn != null: _mode_build_btn.button_pressed = in_build
 
 
 func toggle() -> void:
@@ -114,23 +177,33 @@ func _process(_dt: float) -> void:
 		on_level_changed()
 
 
-func on_level_changed() -> void:
+func refresh_level_labels() -> void:
 	if pips == null: return
-	_last_saved_level = pips.li
 	if _level_label != null:
 		var lvl_name := str(pips.L.get("name", "")) if pips.L is Dictionary else ""
-		_level_label.text = "%d %s" % [pips.li + 1, lvl_name]
+		var star := " *" if builder != null and builder.has_method("is_index_unsaved") and builder.is_index_unsaved(pips.li) else ""
+		_level_label.text = "%d %s%s" % [pips.li + 1, lvl_name, star]
 	if _level_list != null:
 		_updating_list = true
-		if _level_list.item_count != pips.levels.size():
-			_level_list.clear()
-			for i in pips.levels.size():
-				var n := str(pips.levels[i].get("name", ""))
-				_level_list.add_item("%d. %s" % [i + 1, n], i)
+		_level_list.clear()
+		for i in pips.levels.size():
+			var n := str(pips.levels[i].get("name", ""))
+			var star := " *" if builder != null and builder.has_method("is_index_unsaved") and builder.is_index_unsaved(i) else ""
+			_level_list.add_item("%d. %s%s" % [i + 1, n, star], i)
 		if pips.li >= 0 and pips.li < _level_list.item_count:
 			_level_list.select(pips.li)
 		_updating_list = false
+
+
+func on_level_changed() -> void:
+	if pips == null: return
+	var prev_li := _last_saved_level
+	_last_saved_level = pips.li
+	if builder != null and builder.has_method("on_level_changed") and prev_li != pips.li:
+		builder.on_level_changed()
+	refresh_level_labels()
 	_refresh_hold_button()
+	_refresh_mode_buttons()
 
 
 func toggle_hold() -> void:
@@ -460,7 +533,9 @@ func discard_unsaved() -> void:
 
 
 func shutdown() -> void:
-	# Flush ffmpeg cleanly if recording, but keep autosave_dir so unsaved notes come back next time.
+	# Flush ffmpeg cleanly if recording, and persist any unsaved level drafts so nothing is lost.
+	if builder != null and builder.has_method("shutdown"):
+		builder.shutdown()
 	if speech.is_recording():
 		var idx := _active_rec_index
 		var dur := speech.elapsed_ms
@@ -745,8 +820,8 @@ func _build_ui() -> void:
 	_panel.anchor_right = 0.5
 	_panel.anchor_top = 1.0
 	_panel.anchor_bottom = 1.0
-	_panel.offset_top = -120.0
-	_panel.offset_bottom = -32.0
+	_panel.offset_top = 0.0
+	_panel.offset_bottom = -36.0
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var sb := StyleBoxFlat.new()
@@ -758,6 +833,8 @@ func _build_ui() -> void:
 	_panel.add_theme_stylebox_override("panel", sb)
 	_panel.visible = _open
 	_layer.add_child(_panel)
+	if ui != null and ui.get("extra_panels") is Array:
+		ui.extra_panels.append(_panel)
 
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
@@ -774,7 +851,16 @@ func _build_ui() -> void:
 	badge.add_theme_color_override("font_color", Color("ffd23f"))
 	r1.add_child(badge)
 
-	r1.add_child(_btn("<", func(): if pips != null: pips.load_level(pips.li - 1), "DebugPrevLevel"))
+	if not OS.has_feature("web") and ResourceLoader.exists("res://pips/level_builder.gd"):
+		_mode_play_btn = _btn("Play", set_mode_play, "DebugModePlay")
+		_mode_play_btn.toggle_mode = true
+		_mode_play_btn.button_pressed = true
+		r1.add_child(_mode_play_btn)
+		_mode_build_btn = _btn("Build", func(): open_builder(), "DebugModeBuild")
+		_mode_build_btn.toggle_mode = true
+		r1.add_child(_mode_build_btn)
+
+	r1.add_child(_btn("<", func(): _go_to_level(pips.li - 1) if pips != null else null, "DebugPrevLevel"))
 
 	_level_label = Label.new()
 	_level_label.name = "DebugLevelLabel"
@@ -783,17 +869,17 @@ func _build_ui() -> void:
 	_level_label.clip_text = true
 	r1.add_child(_level_label)
 
-	r1.add_child(_btn(">", func(): if pips != null: pips.load_level(pips.li + 1), "DebugNextLevel"))
+	r1.add_child(_btn(">", func(): _go_to_level(pips.li + 1) if pips != null else null, "DebugNextLevel"))
 
 	_level_list = OptionButton.new()
 	_level_list.name = "DebugLevelList"
 	_level_list.focus_mode = Control.FOCUS_NONE
 	_level_list.item_selected.connect(func(idx: int):
-		if not _updating_list and pips != null:
-			pips.load_level(idx))
+		if not _updating_list:
+			_go_to_level(idx))
 	r1.add_child(_level_list)
 
-	r1.add_child(_btn("Restart", func(): if pips != null: pips.load_level(pips.li), "DebugRestart"))
+	r1.add_child(_btn("Restart", _restart_level, "DebugRestart"))
 	_hold_btn = _btn("Kittens: go", toggle_hold, "DebugHold")
 	r1.add_child(_hold_btn)
 	r1.add_child(_btn("×", close, "DebugClose"))
@@ -867,6 +953,7 @@ func _refresh_controls() -> void:
 	if _save_btn != null:
 		_save_btn.disabled = (views.is_empty() and recordings.is_empty()) or speech.is_transcribing()
 	_refresh_hold_button()
+	_refresh_mode_buttons()
 
 
 func _set_status(text: String) -> void:

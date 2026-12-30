@@ -1,0 +1,13 @@
+{
+	"name": "Draw a bridge",
+	"cols": 14,
+	"rows": 9,
+	"ent": [1, 1],
+	"exit": [12, 7],
+	"ground": [
+		[0, 0, 6, 9, 0],
+		[8, 0, 14, 9, 0]
+	],
+	"wood": [],
+	"hint": "Draw a Rectangle (R) on the grass across the gap, at least 400 wide, then Push/Pull (P) it up 50. The kittens find their own way over it, wherever you put it."
+}

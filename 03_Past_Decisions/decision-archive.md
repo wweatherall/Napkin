@@ -733,6 +733,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T669 | Move on a plane: Tab steps only through snap points that can matter there | Done |
 | T670 | The Linux box can build, try and publish Napkin's web page after a push, as the Mac doe... | Done |
 | T671 | Speak a feedback note instead of typing it: the feedback window records and this comput... | Done |
+| T672 | A debug mode for the tutorial: go between levels, talk while showing views, build level... | Done |
 | T673 | Research the best game and software tutorials for ideas for ours, by Codex (William, 20... | Done |
 | T674 | Fewer tools on a phone: the ones the tutorial uses, and the rest behind More (William, ... | Done |
 

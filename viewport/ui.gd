@@ -100,6 +100,7 @@ var properties_panel: PropertyPanel
 var _level_trail: Control
 var run_menu: Callable
 var feedback_open: Callable
+var extra_panels: Array = []          # optional overlay panels (e.g. Pips debug/builder) that block 3D picking
 
 
 func _init(main) -> void:
@@ -610,7 +611,7 @@ func _segments(items: Array, toggles: bool) -> PanelContainer:
 
 
 func is_over_view(screen: Vector2) -> bool:
-	return m.get_viewport().get_visible_rect().has_point(screen) \
+	if not (m.get_viewport().get_visible_rect().has_point(screen) \
 		and not _bar.get_global_rect().has_point(screen) and not _status.get_global_rect().has_point(screen) \
 		and not history_covers(screen) \
 		and (not properties_panel.visible or not properties_panel.get_global_rect().has_point(screen)) \
@@ -619,7 +620,12 @@ func is_over_view(screen: Vector2) -> bool:
 		and (_profile_strip == null or not _profile_strip.visible or not _profile_strip.get_global_rect().has_point(screen)) \
 		and (_option_strip == null or not _option_strip.visible or not _option_strip.get_global_rect().has_point(screen)) \
 		and (profile_editor == null or not profile_editor.visible or not profile_editor.get_global_rect().has_point(screen)) \
-		and (not feedback_open.is_valid() or not feedback_open.call())
+		and (not feedback_open.is_valid() or not feedback_open.call())):
+		return false
+	for p in extra_panels:
+		if is_instance_valid(p) and p.visible and p.get_global_rect().has_point(screen):
+			return false
+	return true
 
 
 func show_pick_list(rows: Array, on_hover: Callable, on_remove: Callable) -> void:

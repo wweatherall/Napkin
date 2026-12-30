@@ -1,0 +1,23 @@
+{
+	"name": "Push/Pull a face",
+	"cols": 14,
+	"rows": 7,
+	"ent": [1, 3],
+	"exit": [12, 3],
+	"ground": [
+		[0, 0, 6, 7, 0],
+		[9, 0, 14, 7, 0]
+	],
+	"wood": [
+		{
+			"type": "rect",
+			"plane": {"normal": [0, 0, 1], "origin": [1200, 500, 0]},
+			"size": [300, 500]
+		},
+		{
+			"type": "new_board",
+			"distance": 50
+		}
+	],
+	"hint": "This plank stops short. Push/Pull (P) its end face out until it reaches the far grass. It snaps to the grass edge, or type 300."
+}

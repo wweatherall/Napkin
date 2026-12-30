@@ -21,6 +21,7 @@ extends Node3D
 ## Entry points: load_level, go, sim, won (tests and the page's hooks).
 
 const Geo := preload("res://tool_geometry.gd")
+const LevelFiles := preload("res://pips/level_files.gd")
 const Levels := preload("res://pips/levels.gd")
 const SelectionView := preload("res://selection_view.gd")
 
@@ -137,6 +138,12 @@ var touch                   # pips/touch.gd: fingers, a narrow screen's toolbar,
 var lost := 0
 var ready_to_play := false
 var level_floor := 0        # ops the level starts with: undo stops there
+var _ground_op_count := 0   # how many leading doc.ops belong to the ground
+var _override_wood: Array = []
+var _use_override_wood := false
+var _override_camera: Dictionary = {}
+var _override_tool := ""
+var _build_mode_load := false
 var _load_seq := 0
 var _opening := ""          # the model file a level is waiting to open
 var _open_wait := 0.0
@@ -209,15 +216,74 @@ func _start() -> void:
 
 # ---------------- levels ----------------
 func load_level(i: int) -> void:
-	li = posmod(i, levels.size())
-	L = levels[li]
+	_override_wood = []
+	_use_override_wood = false
+	_override_camera = {}
+	_override_tool = ""
+	_build_mode_load = false
+	var idx := posmod(i, levels.size())
+	_load_level_impl(idx, levels[idx])
+
+
+func load_level_with_state(i: int, level_dict: Dictionary, wood_ops: Array = [], use_wood_override := false, cam_override: Dictionary = {}, tool_override := "", for_build := false) -> void:
+	"""Load a level for Build mode (optionally preserving unsaved wood ops, camera, and tool)."""
+	_override_wood = wood_ops.duplicate(true) if use_wood_override else []
+	_use_override_wood = use_wood_override
+	_override_camera = cam_override.duplicate(true)
+	_override_tool = tool_override
+	_build_mode_load = for_build
+	var idx := posmod(i, maxi(1, levels.size()))
+	_load_level_impl(idx, level_dict.duplicate(true))
+
+
+func _rebuild_scenery_nodes() -> void:
+	if scenery == null: return
 	bowl_label = null
+	for c in scenery.get_children(): c.queue_free()
+	var ground: Array = L.get("ground", [])
+	for g in ground: _block(g)
+	var ent: Array = L.get("ent", [0, 0])
+	var ex: Array = L.get("exit", [0, 0])
+	if ent.size() >= 2 and LevelFiles.ground_at(ground, int(ent[0]), int(ent[1])) != null:
+		_hatch()
+	if ex.size() >= 2 and LevelFiles.ground_at(ground, int(ex[0]), int(ex[1])) != null:
+		_bowl()
+
+
+func rebuild_ground_in_model(level_dict: Dictionary) -> void:
+	"""Rebuild both visible scenery and the invisible Napkin ground boards in doc.ops so tools snap to the new ground,
+	while keeping every wood op built on top."""
+	L = level_dict.duplicate(true)
+	_rebuild_scenery_nodes()
+	heights.clear()
+	spots.clear()
+	_open_way = false
+	t_sense = 0.0
+	if _opening != "" or not doc.opened:
+		return
+	var wood_ops := LevelFiles.strip_ground_ops(doc.ops, ground_ids, _ground_op_count)
+	if L.get("ground", []).is_empty():
+		return
+	var temp_level := L.duplicate(true)
+	temp_level["wood"] = wood_ops
+	var made := Levels.model_ops(temp_level)
+	ground_ids = made.ground_ids
+	_ground_op_count = int(made.get("ground_op_count", ground_ids.size() * 2))
+	doc.undo_floor = _ground_op_count
+	doc.replace_ops(made.ops)
+	doc.restore_counters()
+	level_floor = doc.undo_floor
+	m.pres.board_view.rebuild_history_drawings()
+	doc.sync()
+
+
+func _load_level_impl(idx: int, level_data: Dictionary) -> void:
+	li = idx
+	L = level_data
 	_reset_run()
 	head_r = 78.0
 	banner.visible = false
-	for c in scenery.get_children(): c.queue_free()
-	for g in L.ground: _block(g)
-	_hatch(); _bowl()
+	_rebuild_scenery_nodes()
 	# each start is a fresh model file: FreeCAD writes every board anew, and nothing of the last level lingers
 	_load_seq += 1
 	if _level_dir == "":
@@ -232,15 +298,25 @@ func load_level(i: int) -> void:
 	running = false
 	m.files.switch_model(_opening, true)
 	_keep_home()
-	var w: float = L.cols * TILE
-	var d: float = L.rows * TILE
-	var view: Vector2 = get_viewport().get_visible_rect().size
-	var portrait_fit := maxf(1.0, (view.y / maxf(1.0, view.x)) * 1.05) if view.x < view.y else 1.0
-	m.camera_rig.target = Geo.m2g(Vector3(w * 0.5, d * 0.5, 0))
-	m.camera_rig.yaw = deg_to_rad(-18.0)
-	m.camera_rig.pitch = deg_to_rad(-40.0)
-	m.camera_rig.dist = (maxf(w, d) * 0.0011 + 0.7) * portrait_fit
-	m.camera_rig.update_camera()
+	var saved_cam: Dictionary = _override_camera if not _override_camera.is_empty() else (L.get("camera", {}) if L.get("camera", {}) is Dictionary else {})
+	if not saved_cam.is_empty():
+		var t: Array = saved_cam.get("target", [])
+		if t.size() == 3:
+			rig.target = Vector3(float(t[0]), float(t[1]), float(t[2]))
+		if saved_cam.has("yaw_deg"): rig.yaw = deg_to_rad(float(saved_cam["yaw_deg"]))
+		if saved_cam.has("pitch_deg"): rig.pitch = deg_to_rad(float(saved_cam["pitch_deg"]))
+		if saved_cam.has("dist"): rig.dist = float(saved_cam["dist"])
+		rig.update_camera()
+	else:
+		var w: float = L.cols * TILE
+		var d: float = L.rows * TILE
+		var view: Vector2 = get_viewport().get_visible_rect().size
+		var portrait_fit := maxf(1.0, (view.y / maxf(1.0, view.x)) * 1.05) if view.x < view.y else 1.0
+		rig.target = Geo.m2g(Vector3(w * 0.5, d * 0.5, 0))
+		rig.yaw = deg_to_rad(-18.0)
+		rig.pitch = deg_to_rad(-40.0)
+		rig.dist = (maxf(w, d) * 0.0011 + 0.7) * portrait_fit
+		rig.update_camera()
 	heights.clear()
 	spots.clear()
 	_open_way = false
@@ -265,26 +341,40 @@ func open_debug():
 	if not ResourceLoader.exists("res://pips/debug.gd"): return null
 	var script = load("res://pips/debug.gd")
 	if script == null or not script.can_instantiate(): return null
-	debug = script.new(self, doc, rig, status, ui, worker, sel, measure)
+	debug = script.new(self, doc, rig, status, ui, worker, sel, measure, m.set_tool, func(): return m.tool, m.cam)
 	add_child(debug)
 	debug.open()
 	return debug
+
+
+func ground_op_count() -> int:
+	return _ground_op_count
 
 
 func _fill_level() -> void:
 	"""The fresh model is open: put the level's boards in it and send the kittens at once (William, 2026-12-27)."""
 	_opening = ""
 	_keep_home()
-	var made := Levels.model_ops(L)
+	var fill_level := L.duplicate(true)
+	if _use_override_wood:
+		fill_level["wood"] = _override_wood.duplicate(true)
+	var made := Levels.model_ops(fill_level)
 	ground_ids = made.ground_ids
-	m.measure.set_units("mm:1")             # bare typed numbers are millimetres, as every hint says
+	_ground_op_count = int(made.get("ground_op_count", ground_ids.size() * 2))
+	measure.set_units("mm:1")             # bare typed numbers are millimetres, as every hint says
 	doc.ops.append_array(made.ops)
 	doc.restore_counters()
-	doc.undo_floor = doc.ops.size()         # the level's own boards can't be undone away
+	doc.undo_floor = _ground_op_count if _build_mode_load else doc.ops.size()   # in Play mode, the level's own boards can't be undone away
 	m.pres.board_view.rebuild_history_drawings()     # a drawn rectangle shows (and Push/Pull finds it) at once
-	level_floor = doc.ops.size()
+	level_floor = doc.undo_floor
 	doc.sync()
-	m.set_tool("push" if L.wood.size() == 1 else "rect")
+	var start_tool := _override_tool if not _override_tool.is_empty() else str(L.get("tool", ""))
+	m.set_tool(start_tool if not start_tool.is_empty() else ("push" if fill_level.wood.size() == 1 else "rect"))
+	_override_wood = []
+	_use_override_wood = false
+	_override_camera = {}
+	_override_tool = ""
+	_build_mode_load = false
 	running = true
 	t_spawn = FIRST_DROP
 

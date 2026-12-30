@@ -1,0 +1,23 @@
+{
+	"name": "Move a part",
+	"cols": 14,
+	"rows": 9,
+	"ent": [1, 4],
+	"exit": [12, 4],
+	"ground": [
+		[0, 0, 6, 9, 0],
+		[8, 0, 14, 9, 0]
+	],
+	"wood": [
+		{
+			"type": "rect",
+			"plane": {"normal": [0, 0, 1], "origin": [1800, 1400, 0]},
+			"size": [800, 400]
+		},
+		{
+			"type": "new_board",
+			"distance": 50
+		}
+	],
+	"hint": "The plank you need is lying in the far corner. Move (M): grab one of its corners and drop it on the matching corner across the gap."
+}

@@ -11,6 +11,12 @@ else FC=${NAPKIN_FREECAD:-/Applications/FreeCAD.app/Contents/Resources/bin/freec
 OUT=$(make_test_output parse) || exit 1
 # Keep engine logs in this run's output folder, away from the app's rotating log.
 mkdir "$OUT/engine" || exit 1
+# A fresh checkout has none of Godot's imports, so a script that preloads a model or picture can't load (H925: the merge's
+# clean copy, on kitten.glb). About 11 s, once per checkout.
+if [ ! -d viewport/.godot/imported ] && [ -n "$(find viewport -name '*.import' -print -quit)" ]; then
+  echo "parse: importing the models and pictures"
+  "$GD" --headless --path viewport --import > "$OUT/engine/import.log" 2>&1 || echo "parse: the import ended badly: $OUT/engine/import.log"
+fi
 BATCHED=1
 case "${1:-}" in
   --per-script) BATCHED=0 ;;
