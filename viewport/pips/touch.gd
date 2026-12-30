@@ -194,6 +194,7 @@ func _button(p: Vector2, down: bool) -> void:
 func _phone_on() -> void:
 	if touched: return
 	touched = true
+	if ui != null: ui.set_phone_touched(true)
 	if keys_box != null: keys_box.visible = true
 	_fit()
 

@@ -674,6 +674,7 @@ func set_tool(t: String, from_shortcut := false) -> void:
 	ui_hint.text = _hint_of(t)
 	# set_pressed_no_signal skips the button group, so set every tool's button: only this one stays lit
 	for k in ui.tool_buttons: ui.tool_buttons[k].set_pressed_no_signal(k == t)
+	ui.on_tool_changed(t)
 	if from_shortcut:
 		var screen := _cursor_pos()
 		tools[t].shortcut_started(screen, ui.is_over_view(screen))

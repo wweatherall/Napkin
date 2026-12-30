@@ -17,7 +17,8 @@ if (_nodeMajor < 22) {
   console.error(`TRY_THE_WEB_PAGE.mjs needs Node >= 22 (found ${process.version})`);
   process.exit(2);
 }
-const LIMIT_S = 480, FREECAD_S = 150;      // a FreeCAD that takes longer than this to start is no use to a visitor
+// LIMIT_S only ends a try that hangs: each step has its own limit. A busy box takes over 480 s, idle 210 (2026-12-29).
+const LIMIT_S = 1200, FREECAD_S = 150;      // a FreeCAD that takes longer than this to start is no use to a visitor
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const tabs = new Set();
 let srv;
@@ -132,12 +133,14 @@ async function checkCanvas(t, w, h, dpr, label) {
   await until(t, `(() => { const c = document.getElementById('canvas'); return c && c.width === ${Math.round(w * dpr)} && c.height === ${Math.round(h * dpr)} && window.devicePixelRatio === ${dpr}; })()`, 15,
     `${label}: expected ${Math.round(w * dpr)}x${Math.round(h * dpr)} at dpr=${dpr}, got ${JSON.stringify(await ask(t, "(() => { const c = document.getElementById('canvas'); return { dpr: window.devicePixelRatio, w: c?.width, h: c?.height, coarse: matchMedia('(pointer: coarse)').matches }; })()"))}`);
 }
-async function checkLayout(t, label, { expectFlow = null, expectNarrowStatus = null, maxStatusLines = 2 } = {}) {
+async function checkLayout(t, label, { expectFlow = null, expectPhone = null, maxToolbarRows = null, expectNarrowStatus = null, maxStatusLines = 2 } = {}) {
   await until(t, 'typeof window.napkinLayout === "function"', 15, `${label}: window.napkinLayout missing`);
   let lay = null;
   for (let i = 0; i < 20; i++) {
     lay = await ask(t, '(window.napkinLayout(), JSON.parse(window.napkinOut))');
-    if (lay && lay.view && lay.view[0] > 0 && (expectFlow === null || (lay.toolbar_mode === 2) === expectFlow) &&
+    if (lay && lay.view && lay.view[0] > 0 &&
+        (expectFlow === null || (lay.toolbar_mode === 2) === expectFlow) &&
+        (expectPhone === null || !!lay.phone_mode === expectPhone) &&
         (expectNarrowStatus === null || lay.status_narrow === expectNarrowStatus)) break;
     await sleep(150);
   }
@@ -146,16 +149,48 @@ async function checkLayout(t, label, { expectFlow = null, expectNarrowStatus = n
   if (expectFlow !== null && (lay.toolbar_mode === 2) !== expectFlow) {
     await end(`${label}: expected toolbar flow=${expectFlow}, got mode=${lay.toolbar_mode} at ${vw}x${vh}`);
   }
+  if (expectPhone !== null && !!lay.phone_mode !== expectPhone) {
+    await end(`${label}: expected phone_mode=${expectPhone}, got ${lay.phone_mode} (mode=${lay.toolbar_mode}) at ${vw}x${vh}`);
+  }
   if (expectNarrowStatus !== null && lay.status_narrow !== expectNarrowStatus) {
     await end(`${label}: expected status_narrow=${expectNarrowStatus}, got ${lay.status_narrow} at ${vw}x${vh}`);
   }
   const toolEntries = Object.entries(lay.tools || {});
-  if (toolEntries.length < 10) await end(`${label}: expected >=10 tool buttons, got ${toolEntries.length}`);
-  for (const [id, r] of [...toolEntries, ...Object.entries(lay.arrows || {}).map(([k, v]) => ['arrow:' + k, v])]) {
-    const [x, y, w, h] = r;
-    if (!(w > 0 && h > 0)) await end(`${label}: button ${id} is not visible (${JSON.stringify(r)})`);
-    if (x < -0.5 || y < -0.5 || x + w > vw + 0.5 || y + h > vh + 0.5) {
-      await end(`${label}: button ${id} overflows screen ${vw}x${vh}: ${JSON.stringify(r)}`);
+  if (expectPhone) {
+    const visibleTools = toolEntries.filter(([, r]) => r[2] > 0 && r[3] > 0);
+    for (const req of ['select', 'rect', 'circle', 'push', 'move', 'rotate']) {
+      const r = lay.tools?.[req];
+      if (!r || !(r[2] > 0 && r[3] > 0)) await end(`${label}: pinned phone tool ${req} is not visible`);
+    }
+    if (visibleTools.length > 7) await end(`${label}: expected <= 7 visible phone tools, got ${visibleTools.length}`);
+    const mb = lay.more_button || [0, 0, 0, 0];
+    if (!(mb[2] > 0 && mb[3] > 0) || mb[0] < -0.5 || mb[0] + mb[2] > vw + 0.5) {
+      await end(`${label}: More button missing or overflows ${vw}x${vh}: ${JSON.stringify(mb)}`);
+    }
+    const checkRects = [...visibleTools, ...Object.entries(lay.arrows || {}).filter(([, r]) => r[2] > 0 && r[3] > 0).map(([k, v]) => ['arrow:' + k, v])];
+    for (const [id, r] of checkRects) {
+      const [x, y, w, h] = r;
+      if (x < -0.5 || y < -0.5 || x + w > vw + 0.5 || y + h > vh + 0.5) {
+        await end(`${label}: button ${id} overflows screen ${vw}x${vh}: ${JSON.stringify(r)}`);
+      }
+    }
+    if (maxToolbarRows !== null) {
+      const ys = [];
+      for (const r of [...visibleTools.map(([, v]) => v), mb]) {
+        if (!ys.some((y) => Math.abs(r[1] - y) < 10)) ys.push(r[1]);
+      }
+      if (ys.length > maxToolbarRows) {
+        await end(`${label}: phone toolbar took ${ys.length} rows (limit ${maxToolbarRows}) at ${vw}x${vh}`);
+      }
+    }
+  } else {
+    if (toolEntries.length < 10) await end(`${label}: expected >=10 tool buttons, got ${toolEntries.length}`);
+    for (const [id, r] of [...toolEntries, ...Object.entries(lay.arrows || {}).map(([k, v]) => ['arrow:' + k, v])]) {
+      const [x, y, w, h] = r;
+      if (!(w > 0 && h > 0)) await end(`${label}: button ${id} is not visible (${JSON.stringify(r)})`);
+      if (x < -0.5 || y < -0.5 || x + w > vw + 0.5 || y + h > vh + 0.5) {
+        await end(`${label}: button ${id} overflows screen ${vw}x${vh}: ${JSON.stringify(r)}`);
+      }
     }
   }
   if (lay.status_lines > maxStatusLines) {
@@ -231,22 +266,35 @@ await until(phone, "document.getElementById('loading')?.hidden", 60, 'Phone Napk
 await checkCanvas(phone, 390, 844, 2, 'phone 3x portrait');
 await until(phone, 'napkinWorker.ready', FREECAD_S, 'Phone FreeCAD never got ready');
 await sleep(2000);
-const pLay = await checkLayout(phone, 'phone /napkin/ portrait', { expectFlow: true, expectNarrowStatus: true, maxStatusLines: 2 });
+const pLay = await checkLayout(phone, 'phone /napkin/ portrait', { expectPhone: true, maxToolbarRows: 2, expectNarrowStatus: true, maxStatusLines: 2 });
+if (picture) await phone.shot(picture.replace(/(\.png)?$/, '-phone-portrait.png'));
 await tap(phone, 130, 570); await tap(phone, 270, 480); await sleep(800);
-// Tap Push/Pull directly on the wrapped toolbar (reachable on upright phone).
+// Tap Push/Pull directly on the phone toolbar (reachable in one tap on upright phone).
 const pushBtn = pLay.tools.push;
 await tap(phone, pushBtn[0] + pushBtn[2] / 2, pushBtn[1] + pushBtn[3] / 2); await sleep(400);
 await phone.touch('touchStart', [[200, 525]]); await sleep(120);
 for (let i = 1; i <= 8; i++) { await phone.touch('touchMove', [[200, 525 - i * 14]]); await sleep(40); }
 await phone.touch('touchEnd', []);
 await until(phone, 'heard.boxes > 0', 30, 'Phone tap/drag on /napkin/ never made a box');
-await checkLayout(phone, 'phone /napkin/ portrait after box', { expectFlow: true, expectNarrowStatus: true, maxStatusLines: 2 });
+// Open More, pick Arc, and verify Arc appears in the phone bar.
+const mb = pLay.more_button;
+await tap(phone, mb[0] + mb[2] / 2, mb[1] + mb[3] / 2); await sleep(400);
+const moreLay = await ask(phone, '(window.napkinLayout(), JSON.parse(window.napkinOut))');
+if (!moreLay?.more_open) await end('Phone More menu never opened');
+if (picture) await phone.shot(picture.replace(/(\.png)?$/, '-phone-more.png'));
+const arcR = moreLay.more_items?.arc;
+if (!arcR || !(arcR[2] > 0 && arcR[3] >= 40)) await end(`Phone More missing finger-sized Arc button: ${JSON.stringify(arcR)}`);
+await tap(phone, arcR[0] + arcR[2] / 2, arcR[1] + arcR[3] / 2); await sleep(400);
+const afterMore = await checkLayout(phone, 'phone /napkin/ portrait after More', { expectPhone: true, maxToolbarRows: 2, expectNarrowStatus: true, maxStatusLines: 2 });
+if (afterMore.more_open || !(afterMore.tools?.arc?.[2] > 0)) await end('Phone picking Arc from More did not close More and show Arc in bar');
 await phone.size(844, 390);
 await checkCanvas(phone, 844, 390, 2, 'phone 3x landscape');
-await checkLayout(phone, 'phone /napkin/ landscape', { expectFlow: false, expectNarrowStatus: false, maxStatusLines: 1 });
+const landLay = await checkLayout(phone, 'phone /napkin/ landscape', { expectPhone: true, maxToolbarRows: 1, expectNarrowStatus: false, maxStatusLines: 1 });
+if (!(landLay.tools?.arc?.[2] > 0)) await end('Phone rotating to landscape lost Arc from bar');
+if (picture) await phone.shot(picture.replace(/(\.png)?$/, '-phone-landscape.png'));
 await phone.size(390, 844);
 await checkCanvas(phone, 390, 844, 2, 'phone 3x back to portrait');
-await checkLayout(phone, 'phone /napkin/ back to portrait', { expectFlow: true, expectNarrowStatus: true, maxStatusLines: 2 });
+await checkLayout(phone, 'phone /napkin/ back to portrait', { expectPhone: true, maxToolbarRows: 2, expectNarrowStatus: true, maxStatusLines: 2 });
 if (tutorial && !phone.errors.length) {
   await phone.size(390, 844);
   await phone.goto(url + 'tutorial/');
@@ -261,7 +309,7 @@ if (tutorial && !phone.errors.length) {
     await tap(phone, r[0] + r[2] / 2, r[1] + r[3] / 2);
   };
   await until(phone, "(pipsRect('keys'), JSON.parse(pipsOut)[2] > 0)", 10, 'Phone tutorial Keys button missing in portrait');
-  await checkLayout(phone, 'phone /napkin/tutorial/ portrait', { expectFlow: true, expectNarrowStatus: true, maxStatusLines: 2 });
+  await checkLayout(phone, 'phone /napkin/tutorial/ portrait', { expectPhone: true, maxToolbarRows: 2, expectNarrowStatus: true, maxStatusLines: 2 });
   if (picture) await phone.shot(picture.replace(/(\.png)?$/, '-phone-tutorial.png'));
   await tapRect('tool:rect');
   await until(phone, "(pipsState(), JSON.parse(pipsOut).tool === 'rect')", 10, 'Phone tap on Rectangle tool button missed');
@@ -277,12 +325,12 @@ if (tutorial && !phone.errors.length) {
   await phone.size(844, 390);
   await checkCanvas(phone, 844, 390, 2, 'phone tutorial 3x landscape');
   await until(phone, "(pipsState(), JSON.parse(pipsOut).view === '(844.0, 390.0)')", 10, 'Phone tutorial landscape view size wrong');
-  await checkLayout(phone, 'phone /napkin/tutorial/ landscape', { expectFlow: false, expectNarrowStatus: false, maxStatusLines: 1 });
+  await checkLayout(phone, 'phone /napkin/tutorial/ landscape', { expectPhone: true, maxToolbarRows: 1, expectNarrowStatus: false, maxStatusLines: 1 });
   await tapRect('keys');
   await until(phone, "(pipsRect('pad:5'), JSON.parse(pipsOut)[2] > 0)", 10, 'Phone tap on Keys button missed after rotation');
   await phone.size(390, 844);
   await checkCanvas(phone, 390, 844, 2, 'phone tutorial 3x back to portrait');
-  await checkLayout(phone, 'phone /napkin/tutorial/ back to portrait', { expectFlow: true, expectNarrowStatus: true, maxStatusLines: 2 });
+  await checkLayout(phone, 'phone /napkin/tutorial/ back to portrait', { expectPhone: true, maxToolbarRows: 2, expectNarrowStatus: true, maxStatusLines: 2 });
 }
 if (phone.errors.length) await end('the phone page threw: ' + phone.errors[0].slice(0, 300));
 await closeTab(phone);

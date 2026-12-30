@@ -1939,7 +1939,7 @@ func _web_hooks() -> void:
 			"kittens": kittens.size(), "spawned": spawned, "eating": t_eat >= 0.0,
 			"label": bowl_label.text if bowl_label != null and is_instance_valid(bowl_label) else "",
 			"cam": [m.camera_rig.dist, m.camera_rig.yaw, m.camera_rig.pitch, m.camera_rig.target.x, m.camera_rig.target.z],
-			"tool": m.tool, "phone": touch.touched, "flowed": touch.flowed, "toolbar_h": ui._bar.size.y,
+			"tool": m.tool, "phone": touch.touched, "flowed": touch.flowed, "phone_bar": ui.phone_mode(), "toolbar_h": ui._bar.size.y,
 			"view": get_viewport().get_visible_rect().size}))
 	var level := JavaScriptBridge.create_callback(func(args): load_level(int(args[0]) - 1))
 	var start := JavaScriptBridge.create_callback(func(_args): go())

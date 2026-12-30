@@ -23,6 +23,8 @@ const KeyOverlay := preload("res://key_overlay.gd")
 const TOOLBAR_SINGLE := 0
 const TOOLBAR_DOUBLE := 1
 const TOOLBAR_FLOW := 2
+const TOOLBAR_PHONE := 3
+const PHONE_TOOLS := ["select", "rect", "circle", "push", "move", "rotate"]
 const STATUS_TWO_ROW_WIDTH := 620.0
 
 var m                                # main.gd: scene, tool registry and commands
@@ -44,6 +46,23 @@ var _tools_items: Array[Control] = []
 var _toolbar_spacer: Control
 var _toolbar_trailing: Array[Control] = []
 var _toolbar_mode := -1
+var has_touchscreen := false
+var phone_touched := false
+var _phone_flow: HFlowContainer
+var _phone_tools_track: PanelContainer
+var _phone_tools_row: HBoxContainer
+var _phone_undo_row: HBoxContainer      # Undo and Redo wrap onto the next row together
+var _phone_active_tool := ""
+var _undo_button: Button
+var _redo_button: Button
+var _more_button: Button
+var _more_overlay: Control
+var _more_panel: PanelContainer
+var _more_scroll: ScrollContainer
+var _more_list: VBoxContainer
+var _tool_item_by_id := {}
+var _tool_home := {}
+var _units_popup: PopupMenu
 var _status: PanelContainer
 var _status_stack: VBoxContainer
 var _status_top: HBoxContainer
@@ -85,6 +104,7 @@ var feedback_open: Callable
 
 func _init(main) -> void:
 	m = main
+	has_touchscreen = DisplayServer.is_touchscreen_available()
 
 
 func update_saved() -> void:
@@ -365,7 +385,9 @@ func open_solid_menu(at := Vector2i(-1, -1)) -> void:
 		i += 1
 	menu.allow_search = at.x < 0          # opened by holding a key, that key's repeats would search the list
 	if at.x < 0:
-		_popup_under(menu, solid_button.get_global_rect().position.x, solid_arrow.get_global_rect().end.y + 2.0)
+		var anchor: Control = _more_button if phone_mode() and _more_button != null else solid_button
+		var under_y: float = (_more_button.get_global_rect().end.y if phone_mode() and _more_button != null else solid_arrow.get_global_rect().end.y) + 2.0
+		_popup_under(menu, anchor.get_global_rect().position.x, under_y)
 	else:
 		menu.reset_size()
 		menu.popup(Rect2i(at, Vector2i.ZERO))
@@ -413,7 +435,9 @@ func open_group_menu() -> void:
 		menu.add_item(item.label, i)
 		menu.set_item_disabled(i, item.disabled)
 		menu.set_item_tooltip(i, item.tooltip)
-	_popup_under(menu, group_button.get_global_rect().position.x, group_arrow.get_global_rect().end.y + 2.0)
+	var anchor: Control = _more_button if phone_mode() and _more_button != null else group_button
+	var under_y: float = (_more_button.get_global_rect().end.y if phone_mode() and _more_button != null else group_arrow.get_global_rect().end.y) + 2.0
+	_popup_under(menu, anchor.get_global_rect().position.x, under_y)
 
 
 func pick_group(index: int) -> void:
@@ -456,7 +480,7 @@ func _make_feedback_button(row: Control) -> Button:
 	return feedback_button
 
 
-func _drops(button: Button, rows: Callable, picked: Callable) -> void:
+func _drops(button: Button, rows: Callable, picked: Callable) -> PopupMenu:
 	"""Pressing `button` lists a menu bar menu's rows (menus.gd units_rows, wood_rows) under it."""
 	button.focus_mode = Control.FOCUS_NONE
 	var menu := PopupMenu.new()
@@ -464,18 +488,23 @@ func _drops(button: Button, rows: Callable, picked: Callable) -> void:
 	root.add_child(menu)
 	menu.id_pressed.connect(func(i: int): picked.call(menu.get_item_metadata(i)))
 	button.pressed.connect(func():
-		menu.clear()
-		for row in rows.call():
-			var i := menu.item_count
-			if row.is_empty(): menu.add_separator("", i)
-			elif row.has("ticked"): menu.add_radio_check_item(row["text"], i)
-			else: menu.add_item(row["text"], i)
-			menu.set_item_checked(i, row.get("ticked", false))
-			menu.set_item_disabled(i, row.get("off", false))
-			menu.set_item_metadata(i, row.get("tag"))
-		if menu.item_count == 0: return
-		var under := button.get_global_rect()
-		_popup_under(menu, under.position.x, under.end.y + 2.0))
+		_fill_and_popup_rows(menu, rows, button))
+	return menu
+
+
+func _fill_and_popup_rows(menu: PopupMenu, rows: Callable, anchor: Control) -> void:
+	menu.clear()
+	for row in rows.call():
+		var i := menu.item_count
+		if row.is_empty(): menu.add_separator("", i)
+		elif row.has("ticked"): menu.add_radio_check_item(row["text"], i)
+		else: menu.add_item(row["text"], i)
+		menu.set_item_checked(i, row.get("ticked", false))
+		menu.set_item_disabled(i, row.get("off", false))
+		menu.set_item_metadata(i, row.get("tag"))
+	if menu.item_count == 0: return
+	var under := anchor.get_global_rect()
+	_popup_under(menu, under.position.x, under.end.y + 2.0)
 
 
 func sync_export_face() -> void:
@@ -496,7 +525,8 @@ func show_export_working(on: bool) -> void:
 
 
 func close_popups() -> void:
-	for menu in [_variant_menu, _solid_menu, _group_menu, _export_menu,
+	close_more()
+	for menu in [_variant_menu, _solid_menu, _group_menu, _export_menu, _units_popup,
 			model_history_panel.apply_menu if model_history_panel != null else null,
 			properties_panel.step_menu if properties_panel != null else null]:
 		if menu != null and menu.visible: menu.hide()
@@ -535,7 +565,9 @@ func open_export_menu() -> void:
 		menu.add_radio_check_item(paper["name"], PAPER_ID + k)
 		menu.set_item_checked(menu.get_item_index(PAPER_ID + k), paper["checked"])
 		menu.set_item_tooltip(menu.get_item_index(PAPER_ID + k), "The paper the drawing is made on; its scale fits the model to it")
-	_popup_under(menu, export_button.get_global_rect().position.x, export_arrow.get_global_rect().end.y + 2.0)
+	var anchor: Control = _more_button if phone_mode() and _more_button != null else export_button
+	var under_y: float = (_more_button.get_global_rect().end.y if phone_mode() and _more_button != null else export_arrow.get_global_rect().end.y) + 2.0
+	_popup_under(menu, anchor.get_global_rect().position.x, under_y)
 
 
 func pick_export(index: int) -> void:
@@ -582,6 +614,7 @@ func is_over_view(screen: Vector2) -> bool:
 		and not _bar.get_global_rect().has_point(screen) and not _status.get_global_rect().has_point(screen) \
 		and not history_covers(screen) \
 		and (not properties_panel.visible or not properties_panel.get_global_rect().has_point(screen)) \
+		and not more_open() \
 		and (_pick_list == null or not _pick_list.visible or not _pick_list.get_global_rect().has_point(screen)) \
 		and (_profile_strip == null or not _profile_strip.visible or not _profile_strip.get_global_rect().has_point(screen)) \
 		and (_option_strip == null or not _option_strip.visible or not _option_strip.get_global_rect().has_point(screen)) \
@@ -885,7 +918,7 @@ func _make_profile_editor(root: Control) -> void:
 
 func update_toolbar_hint(text: String) -> void:
 	sync_variant_faces()
-	if text == "":
+	if text == "" or phone_mode():      # it only names keys, which a phone hasn't got
 		_toolbar_note.hide()
 		return
 	if _toolbar_note_text.text != text:
@@ -988,12 +1021,48 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	_toolbar_flow.add_theme_constant_override("v_separation", 4)
 	_toolbar_flow.visible = false
 	_toolbar_stack.add_child(_toolbar_flow)
+	_phone_flow = HFlowContainer.new()
+	_phone_flow.name = "PhoneToolbar"
+	_phone_flow.add_theme_constant_override("h_separation", 6)
+	_phone_flow.add_theme_constant_override("v_separation", 4)
+	_phone_flow.visible = false
+	_toolbar_stack.add_child(_phone_flow)
+	_phone_tools_track = PanelContainer.new()
+	_phone_tools_track.add_theme_stylebox_override("panel", box(c(Color(0.86, 0.86, 0.88), Color(0.24, 0.24, 0.26)), 7, Color(0, 0, 0, 0), 0, Vector2(2, 2)))
+	_phone_tools_row = HBoxContainer.new()
+	_phone_tools_row.add_theme_constant_override("separation", 2)
+	_phone_tools_track.add_child(_phone_tools_row)
+	_phone_flow.add_child(_phone_tools_track)
+	_phone_undo_row = HBoxContainer.new()
+	_phone_undo_row.add_theme_constant_override("separation", 6)
+	_phone_flow.add_child(_phone_undo_row)
+	_more_button = Button.new()
+	_more_button.name = "MoreButton"
+	_more_button.theme_type_variation = "ToolbarButton"
+	_more_button.text = "More"
+	_more_button.icon = icon_for("arrow_down")
+	_more_button.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_more_button.add_theme_constant_override("icon_max_width", 12)
+	_more_button.tooltip_text = "More tools and actions"
+	_more_button.focus_mode = Control.FOCUS_NONE
+	_more_button.pressed.connect(_toggle_more)
+	_phone_flow.add_child(_more_button)
 	var row := _toolbar_row
 	var apart := func(t): return t.get("apart", false)
-	_tools_track = _segments(m.tool_list.filter(func(t): return not apart.call(t)), false)
+	var main_tools: Array = m.tool_list.filter(func(t): return not apart.call(t))
+	_tools_track = _segments(main_tools, false)
 	_tools_row = _tools_track.get_child(0) as HBoxContainer
 	_tools_items.clear()
-	for child in _tools_row.get_children(): _tools_items.append(child as Control)
+	_tool_item_by_id.clear()
+	_tool_home.clear()
+	var main_idx := 0
+	for child in _tools_row.get_children():
+		var ctrl := child as Control
+		_tools_items.append(ctrl)
+		var tid: String = main_tools[main_idx]["id"]
+		_tool_item_by_id[tid] = ctrl
+		_tool_home[tid] = [_tools_row, main_idx]
+		main_idx += 1
 	row.add_child(_tools_track)
 	_toolbar_trailing.clear()
 	_toolbar_trailing.append(_make_solid_group(row))
@@ -1006,6 +1075,8 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 		b.pressed.connect(run_menu.bind(id))
 		row.add_child(b)
 		_toolbar_trailing.append(b)
+		if id == "undo": _undo_button = b
+		else: _redo_button = b
 	if not Commands.play_only: _toolbar_trailing.append(_make_export_button(row))
 	_toolbar_spacer = Control.new(); _toolbar_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _toolbar_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(_toolbar_spacer)
@@ -1019,7 +1090,7 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 		units_button.theme_type_variation = "ToolbarButton"
 		units_button.text = "Units"
 		units_button.tooltip_text = "Units menu: how lengths are shown and rounded"
-		_drops(units_button, m.menus.units_rows, m.menus.on_units_menu)
+		_units_popup = _drops(units_button, m.menus.units_rows, m.menus.on_units_menu)
 		row.add_child(units_button)
 		_toolbar_trailing.append(units_button)
 	var properties_button := Button.new()
@@ -1032,7 +1103,8 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	row.add_child(properties_button)
 	_toolbar_trailing.append(properties_button)
 	if not Commands.play_only: _toolbar_trailing.append(_make_feedback_button(row))
-	var apart_track := _segments(m.tool_list.filter(apart), false)
+	var apart_tools: Array = m.tool_list.filter(apart)
+	var apart_track := _segments(apart_tools, false)
 	if not menu_bar:
 		var wood := Button.new()
 		wood.theme_type_variation = "SegmentArrow"
@@ -1042,6 +1114,9 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 		tool_buttons["paint"].add_sibling(wood)
 	row.add_child(apart_track)
 	_toolbar_trailing.append(apart_track)
+	for t in apart_tools:
+		_tool_item_by_id[t["id"]] = apart_track
+	_make_more_menu(root)
 	root.resized.connect(_layout_toolbar)
 	_layout_toolbar(true)
 	_variant_menu = PopupMenu.new()
@@ -1220,7 +1295,7 @@ func _dock_history() -> void:
 	var panel_w := minf(360.0, maxf(240.0, root.size.x - 20.0 - inset)) if root != null and root.size.x > 0.0 else 360.0
 	properties_panel.offset_left = -panel_w - inset
 	properties_panel.offset_right = -10 - inset
-	properties_panel.offset_top = (_bar.get_global_rect().end.y + 8.0) if toolbar_flowed() else 60.0
+	properties_panel.offset_top = (_bar.get_global_rect().end.y + 8.0) if (toolbar_flowed() or phone_mode()) else 60.0
 	_place_history()
 	_place_level_trail()
 	_place_toolbar_hint()
@@ -1279,7 +1354,7 @@ func _place_history() -> void:
 		control.offset_top = bar_bottom
 		control.offset_bottom = _status.position.y - root.size.y
 	if properties_panel != null:
-		properties_panel.offset_top = (bar_bottom + 8.0) if toolbar_flowed() else 60.0
+		properties_panel.offset_top = (bar_bottom + 8.0) if (toolbar_flowed() or phone_mode()) else 60.0
 
 
 func history_covers(screen: Vector2) -> bool:
@@ -1294,6 +1369,207 @@ func offer_history_redo(choices: Array) -> void:
 
 func toolbar_flowed() -> bool:
 	return _toolbar_mode == TOOLBAR_FLOW
+
+
+func phone_mode() -> bool:
+	return _toolbar_mode == TOOLBAR_PHONE
+
+
+func more_open() -> bool:
+	return _more_overlay != null and _more_overlay.visible
+
+
+func more_tool_ids() -> Array[String]:
+	"""Every visible tool in m.tool_list that is not pinned in PHONE_TOOLS (new tools land in More automatically)."""
+	var out: Array[String] = []
+	for t in m.tool_list:
+		var id: String = t["id"]
+		if not PHONE_TOOLS.has(id): out.append(id)
+	return out
+
+
+func set_phone_touched(on: bool) -> void:
+	if phone_touched == on: return
+	phone_touched = on
+	_layout_toolbar(true)
+
+
+func set_touchscreen(on: bool) -> void:
+	if has_touchscreen == on: return
+	has_touchscreen = on
+	_layout_toolbar(true)
+
+
+func on_tool_changed(tool_id: String) -> void:
+	"""Keep the active tool's button visible in the phone bar when a tool from More is put in hand."""
+	if not phone_mode(): return
+	if _phone_active_tool == tool_id: return
+	_sync_phone_active_tool(tool_id)
+	_bar.set_deferred("offset_bottom", 0.0)
+
+
+func _reparent_to(item: Control, target: Control, idx := -1) -> void:
+	if item == null or target == null: return
+	if item.get_parent() != target:
+		if item.get_parent() != null: item.get_parent().remove_child(item)
+		target.add_child(item)
+	if idx >= 0 and idx < target.get_child_count():
+		target.move_child(item, idx)
+
+
+func _sync_phone_active_tool(tool_id: String) -> void:
+	# Return the previous extra tool (if any) back to its desktop home (hidden while desktop rows are hidden).
+	if _phone_active_tool != "" and not PHONE_TOOLS.has(_phone_active_tool):
+		var prev: Control = _tool_item_by_id.get(_phone_active_tool)
+		if prev != null:
+			if _tool_home.has(_phone_active_tool):
+				_reparent_to(prev, _tool_home[_phone_active_tool][0], _tool_home[_phone_active_tool][1])
+			elif _toolbar_trailing.has(prev):
+				_reparent_to(prev, _toolbar_row)
+	_phone_active_tool = tool_id
+	var idx := 1  # right after _phone_tools_track
+	if tool_id != "" and not PHONE_TOOLS.has(tool_id) and _tool_item_by_id.has(tool_id):
+		var extra: Control = _tool_item_by_id[tool_id]
+		_reparent_to(extra, _phone_flow, idx)
+		idx += 1
+	_reparent_to(_undo_button, _phone_undo_row, 0)
+	_reparent_to(_redo_button, _phone_undo_row, 1)
+	_reparent_to(_phone_undo_row, _phone_flow, idx); idx += 1
+	_reparent_to(_more_button, _phone_flow, idx)
+
+
+func _make_more_menu(parent: Control) -> void:
+	_more_overlay = Control.new()
+	_more_overlay.name = "MoreOverlay"
+	_more_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_more_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_more_overlay.visible = false
+	_more_overlay.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			_more_overlay.accept_event()
+			if not e.pressed: close_more())
+	parent.add_child(_more_overlay)
+	_more_panel = PanelContainer.new()
+	_more_panel.name = "MorePanel"
+	var pbox := box(c(Color(0.98, 0.98, 0.99, 0.98), Color(0.18, 0.18, 0.20, 0.98)), 10,
+		c(Color(0.72, 0.72, 0.74), Color(0.32, 0.32, 0.35)), 1, Vector2(10, 10))
+	pbox.shadow_color = Color(0, 0, 0, 0.22); pbox.shadow_size = 16
+	_more_panel.add_theme_stylebox_override("panel", pbox)
+	_more_overlay.add_child(_more_panel)
+	_more_scroll = ScrollContainer.new()
+	_more_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_more_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_more_panel.add_child(_more_scroll)
+	_more_list = VBoxContainer.new()
+	_more_list.add_theme_constant_override("separation", 8)
+	_more_scroll.add_child(_more_list)
+	root.resized.connect(_place_more_panel)
+
+
+func _toggle_more() -> void:
+	if more_open(): close_more()
+	else: open_more()
+
+
+func open_more() -> void:
+	if _more_overlay == null: return
+	close_popups()
+	_rebuild_more_menu()
+	if _more_overlay.get_parent() == root:
+		root.move_child(_more_overlay, root.get_child_count() - 1)
+	_more_overlay.visible = true
+	_place_more_panel()
+
+
+func close_more() -> void:
+	if _more_overlay != null: _more_overlay.visible = false
+
+
+func _more_item_button(item_name: String, label: String, icon_id: String, on_press: Callable,
+		toggled := false, is_pressed := false, is_disabled := false) -> Button:
+	var b := Button.new()
+	b.name = item_name
+	b.text = label
+	var ic := icon_for(icon_id) if icon_id != "" else null
+	if ic != null:
+		b.icon = ic
+		b.add_theme_constant_override("icon_max_width", 22)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size = Vector2(156, 44)
+	b.toggle_mode = toggled
+	if toggled: b.button_pressed = is_pressed
+	b.disabled = is_disabled
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(func():
+		close_more()
+		on_press.call())
+	return b
+
+
+func _rebuild_more_menu() -> void:
+	for child in _more_list.get_children():
+		_more_list.remove_child(child)
+		child.queue_free()
+	var tools_grid := GridContainer.new()
+	tools_grid.name = "MoreTools"
+	tools_grid.columns = 2
+	tools_grid.add_theme_constant_override("h_separation", 6)
+	tools_grid.add_theme_constant_override("v_separation", 6)
+	_more_list.add_child(tools_grid)
+	for t in m.tool_list:
+		var id: String = t["id"]
+		if PHONE_TOOLS.has(id): continue
+		var btn := _more_item_button("MoreTool_" + id, t["label"], t.get("icon", id),
+			run_menu.bind(id), true, m.tool == id)
+		btn.set_meta("tool_id", id)
+		tools_grid.add_child(btn)
+	_more_list.add_child(HSeparator.new())
+	var cmds_grid := GridContainer.new()
+	cmds_grid.name = "MoreCommands"
+	cmds_grid.columns = 2
+	cmds_grid.add_theme_constant_override("h_separation", 6)
+	cmds_grid.add_theme_constant_override("v_separation", 6)
+	_more_list.add_child(cmds_grid)
+	var solid_icon: String = "solid_" + str(m.menus.solid_last).to_lower()
+	cmds_grid.add_child(_more_item_button("MoreCmd_solid", "Solid", solid_icon,
+		open_solid_menu, false, false, not m.menus.solid_ready()))
+	cmds_grid.add_child(_more_item_button("MoreCmd_group", "Group", "assemble", open_group_menu))
+	cmds_grid.add_child(_more_item_button("MoreCmd_grid", "Grid", "grid",
+		run_menu.bind("grid"), true, m.grid_snap))
+	cmds_grid.add_child(_more_item_button("MoreCmd_newboard", "New board", "newboard",
+		run_menu.bind("newboard"), true, m.new_board))
+	if _units_popup != null:
+		cmds_grid.add_child(_more_item_button("MoreCmd_units", "Units", "",
+			func(): _fill_and_popup_rows(_units_popup, m.menus.units_rows, _more_button)))
+	cmds_grid.add_child(_more_item_button("MoreCmd_properties", "Properties", "properties",
+		func():
+			properties_panel.visible = not properties_panel.visible
+			if properties_panel.visible: properties_panel.refresh_requested.emit(),
+		true, properties_panel.visible))
+	if not Commands.play_only:
+		var exp_item := Commands.find(m.menus.export_last)
+		cmds_grid.add_child(_more_item_button("MoreCmd_export", "Export", exp_item.get("icon", "export"), open_export_menu))
+		cmds_grid.add_child(_more_item_button("MoreCmd_feedback", "Feedback", "feedback",
+			func(): if run_menu.is_valid(): run_menu.call("feedback")))
+
+
+func _place_more_panel() -> void:
+	if not more_open() or root == null: return
+	_more_list.reset_size()
+	var content_sz := _more_list.get_combined_minimum_size()
+	var bar_bottom: float = _bar.get_global_rect().end.y + 4.0
+	var foot: float = _status.get_global_rect().position.y if _status != null else root.size.y
+	var max_w := maxf(200.0, root.size.x - 16.0)
+	var max_h := maxf(120.0, foot - bar_bottom - 12.0)
+	var want_w := minf(max_w, content_sz.x + 28.0)
+	var want_h := minf(max_h, content_sz.y + 24.0)
+	_more_scroll.custom_minimum_size = Vector2(maxf(0.0, want_w - 20.0), maxf(0.0, want_h - 20.0))
+	_more_panel.size = Vector2(want_w, want_h)
+	var x := root.size.x - want_w - 8.0
+	if _more_button != null and _more_button.is_visible_in_tree():
+		x = _more_button.get_global_rect().end.x - want_w
+	x = clampf(x, 8.0, maxf(8.0, root.size.x - want_w - 8.0))
+	_more_panel.position = Vector2(x, bar_bottom)
 
 
 func _tools_track_width() -> float:
@@ -1334,64 +1610,74 @@ func toolbar_two_row_width() -> float:
 
 
 func _layout_toolbar(force := false) -> void:
-	"""Keep the toolbar on one row when it fits, two rows in narrow desktop windows, and a wrapping flow only when
-	even two rows would run off the edge (e.g. a phone held upright)."""
-	if _bar == null or root == null or _toolbar_row == null or _toolbar_overflow == null or _toolbar_flow == null: return
+	"""Keep the toolbar on one row when it fits, two rows in narrow desktop windows, a wrapping flow only when
+	even two rows would run off the edge with a mouse, and the compact phone bar (6 tools, Undo, Redo, More) on a
+	touch screen narrower than the full toolbar or after a finger touches one."""
+	if _bar == null or root == null or _toolbar_row == null or _toolbar_overflow == null or _toolbar_flow == null or _phone_flow == null: return
 	var avail := root.size.x
 	var mode := TOOLBAR_SINGLE
+	var is_touch := has_touchscreen or phone_touched
 	if avail > 0.0:
-		if avail < toolbar_two_row_width():
+		if is_touch and avail < toolbar_single_row_width():
+			mode = TOOLBAR_PHONE
+		elif avail < toolbar_two_row_width():
 			mode = TOOLBAR_FLOW
 		elif avail < toolbar_single_row_width():
 			mode = TOOLBAR_DOUBLE
 	if mode != _toolbar_mode:
+		if _toolbar_mode == TOOLBAR_PHONE:
+			close_more()
+			_phone_active_tool = ""
 		_toolbar_mode = mode
-		if mode == TOOLBAR_FLOW:
+		if mode == TOOLBAR_PHONE:
+			var pidx := 0
+			for tid in PHONE_TOOLS:
+				var item: Control = _tool_item_by_id.get(tid)
+				if item != null:
+					_reparent_to(item, _phone_tools_row, pidx)
+					pidx += 1
+			_toolbar_row.visible = false
+			_toolbar_overflow.visible = false
+			_toolbar_flow.visible = false
+			_phone_flow.visible = true
+			_sync_phone_active_tool(m.tool)
+		elif mode == TOOLBAR_FLOW:
 			var idx := 0
 			for item in _tools_items:
-				if item.get_parent() != _toolbar_flow:
-					item.get_parent().remove_child(item)
-					_toolbar_flow.add_child(item)
-				_toolbar_flow.move_child(item, idx)
+				_reparent_to(item, _toolbar_flow, idx)
 				idx += 1
 			for item in _toolbar_trailing:
 				if item == _toolbar_spacer: continue
-				if item.get_parent() != _toolbar_flow:
-					item.get_parent().remove_child(item)
-					_toolbar_flow.add_child(item)
-				_toolbar_flow.move_child(item, idx)
+				_reparent_to(item, _toolbar_flow, idx)
 				idx += 1
+			_phone_flow.visible = false
 			_toolbar_row.visible = false
 			_toolbar_overflow.visible = false
 			_toolbar_flow.visible = true
 		else:
 			for i in _tools_items.size():
-				var item := _tools_items[i]
-				if item.get_parent() != _tools_row:
-					item.get_parent().remove_child(item)
-					_tools_row.add_child(item)
-				_tools_row.move_child(item, i)
+				_reparent_to(_tools_items[i], _tools_row, i)
 			var target: HBoxContainer = _toolbar_overflow if mode == TOOLBAR_DOUBLE else _toolbar_row
 			var insert_at := 1 if target == _toolbar_row else 0
 			for item in _toolbar_trailing:
-				if item.get_parent() != target:
-					item.get_parent().remove_child(item)
-					target.add_child(item)
-				target.move_child(item, insert_at)
+				_reparent_to(item, target, insert_at)
 				insert_at += 1
+			_phone_flow.visible = false
 			_toolbar_flow.visible = false
 			_toolbar_row.visible = true
 			_toolbar_overflow.visible = (mode == TOOLBAR_DOUBLE)
 		force = true
-	if force or mode == TOOLBAR_FLOW:
+	if force or mode == TOOLBAR_FLOW or mode == TOOLBAR_PHONE:
 		_bar.offset_left = 0.0
 		_bar.offset_right = 0.0
 		_bar.offset_top = 0.0
 		_bar.offset_bottom = 0.0
-		if mode == TOOLBAR_FLOW:
+		if mode == TOOLBAR_FLOW or mode == TOOLBAR_PHONE:
 			_bar.set_deferred("offset_bottom", 0.0)
 	if properties_panel != null and model_history_panel != null:
 		_dock_history()
+	if more_open():
+		_place_more_panel()
 
 
 func _layout_status() -> void:
@@ -1448,10 +1734,24 @@ func _web_hooks() -> void:
 		var box_r := _measure.ui_box.get_global_rect() if _measure != null and _measure.ui_box != null else Rect2()
 		var lbl_lines := _status_label.get_line_count() if _status_label != null else 0
 		var note_r := _toolbar_note.get_global_rect() if _toolbar_note != null and _toolbar_note.visible else Rect2()
+		var more_r := _more_button.get_global_rect() if _more_button != null and _more_button.is_visible_in_tree() else Rect2()
+		var more_items := {}
+		if more_open():
+			for grid in _more_list.get_children():
+				if grid is GridContainer:
+					for btn in grid.get_children():
+						if btn is Button and btn.is_visible_in_tree():
+							var br: Rect2 = btn.get_global_rect()
+							var key: String = str(btn.get_meta("tool_id", btn.name))
+							more_items[key] = [br.position.x, br.position.y, br.size.x, br.size.y]
 		win.napkinOut = JSON.stringify({
 			"view": [root.size.x, root.size.y],
 			"toolbar": [bar_r.position.x, bar_r.position.y, bar_r.size.x, bar_r.size.y],
 			"toolbar_mode": _toolbar_mode,
+			"phone_mode": phone_mode(),
+			"more_open": more_open(),
+			"more_button": [more_r.position.x, more_r.position.y, more_r.size.x, more_r.size.y],
+			"more_items": more_items,
 			"tools": tools,
 			"arrows": arrows,
 			"status": [st_r.position.x, st_r.position.y, st_r.size.x, st_r.size.y],
