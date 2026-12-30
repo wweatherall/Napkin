@@ -587,6 +587,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T678 | Guides and snaps that missed or went another way (William's notes, 2026-12-29) | Open |
 | T679 | A typed minus that didn't go back, a push that switched direction, and measurements wit... | Open |
 | T680 | ⌘S names the file, a print says where it is, and panels don't overlap (William's notes,... | Open |
+| T681 | Undo and redo under the left hand (William's notes, 2026-12-29) | Open |
 
 ## Tunables
 
