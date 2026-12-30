@@ -586,6 +586,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T679 | A typed minus that didn't go back, a push that switched direction, and measurements wit... | On the board (H934) |
 | T680 | ⌘S names the file, a print says where it is, and panels don't overlap (William's notes,... | On the board (H935) |
 | T681 | Undo and redo under the left hand (William's notes, 2026-12-29) | On the board (H936) |
+| T682 | Fingers move the view on Napkin's own page too, as in the tutorial: pinch, two-finger t... | Open |
 
 ## Tunables
 
