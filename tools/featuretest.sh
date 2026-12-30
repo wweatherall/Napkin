@@ -216,7 +216,7 @@ elif [ "$FULL" -eq 0 ] && [ "$TOOLS_ONLY" -eq 0 ] && [ -f tests/merge_set.json ]
     if grep -qx unsure <<< "$SELECTED"; then
       echo "features mode: can't tell what changed (a detached checkout: set GATE_BASE to the commit it started from), so everything runs"
     elif [ -n "$ADDED" ]; then
-      echo "added from night-only for this change: $(paste -sd' ' <<< "$ADDED")"
+      echo "added from night-only for this change: $(paste -sd' ' - <<< "$ADDED")"
     fi
   fi
 else

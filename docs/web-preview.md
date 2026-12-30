@@ -170,6 +170,7 @@ The suite in parts, to run side by side: `PIPS_MOVES_ONLY=1` (moves, progressive
 and H913's five regressions plus three 8-kitten runs of the 185453 stairs; `=h913` runs H913 alone),
 `=crowds` (crowds and replays), `=snaps` (snapping to landforms), `=no` (the levels)
 with `PIPS_TOOLS_ONLY=1` or `PIPS_SOLVED_ONLY=1`; `PIPS_SOLVE=8,8,8` repeats levels, `PIPS_TRACE=1` says who is slow and why.
+When replaying `PLAYED` cases, check the replay logs for unintended state transitions (not just pass/fail) to catch subtle animation regressions.
 
 Test: in a fresh worktree, import Pips's models and sounds once first (`bash -c '. tools/find_programs.sh; "$GD" --headless --path viewport --import'`). `probes/pips/freecad_web_in_node.cjs <port>` runs the slim FreeCAD web build's `worker.js` in Node as a TCP worker (folder
 beside it: `fc/` = the FreeCAD build, `worker/` = Napkin's worker files plus `files.json`; start a fresh one per test run, as its
