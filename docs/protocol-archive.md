@@ -414,3 +414,4 @@ One line per version, written by tools/number_protocol.py at merge (H643).
 - 136 (H905): - bodies.json entries carry `name`, what the part is called everywhere (what a person typed, else its shape and number: "Cylinder 5"); a Trim's note names the boards left out of it (H905).
 - 137 (H914): H914: line accepts face_point, the first pick on a board for a chain that continues beyond its edge.
 - 138 (H917): H917: make_assembly accepts assembly, the open parent group. Its direct boards, rows and child groups can be grouped inside it.
+- 139 (H931): A refused fillet or chamfer can return blocked_targets, indices into the requested targets to highlight for retry.

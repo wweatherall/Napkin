@@ -996,6 +996,7 @@ func _on_answered(resp: Dictionary) -> void:
 		var ok_note: String = pres.board_view.apply_sync(result, rejections, status)
 		camera_rig.fit_opened()
 		menus.on_solid_answer(result.ops)
+		if tool == "fillet": tools[tool].on_cut_answer(result.ops)
 		var prefs_note: String = live_prefs._startup_prefs_problem
 		if status.sync_answer(doc.last_sync_ms, result.get("how", "") == "rebuilt",
 				rejections.reject_note, ok_note, prefs_note if prefs_note != "" else files.project_note):

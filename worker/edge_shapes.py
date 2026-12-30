@@ -95,8 +95,9 @@ class Round:
         except Exception:       # OCC's StdFail_NotDone: no rounding at this radius
             return False
 
-    def refusal(self, m, solid, names, label):
-        return m.fillet_refusal(solid, names, self.radius, label)
+    def refusal(self, m, solid, names, label, details=None):
+        return m.edge_refusal(solid, names, label, self, self.radius,
+                              lambda group, r, check_time: Round(r).fits(m, solid, group), details=details)
 
     def unmade(self, label):
         return f"FreeCAD couldn't round {label}'s edges at {_mm(self.radius)} mm"
@@ -166,19 +167,32 @@ class Bevel:
         return m.chamfer_shape(solid, [solid.getElement(n) for n in names], self.size, self._other(m, solid, names),
                                flipped) is not None
 
-    def refusal(self, m, solid, names, label):
-        return m.chamfer_refusal(solid, names, self.size, self._other(m, solid, names), label,
-                                 self.sides(m, solid, names).get(True, []))
+    def refusal(self, m, solid, names, label, details=None):
+        flipped = {}
+        other = self._other(m, solid, names)
+
+        def fits(group, size, check_time):
+            # Resolve each side once, on demand. Finding a side can itself try a chamfer.
+            for name in group:
+                if name not in flipped:
+                    flipped[name] = True in self.sides(m, solid, [name], check_time)
+            second = self._other(m, solid, group)
+            if second is not None:
+                second *= size / self.size
+            return m.chamfer_shape(solid, [solid.getElement(n) for n in group], size, second,
+                                   [solid.getElement(n) for n in group if flipped[n]], check_time) is not None
+
+        return m.edge_refusal(solid, names, label, self, self.size, fits, other, details)
 
     def unmade(self, label):
         return f"FreeCAD couldn't chamfer {label}'s edges at {self.label.removeprefix('Chamfer ')}"
 
-    def sides(self, m, solid, names):
+    def sides(self, m, solid, names, check_time=None):
         if self.even:
             return {False: names}
         if self.freecad_flip is not None:
             return {self.freecad_flip: names}
-        return m.chamfer_groups(solid, names, self.flip)
+        return m.chamfer_groups(solid, names, self.flip, check_time)
 
     def put(self, feat, flip=False):
         feat.ChamferType = "Equal distance" if self.even else "Two distances" if self.size2 is not None else "Distance and Angle"

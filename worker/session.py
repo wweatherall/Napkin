@@ -1563,6 +1563,8 @@ class Session:
             entry.update(status="failed", message=shown)
             if isinstance(e, OpError) and e.about:
                 entry["about"] = list(e.about)
+            if isinstance(e, OpError) and e.blocked_targets:
+                entry["blocked_targets"] = list(e.blocked_targets)
             print(f"WORKER op failed: {canon(op)} -> {raw}", flush=True)
         finally:
             self.model._prior_ops = ()
@@ -1892,7 +1894,7 @@ class Session:
     def status(self):
         out = []
         for e in self.applied:
-            s = {k: e[k] for k in ("id", "type", "status", "changed", "message", "about", "ms") if k in e}
+            s = {k: e[k] for k in ("id", "type", "status", "changed", "message", "about", "blocked_targets", "ms") if k in e}
             s.setdefault("id", e["op"].get("id"))
             s.setdefault("type", e["op"].get("type"))
             out.append(s)

@@ -360,6 +360,73 @@ def plans_page_doesnt_stop_a_merge(folder):
 
 
 # ---------------- what William met lately ----------------
+@bug("H931", "a refused rounding blamed a wide face and left no way to leave out the edges that stopped it")
+def a_refusal_names_the_edge_that_stops_it(folder):
+    s = Session("")
+    stock = board("b1")
+    top = dict(body="b1", a=[0, 0, 20], b=[100, 0, 20])
+    bottom = dict(body="b1", a=[0, 0, 0], b=[100, 0, 0])
+    upright = dict(body="b1", a=[100, 50, 0], b=[100, 50, 20])
+    for kind, size in (("fillet", dict(radius=30)), ("chamfer", dict(size=30))):
+        s.sync(stock + [dict(id=kind, type=kind, targets=[upright, top, top], **size)])
+        answer = s.status()[-1]
+        see(kind + " marks both picks of the bad edge and keeps the good one",
+            answer.get("blocked_targets") == [1, 2] and "19.99 mm" in answer["message"], answer)
+        see("the refusal makes no cut", abs(s.model.body("b1").Tip.Shape.Volume - 100000) < 1e-4)
+    s.sync(stock + [dict(id="pair", type="fillet", radius=12, targets=[top, bottom])])
+    answer = s.status()[-1]
+    see("both work at 12 alone, together only at 9.99, leaving out one is enough",
+        len(answer.get("blocked_targets", [])) == 1 and "alone" in answer["message"]
+        and "9.99 mm" in answer["message"] and "12 mm" in answer["message"], answer)
+    # A stalled search must never mark an untried edge, even if it too would have failed.
+    from unittest.mock import patch
+    import fillet
+    with patch.object(fillet, "EDGE_REFUSAL_SECONDS", 0):
+        s.sync(stock + [dict(id="none", type="chamfer", size=30, targets=[top, upright])])
+        answer = s.status()[-1]
+        see("no trials means no marked edges and no claim about a smaller size",
+            not answer.get("blocked_targets") and "stopped looking" in answer["message"]
+            and "try fewer edges" in answer["message"].lower() and "size" not in answer["message"], answer)
+    with patch.object(fillet, "monotonic", side_effect=[0, 1, 16]):
+        s.sync(stock + [dict(id="partial", type="fillet", radius=30, targets=[top, top, bottom, upright])])
+        answer = s.status()[-1]
+        see("only the first edge was tried and failed, so mark both of its picks",
+            answer.get("blocked_targets") == [0, 1] and "At least 1 edge fails even alone" in answer["message"]
+            and "stopped looking" in answer["message"] and "Leave out" not in answer["message"], answer)
+    with patch.object(fillet, "monotonic", side_effect=[0, 1, 2, 3, 16]):
+        s.sync(stock + [dict(id="group", type="fillet", radius=12, targets=[top, bottom, upright])])
+        answer = s.status()[-1]
+        see("unfinished group search leaves individually good picks alone",
+            not answer.get("blocked_targets") and "stopped looking" in answer["message"]
+            and "Leave out" not in answer["message"], answer)
+    with patch.object(fillet, "monotonic", side_effect=[0, 1, 2, 16]):
+        s.sync(stock + [dict(id="smaller", type="fillet", radius=12, targets=[top, bottom])])
+        answer = s.status()[-1]
+        see("a completed subset survives an interrupted size search",
+            answer.get("blocked_targets") == [1] and "Leave out 1" in answer["message"]
+            and "stopped looking" in answer["message"] and "size" not in answer["message"], answer)
+    with patch.object(fillet, "EDGE_REFUSAL_SECONDS", 0):
+        ops = stock + [rounded("round", "b1", 0, 100, 20)]
+        s.sync(ops)
+        s.sync(ops + [dict(id="thin", type="property_edit", body="b1", object=pad_of(s, "b1"),
+                           property="Length", value="4", mode="value")])
+        answer = s.status()[-1]
+        see("an edit that breaks a later rounding also stops and offers the preceding step",
+            "stopped looking" in answer["message"] and "step 1" in answer["message"]
+            and "smaller" not in answer["message"], answer)
+    # A sharp corner needs more setback than its radius. Both faces are at least 20 mm wide.
+    pts = [[0, 0, 0], [20, 0, 0], [20, 4, 0]]
+    lines = [dict(id=f"l{i}", type="line", plane=dict(origin=pts[i], normal=Z), end=pts[(i + 1) % 3]) for i in range(3)]
+    lines[2]["outline"] = pts
+    wedge = dict(id="n", type="new_board", target=dict(rect="l2"), distance=20, body="a")
+    tip = dict(body="a", a=pts[0], b=[0, 0, 20])
+    s.sync(lines + [wedge, dict(id="tip", type="fillet", radius=5, targets=[tip])])
+    answer = s.status()[-1]
+    see("a wide face isn't a reason to refuse a small radius",
+        answer.get("blocked_targets") == [0] and "across" not in answer["message"]
+        and "largest size" in answer["message"], answer)
+
+
 @bug("H647", "stray dots beside a board with rounded corners")
 def no_dots_beside_a_rounded_corner(folder):
     from export import _mesh_bytes

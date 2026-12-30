@@ -107,9 +107,10 @@ def edge_sag(edge):
 
 
 class OpError(Exception):
-    def __init__(self, message, about=()):
+    def __init__(self, message, about=(), *, blocked_targets=()):
         super().__init__(message)
         self.about = tuple(about)
+        self.blocked_targets = tuple(blocked_targets)
 
 
 def is_line(edge):

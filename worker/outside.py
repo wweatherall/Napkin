@@ -241,15 +241,15 @@ class OutsideActions:
                 except OpError as e:
                     missing = e
                     continue
-                if name not in by_solid.setdefault(i, []):
-                    by_solid[i].append(name)
+                by_solid.setdefault(i, []).append((name, ref))
                 break
             else:
                 raise missing
         edges = []
-        for i, names in by_solid.items():
+        for i, pairs in by_solid.items():
+            names = list(dict.fromkeys(name for name, _ in pairs))
             if not cut.fits(self, mine[i], names):
-                raise OpError(cut.refusal(self, mine[i], names, label), about=[bid])
+                raise self._edge_error(op, cut, mine[i], names, label, bid, pairs)
             for name in names:
                 edge = mine[i].getElement(name)
                 number = numbers.get(edge.hashCode()) or next(

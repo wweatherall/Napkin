@@ -23,6 +23,7 @@ from collections import namedtuple
 from contextlib import contextmanager
 import json
 import math
+from time import monotonic
 
 import FreeCAD as App
 import Sketcher
@@ -92,7 +93,12 @@ CONTRACTS = [{
     "tool": "viewport/tools/fillet_tool.gd",
 }]
 
+EDGE_REFUSAL_SECONDS = 15.0  # Wall time for all trials after the original cut failed.
 EDGE_TOL = 0.01         # mm: an edge reference's points come from the window's float mesh
+
+
+class _SearchExpired(Exception):
+    """Stop between kernel calls. A trial already in progress has to finish."""
 
 
 def baked(feat):
@@ -132,7 +138,7 @@ class FilletActions:
                     return True
         return False
 
-    def fillet_edges(self, shape, refs, fr, allow_middle=False):
+    def fillet_edges(self, shape, refs, fr, allow_middle=False, *, pairs=None):
         """Edge names ("EdgeN") in `shape` (a board's solid in its own frame) for the edge references, in
         order, each once. A reference whose points both lie on one edge picks it (a curved edge arrives as
         many short pieces: they all pick the same edge). With `allow_middle`, a straight edge whose ends
@@ -158,6 +164,8 @@ class FilletActions:
                     raise OpError(f"{label} has no edges to round or chamfer", about=[ref["body"]])
                 raise OpError(f"an edge to round isn't on {label} any more", about=[ref["body"]])
             name = f"Edge{best + 1}"
+            if pairs is not None:
+                pairs.append((name, ref))
             if name not in names:
                 names.append(name)
         return names
@@ -697,17 +705,24 @@ class FilletActions:
         return changed
 
     @staticmethod
-    def fillet_room(shape, edge):
-        """How far across the faces beside `edge` reach, the narrowest of them (mm), or None for curved faces."""
+    def _square_faces(shape, edge):
+        """Only at a square corner does the radius give the setback on both faces."""
+        if not is_line(edge):
+            return []
+        faces = shape.ancestorsOfType(edge, Part.Face)
+        if len(faces) != 2 or not all(is_flat(f) for f in faces):
+            return []
+        return faces if abs(faces[0].normalAt(0, 0).dot(faces[1].normalAt(0, 0))) < TOL else []
+
+    def fillet_room(self, shape, edge):
+        """The narrowest face beside a square edge, in mm."""
         widths = []
         p0, p1 = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
         along = p1 - p0
         if along.Length < TOL:
             return None
         along.normalize()
-        for f in shape.ancestorsOfType(edge, Part.Face):
-            if not is_flat(f):
-                continue
+        for f in self._square_faces(shape, edge):
             across = f.normalAt(0, 0).cross(along)
             if across.Length < TOL:
                 continue
@@ -716,25 +731,127 @@ class FilletActions:
             widths.append(max(spans) - min(spans))
         return min(widths) if widths else None
 
-    def fillet_refusal(self, shape, names, radius, label):
-        """Why FreeCAD can't round these edges at this radius, in words (I71's way: the limit, then the room)."""
-        alone = []
-        for name in names:
-            edge = shape.getElement(name)
-            try:
-                if not shape.makeFillet(radius, [edge]).isValid():
-                    alone.append(edge)
-            except Exception:       # OCC's StdFail_NotDone: no rounding at this radius
-                alone.append(edge)
-        if not alone:
-            return (f"can't round these {len(names)} edges of {label} together at {_mm(radius)} mm: "
-                    "their roundings run into each other; try a smaller radius")
-        rooms = [r for r in (self.fillet_room(shape, e) for e in alone) if r is not None]
-        many = len(alone) > 1
-        what = f"{len(alone)} edges" if many else "an edge"
-        why = (f": the face beside {'them' if many else 'it'} is only {_mm(min(rooms))} mm across" if rooms
-               else ": the faces beside it are too small")
-        return f"can't round {what} of {label} at {_mm(radius)} mm{why}"
+    @staticmethod
+    def _smaller_cut(size, fits):
+        """A size that actually worked for the full set. OCC can fail at tiny sizes too."""
+        high = math.ceil(size * 100)
+        low = next((n for n in (high // 2, high // 4, high // 8, high // 16, 1)
+                    if 0 < n < high and fits(n / 100)), 0)
+        if not low:
+            return 0.001 if size > 0.001 and fits(0.001) else None
+        while high - low > 1:
+            mid = (low + high) // 2
+            if fits(mid / 100):
+                low = mid
+            else:
+                high = mid
+        return low / 100
+
+    @staticmethod
+    def _keep_together(names, fits):
+        """A tested subset in pick order, never a claim to have found the only or the largest one.
+        Try a block at once, splitting only the blocks that conflict with what we can keep."""
+        kept = []
+
+        def add(group):
+            if (not kept and len(group) == 1) or fits(kept + group):
+                kept.extend(group)
+            elif len(group) > 1:
+                half = len(group) // 2
+                add(group[:half])
+                add(group[half:])
+
+        if names:
+            add(names)
+        return kept
+
+    def edge_refusal(self, shape, names, label, cut, size, fits, other=None, details=None):
+        """Test the requested size separately and together. Only the edge tool has picks it can offer to omit."""
+        deadline = monotonic() + EDGE_REFUSAL_SECONDS
+
+        def check_time():
+            if monotonic() >= deadline:
+                raise _SearchExpired
+
+        def trial(group, distance):
+            check_time()
+            return fits(group, distance, check_time)
+
+        def sizes(d):
+            text = f"{d:g} mm"
+            if other is not None and abs(size - other) >= 1e-9:
+                text += f" and {d * other / size:.4g} mm"
+            return text
+
+        n = len(names)
+        edges = {name: shape.getElement(name) for name in names}
+        what = f"these {n} edges together" if n != 1 else (
+            "this edge" if is_line(edges[names[0]]) else "this curved edge")
+        where = f" on {label}" if label else ""
+        message = f"Can't {cut.verb} {what}{where} at {sizes(size)}."
+        blocked = details.get("blocked") if details is not None else None
+        bad = []
+        kept = None
+        stopped = False
+        try:
+            for name in names:
+                if n == 1 or not trial([name], size):
+                    bad.append(name)
+            if blocked is not None:
+                good = [name for name in names if name not in bad]
+                kept = self._keep_together(good, lambda group: group != names and trial(group, size))
+            smaller = self._smaller_cut(size, lambda d: trial(names, d))
+        except _SearchExpired:
+            stopped = True
+
+        limits = []
+        if stopped:
+            if bad:
+                count = "1 edge fails" if len(bad) == 1 else f"{len(bad)} edges fail"
+                message += f" At least {count} even alone."
+        elif n:
+            if not bad:
+                message += f" Each edge works alone at {sizes(size)}."
+                if cut.what == "fillet" and n == 2 and self._opposite_roundings(shape, *edges.values(), size):
+                    message += " The roundings run into each other."
+            else:
+                lengths = {_mm(edges[name].Length) for name in bad}
+                length = f" ({lengths.pop()} mm long)" if len(lengths) == 1 else ""
+                if n > 1:
+                    message += (f" One edge{length} fails even alone." if len(bad) == 1
+                                else f" {len(bad)} edges{length} fail even alone.")
+                if cut.what == "fillet":
+                    rooms = [self.fillet_room(shape, edges[name]) for name in bad]
+                    limits = [r for r in rooms if r is not None and r <= size]
+                    if limits:
+                        message += f" An adjacent face is only {_mm(min(limits))} mm across."
+        if blocked is not None:
+            # Until the entire subset search finishes, only individual failures are certain.
+            blocked.update(bad if kept is None else set(names) - set(kept))
+        if kept:
+            message += f" Leave out {n - len(kept)} to keep {len(kept)} at {sizes(size)}."
+        if stopped:
+            return message + " Napkin stopped looking. Try fewer edges."
+        if details is not None:
+            details["smaller"] = smaller
+        if smaller:
+            # A trial just under the width can round back up to it in the model's units.
+            if n == 1 and limits and min(limits) - smaller <= 0.01 + TOL:
+                return message + (" Try a smaller radius." if blocked is not None else "")
+            return f"{message} The largest size tried that fits is {sizes(smaller)}."
+        message += " The search found no size that fits, even down to 0.001 mm."
+        if blocked is not None and len(blocked) == n:
+            message += " Pick different edges."
+        return message
+
+    def _opposite_roundings(self, shape, a, b, radius):
+        """Only call it a collision on opposing parallel square edges of the same face."""
+        first, second = self._square_faces(shape, a), self._square_faces(shape, b)
+        if not any(f.isSame(g) for f in first for g in second):
+            return False
+        if a.tangentAt(a.FirstParameter).cross(b.tangentAt(b.FirstParameter)).Length > TOL:
+            return False
+        return a.distToShape(b)[0] <= 2 * radius
 
     def op_fillet(self, op):
         """Round the target edges at `radius` (T108, I94)."""
@@ -770,6 +887,14 @@ class FilletActions:
             self.note_edited(changed, op, bid, c, board)
         return changed
 
+    def _edge_error(self, op, cut, shape, names, label, bid, pairs):
+        """Carry the original picks back to the view, including every piece of a curved edge."""
+        blocked = set()
+        message = cut.refusal(self, shape, names, label, {"blocked": blocked})
+        refs = [ref for name, ref in pairs if name in blocked]
+        indices = [i for i, ref in enumerate(op["targets"]) if ref in refs]
+        return OpError(message, about=[bid], blocked_targets=indices)
+
     def _cut_board_edges(self, op, c, fr, bid, refs, label, cut):
         """Cut `refs` on Body `c`: resize the dress-up of this kind that has exactly these edges, else add one."""
         hits, fresh = self._find_existing_dressups(c, refs, fr)
@@ -780,7 +905,7 @@ class FilletActions:
                 sides = cut.sides(self, shape, names)
                 if len(sides) == 1:
                     if not cut.fits(self, shape, names):
-                        raise OpError(cut.refusal(self, shape, names, label), about=[bid])
+                        raise self._edge_error(op, cut, shape, names, label, bid, pairs)
                     held = self.hold_blind_holes(c, feat)       # blind holes on this one's face follow it (H632)
                     cut.put(feat, next(iter(sides)))
                     self.doc.recompute()
@@ -794,17 +919,17 @@ class FilletActions:
             tip = c.Tip
             shape = tip.Shape
             try:
-                names = self.fillet_edges(shape, refs, fr, allow_middle=bool(hits))
+                pairs = []
+                names = self.fillet_edges(shape, refs, fr, allow_middle=bool(hits), pairs=pairs)
             except OpError as e:
                 raise self.hole_edge_refusal(c, holes, refs, fr, bool(hits)) or e
             sides = cut.sides(self, shape, names)
             if not cut.fits(self, shape, names):
-                raise OpError(cut.refusal(self, shape, names, label), about=[bid])
+                raise self._edge_error(op, cut, shape, names, label, bid, pairs)
             for flip, group in sorted(sides.items()):
                 base = c.Tip
                 if base is not tip:        # the second group: its edges were trimmed by the first, find them by their middles
-                    group = self.edges_by_middle(base.Shape, [r for r in refs if self.fillet_edges(
-                        shape, [r], fr, allow_middle=bool(hits))[0] in group], fr)
+                    group = self.edges_by_middle(base.Shape, [r for name, r in pairs if name in group], fr)
                 feat = c.newObject(cut.feature, cut.Name)
                 feat.Base = (base, group)
                 cut.put(feat, flip)
@@ -845,7 +970,7 @@ class FilletActions:
         return out
 
     @classmethod
-    def chamfer_groups(cls, shape, names, flip):
+    def chamfer_groups(cls, shape, names, flip, check_time=None):
         """Edge names split by the FlipDirection each needs for `size` to land on the reference face (flipped
         by `flip`): FreeCAD measures from whichever face its own order puts first, which differs from edge to
         edge, so each edge is tried with a tiny two-distance chamfer and the side its first distance lands on is
@@ -858,6 +983,8 @@ class FilletActions:
             if faces:
                 mid = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2)
                 want = faces[1 if flip else 0]["into"]
+                if check_time:
+                    check_time()
                 try:
                     probe = shape.makeChamfer(0.01, 0.02, [edge])
                     lands = probe.distToShape(Part.Vertex(mid + want * 0.01))[0] < 1e-5
@@ -868,7 +995,7 @@ class FilletActions:
         return groups
 
     @staticmethod
-    def chamfer_shape(shape, edges, size, other, flipped=()):
+    def chamfer_shape(shape, edges, size, other, flipped=(), check_time=None):
         """The solid a chamfer of `size` (and `other` on the second face) on `edges` leaves, or None. `flipped`: those
         of the edges whose own face order FreeCAD measures the other way round (`chamfer_groups`); like the feature,
         they are cut after the rest, found again by their middles (H842)."""
@@ -883,9 +1010,13 @@ class FilletActions:
                     group = [FilletActions._line_through_middle(cut, e) for e in group]
                     if None in group:
                         return None
+                if check_time:
+                    check_time()
                 cut = cut.makeChamfer(first, group) if second is None else cut.makeChamfer(first, second, group)
             if not cut.isNull() and cut.isValid() and cut.Solids:
                 return cut
+        except _SearchExpired:
+            raise
         except Exception:
             pass
         return None
@@ -901,43 +1032,6 @@ class FilletActions:
                 if d.Length > TOL and abs(d.normalize().dot(along)) > 1 - 1e-9:
                     return e
         return None
-
-    def chamfer_refusal(self, shape, names, size, other, label, flipped=()):
-        """Find a smaller cut FreeCAD will make, keeping the two distances in proportion. `flipped`: names, as in
-        `chamfer_shape`."""
-        edges = [shape.getElement(name) for name in names]
-        flipped = [shape.getElement(name) for name in flipped]
-        text = f"{_mm(size)} mm" if other is None or abs(size - other) < 1e-9 else f"{_mm(size)} and {_mm(other)} mm"
-        curved = len(edges) == 1 and not is_line(edges[0])
-        what = ("this curved edge" if curved else "this edge") if len(edges) == 1 else f"these {len(edges)} edges together"
-        message = f"Can't chamfer {what} on {label} at {text}."
-        # Keep the search on the displayed 0.01-mm grid. Try several scales before giving
-        # up: a curved corner can fail at tiny distances as well as at the requested size.
-        def fits(distance):
-            second = distance * other / size if other is not None else None
-            return self.chamfer_shape(shape, edges, distance, second, flipped) is not None
-
-        high = math.ceil(size * 100)
-        low = next((n for n in (high // 2, high // 4, high // 8, high // 16, 1)
-                    if 0 < n < high and fits(n / 100)), 0)
-        if not low:
-            if size <= 0.001 or not fits(0.001):
-                return f"{message} FreeCAD found no size that fits, even down to 0.001 mm."
-            trial = "0.001 mm"
-            if other is not None and abs(size - other) >= 1e-9:
-                trial += f" and {0.001 * other / size:.4g} mm"
-            return f"{message} The largest size FreeCAD found that fits is {trial}."
-        while high - low > 1:
-            mid = (low + high) // 2
-            if fits(mid / 100):
-                low = mid
-            else:
-                high = mid
-        distance = low / 100
-        trial = f"{_mm(distance)} mm"
-        if other is not None and abs(size - other) >= 1e-9:
-            trial += f" and {distance * other / size:.4g} mm"
-        return f"{message} The largest size FreeCAD found that fits is {trial}."
 
     @staticmethod
     def _chamfer_full_width(face, start, along, length, into):

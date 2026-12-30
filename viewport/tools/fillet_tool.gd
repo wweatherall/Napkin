@@ -55,6 +55,7 @@ var _run_cache: Array = []
 var rows: Array = []            # {label, kind: "edge"|"face"|"board", key, edges: [{body, a, b}]}
 var state: Dictionary:          # what the measurements box compares while a length waits for FreeCAD
 	get: return {"rows": rows.map(func(r): return r.key), "chamfer": chamfer, "profile": profile, "flip": flip, "run": run_mode, "stop_mode": stop_mode, "stops": stops.duplicate(true), "typing_stop": typing_stop}
+var _pending_cut := {}           # op id and picks, until its answer or the next gesture
 var _hover := -1
 var _infos = null                # edge key -> its faces while a typed size is checked and drafted; null otherwise
 var _confirmed = null            # body id -> confirmed FreeCAD mesh (outward winding) while a typed size runs; null otherwise
@@ -79,6 +80,10 @@ func _title() -> String:
 
 
 func hint() -> String:
+	if not rows.is_empty() and rows[0].get("blocked", false):
+		if rows.size() > 1:
+			return "Remove the red edges with × and enter the size again, or type another size for all the edges."
+		return "FreeCAD refused the red edges. Type another size or press Esc to pick different edges."
 	if profiling():
 		if stop_mode:
 			return "Stopped profile: %s" % _stop_hint()
@@ -163,6 +168,7 @@ func variant() -> String:
 
 
 func set_variant(id: String) -> void:
+	_pending_cut.clear()
 	chamfer = id == "chamfer"
 	profile = {"profile_cut": "cut", "profile_add": "add"}.get(id, "")
 	flip = false
@@ -218,6 +224,7 @@ func busy() -> bool:
 
 
 func reset() -> void:
+	_pending_cut.clear()
 	var had := not rows.is_empty() or not stops.is_empty()
 	rows = []
 	flip = false
@@ -358,6 +365,8 @@ func _verb() -> String:
 
 func _add(row: Dictionary) -> int:
 	"""Add a row; a pick already listed is taken out instead (clicking it again). The new row's index, or -1."""
+	_pending_cut.clear()
+	hover_row(-1)
 	for i in rows.size():
 		if rows[i].key == row.key:
 			rows.remove_at(i)
@@ -377,15 +386,43 @@ func remove_row(i: int) -> void:
 	_stops_set = false
 	typing_stop = false
 	_sync_stop()
-	_hover = -1
-	ctx.view.clear_see_through()
+	hover_row(-1)
 	_show_rows()
 
 
 func hover_row(i: int) -> void:
 	"""The pointer is over row i (-1: over none): its edges amber, seen through whatever is in front."""
 	_hover = i
-	ctx.view.see_through(_segments(rows[i]) if i >= 0 and i < rows.size() else PackedVector3Array(), Palette.FILLET_AMBER)
+	var layers := []
+	for row in rows:
+		if row.get("blocked", false): layers.append([_segments(row), Palette.STATUS_ERROR])
+	if i >= 0 and i < rows.size() and not rows[i].get("blocked", false):
+		layers.append([_segments(rows[i]), Palette.FILLET_AMBER])
+	ctx.view.see_through_layers(layers)
+
+
+func on_cut_answer(ops: Array) -> void:
+	"""Keep the rejected picks editable. A late answer never replaces newer work."""
+	if _pending_cut.is_empty() or ops.is_empty() or ops.back().id != _pending_cut.id: return
+	var pending := _pending_cut
+	_pending_cut = {}
+	if not rows.is_empty(): return
+	var blocked := PackedInt32Array(ops.back().get("blocked_targets", []))
+	if blocked.is_empty(): return
+	var omit := []
+	var keep := []
+	for i in pending.edges.size():
+		if i in blocked: omit.append(pending.edges[i])
+		else: keep.append(pending.edges[i])
+	if omit.is_empty(): return
+	flip = pending.flip
+	var label := "Refused edges" if keep.is_empty() else "Leave out red edges"
+	rows.append({"kind": "group", "key": "blocked", "label": label, "blocked": true, "edges": omit})
+	if not keep.is_empty():
+		rows.append({"kind": "group", "key": "remaining", "label": "Other picked edges", "edges": keep})
+	_sync_stop()
+	_show_rows()
+	hover_row(-1)
 
 
 func _show_strip() -> void:
@@ -471,7 +508,7 @@ func _show_rows() -> void:
 func _segments(row: Dictionary) -> PackedVector3Array:
 	"""The lines to draw for a row: a picked edge shows the whole FreeCAD edge it names (T282); a face's or a
 	board's edges are listed whole already."""
-	if row.kind == "edge" and row.edges.size() == 1: return ctx.model.edge_segments(row.edges[0])
+	if row.kind in ["edge", "group"] and row.edges.size() == 1: return ctx.model.edge_segments(row.edges[0])
 	var out := PackedVector3Array()
 	if row.kind == "edge" and row.key.contains(":run:"):
 		for e in row.edges: out.append_array(ctx.model.edge_segments(e))
@@ -708,16 +745,19 @@ func _typed(txt: String) -> void:
 		return
 	var edges := _unique_edges()
 	var fits := []
+	var skipped := []
 	var left_out := {}          # [board, room] -> edges left out
 	var smooth := 0
 	for e in edges:
 		if _smooth(e):
+			skipped.append(e)
 			smooth += 1
 			continue
 		var room := _too_big(e, spec, edges)
 		if room < 0.0:
 			fits.append(e)
 			continue
+		skipped.append(e)
 		var key := [e.body, snappedf(room, 0.001)]
 		left_out[key] = left_out.get(key, 0) + 1
 	var notes := []
@@ -726,15 +766,13 @@ func _typed(txt: String) -> void:
 		var target := "%s won't fit %d edge%s of %s" % [ctx.ui.format_length(r), n,
 			"" if n == 1 else "s", ctx.model.board_name(key[0])]
 		var room := ctx.ui.format_length(key[1])
-		if chamfer:
-			notes.append("%s. The setback here must be under %s" % [target, room])
-		else:
-			notes.append("%s: the face beside %s only %s across" % [target, "it is" if n == 1 else "them is", room])
+		notes.append("%s. With these picks the setback must be under %s" % [target, room])
 	if smooth > 0:
 		notes.append("%d edge%s where the faces meet smoothly %s nothing to %s" % [smooth, "" if smooth == 1 else "s",
 			"has" if smooth == 1 else "have", "chamfer" if chamfer else "round"])
 	edges = edges.filter(func(e): return not _smooth(e))
 	if edges.is_empty() or (fits.is_empty() and not chamfer):
+		ctx.view.see_through(_segments({"kind": "group", "edges": skipped}), Palette.STATUS_ERROR)
 		ctx.ui.show_rejection("%s: nothing %s. %s" % [name, "chamfered" if chamfer else "rounded", "; ".join(notes)])
 		return
 	# FreeCAD can verify the largest setback when none pass the draft's estimate.
@@ -750,10 +788,14 @@ func _typed(txt: String) -> void:
 		action = {"type": "fillet", "targets": targets, "radius": r}
 	if _on_one_copy(edges): action["outside"] = true
 	var drawn := not verify_only and not fits.any(func(e): return e.get("existing", {}).get("stopped", false))
-	if ctx.document.append(action, _edge_prediction(fits, spec) if drawn else {}).is_empty(): return
+	var added := ctx.document.append(action, _edge_prediction(fits, spec) if drawn else {})
+	if added.is_empty(): return
 	last_size[_size_key()] = r
+	var pending := {"id": added.id, "edges": edges if verify_only else fits, "flip": flip}
 	reset()
+	_pending_cut = pending
 	if not verify_only and not notes.is_empty():
+		ctx.view.see_through(_segments({"kind": "group", "edges": skipped}), Palette.STATUS_ERROR)
 		ctx.ui.show_status("%s: left out what won't fit. %s" % [name, "; ".join(notes)])
 
 

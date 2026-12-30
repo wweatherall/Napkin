@@ -732,13 +732,13 @@ def refusal(model, body, feat, *, lost=0, edited=False, gone=False, buried=False
         elif feat.TypeId in EDGE_CUTS and link and not link[1].Shape.isNull():
             here = [n for raw, n in zip(feat.Base[1], link[2]) if not raw.startswith("?")]
             try:
-                reason = shape_of_feature(feat).refusal(model, link[1].Shape, here, board)
-                for extra in (f" of {board}", f" on {board}", " FreeCAD found"):
-                    reason = reason.replace(extra, "")
+                details = {}
+                reason = shape_of_feature(feat).refusal(model, link[1].Shape, here, None, details)
+                if details.get("smaller"):
+                    do = " Make it smaller first."
                 why += f" ({reason[0].lower()}{reason[1:].rstrip('.')})"
             except Exception:       # OCC gave up looking for the reason as well
                 pass
-            do = " Make it smaller first."
     elif number == 1:
         return OpError(f"{board} can't be made that size", about=[bid] if bid else [])
     if number > 1 and not edited:

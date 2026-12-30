@@ -738,6 +738,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T673 | Research the best game and software tutorials for ideas for ours, by Codex (William, 20... | Done |
 | T674 | Fewer tools on a phone: the ones the tutorial uses, and the rest behind More (William, ... | Done |
 | T675 | Union, cuts and drawings that failed while William made a printed part (William's notes... | Done |
+| T676 | Fillets and chamfers that refused, and the wrong reason they gave (William's notes, 202... | Done |
 
 ## Details
 

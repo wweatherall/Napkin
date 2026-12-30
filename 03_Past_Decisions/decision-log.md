@@ -577,7 +577,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T650 | While placing a hole, show and type its distances from the two nearest edges, and chang... | Parked |
 | T659 | A copy in Move snaps to the board it was copied from, so stairs can be pointed (William... | Open |
 | T664 | Our tools: start the job that was asked for, let a returned job be retaken, and list ev... | Open |
-| T676 | Fillets and chamfers that refused, and the wrong reason they gave (William's notes, 202... | On the board (H931) |
 | T677 | Add and remove edges and faces of a fillet or chamfer after it's made (William's notes,... | On the board (H932) |
 | T678 | Guides and snaps that missed or went another way (William's notes, 2026-12-29) | On the board (H933) |
 | T679 | A typed minus that didn't go back, a push that switched direction, and measurements wit... | On the board (H934) |

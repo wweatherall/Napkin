@@ -261,6 +261,27 @@ func _chamfer_steps(tool, b1: String) -> void:
 	harness._ok("30 mm on an 18 mm board makes no chamfer and reports the largest verified size",
 		doc.ops.size() == before_big and status_text.contains("17.99 mm"), status_text)
 	await harness._key(KEY_ESCAPE)
+	# H931: the 18 mm face can take either 10 mm bevel alone. Ask FreeCAD about both, then retry one.
+	tool._add(tool._edge_row({"body": b1, "a": Vector3(0, 0, 18), "b": Vector3(600, 0, 18)}))
+	tool._add(tool._edge_row({"body": b1, "a": Vector3.ZERO, "b": Vector3(600, 0, 0)}))
+	tool._show_rows()
+	await harness._type("10\n")
+	await harness._wait_wave()
+	var overlay: MeshInstance3D = tool.ctx.view._see_through
+	await harness._shot("chamfer_blocked_edges")
+	harness._ok("H931 marks the conflict and restores the other picks without cutting",
+		doc.ops.size() == before_big and _rows() == ["Leave out red edges", "Other picked edges"]
+		and overlay.mesh != null and tool.rows[0].edges.size() == 1, _rows())
+	tool.remove_row(0)
+	harness._ok("H931 removing the red row clears its mark and leaves just one edge",
+		overlay.mesh == null and tool._unique_edges().size() == 1, _rows())
+	await harness._type("10\n")
+	await harness._wait_wave()
+	harness._ok("H931 retry cuts the remaining edge at the requested size",
+		doc.ops.size() == before_big + 1 and doc.ops.back().targets.size() == 1 and doc.ops.back().size == 10.0)
+	if doc.ops.size() > before_big:
+		doc.undo()
+		await harness._wait_wave()
 	await _point_steps(b1)
 	# F again switches back
 	await harness._key(KEY_F)
