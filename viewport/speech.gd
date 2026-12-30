@@ -15,6 +15,7 @@ const SAMPLE_RATE := 16000
 const CHANNELS := 1
 const SILENCE_PEAK := 0.005       # ~-46 dBFS; below this across the whole file is treated as silence
 const DEFAULT_TIMEOUT_MS := 120000
+const MAX_RECORDING_S := 3600      # ffmpeg stops by itself: if Napkin crashes, nothing else lets go of the microphone
 const STOP_WAIT_MS := 2000
 const WAV_HEADER_BYTES := 44
 const SETUP_HINT := "Speech setup needed: run python3 tools/WRITE_DOWN_SPEECH.py --set-up"
@@ -53,6 +54,7 @@ var _transcribe_mutex := Mutex.new()
 var _transcribe_done := false
 var _transcribe_cancelled := false
 var _transcribe_start_ms := 0
+var _transcribe_limit_ms := 0     # timeout_ms, or twice the recording's own length when that's longer
 var _transcribe_pid := -1
 var _transcribe_result: Dictionary = {}
 var _transcribe_wav := ""
@@ -126,6 +128,7 @@ func start_recording(out_wav: String) -> bool:
 		"-ar", str(SAMPLE_RATE),
 		"-c:a", "pcm_s16le",
 		"-flush_packets", "1",
+		"-t", str(MAX_RECORDING_S),
 		out_wav,
 	]))
 	var pipe := OS.execute_with_pipe(ff, args, false)
@@ -174,7 +177,7 @@ func poll() -> void:
 			_finish_transcribe_thread()
 			_emit_transcribe_result(res)
 			return
-		if Time.get_ticks_msec() - _transcribe_start_ms > timeout_ms:
+		if Time.get_ticks_msec() - _transcribe_start_ms > _transcribe_limit_ms:
 			_abort_transcribe_process()
 			var wav := _transcribe_wav
 			_finish_transcribe_thread()
@@ -229,6 +232,8 @@ func transcribe_file(wav_path: String) -> bool:
 	_transcribe_result = {}
 	_transcribe_pid = -1
 	_transcribe_start_ms = Time.get_ticks_msec()
+	var wav := FileAccess.open(wav_path, FileAccess.READ)
+	_transcribe_limit_ms = maxi(timeout_ms, 2 * int(wav.get_length() * 1000 / (SAMPLE_RATE * 2)) if wav != null else 0)
 	state = State.TRANSCRIBING
 
 	var args := PackedStringArray([sp, wav_path])

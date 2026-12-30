@@ -62,6 +62,7 @@ func current_units() -> String:
 var drawing_script := ""
 var test_mode := false
 var pips := false                 # --pips: the Pips walker game on top (pips/pips.gd)
+var pips_debug := false           # --pips-debug: tutorial debug mode (desktop only; never in web build)
 var shots_dir := ""
 
 var cam: Camera3D
@@ -179,6 +180,9 @@ func _read_args(args: PackedStringArray) -> int:
 		elif a.begins_with("--preload="): preload_path = a.substr(10)
 		elif a == "--play": Commands.start_play_only()
 		elif a == "--pips": pips = true              # the Pips game on top (pips/pips.gd, spike)
+		elif a == "--pips-debug":
+			pips = true
+			pips_debug = true
 		elif a == "--test": test_mode = true
 		elif a == "--assembly": files.assembly = true        # Napkin Assembly (A62); the app finds it by its own name
 		elif a == "--true-latency": true_latency = true
@@ -369,7 +373,9 @@ func _ready() -> void:
 				get_tree().quit(1)
 				return
 		else:
-			add_child(script.new(self, doc, status, ui))
+			var pips_node = script.new(self, doc, status, ui, sel, measure, worker, camera_rig)
+			pips_node.debug_requested = pips_debug and not OS.has_feature("web")
+			add_child(pips_node)
 	if test_mode:                     # scripted tests live in tests.gd (T4)
 		var t: Node = load("res://tests.gd").new()
 		t.name = "Tests"
@@ -1111,6 +1117,9 @@ func _exit_tree() -> void:
 		RenderingServer.frame_post_draw.disconnect(_on_first_frame)
 	if feedback != null:
 		feedback.shutdown()
+	var pips_node := get_node_or_null("Pips")
+	if pips_node != null and pips_node.get("debug") != null:
+		pips_node.debug.shutdown()
 	worker.shutdown_worker()
 
 

@@ -105,6 +105,12 @@ var m                       # Main
 var doc                     # document.gd
 var status                  # status.gd
 var ui                      # ui.gd
+var sel                     # selection.gd
+var measure                 # measure_box.gd
+var worker                  # worker_process.gd
+var rig                     # camera_rig.gd
+var debug                   # pips/debug.gd (desktop only; never loaded in web build)
+var debug_requested := false
 var levels: Array = Levels.all()
 var li := 0
 var L: Dictionary
@@ -153,11 +159,15 @@ var players: Array = []
 var rng := RandomNumberGenerator.new()
 
 
-func _init(main, document = null, status_bar = null, main_ui = null) -> void:
+func _init(main, document = null, status_bar = null, main_ui = null, selection = null, measure_box = null, worker_proc = null, camera_rig = null) -> void:
 	m = main
 	doc = document if document != null else main.doc
 	status = status_bar if status_bar != null else main.status
 	ui = main_ui if main_ui != null else main.ui
+	sel = selection if selection != null else main.sel
+	measure = measure_box if measure_box != null else main.measure
+	worker = worker_proc if worker_proc != null else main.worker
+	rig = camera_rig if camera_rig != null else main.camera_rig
 	name = "Pips"
 
 
@@ -182,6 +192,8 @@ func _ready() -> void:
 		add_child(w)
 		wailers.append(w)
 	for i in MEOW_PEAKS.size(): meows.append(load("res://pips/kittens/meows/meow_%02d.wav" % (i + 1)))
+	if debug_requested and not OS.has_feature("web"):
+		open_debug()
 	if m.test_mode:
 		_start()
 	else:
@@ -233,6 +245,30 @@ func load_level(i: int) -> void:
 	spots.clear()
 	_open_way = false
 	t_sense = 0.0
+	if debug != null: debug.on_level_changed()
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if OS.has_feature("web"): return
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F12:
+		if debug == null: open_debug()
+		else: debug.toggle()
+		get_viewport().set_input_as_handled()
+
+
+func open_debug():
+	"""Desktop-only tutorial debug bar (H924). Never loads in the web build."""
+	if OS.has_feature("web"): return null
+	if debug != null:
+		debug.open()
+		return debug
+	if not ResourceLoader.exists("res://pips/debug.gd"): return null
+	var script = load("res://pips/debug.gd")
+	if script == null or not script.can_instantiate(): return null
+	debug = script.new(self, doc, rig, status, ui, worker, sel, measure)
+	add_child(debug)
+	debug.open()
+	return debug
 
 
 func _fill_level() -> void:

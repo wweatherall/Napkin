@@ -16,6 +16,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import shutil
 import subprocess
 import sys
 
@@ -24,6 +25,9 @@ DEFAULT_PROMPT = (
     "Push/Pull, Tape, tenon, mortise, chamfer, fillet, bevel, dado, rabbet, "
     "FreeCAD, Napkin, SketchUp, kittens, mm, inches."
 )
+# What faster-whisper's own packages can be installed for. The Mac's python3 is newer than they are (2026-12-29).
+PYTHONS = ("3.13", "3.12", "3.11", "3.10")
+PACKAGES = ("faster-whisper", "av<18")      # av 19 breaks its reading of a sound file ('metadata_errors'); 17.1 works
 SETUP_HINT = "Speech setup needed: run python3 tools/WRITE_DOWN_SPEECH.py --set-up"
 
 
@@ -69,17 +73,34 @@ def _hf_cache_has_model(model_name):
     return candidate.is_dir() and any(candidate.rglob("*.bin"))
 
 
+def find_python():
+    """A Python that faster-whisper installs for, or None. The one running this only if it's one of them."""
+    if "%d.%d" % sys.version_info[:2] in PYTHONS:
+        return sys.executable
+    for v in PYTHONS:
+        for place in (None, "/opt/homebrew/bin:/usr/local/bin"):      # an app started from Finder has a short PATH
+            found = shutil.which("python" + v, path=place)
+            if found:
+                return found
+    return None
+
+
 def set_up(venv_path):
     venv_path = Path(venv_path).expanduser().resolve()
     py = venv_python(venv_path)
     if not py.exists():
+        python = find_python()
+        if not python:
+            how = "brew install python@3.13" if platform.system() == "Darwin" else "install Python 3.13"
+            print(f"Speech needs Python {PYTHONS[-1]} to {PYTHONS[0]}, and this computer has none: {how}, then run --set-up again.")
+            return 1
         print(f"Creating speech environment at {venv_path} ...")
         venv_path.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run([sys.executable, "-m", "venv", str(venv_path)], check=True)
+        subprocess.run([python, "-m", "venv", str(venv_path)], check=True)
     if not _venv_has_faster_whisper(venv_path):
         print("Installing faster-whisper ...")
         subprocess.run([str(py), "-m", "pip", "install", "--upgrade", "pip"], check=True)
-        subprocess.run([str(py), "-m", "pip", "install", "faster-whisper"], check=True)
+        subprocess.run([str(py), "-m", "pip", "install", *PACKAGES], check=True)
     else:
         print(f"Speech environment already ready at {venv_path}.")
     model = os.environ.get("NAPKIN_SPEECH_MODEL", "").strip() or DEFAULT_MODEL
