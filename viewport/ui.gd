@@ -1771,6 +1771,8 @@ func _web_hooks() -> void:
 							var br: Rect2 = btn.get_global_rect()
 							var key: String = str(btn.get_meta("tool_id", btn.name))
 							more_items[key] = [br.position.x, br.position.y, br.size.x, br.size.y]
+		var keys_r: Rect2 = m.touch.pad_button.get_global_rect() if m.touch != null and m.touch.pad_button != null and m.touch.pad_button.is_visible_in_tree() else Rect2()
+		var pad_r: Rect2 = m.touch.pad.get_global_rect() if m.touch != null and m.touch.pad != null and m.touch.pad.visible else Rect2()
 		win.napkinOut = JSON.stringify({
 			"view": [root.size.x, root.size.y],
 			"toolbar": [bar_r.position.x, bar_r.position.y, bar_r.size.x, bar_r.size.y],
@@ -1787,6 +1789,10 @@ func _web_hooks() -> void:
 			"status_narrow": _status_narrow,
 			"measure_box": [box_r.position.x, box_r.position.y, box_r.size.x, box_r.size.y],
 			"note": [note_r.position.x, note_r.position.y, note_r.size.x, note_r.size.y],
+			"keys_button": [keys_r.position.x, keys_r.position.y, keys_r.size.x, keys_r.size.y],
+			"pad_open": m.touch != null and m.touch.pad != null and m.touch.pad.visible,
+			"pad": [pad_r.position.x, pad_r.position.y, pad_r.size.x, pad_r.size.y],
+			"cam": [m.camera_rig.dist, m.camera_rig.yaw, m.camera_rig.pitch, m.camera_rig.target.x, m.camera_rig.target.y, m.camera_rig.target.z],
 		}))
 	_web_cb = [layout]
 	win.napkinLayout = layout

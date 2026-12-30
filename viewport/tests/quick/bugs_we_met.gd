@@ -3746,7 +3746,7 @@ func zoom_to_fit_leaves_room_for_properties() -> void:
 			var centre := cam.unproject_position(Main.m2g(Vector3(400, 20, 10)))
 			harness._ok("H918: the board turns about the middle of the available width", absf(centre.x - right * 0.5) < 1.0, centre)
 			if opened:
-				var touch = load("res://pips/touch.gd").new(m, null)
+				var touch = load("res://touch.gd").new(m.cam, rig, m.ui)
 				touch.touches = {0: Vector2(80, 300), 1: Vector2(220, 300)}
 				touch._regrip()
 				for finger in touch.touches: touch.touches[finger] += Vector2(10, 5)

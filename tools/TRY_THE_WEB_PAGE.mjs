@@ -224,6 +224,39 @@ async function tap(t, x, y) {
   await t.touch('touchStart', [[x, y]]); await sleep(70);
   await t.touch('touchEnd', []); await sleep(300);
 }
+async function checkMultiTouch(t, label, getCam) {
+  const c0 = await getCam();
+  if (!Array.isArray(c0) || c0.length < 5) await end(`${label}: missing camera state (${JSON.stringify(c0)})`);
+  // 2-finger pinch (spread apart -> closer)
+  await t.touch('touchStart', [[140, 420], [250, 420]]); await sleep(250);
+  for (let i = 1; i <= 6; i++) {
+    await t.touch('touchMove', [[140 - i * 12, 420], [250 + i * 12, 420]]); await sleep(100);
+  }
+  await t.touch('touchEnd', []); await sleep(350);
+  const c1 = await getCam();
+  if (!(c1[0] < c0[0] - 0.01)) await end(`${label}: two-finger pinch did not zoom in (${c0[0]} -> ${c1[0]})`);
+  // 2-finger drag to orbit (turn yaw & pitch)
+  await t.touch('touchStart', [[160, 420], [240, 420]]); await sleep(250);
+  for (let i = 1; i <= 6; i++) {
+    await t.touch('touchMove', [[160 + i * 10, 420 - i * 8], [240 + i * 10, 420 - i * 8]]); await sleep(100);
+  }
+  await t.touch('touchEnd', []); await sleep(350);
+  const c2 = await getCam();
+  if (!(Math.abs(c2[1] - c1[1]) > 0.02 || Math.abs(c2[2] - c1[2]) > 0.02)) {
+    await end(`${label}: two-finger turn did not orbit (${JSON.stringify(c1.slice(1, 3))} -> ${JSON.stringify(c2.slice(1, 3))})`);
+  }
+  // 3-finger drag to slide target
+  await t.touch('touchStart', [[120, 420], [195, 420], [270, 420]]); await sleep(250);
+  for (let i = 1; i <= 6; i++) {
+    await t.touch('touchMove', [[120 + i * 10, 420 - i * 6], [195 + i * 10, 420 - i * 6], [270 + i * 10, 420 - i * 6]]); await sleep(100);
+  }
+  await t.touch('touchEnd', []); await sleep(350);
+  const c3 = await getCam();
+  const moved = c3.slice(3).some((v, idx) => Math.abs(v - c2[3 + idx]) > 0.01);
+  if (!moved) {
+    await end(`${label}: three-finger slide did not move target (${JSON.stringify(c2.slice(3))} -> ${JSON.stringify(c3.slice(3))})`);
+  }
+}
 
 // 1. Desktop (1500x900 @ 1x): draw & pull a box, check tutorial + sliced audio chunks
 const desk = await openTab({ width: 1500, height: 900, dpr: 1, mobile: false });
@@ -268,6 +301,17 @@ await until(phone, 'napkinWorker.ready', FREECAD_S, 'Phone FreeCAD never got rea
 await sleep(2000);
 const pLay = await checkLayout(phone, 'phone /napkin/ portrait', { expectPhone: true, maxToolbarRows: 2, expectNarrowStatus: true, maxStatusLines: 2 });
 if (picture) await phone.shot(picture.replace(/(\.png)?$/, '-phone-portrait.png'));
+await checkMultiTouch(phone, 'phone /napkin/', () => ask(phone, '(window.napkinLayout(), JSON.parse(window.napkinOut).cam)'));
+if (pLay.keys_button?.[2] > 0) {
+  const kb = pLay.keys_button;
+  await tap(phone, kb[0] + kb[2] / 2, kb[1] + kb[3] / 2); await sleep(300);
+  const padOpenLay = await ask(phone, '(window.napkinLayout(), JSON.parse(window.napkinOut))');
+  if (!padOpenLay?.pad_open) await end('Phone /napkin/ Keys button did not open pad');
+  if (picture) await phone.shot(picture.replace(/(\.png)?$/, '-phone-portrait-keys.png'));
+  await tap(phone, kb[0] + kb[2] / 2, kb[1] + kb[3] / 2); await sleep(300);
+} else {
+  await end('Phone /napkin/ Keys button missing in portrait');
+}
 await tap(phone, 130, 570); await tap(phone, 270, 480); await sleep(800);
 // Tap Push/Pull directly on the phone toolbar (reachable in one tap on upright phone).
 const pushBtn = pLay.tools.push;
@@ -292,48 +336,58 @@ await checkCanvas(phone, 844, 390, 2, 'phone 3x landscape');
 const landLay = await checkLayout(phone, 'phone /napkin/ landscape', { expectPhone: true, maxToolbarRows: 1, expectNarrowStatus: false, maxStatusLines: 1 });
 if (!(landLay.tools?.arc?.[2] > 0)) await end('Phone rotating to landscape lost Arc from bar');
 if (picture) await phone.shot(picture.replace(/(\.png)?$/, '-phone-landscape.png'));
+if (landLay.keys_button?.[2] > 0) {
+  const lkb = landLay.keys_button;
+  await tap(phone, lkb[0] + lkb[2] / 2, lkb[1] + lkb[3] / 2); await sleep(300);
+  if (picture) await phone.shot(picture.replace(/(\.png)?$/, '-phone-landscape-keys.png'));
+  await tap(phone, lkb[0] + lkb[2] / 2, lkb[1] + lkb[3] / 2); await sleep(300);
+}
 await phone.size(390, 844);
 await checkCanvas(phone, 390, 844, 2, 'phone 3x back to portrait');
 await checkLayout(phone, 'phone /napkin/ back to portrait', { expectPhone: true, maxToolbarRows: 2, expectNarrowStatus: true, maxStatusLines: 2 });
-if (tutorial && !phone.errors.length) {
-  await phone.size(390, 844);
-  await phone.goto(url + 'tutorial/');
-  await until(phone, "location.pathname.endsWith('/tutorial/') && document.getElementById('loading')?.hidden && window.pipsState", 90, 'Phone tutorial never started');
-  await until(phone, "(pipsState(), JSON.parse(pipsOut).level === 1 && JSON.parse(pipsOut).ops >= 5 && JSON.parse(pipsOut).label === '0/4' && heard.boxes > 0)", FREECAD_S, 'Phone tutorial level 1 never stood');
-  await checkCanvas(phone, 390, 844, 2, 'phone tutorial 3x portrait');
-  await ask(phone, 'window.pipsHold(true)');
-  await until(phone, "(pipsState(), JSON.parse(pipsOut).view === '(390.0, 844.0)')", 10, 'Phone tutorial logical view size changed');
-  const tapRect = async (name) => {
-    const r = await ask(phone, `(pipsRect(${JSON.stringify(name)}), JSON.parse(pipsOut))`);
-    if (!r || !(r[2] > 0 && r[3] > 0)) await end(`Phone tutorial control not found: ${name}`);
-    await tap(phone, r[0] + r[2] / 2, r[1] + r[3] / 2);
-  };
-  await until(phone, "(pipsRect('keys'), JSON.parse(pipsOut)[2] > 0)", 10, 'Phone tutorial Keys button missing in portrait');
-  await checkLayout(phone, 'phone /napkin/tutorial/ portrait', { expectPhone: true, maxToolbarRows: 2, expectNarrowStatus: true, maxStatusLines: 2 });
-  if (picture) await phone.shot(picture.replace(/(\.png)?$/, '-phone-tutorial.png'));
-  await tapRect('tool:rect');
-  await until(phone, "(pipsState(), JSON.parse(pipsOut).tool === 'rect')", 10, 'Phone tap on Rectangle tool button missed');
-  await tapRect('tool:push');
-  await until(phone, "(pipsState(), JSON.parse(pipsOut).tool === 'push')", 10, 'Phone tap on Push/Pull tool button missed');
-  const p = await ask(phone, '(pipsScreen(1400, 700, 0), JSON.parse(pipsOut))');
-  const q = await ask(phone, '(pipsScreen(1400, 700, 50), JSON.parse(pipsOut))');
-  await phone.touch('touchStart', [[p[0], p[1]]]); await sleep(300);
-  for (let i = 1; i <= 10; i++) { await phone.touch('touchMove', [[p[0], p[1] + (q[1] - p[1]) * i / 10]]); await sleep(50); }
-  await phone.touch('touchEnd', []);
-  await until(phone, '(pipsState(), JSON.parse(pipsOut).ops >= 6)', 15, 'Phone drag on tutorial level-1 rectangle missed');
-  await assertNoPyCompiled(phone, 'phone /napkin/tutorial/ after board pull');
-  await phone.size(844, 390);
-  await checkCanvas(phone, 844, 390, 2, 'phone tutorial 3x landscape');
-  await until(phone, "(pipsState(), JSON.parse(pipsOut).view === '(844.0, 390.0)')", 10, 'Phone tutorial landscape view size wrong');
-  await checkLayout(phone, 'phone /napkin/tutorial/ landscape', { expectPhone: true, maxToolbarRows: 1, expectNarrowStatus: false, maxStatusLines: 1 });
-  await tapRect('keys');
-  await until(phone, "(pipsRect('pad:5'), JSON.parse(pipsOut)[2] > 0)", 10, 'Phone tap on Keys button missed after rotation');
-  await phone.size(390, 844);
-  await checkCanvas(phone, 390, 844, 2, 'phone tutorial 3x back to portrait');
-  await checkLayout(phone, 'phone /napkin/tutorial/ back to portrait', { expectPhone: true, maxToolbarRows: 2, expectNarrowStatus: true, maxStatusLines: 2 });
-}
 if (phone.errors.length) await end('the phone page threw: ' + phone.errors[0].slice(0, 300));
 await closeTab(phone);
+if (tutorial) {
+  const phoneTut = await openTab({ width: 390, height: 844, dpr: 3, mobile: true });
+  await phoneTut.init(SPY_INIT);
+  await phoneTut.goto(url + 'tutorial/');
+  await until(phoneTut, "location.pathname.endsWith('/tutorial/') && document.getElementById('loading')?.hidden && window.pipsState", 90, 'Phone tutorial never started');
+  await until(phoneTut, "(pipsState(), JSON.parse(pipsOut).level === 1 && JSON.parse(pipsOut).ops >= 5 && JSON.parse(pipsOut).label === '0/4' && heard.boxes > 0)", FREECAD_S, 'Phone tutorial level 1 never stood');
+  await checkCanvas(phoneTut, 390, 844, 2, 'phone tutorial 3x portrait');
+  await ask(phoneTut, 'window.pipsHold(true)');
+  await until(phoneTut, "(pipsState(), JSON.parse(pipsOut).view === '(390.0, 844.0)')", 10, 'Phone tutorial logical view size changed');
+  const tapRect = async (name) => {
+    const r = await ask(phoneTut, `(pipsRect(${JSON.stringify(name)}), JSON.parse(pipsOut))`);
+    if (!r || !(r[2] > 0 && r[3] > 0)) await end(`Phone tutorial control not found: ${name}`);
+    await tap(phoneTut, r[0] + r[2] / 2, r[1] + r[3] / 2);
+  };
+  await until(phoneTut, "(pipsRect('keys'), JSON.parse(pipsOut)[2] > 0)", 10, 'Phone tutorial Keys button missing in portrait');
+  await checkLayout(phoneTut, 'phone /napkin/tutorial/ portrait', { expectPhone: true, maxToolbarRows: 2, expectNarrowStatus: true, maxStatusLines: 2 });
+  if (picture) await phoneTut.shot(picture.replace(/(\.png)?$/, '-phone-tutorial.png'));
+  await checkMultiTouch(phoneTut, 'phone /napkin/tutorial/', () => ask(phoneTut, '(pipsState(), JSON.parse(pipsOut).cam)'));
+  await tapRect('tool:rect');
+  await until(phoneTut, "(pipsState(), JSON.parse(pipsOut).tool === 'rect')", 10, 'Phone tap on Rectangle tool button missed');
+  await tapRect('tool:push');
+  await until(phoneTut, "(pipsState(), JSON.parse(pipsOut).tool === 'push')", 10, 'Phone tap on Push/Pull tool button missed');
+  const p = await ask(phoneTut, '(pipsScreen(1400, 700, 0), JSON.parse(pipsOut))');
+  const q = await ask(phoneTut, '(pipsScreen(1400, 700, 50), JSON.parse(pipsOut))');
+  await phoneTut.touch('touchStart', [[p[0], p[1]]]); await sleep(300);
+  for (let i = 1; i <= 10; i++) { await phoneTut.touch('touchMove', [[p[0], p[1] + (q[1] - p[1]) * i / 10]]); await sleep(50); }
+  await phoneTut.touch('touchEnd', []);
+  await until(phoneTut, '(pipsState(), JSON.parse(pipsOut).ops >= 6)', 15, 'Phone drag on tutorial level-1 rectangle missed');
+  await assertNoPyCompiled(phoneTut, 'phone /napkin/tutorial/ after board pull');
+  await phoneTut.size(844, 390);
+  await checkCanvas(phoneTut, 844, 390, 2, 'phone tutorial 3x landscape');
+  await until(phoneTut, "(pipsState(), JSON.parse(pipsOut).view === '(844.0, 390.0)')", 10, 'Phone tutorial landscape view size wrong');
+  await checkLayout(phoneTut, 'phone /napkin/tutorial/ landscape', { expectPhone: true, maxToolbarRows: 1, expectNarrowStatus: false, maxStatusLines: 1 });
+  await tapRect('keys');
+  await until(phoneTut, "(pipsRect('pad:5'), JSON.parse(pipsOut)[2] > 0)", 10, 'Phone tap on Keys button missed after rotation');
+  await phoneTut.size(390, 844);
+  await checkCanvas(phoneTut, 390, 844, 2, 'phone tutorial 3x back to portrait');
+  await checkLayout(phoneTut, 'phone /napkin/tutorial/ back to portrait', { expectPhone: true, maxToolbarRows: 2, expectNarrowStatus: true, maxStatusLines: 2 });
+  if (phoneTut.errors.length) await end('the phone tutorial page threw: ' + phoneTut.errors[0].slice(0, 300));
+  await closeTab(phoneTut);
+}
 
 // 3. Computer screen at 3x (non-touch) and touch screen at <= 2x (1.5x) stay unchanged
 for (const [label, opts] of [

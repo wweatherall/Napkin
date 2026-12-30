@@ -99,6 +99,11 @@ both packs load eagerly in `preRun` (no lazy files, no split programs), a visito
 a publish, and a cached old `start.js` hitting a 404 on a replaced pack shows a reload message. The page's model is
 `/tmp/napkin/Untitled.FCStd` and its outdir is under `/tmp/napkin/out`.
 
+`viewport/touch.gd` (shared by Napkin and Pips, added by `main.gd` only when a touch screen is present) turns one finger into
+the left button (scrolling panels/lists without drawing behind them), two into pinch-zoom and orbit, and three into slide, and
+adds the Keys button and number pad clear of the lower-left history handle and status bar. Without a touch screen no touch node
+is added.
+
 To try a page: `node tools/TRY_THE_WEB_PAGE.mjs dist/web picture.png` (for a local compiled build, it also counts `.py` files
 compiled in FreeCAD's Python on both pages and fails if any `.py` compiles or `ready_made()` is skipped; on a pretend phone it
 also checks via `window.napkinLayout()` that on a pretend phone (touch screen narrower than the full toolbar, `ui.gd`

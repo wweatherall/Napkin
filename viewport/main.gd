@@ -67,6 +67,7 @@ var shots_dir := ""
 
 var cam: Camera3D
 var camera_rig = load("res://camera_rig.gd").new(self)
+var touch: Node
 
 var bodies_root: Node3D
 var drafts_root: Node3D
@@ -368,6 +369,17 @@ func _ready() -> void:
 	doc.send_open()
 	if DisplayServer.get_name() != "headless":
 		RenderingServer.frame_post_draw.connect(_on_first_frame, CONNECT_ONE_SHOT)
+	if DisplayServer.is_touchscreen_available():
+		var touch_layer := CanvasLayer.new()
+		touch_layer.layer = 5
+		add_child(touch_layer)
+		touch = load("res://touch.gd").new(cam, camera_rig, ui,
+			func() -> bool:
+				var active_tool = tools.get(tool)
+				return active_tool != null and active_tool.in_gesture(),
+			func() -> void: set_tool(tool))
+		add_child(touch)
+		touch.make_pad(touch_layer)
 	if pips:
 		var script = load("res://pips/pips.gd")
 		if script == null or not script.can_instantiate():
