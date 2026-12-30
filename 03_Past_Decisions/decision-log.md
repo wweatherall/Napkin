@@ -570,7 +570,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T605 | Sphere: its own button beside Circle, built as a spun half circle so Revolve can follow... | Open |
 | T606 | Scale: make things bigger or smaller, evenly or along one axis; holes and roundings kee... | Open |
 | T607 | Revolve: pick a drawing, put a dotted centre line across it and spin one side, joining ... | Open |
-| T614 | Pulling a hole's floor up joins it while the chip says Separate piece (the stacking toy... | On the board (H928) |
 | T632 | What the workers asked for: a new action's missing places, and tests that run the right... | Open |
 | T636 | One shared set of steps for the drawing tools: first click, follow, type a size, retype... | Open |
 | T646 | Your feedback from both computers lands in one place by itself (William, 2026-12-27) | Open |

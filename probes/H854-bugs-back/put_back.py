@@ -236,6 +236,7 @@ BACK = {
     "a_board_lists_only_its_own_steps": ("worker/model.py", """if op["type"] == "property_edit":     # the edit""", "if False:     # the edit"),
     "a_balls_step_is_a_sphere": ("viewport/model_history_panel.gd", 'verb = "Made sphere"', 'verb = "Revolved"'),
     "a_holes_floor_pulls_as_the_chip_says": ("viewport/tools/push_tool.gd", """state["hole"] = _hole_depth()""", """state["hole"] = 0.0"""),
+    "a_grooves_floor_says_it_joins": ("viewport/tools/push_tool.gd", """\tif _whole_face_joins(_active_target()):\n\t\treturn "Whole face: grows this board (always joins)"\n""", ""),
     # H860: FreeCAD
     "copy_member_inside_row_is_independent": ("worker/move.py",
                                               '        if copy and op.get("detach"):\n',

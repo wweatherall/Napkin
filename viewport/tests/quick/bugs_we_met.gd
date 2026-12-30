@@ -75,6 +75,7 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"exports_include_the_last_pull", "a_shallow_arc_looks_round", "zoom_to_fit_leaves_room_for_properties", "turning_does_not_change_an_edge_pick",
 	"a_tap_then_a_drag_ends_the_gesture", "a_rectangle_from_the_edge_outwards_is_drawn",
 	"a_narrow_phone_fits_the_toolbar_and_status_bar",
+	"a_grooves_floor_says_it_joins",
 ]
 
 
@@ -3909,3 +3910,107 @@ func a_narrow_phone_fits_the_toolbar_and_status_bar() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	await harness._frames(3)
 	m.status.quiet("")
+
+
+func a_grooves_floor_says_it_joins() -> void:
+	"""H928: an open groove's floor and a plain top can only grow their board, so the toolbar hint must say so without
+	offering Option/Alt; a hole's floor and a drawing follow Separate / Join / New board (B), and the hint resets once
+	the pull ends or the pointer moves away."""
+	var setup := harness._plank(1, Vector3.ZERO, Vector3(240, 120, 24)) + [
+		{"id": "g1", "type": "rect", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [60, 0, 24]}}, "size": [30, 120]},
+		{"id": "cut_g", "type": "push_pull", "target": {"rect": "g1"}, "distance": -8},
+		{"id": "h1", "type": "rect", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [120, 45, 24]}}, "size": [30, 30]},
+		{"id": "cut_h", "type": "push_pull", "target": {"rect": "h1"}, "distance": -10},
+		{"id": "d1", "type": "rect", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [180, 45, 24]}}, "size": [30, 30]},
+	]
+	await _start(setup)
+	m.pres.board_view.rebuild_history_drawings()
+	await harness._view(Vector3(120, 60, 24), -25, -55, 0.72)
+	await harness._tool("push")
+	await m.get_tree().physics_frame
+	var push = m.tools["push"]
+	var note := func() -> String: return m.ui._toolbar_note_text.text
+	var top := Vector3(30, 60, 24)
+	var groove := Vector3(75, 60, 16)
+	var hole := Vector3(135, 60, 14)
+	var drawing := Vector3(195, 60, 24)
+	# Hovering the groove's floor says it grows this board (no Option/Alt); pressing Option does nothing there.
+	await harness._drag_to(groove, 4)
+	if m.shots_dir != "":
+		await harness._frames(2)
+		await harness._shot("groove_hover")
+	var hover_groove: String = note.call()
+	await harness._key(KEY_ALT)
+	harness._ok("H928: hovering a groove's floor says it grows this board without Option",
+		hover_groove == push.toolbar_hint() and "grows this board" in hover_groove
+		and not ("Separate" in hover_groove) and not ("⌥" in hover_groove) and not ("Alt" in hover_groove)
+		and not push.flip and push.how == "separate",
+		[hover_groove, push.toolbar_hint(), push.flip, push.how])
+	# Moving off the groove to a drawing restores the picked Separate piece hint.
+	await harness._drag_to(drawing, 4)
+	var hover_draw: String = note.call()
+	harness._ok("H928: moving off the groove to a drawing restores Separate piece",
+		hover_draw == push.toolbar_hint() and "Separate piece" in hover_draw and "⌥" in hover_draw,
+		[hover_draw, push.toolbar_hint()])
+	# Pull each of the four targets with Separate, Join, and B (New board) on: hint must match the op sent.
+	var targets := [
+		["groove floor", groove, true],
+		["plain top", top, true],
+		["hole floor", hole, false],
+		["drawing", drawing, false],
+	]
+	var modes := [
+		["separate", false, "Separate piece"],
+		["join", false, "Join into one solid"],
+		["join", true, "New board"],
+	]
+	var shot_pulled := false
+	for mode in modes:
+		var pick_way: String = mode[0]
+		var want_b: bool = mode[1]
+		var idle_word: String = mode[2]
+		push.set_variant(pick_way)
+		if m.new_board != want_b:
+			await harness._key(KEY_B)
+		for t in targets:
+			var label: String = t[0]
+			var pt: Vector3 = t[1]
+			var whole_only: bool = t[2]
+			await m.get_tree().physics_frame
+			await harness._drag_to(pt, 4)
+			await harness._press()
+			await harness._drag_to(pt + Vector3(0, 0, 25), 4)
+			if not shot_pulled and label == "groove floor" and m.shots_dir != "":
+				shot_pulled = true
+				await harness._frames(2)
+				await harness._shot("groove_pulling")
+			var pulling_hint: String = note.call()
+			var tool_hint: String = push.toolbar_hint()
+			await harness._type("25\n")
+			await harness._wait_confirm()
+			var op: Dictionary = m.doc.ops.back()
+			var is_new: bool = op.type == "new_board"
+			var after_hint: String = note.call()
+			var ok_op := (not is_new) if whole_only else (is_new == (want_b or pick_way == "separate"))
+			var ok_hint := false
+			if pulling_hint == tool_hint:
+				if whole_only:
+					ok_hint = "grows this board" in pulling_hint and not ("Separate" in pulling_hint) \
+						and not ("New board" in pulling_hint) and not ("⌥" in pulling_hint) and not ("Alt" in pulling_hint)
+				elif want_b:
+					ok_hint = "New board" in pulling_hint and not ("grows this board" in pulling_hint) \
+						and not ("⌥" in pulling_hint) and not ("Alt" in pulling_hint)
+				elif pick_way == "separate":
+					ok_hint = "Separate piece" in pulling_hint and "⌥" in pulling_hint
+				else:
+					ok_hint = "Join into one solid" in pulling_hint and "⌥" in pulling_hint
+			harness._ok("H928: %s (%s%s) hint matches op" % [label, pick_way, ", B on" if want_b else ""],
+				ok_op and ok_hint, [op.type, pulling_hint, tool_hint])
+			harness._ok("H928: %s (%s%s) hint resets and keeps pick after pull" % [label, pick_way, ", B on" if want_b else ""],
+				idle_word in after_hint and not ("grows this board" in after_hint) and push.how == pick_way,
+				[after_hint, push.how, pick_way])
+			m.undo()
+			await harness._wait_confirm()
+	if m.new_board:
+		await harness._key(KEY_B)
+	push.set_variant("separate")

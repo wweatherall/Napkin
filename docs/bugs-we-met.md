@@ -208,6 +208,7 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | Trackpad | A tap, then a press in the same place and a drag, didn't end when let go: the rectangle (circle, pull, move) stayed on the pointer (William's sister, 2026-12-28) | `a_tap_then_a_drag_ends_the_gesture` (window) |
 | Trackpad | A rectangle drawn from a board's edge outwards was refused at every click and stayed on the pointer | `a_rectangle_from_the_edge_outwards_is_drawn` (window) |
 | H916 | On a 390x844 phone held upright, `/napkin/`'s toolbar ran off the right edge and the bottom status bar wrapped into six lines taking an eighth of the screen | `a_narrow_phone_fits_the_toolbar_and_status_bar` (window) |
+| H928 | Hovering or pulling an open groove's floor (or any whole face that can only join) showed "Pull off a face: Separate piece" with Option/Alt in the toolbar hint | `a_grooves_floor_says_it_joins` (window) |
 
 ## In, not checked yet
 

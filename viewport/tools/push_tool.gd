@@ -139,6 +139,7 @@ func click(screen: Vector2) -> void:
 		state["hole"] = _hole_depth()
 		_hover_cache = {}
 		press_started(screen)
+		ctx.ui.refresh_tip(screen)
 	else:
 		_finish_push()
 
@@ -307,21 +308,29 @@ func _makes_piece(d: float) -> bool:
 
 
 func _hole_depth() -> float:
-	"""How far the face just clicked lies down a hole, or 0.0: every edge round it has a wall going up. The hole's face is
+	return _hole_depth_of(state)
+
+
+func _hole_depth_of(face: Dictionary) -> float:
+	"""How far `face` lies down a hole, or 0.0: every edge round it has a wall going up. The hole's face is
 	the top of those walls, with any rounding or chamfer at the mouth. A groove open at an end isn't a hole."""
-	if state.get("rect", "") != "" or state.has("region") or state.get("body", "") == "": return 0.0
-	var n: Vector3 = state.n
-	var at: float = n.dot(state.tris[0])
-	var loop := Way._boundary_loop(state.tris)
+	if face.get("rect", "") != "" or face.has("region") or face.get("body", "") == "": return 0.0
+	var tris: PackedVector3Array = face.get("tris", PackedVector3Array())
+	if tris.is_empty(): return 0.0
+	var n: Vector3 = face.n
+	var at: float = n.dot(tris[0])
+	var loop := Way._boundary_loop(tris)
 	var middle := Way._loop_center(loop)
 	var rim := {}
 	for i in loop.size(): rim[Geo.edge_key(loop[i], loop[(i + 1) % loop.size()])] = true
-	var all := ctx.model.triangles(state.body)
+	var all := ctx.model.triangles(face.body)
 	var walls := []
 	var walled := {}
 	for i in range(0, all.size(), 3):
-		var up := [n.dot(all[i]) - at, n.dot(all[i + 1]) - at, n.dot(all[i + 2]) - at]
-		if up.max() < GEOMETRY_TOLERANCE_MM or absf(up.min()) > GEOMETRY_TOLERANCE_MM: continue
+		var u0 := n.dot(all[i]) - at
+		var u1 := n.dot(all[i + 1]) - at
+		var u2 := n.dot(all[i + 2]) - at
+		if maxf(u0, maxf(u1, u2)) < GEOMETRY_TOLERANCE_MM or absf(minf(u0, minf(u1, u2))) > GEOMETRY_TOLERANCE_MM: continue
 		for k in 3:
 			var key := Geo.edge_key(all[i + k], all[i + (k + 1) % 3])
 			if rim.has(key):
@@ -330,7 +339,7 @@ func _hole_depth() -> float:
 	if rim.is_empty() or walled.size() < rim.size(): return 0.0
 	# climb from the walls over what faces the hole, until a face square to the pull
 	var by_edge := {}
-	var turn := signf((state.tris[1] - state.tris[0]).cross(state.tris[2] - state.tris[0]).dot(n))   # the mesh's winding
+	var turn := signf((tris[1] - tris[0]).cross(tris[2] - tris[0]).dot(n))   # the mesh's winding
 	for i in range(0, all.size(), 3):
 		var out := (all[i + 1] - all[i]).cross(all[i + 2] - all[i]).normalized() * turn
 		var level := n * out.dot(n)
@@ -348,6 +357,23 @@ func _hole_depth() -> float:
 	return clean_pointer_distance(top)
 
 
+func _new_board_on() -> bool:
+	return ctx != null and ctx.ui.new_board()
+
+
+func _active_target() -> Dictionary:
+	return state if state.get("active", false) else hover
+
+
+func _whole_face_joins(target: Dictionary) -> bool:
+	"""A whole face that can only grow or shrink its own board (plain face, groove floor, rabbet floor), never a drawing
+	or a hole's floor (A61, H863, H928)."""
+	if target.is_empty(): return false
+	if target.get("rect", "") != "" or target.has("region"): return false
+	if target.get("body", "") == "" or target.get("curved_face", false): return false
+	return float(target.get("hole", 0.0)) <= 0.0
+
+
 func _plain_pull() -> bool:
 	return _way() == null
 
@@ -358,7 +384,7 @@ func face_icon() -> String:
 
 
 func mode_badge() -> String:
-	if not _plain_pull() or not flip: return ""   # only a ⌥ flip differs from the pick
+	if not _plain_pull() or not flip or _whole_face_joins(_active_target()) or _new_board_on(): return ""   # only a ⌥ flip that applies differs from the pick
 	return "separate" if _separate_now() else "joined"
 
 
@@ -381,7 +407,16 @@ func set_variant(id: String) -> void:
 
 func toolbar_hint() -> String:
 	if _way(): return _way().toolbar_hint()
+	if _whole_face_joins(_active_target()):
+		return "Whole face: grows this board (always joins)"
+	var filling: bool = state.get("active", false) and float(state.get("hole", 0.0)) > 0.0 \
+		and float(state.get("dist", 0.0)) > 0.0 and not _pulls_shape(state.dist)
+	if _new_board_on():
+		if filling: return "Fills the hole; past it: New board (B)    B = off"
+		return "Pull off a face: New board (B)    B = off"
 	var apart := _separate_now()
+	if filling:
+		return Computer.words("Fills the hole; past it: %s    {alt_sign} = %s") % [PULL_MODES[1 if apart else 0], PULL_MODES[0 if apart else 1].to_lower()]
 	return Computer.words("Pull off a face: %s    {alt_sign} before or while pulling out = %s") % [PULL_MODES[1 if apart else 0], PULL_MODES[0 if apart else 1].to_lower()]
 
 
@@ -399,7 +434,8 @@ func tip() -> String:
 	var snap: String = "to " + state["snap"] if state.get("active", false) and state.get("snap", "") != "" else ""
 	if state.get("active", false) and state.get("unlinked_end", false):
 		snap = (snap + " · " if snap != "" else "") + "not linked: " + state.unlinked
-	if flip and not state.get("active", false): return "Next pull: " + _pull_words()
+	if flip and not state.get("active", false):
+		return "" if _whole_face_joins(hover) or _new_board_on() else "Next pull: " + _pull_words()
 	if not _pulling_off_face(): return snap
 	return _pull_words() if snap == "" else snap + " · " + _pull_words()
 
@@ -538,6 +574,9 @@ func hover_face(screen: Vector2) -> void:
 	hover = {"rect": p["rect"], "body": p["body"], "n": n, "anchor": pt, "tris": tris}
 	if not region.is_empty(): hover["region"] = region
 	if p.has("beyond_edge"): hover["beyond_edge"] = true
+	if hover.rect == "" and not hover.has("region") and hover.body != "":
+		hover["curved_face"] = _curved_face()
+		if not hover["curved_face"]: hover["hole"] = _hole_depth_of(hover)
 	_hover_cache = {"key": key, "on": on, "source_tris": source_tris, "lines": lines, "hover": hover.duplicate()}
 	ctx.view.preview(tris, "hover")
 
@@ -847,6 +886,7 @@ func key(e: InputEventKey) -> bool:
 	if e.keycode == KEY_ALT:
 		var pulling := _pulling_off_face()
 		if state.get("active", false) and not pulling: return false
+		if not state.get("active", false) and (_whole_face_joins(hover) or _new_board_on()): return false
 		flip = not flip
 		if pulling:
 			state.erase("_preview_key")
@@ -1069,8 +1109,9 @@ func _finish_push() -> void:
 ## goes the way the pointer was taking it (out of the face when it hadn't moved).
 func keys_now() -> Dictionary:
 	if _way(): return _way().keys_now()
+	var opt := ("Join" if _separate_now() else "Separate") if (_pulling_off_face() or (not state.get("active", false) and not _whole_face_joins(hover) and not _new_board_on())) else ""
 	return {"axes": false, "tab": "Next fit" if state.has("edge_fit") and not state.get("tie_only", false) else "", "again": false,
-		"tape": can_tape(), "option": ("Join" if _separate_now() else "Separate") if _pulling_off_face() or not state.get("active", false) else ""}
+		"tape": can_tape(), "option": opt}
 
 
 func can_tape() -> bool:

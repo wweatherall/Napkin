@@ -179,21 +179,42 @@ func _hole_floor() -> void:
 		{"id": "ch1", "type": "chamfer", "kind": "equal", "size": 3, "targets": [edge.call([40, 40, 24], [80, 40, 24]),
 			edge.call([80, 40, 24], [80, 80, 24]), edge.call([80, 80, 24], [40, 80, 24]), edge.call([40, 80, 24], [40, 40, 24])]},
 		{"id": "g1", "type": "rect", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [120, 0, 24]}}, "size": [30, 120]},
-		{"id": "cut2", "type": "push_pull", "target": {"rect": "g1"}, "distance": -8}])
-	await harness._view(Vector3(90, 60, 24), 0, -75, 0.7)
+		{"id": "cut2", "type": "push_pull", "target": {"rect": "g1"}, "distance": -8},
+		{"id": "rb1", "type": "rect", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [175, 0, 24]}}, "size": [25, 120]},
+		{"id": "cut3", "type": "push_pull", "target": {"rect": "rb1"}, "distance": -8}])
+	await harness._view(Vector3(100, 60, 24), 0, -75, 0.72)
 	await harness._tool("push")
 	await m.get_tree().physics_frame
-	await harness._click_at(Vector3(135, 60, 16))
-	harness._ok("a groove's floor isn't a hole's", push.state.get("hole", -1.0) == 0.0, push.state.get("hole"))
+	var ui = m.ui
+	var note_label: Label = ui._toolbar_note_text
+	await harness._drag_to(Vector3(135, 60, 16), 4)
+	harness._ok("hovering a groove's floor says it grows this board without Option",
+		"grows this board" in note_label.text and not ("⌥" in note_label.text), note_label.text)
+	await harness._press()
+	var groove_pull_hint: String = note_label.text
+	await harness._key(KEY_ALT)
+	harness._ok("a groove's floor isn't a hole's, says it grows this board, and ignores Option",
+		push.state.get("hole", -1.0) == 0.0 and "grows this board" in groove_pull_hint
+		and not ("⌥" in groove_pull_hint) and not push.flip and push.how == "separate",
+		[push.state.get("hole"), groove_pull_hint, push.flip, push.how])
 	await harness._key(KEY_ESCAPE)
+	harness._ok("Esc after groove restores the Separate piece hint",
+		"Separate piece" in note_label.text and "⌥" in note_label.text, note_label.text)
+	await harness._drag_to(Vector3(187, 60, 16), 4)
+	harness._ok("hovering a rabbet's floor says it grows this board too",
+		"grows this board" in note_label.text and not ("⌥" in note_label.text), note_label.text)
 	await harness._click_at(Vector3(60, 60, 10))
 	harness._ok("a chamfered hole is as deep as its face", is_equal_approx(push.state.get("hole", 0.0), 14.0), push.state.get("hole"))
 	push.state.dist = 6.0
 	var filling: String = push.tip()
+	var filling_bar: String = push.toolbar_hint()
 	push.state.dist = 30.0
 	var past: String = push.tip()
-	harness._ok("the tip says what the pull does", filling == "Fills the hole, past it: Separate piece · ⌥ join into one solid"
-		and past == "Separate piece · ⌥ join into one solid", [filling, past])
+	var past_bar: String = push.toolbar_hint()
+	harness._ok("the tip and toolbar hint say what the hole pull does",
+		filling == "Fills the hole, past it: Separate piece · ⌥ join into one solid"
+		and past == "Separate piece · ⌥ join into one solid"
+		and "Fills the hole" in filling_bar and "Separate piece" in past_bar, [filling, past, filling_bar, past_bar])
 	var before: float = harness._bodies()[id].volume_mm3
 	await harness._type("50\n")
 	await harness._wait_confirm()

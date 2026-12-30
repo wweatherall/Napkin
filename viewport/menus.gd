@@ -1197,6 +1197,8 @@ func toggle(switch: String) -> void:
 	"""Grid snap or New board on faces: main.gd's `grid_snap` or `new_board`."""
 	m.set(switch, not m.get(switch))
 	m.ui.update_toggles()
+	if switch == "new_board":
+		m._update_tip(m._cursor_pos())
 
 
 func turn_grain() -> void:

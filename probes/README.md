@@ -86,3 +86,4 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H894-linux | which installed programs Napkin finds on this computer, every hint that names a key, and the lines that name a Mac's | its README |
 | H895-speckle | how much each see-through or lit surface speckles on this graphics chip, with Godot's own shading and with Lambert, and pictures of each | its README |
 | H910-compiled-python | FreeCAD web worker Python compile & contract-scan breakdown after H909, 5-run before/after start times, zero-compile & lean Wood.FCMat checks | its README, docs/web-preview.md |
+| H928-groove-floor-hint | screenshots of Push/Pull's toolbar hint hovering and pulling an open groove's floor | its README, H928's Response |
