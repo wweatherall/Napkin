@@ -582,7 +582,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T680 | ⌘S names the file, a print says where it is, and panels don't overlap (William's notes,... | On the board (H935) |
 | T681 | Undo and redo under the left hand (William's notes, 2026-12-29) | On the board (H936) |
 | T682 | Fingers move the view on Napkin's own page too, as in the tutorial: pinch, two-finger t... | On the board (H938) |
-| T683 | Push/Pull along a chosen axis with the usable left-hand keys lit. | Open |
+| T683 | Push/Pull along a chosen axis with the usable left-hand keys lit. | Picked up (codex-integrator-01a2c738, 2026-12-30) |
 
 ## Tunables
 
