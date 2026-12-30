@@ -12,7 +12,7 @@ const VARIANTS := [
 ]   # H363: Curve is FreeCAD Sketcher's cubic B-spline by control points
 
 const NEAR_AXIS_DEG := 3.0      # a line this close to an axis, but not on it, says how far off it is (H884)
-const POINT_SNAPS := ["endpoint", "midpoint", "on edge"]
+const POINT_SNAPS := ["endpoint", "midpoint", "on edge", "intersection"]
 var state := {}
 var curve := false
 
@@ -122,7 +122,7 @@ func shape_click(screen: Vector2) -> void:
 		return
 	state = {"a": p.point, "touch": touch, "b": p.point, "n": p.normal, "on": on, "chain": [p.point], "plane_point": p.point,
 		"edge_direction": p.get("edge_direction", Vector3.ZERO), "clicked": p.get("clicked", on),
-		"start_snap": p.get("snap", "") in ["endpoint", "midpoint", "on edge"], "tilted": tilted, "xdir": xdir, "refused": ""}
+		"start_snap": p.get("snap", "") in POINT_SNAPS, "tilted": tilted, "xdir": xdir, "refused": ""}
 	state["start"] = plane_of(state)
 	press_started(screen)
 
@@ -200,7 +200,7 @@ func _drag(screen: Vector2) -> void:
 	var p: Dictionary = ctx.pick.snap({"hit": true, "point": q, "normal": state.n, "body": state.on, "rect": ""}, screen)
 	p.point -= state.n * (p.point - state.plane_point).dot(state.n)
 	state.b = p.point
-	state.snapped = p.get("snap", "") in ["endpoint", "midpoint", "on edge"]
+	state.snapped = p.get("snap", "") in POINT_SNAPS
 	axis_lock_guides(state.a, state)
 	ctx.view.marker(p)
 	ctx.view.preview(PackedVector3Array(), "profile", PackedVector3Array([state.a, state.b]), Palette.DRAWING_LINE)

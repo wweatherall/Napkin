@@ -250,6 +250,10 @@ func _drag(screen: Vector2) -> void:
 	if mode == "free" and state.get("grid_start", false):
 		edge_direction = _grid_line_direction(raw_offset, normal)
 	var along_edge := _is_along_edge(raw_offset, edge_direction)
+	# A long reach can put a deliberate offset inside the along-edge cone. Honour an exact
+	# destination off the line. Keep the angular tolerance for a freehand point along it.
+	if along_edge and mode == "free" and state.kind in Geo.POINT_SNAPS:
+		along_edge = offset.slide(edge_direction).length() < GEOMETRY_TOLERANCE_MM
 	var direction := Vector3.ZERO if along_edge else edge_direction
 	state.direction = direction
 	if along_edge:

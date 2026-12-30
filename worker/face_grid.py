@@ -116,7 +116,7 @@ def why_not(face, u, v, board):
     if min(bends) > 1e-6:
         return f"that face of {board} curves two ways; draw on a flat face, or one that curves one way"
     if max(bends) > 1.0 / MIN_RADIUS:
-        return f"that face of {board} curves too tightly to draw on"
+        return f"that face of {board} curves too tightly to draw on. Pick a flat face or a radius of at least {MIN_RADIUS:g} mm"
     _, why = ruled_frame(face)
     if why:
         return f"that face of {board} can't be drawn on: {why}"

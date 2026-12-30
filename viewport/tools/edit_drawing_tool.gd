@@ -223,7 +223,7 @@ func _snapped(screen: Vector2, still: Array) -> Array:
 			return q.duplicate()
 	var plane := {"p": _vec(drawing.origin), "n": _vec(drawing.n)}
 	var other: Dictionary = ctx.pick.point(screen, body, plane)
-	if other.has("point") and other.get("snap", other.get("kind", "")) in ["endpoint", "midpoint", "centre", "guide crossing"]:
+	if other.has("point") and other.get("snap", other.get("kind", "")) in ["endpoint", "midpoint", "centre", "guide crossing", "intersection"]:
 		ctx.view.marker({"hit": true, "point": other.point, "snap": other.get("snap", other.get("kind", ""))})
 		return _uv(other.point)
 	var free := p.duplicate()

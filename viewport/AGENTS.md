@@ -242,7 +242,8 @@ preview the remaining stock when both meshes are axis-aligned boxes. FreeCAD con
 
 Construction guides (I90): the presenter draws the active `guide` entries after the latest `delete_guides`
 on every document sync, including open, undo, redo and rejection. The saved lines extend 10 m to either side.
-Inference gives guide points endpoint priority and checks guide crossings after midpoints and before edges.
+Inference gives guide points endpoint priority. After edge midpoints and face centres come guide crossings and
+straight edges meeting another board’s flat face, then the middle of a guide across a face, then edges.
 An ordinary on-edge snap wins over an on-guide snap. Guides stay in the model journal for Napkin to draw.
 
 ## Rules

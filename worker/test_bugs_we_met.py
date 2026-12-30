@@ -360,6 +360,22 @@ def plans_page_doesnt_stop_a_merge(folder):
 
 
 # ---------------- what William met lately ----------------
+@bug("H933", "pulling the top to another board failed after pulling the bottom")
+def fit_opposite_last_pull(folder):
+    ops = board("b1", -118, -46, 118, 46, 15.3) + board("b2", -121, -49, 124, 52, 7)
+    ops += [dict(id="down", type="push_pull", distance=4,
+                 target=dict(face=dict(body="b2", normal=[0, 0, -1], point=[-33, -46.769, 0]))),
+            dict(id="top", type="fit", body="b2", target_body="b1", axis=2,
+                 face=dict(normal=Z, point=[-59, -23, 15.3]), fit_mode=0, reverse=True)]
+    s = Session(None)
+    s.sync(ops)
+    see("the top meets Board 1 and the bottom stays put",
+        not refused(s) and box(s, "b2") == [-121, -49, -4, 3, 3, 15.3], (refused(s), box(s, "b2")))
+    s.sync(ops + [move("raise", "b1", 0, 0, 2)])
+    see("the fitted top follows Board 1", box(s, "b2") == [-121, -49, -4, 3, 3, 17.3], box(s, "b2"))
+    s.close()
+
+
 @bug("H931", "a refused rounding blamed a wide face and left no way to leave out the edges that stopped it")
 def a_refusal_names_the_edge_that_stops_it(folder):
     s = Session("")

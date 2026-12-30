@@ -208,6 +208,11 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | Trackpad | A tap, then a press in the same place and a drag, didn't end when let go: the rectangle (circle, pull, move) stayed on the pointer (William's sister, 2026-12-28) | `a_tap_then_a_drag_ends_the_gesture` (window) |
 | Trackpad | A rectangle drawn from a board's edge outwards was refused at every click and stayed on the pointer | `a_rectangle_from_the_edge_outwards_is_drawn` (window) |
 | H916 | On a 390x844 phone held upright, `/napkin/`'s toolbar ran off the right edge and the bottom status bar wrapped into six lines taking an eighth of the screen | `a_narrow_phone_fits_the_toolbar_and_status_bar` (window) |
+| H933 | A line starting just outside a board at a guide crossing missed the corner | `a_line_from_a_guide_on_the_rim_reaches_the_corner` |
+| H933 | A guide lost its direction, missed the middle of the board or became a point on the way to a midpoint | `pulling_a_guide_from_a_guide_and_to_a_midpoint` |
+| H933 | A distant crossing turned a parallel guide into a point along the edge | `a_guide_keeps_the_offset_at_a_crossing` |
+| H933 | An edge crossing another board's face gave an edge or grid snap | `an_edge_meets_another_boards_face` |
+| H933 | After pulling the bottom, fitting the top to another board failed | `fit_opposite_last_pull` (worker) |
 | H931 | A refused fillet blamed a wide face and a chamfer gave no clue which edges to leave out | `a_refusal_names_the_edge_that_stops_it` (worker) |
 | H928 | Hovering or pulling an open groove's floor (or any whole face that can only join) showed "Pull off a face: Separate piece" with Option/Alt in the toolbar hint | `a_grooves_floor_says_it_joins` (window) |
 | H930 | Union of a board with pieces pulled off its faces formed a cyclic dependency and failed with raw Python `IndexError: DocumentObject::getOutListRecursive(): cyclic dependency detected!`; multi-cutter Subtract refused the whole cut when one cutter in a group didn't overlap | `union_after_three_subtracts` |

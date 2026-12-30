@@ -893,6 +893,23 @@ def _update_native_fit(model, board, target, tip, src, plane, corners, depths, l
     tip.SSFitCorners = local
 
 
+def _whole_box_behind_pad(pad, sizes):
+    """A pull across the whole bottom of a rectangular board can be fitted at the top (H933).
+    Only use the rectangular loft when the *entire* solid fills the sketch footprint back to that end.
+    A step, cut or hole in the earlier work must never disappear into a box (H510).
+    """
+    if pad.Shape.isNull():
+        return False
+    shape = pad.Shape.copy()
+    shape.Placement = pad.Profile[0].Placement.inverse().multiply(shape.Placement)
+    box = shape.BoundBox
+    w, d, length = sizes
+    end = -box.ZMin if pad.Reversed else box.ZMax
+    if max(abs(box.XLength - w), abs(box.YLength - d), abs(end - length)) > TOL:
+        return False
+    return box.ZLength > length + TOL and math.isclose(shape.Volume, w * d * box.ZLength, rel_tol=1e-9)
+
+
 def update(model, board, tip, reference=None):
     if not tip.SSTargetId:          # detached (or its target is gone): the shape stays as it is
         return
@@ -933,7 +950,13 @@ def update(model, board, tip, reference=None):
     is_rect = fit_stock(board, tip) is not None
     if reverse and not is_rect:
         ext = _underlying_pad(tip.SSStock)
-        if ext is not None and ext.BaseFeature is not None:
+        chained = ext is not None and ext.BaseFeature is not None
+        if chained and tip.SSAxis == 2 and face_idx != -1 and ext == tip.SSStock:
+            # A plane behind the sketch fits the opposite end, keeping the free end of this pull fixed.
+            # Once fitted, keep that end even if the target moves through the sketch.
+            behind = (plane[0] - src[1]).dot(plane[1]) * src[2][2].dot(plane[1]) < -TOL
+            is_rect = (behind or bool(tip.SSFitCorners)) and _whole_box_behind_pad(ext, src[3])
+        if chained and not is_rect:
             # A chained Pad (BaseFeature != None) is anchored at its sketch end; refit from
             # the sketch so trimming and extending past the free end both stay attached.
             reverse = False

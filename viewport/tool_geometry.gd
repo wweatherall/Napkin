@@ -252,7 +252,7 @@ static func mirror_triangles(tris: PackedVector3Array, ax: int, c: float) -> Pac
 
 
 ## The snaps that are one exact point: a move, a line or the tape ends right on them.
-const POINT_SNAPS := ["endpoint", "midpoint", "centre", "guide crossing", "top", "bottom"]
+const POINT_SNAPS := ["endpoint", "midpoint", "centre", "guide crossing", "intersection", "top", "bottom"]
 
 
 static func radius_drag(ray: Dictionary, origin: Vector3, normal: Vector3, on: String, tol: float, snap: Callable, on_grid: Callable) -> Dictionary:

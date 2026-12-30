@@ -78,6 +78,10 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"a_grooves_floor_says_it_joins",
 	"a_line_that_ends_on_an_edge_closes_with_it",
 	"cut_retires_face_line_keeps_partial",
+	"pulling_a_guide_from_a_guide_and_to_a_midpoint",
+	"a_line_from_a_guide_on_the_rim_reaches_the_corner",
+	"a_guide_keeps_the_offset_at_a_crossing",
+	"an_edge_meets_another_boards_face",
 ]
 
 
@@ -4106,3 +4110,68 @@ func cut_retires_face_line_keeps_partial() -> void:
 	harness._ok("H930 (205807): undoing the second cut brings the shared line back",
 		pres.profiles.loose_lines.keys() == ["l_full"], pres.profiles.loose_lines.keys())
 	await harness._tool("select")
+
+
+func pulling_a_guide_from_a_guide_and_to_a_midpoint() -> void:
+	# H933 (203510, 204226, 204516). A guide across a 46 mm face, off its centre and the 10 mm grid.
+	var ops := harness._plank(1, Vector3.ZERO, Vector3(46, 10, 15.3))
+	ops.append({"id": "g1", "type": "guide", "point": [0, 0, 4.7], "direction": [1, 0, 0]})
+	await _start(ops)
+	await harness._view(Vector3(23, 0, 7), 0, -5, 0.08)
+	await harness._tool("guide")
+	var guide = m.tools["guide"]
+	var presenter = m.pres
+	await harness._drag_to(Vector3(23, 0, 4.7), 2)
+	harness._ok("204226 the guide marks half the face width", presenter.marker_snap == "midpoint", presenter.marker_snap)
+	await harness._click_at(Vector3(16, 0, 4.7))
+	await harness._drag_to(Vector3(16, 0, 10), 2)
+	harness._ok("203510 dragging off a saved guide makes a parallel", absf(guide.state.direction.x) > 0.999, guide.state)
+	await harness._key(KEY_ESCAPE)
+	await harness._tool("guide")
+	await harness._click_at(Vector3(36, 0, 15.25))
+	await harness._drag_to(Vector3(0.05, 0, 7.65), 2)
+	harness._ok("204516 reaching down to a distant midpoint still offsets the line",
+		absf(guide.state.direction.x) > 0.999 and absf(guide.state.point.z - 7.65) < 0.002, guide.state)
+	await harness._key(KEY_ESCAPE)
+
+
+func a_line_from_a_guide_on_the_rim_reaches_the_corner() -> void:
+	var ops := harness._plank(1, Vector3.ZERO, Vector3(11.5, 10, 15.3))
+	ops.append({"id": "g1", "type": "guide", "point": [0, 0, 13.95], "direction": [1, 0, 0]})
+	await _start(ops)
+	await harness._view(Vector3(6, 0, 14), 0, -5, 0.04)
+	await harness._tool("line")
+	await harness._click_at(Vector3(-0.06, 0, 13.95))
+	await harness._drag_to(Vector3(11.45, 0, 15.25), 2)
+	var line = m.tools["line"]
+	harness._ok("201454 from just outside the rim the line reaches the corner on the upright face",
+		line.state.a.distance_to(Vector3(0, 0, 13.95)) < 0.002 and
+		line.state.b.distance_to(Vector3(11.5, 0, 15.3)) < 0.002, line.state)
+	await harness._key(KEY_ESCAPE)
+
+
+func a_guide_keeps_the_offset_at_a_crossing() -> void:
+	var ops := harness._plank(1, Vector3(-97.5, -65, 0), Vector3(10, 19, 12.65))
+	ops.append({"id": "g1", "type": "guide", "point": [-96.5, -46, 12.65], "direction": [0, 1, 0]})
+	await _start(ops)
+	await harness._view(Vector3(-95, -55, 12.65), 0, -80, 0.035)
+	await harness._tool("guide")
+	await harness._click_at(Vector3(-97.48, -55.5, 12.65))
+	await harness._drag_to(Vector3(-96.5, -46.02, 12.65), 2)
+	var guide = m.tools["guide"]
+	harness._ok("204924 a crossing one mm to the side gives a one mm offset",
+		absf(guide.state.direction.y) > 0.999 and absf(guide.state.point.x + 96.5) < 0.002, guide.state)
+	await harness._key(KEY_ESCAPE)
+
+
+func an_edge_meets_another_boards_face() -> void:
+	var ops := harness._plank(1, Vector3(-35, -3, 0), Vector3(20, 10, 3.9))
+	ops.append_array(harness._plank(2, Vector3(-40, -5, 0), Vector3(13.63, 8, 8)))
+	await _start(ops)
+	await harness._view(Vector3(-26.37, -3, 3.9), 35, -35, 0.045)
+	await harness._tool("line")
+	await harness._drag_to(Vector3(-26.27, -3, 3.9), 2)
+	var presenter = m.pres
+	var marker = m.marker
+	harness._ok("205634 an edge piercing a face snaps at the actual intersection", presenter.marker_snap == "intersection"
+		and Geo.g2m(marker.position).distance_to(Vector3(-26.37, -3, 3.9)) < 0.002, presenter.marker_snap)

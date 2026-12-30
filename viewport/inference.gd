@@ -1,6 +1,6 @@
 extends RefCounted
 ## The one snapping and inference engine every tool uses (T4, Q16): what's under the cursor (pick), point snaps
-## (endpoint > midpoint > centre > guide crossing > on edge > on guide), axis inference with hysteresis, and moves along an axis
+## (see SNAP_PRIORITY), axis inference with hysteresis, and moves along an axis
 ## or across a plane. Model space (Z-up mm) in and out.
 ##
 ## Never references Main; inputs (camera, physics world, read-only presenter caches, selection `is_hidden`, grid toggle)
@@ -32,6 +32,7 @@ const SNAP_PRIORITY := {
 	"centre": 2,
 	"bottom": 2,
 	"guide crossing": 3,
+	"intersection": 3,
 	"on edge": 4,
 	"on guide": 6,
 	"grid": 7,
@@ -274,9 +275,29 @@ func _snap(p: Dictionary, screen: Vector2) -> Dictionary:
 	if not picked:
 		if winner.get("body", "") != "": return p
 		p = {"hit": true, "normal": Vector3.BACK, "body": "", "rect": ""}
+	if p.get("ground", not picked) and winner.has("edge_body") and pres.body_edges.has(winner.edge_body):
+		# A guide reaches the rim of a face just outside its silhouette. Follow it a few
+		# pixels back onto that face to recover the drawing plane lost by the ground pick.
+		var support := _beside_crossing(winner)
+		if not support.is_empty(): p = support
 	p["point"] = winner["point"]; p["snap"] = winner["kind"]
+	if winner.has("guide_direction"): p["guide_direction"] = winner.guide_direction
 	if winner.has("edge_direction"): p["edge_direction"] = winner["edge_direction"]
 	return p
+
+
+func _beside_crossing(crossing: Dictionary) -> Dictionary:
+	var at: Vector3 = crossing.point
+	var here := project(at)
+	var there := project(at + crossing.along)
+	if here.behind or there.behind: return {}
+	var way: Vector2 = (there.screen - here.screen).normalized()
+	for side in [-1.0, 1.0]:
+		var hit := pick_board(here.screen + way * (side * 2.0))
+		if hit.get("body", "") != crossing.edge_body: continue
+		if absf(hit.normal.dot(crossing.along)) > 0.001: continue
+		if absf(hit.normal.dot(hit.point - at)) <= CROSSING_TOL: return hit
+	return {}
 
 
 func on_grid(p: Dictionary) -> Dictionary:
@@ -517,11 +538,12 @@ func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictiona
 			if absf(slope) > 1e-6: near = guide.point + guide.direction * clampf((guide_plane.p - guide.point).dot(guide_plane.n) / slope, -ext, ext)
 		guide_lines.append(guide)
 		guide_nears.append(near)
-		if guide_keep.call(near): cands.append({"point": near, "kind": "on guide", "body": ""})
+		if guide_keep.call(near): cands.append({"point": near, "kind": "on guide", "body": "", "guide_direction": guide.direction})
 	if not guide_lines.is_empty():
-		var crossing_edges := edges.values()
-		if not with_rects: crossing_edges.append_array(geom.rect_edges)
-		cands.append_array(_collect_guide_crossing_candidates(guide_lines, crossing_edges, guide_keep))
+		var crossing_edges := edges.duplicate()
+		if not with_rects:
+			for j in geom.rect_edges.size(): crossing_edges[j] = geom.rect_edges[j]
+		cands.append_array(_collect_guide_crossing_candidates(guide_lines, crossing_edges, guide_keep, guide_nears, screen))
 		if grid_on and not guide_plane.is_empty() and step > 0.0:
 			cands.append_array(_collect_guide_grid_crossings(guide_lines, guide_nears, guide_plane, step, guide_keep))
 
@@ -543,8 +565,14 @@ func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictiona
 					cands.append(mc)
 			var on_pl := _on_plane(a, plane) and _on_plane(b, plane)
 			var curved_straight := curved_face and is_body and not is_curved and not on_pl
-			if not on_pl and not curved_straight: continue
+			var can_cross := is_body and not is_curved and edges.size() > 1
+			if not on_pl and not curved_straight and not can_cross: continue
 			var q := closest_on_segment_to_ray(a, b, o, d)
+			if can_cross:
+				var sp: Variant = _screen_pos(q)
+				if sp != null and (sp as Vector2).distance_to(screen) < snap_px:
+					_edge_hits(cands, edges, bid, q, a, b, plane, keep)
+			if not on_pl and not curved_straight: continue
 			var g := _on_circle(q, circles[i]) if circles.has(i) else (q if is_arc or is_curved else _grid_along(q, a, b, step))
 			if _on_other(q, not_on) or _on_other(g, not_on): continue
 			var cand := {"point": g, "kind": "on edge", "body": bid, "edge_point": q}
@@ -566,6 +594,33 @@ func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictiona
 			if not c.has("through") and (on.begins_with("line ") or on.begins_with("rect ")):
 				c["through"] = pres.in_wood.board_of(on.get_slice(" ", 1))
 	return cands
+
+
+func _edge_hits(cands: Array, edges: Dictionary, source: String, near: Vector3, a: Vector3, b: Vector3,
+		plane: Dictionary, keep: Callable) -> void:
+	"""Look both ways along a straight edge near the pointer for the surface of another visible board.
+	The crossing belongs to both faces. A crossing in the view alone has no hit along the edge."""
+	var direction := (b - a).normalized()
+	for end in [a, b]:
+		var start := near - direction * CROSSING_TOL if end == b else near + direction * CROSSING_TOL
+		var query := PhysicsRayQueryParameters3D.create(Geo.m2g(start), Geo.m2g(end), 1)
+		query.hit_back_faces = true
+		while true:
+			var hit := world.direct_space_state.intersect_ray(query)
+			if hit.is_empty(): break
+			var other: String = hit.collider.get_meta("body_id", "")
+			if other == source or not edges.has(other):
+				query.exclude = query.exclude + [hit.rid]
+				continue
+			var pt := Geo.g2m(hit.position)
+			if not plane.is_empty() and absf((pt - plane.p).dot(plane.n)) > CROSSING_TOL: break
+			if not keep.call(pt): break
+			# A triangle on a curve is only an approximation to the actual surface.
+			var regions = pres.face_regions(other)
+			var face: int = regions.face_of_triangle(hit.face_index)
+			if face >= 0 and not regions.face(face).curved:
+				cands.append({"point": pt, "kind": "intersection", "body": source})
+			break
 
 
 func _curves_of(bid: String, segs: PackedVector3Array, runs: PackedInt32Array, is_circle_rect: bool, is_arc: bool) -> Dictionary:
@@ -879,6 +934,7 @@ func edge_or_point(screen: Vector2) -> Dictionary:
 	the pointer, the edge or corner seen within reach is taken, whatever plane it's in. Just outside a board's outline
 	the pointer is really over the ground, or another board, far behind it."""
 	var p := snap_point(screen)
+	if p.has("guide_direction"): p["edge_direction"] = p.guide_direction
 	if p.get("snap", "") not in ["", "grid", "on guide"] and str(p.get("body", "")) != "": return p
 	var near := point(screen, "", {}, true)
 	var on: String = near.get("body", "")
@@ -1098,20 +1154,43 @@ static func _centroid_2d(poly: PackedVector2Array) -> Variant:
 	return Vector2(cx / (3.0 * area2), cy / (3.0 * area2))
 
 
-func _collect_guide_crossing_candidates(line_guides: Array[Dictionary], edges: Array, keep: Callable) -> Array:
+func _collect_guide_crossing_candidates(line_guides: Array[Dictionary], edges: Dictionary, keep: Callable, nears: Array[Vector3], screen: Vector2) -> Array:
 	var candidates := []
 	for i in line_guides.size():
 		var line := line_guides[i]
 		for j in i:
 			var crossing: Variant = _line_crossing(line, line_guides[j].point, line_guides[j].direction)
 			if crossing != null and keep.call(crossing): candidates.append({"point": crossing, "kind": "guide crossing", "body": ""})
-		for segs: PackedVector3Array in edges:
+		for id in edges:
+			var segs: PackedVector3Array = edges[id]
+			var low := -INF
+			var high := INF
 			for k in range(0, segs.size(), 2):
 				var edge := segs[k + 1] - segs[k]; var length := edge.length()
 				if length <= CROSSING_TOL: continue
 				var crossing: Variant = _line_crossing(line, segs[k], edge / length, length)
-				if crossing != null and keep.call(crossing): candidates.append({"point": crossing, "kind": "guide crossing", "body": ""})
+				if crossing == null or not keep.call(crossing): continue
+				candidates.append({"point": crossing, "kind": "guide crossing", "body": "",
+					"edge_body": id, "along": line.direction})
+				if not pres.body_edges.has(id): continue
+				var t: float = (crossing - nears[i]).dot(line.direction)
+				if t < 0: low = maxf(low, t)
+				else: high = minf(high, t)
+			# The two boundaries bracketing the pointer on this board, even with the grid off.
+			if is_finite(low) and is_finite(high):
+				var middle: Vector3 = nears[i] + line.direction * ((low + high) * 0.5)
+				if keep.call(middle) and _on_board(middle, id, line.direction, screen):
+					candidates.append({"point": middle, "kind": "midpoint", "body": id, "pri": 3, "sub": 1,
+						"guide_direction": line.direction})
 	return candidates
+
+
+func _on_board(middle: Vector3, id: String, along: Vector3, screen: Vector2) -> bool:
+	# Do not offer the middle of a gap or a guide passing through the wood.
+	var here := project(middle)
+	if here.behind or here.screen.distance_to(screen) >= snap_px: return false
+	var hit := pick_board(here.screen)
+	return hit.get("body", "") == id and absf(hit.normal.dot(along)) < 0.001 and hit.point.distance_to(middle) <= CROSSING_TOL
 
 
 func _collect_guide_grid_crossings(line_guides: Array[Dictionary], nears: Array[Vector3], plane: Dictionary, step: float, keep: Callable) -> Array:
@@ -1132,7 +1211,7 @@ func _collect_guide_grid_crossings(line_guides: Array[Dictionary], nears: Array[
 				if absf(t) > Guides.GUIDE_EXTENT + CROSSING_TOL: continue
 				var crossing: Vector3 = line.point + dir * t
 				if keep.call(crossing):
-					candidates.append({"point": crossing, "kind": "guide crossing", "body": "", "pri": 5, "is_point": true})
+					candidates.append({"point": crossing, "kind": "guide crossing", "body": "", "pri": 5, "is_point": true, "guide_direction": dir})
 	return candidates
 
 
