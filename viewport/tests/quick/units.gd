@@ -330,3 +330,30 @@ func run() -> void:
 	harness._ok("undoing that move leaves the model's hyphens joining, as its units stay",
 		Units.hyphens_decided and Units.model_hyphens == "join" and is_equal_approx(harness._bbox(first_b)[0], 0.0))
 	m._apply_preferences({"units": {"default": saved_pref, "hyphens": saved_rule}})
+
+	# 7. H934 (201707): rounded decimal lengths also show 2-decimal mm in the measurements box and tooltip;
+	#    fractions of an inch keep their own rule.
+	await harness._fresh("units_rounded_decimals", harness._plank(1, Vector3.ZERO, Vector3(100, 46, 15.3)), true)
+	var measure = m.measure
+	m.set_units("mm:1")
+	await harness._view(Vector3(10, 10, 15.3), -30, -45, 0.1)
+	await m.get_tree().physics_frame
+	m.set_tool("guide")
+	await harness._drag_to(Vector3(0, 10, 15.3), 2); await harness._press()
+	await harness._drag_to(Vector3(1.35, 10, 15.3), 2)
+	await harness._frames(2)
+	var box_rect: Rect2 = measure.ui_box.get_global_rect()
+	var val_rect: Rect2 = measure.ui_value.get_global_rect()
+	var lbl_rect: Rect2 = measure.ui_label.get_global_rect()
+	harness._ok("mm:1 rounded guide shows ~1 mm (1.35 mm) in both measurements box and tip without overlap",
+		measure.ui_value.text == "~1 mm (1.35 mm)" and "~1 mm (1.35 mm)" in m.ui_tip.text
+		and val_rect.size.x <= box_rect.size.x and lbl_rect.end.x <= box_rect.position.x,
+		[measure.ui_value.text, m.ui_tip.text, lbl_rect, box_rect, val_rect])
+	m.set_units("in-frac:1/16")
+	await harness._frames(1)
+	harness._ok("fractions of an inch keep their own rule without mm decimals",
+		measure.ui_value.text.begins_with("~") and "mm)" not in measure.ui_value.text
+		and "mm)" not in m.ui_tip.text, [measure.ui_value.text, m.ui_tip.text])
+	await harness._key(KEY_ESCAPE)
+	m.set_units(Units.TEST_SPEC)
+	await _until(func(): return not measure.units_dirty)

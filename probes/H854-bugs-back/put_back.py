@@ -314,6 +314,9 @@ BACK = {
     "a_balls_centre_can_be_caught": ("viewport/inference.gd", "return p if on_ball.is_empty() else on_ball", "return p"),
     "a_corner_behind_a_ball_isnt_caught": [("viewport/presenter.gd", "shape.set_faces(Transform3D.IDENTITY.scaled(Vector3.ONE * SHAPE_SCALE) * faces)", "shape.set_faces(faces)"),
                                           ("viewport/presenter.gd", "	holder.scale = Vector3.ONE / SHAPE_SCALE\n", "")],
+    "minus_goes_back_the_way_it_came": ("viewport/tools/push_tool.gd", "	var next_d := _amend_way(d, went)", "	var next_d := _typed_way(d, went)"),
+    "push_on_filleted_face_keeps_direction": ("viewport/tools/push_tool.gd", "	if not pt.is_empty() and _wrong_way_on_self(pt, s):", "	if false and not pt.is_empty() and _wrong_way_on_self(pt, s):"),
+    "rounded_measurement_shows_decimals": ("viewport/units.gd", "	return \"%s (%s)\" % [base, exact_mm]", "	return base"),
 }
 
 

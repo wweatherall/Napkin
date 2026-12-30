@@ -218,6 +218,9 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H930 | Union of a board with pieces pulled off its faces formed a cyclic dependency and failed with raw Python `IndexError: DocumentObject::getOutListRecursive(): cyclic dependency detected!`; multi-cutter Subtract refused the whole cut when one cutter in a group didn't overlap | `union_after_three_subtracts` |
 | H930 | A line drawn across a board's corner from a guide crossing at the edge stayed unattached (`on=""`) and Push/Pull refused it with `region drawings do not form a closed loop` | `a_line_that_ends_on_an_edge_closes_with_it` (window) |
 | H930 | A line drawn across a board's face for a corner cut stayed behind after the cut | `cut_retires_face_line_keeps_partial`, `cut_retires_face_line_keeps_partial` (window) |
+| H934 | Typing `-5` right after an inward push did nothing instead of reversing the pull | `minus_goes_back_the_way_it_came` (window) |
+| H934 | Pulling a filleted board's face outward near its fillet edge snapped to the fillet's inner midpoint and flipped the pull into a cut | `push_on_filleted_face_keeps_direction` (window) |
+| H934 | A rounded length (`~1 mm`) hid its decimals in the measurements box and tooltip | `rounded_measurement_shows_decimals` (window) |
 
 ## In, not checked yet
 

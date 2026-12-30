@@ -152,6 +152,11 @@ func format_length(mm: float, down := false) -> String:
 	return Units.format_length(mm, units, 0, down)
 
 
+func format_measurement(mm: float, down := false) -> String:
+	"""Format a length for the measurements box and tooltip, with 2-decimal mm when rounded (H934)."""
+	return Units.format_measurement(mm, units, 0, down)
+
+
 func _is_opened() -> bool:
 	return m != null and m.doc != null and m.doc.opened
 
@@ -402,7 +407,7 @@ func _finish_lengths(active, values: Array, suffix: String) -> void:
 	var seq_before := _doc_seq()
 	_submit_typed(active, ",".join(values.map(func(mm): return "%.12f" % float(mm))) + suffix)
 	if _doc_seq() == seq_before or _tool_in_gesture(active): return
-	var shown := ", ".join(values.map(func(mm): return format_length(float(mm))))
+	var shown := ", ".join(values.map(func(mm): return format_measurement(float(mm))))
 	if suffix.begins_with(",") and suffix.ends_with("d"): shown += ", %s°" % suffix.substr(1, suffix.length() - 2)
 	_keep_last(shown)
 

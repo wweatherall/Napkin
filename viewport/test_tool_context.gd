@@ -63,6 +63,7 @@ class FakeMeasure:
 	var unit_spec := "mm:1"
 	func update() -> void: updates += 1
 	func format_length(mm: float, down := false) -> String: return load("res://units.gd").format_length(mm, unit_spec, 0, down)
+	func format_measurement(mm: float, down := false) -> String: return load("res://units.gd").format_measurement(mm, unit_spec, 0, down)
 
 
 func check(label: String, condition: bool, detail = "") -> void:

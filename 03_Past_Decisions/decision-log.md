@@ -578,7 +578,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T650 | While placing a hole, show and type its distances from the two nearest edges, and chang... | Parked |
 | T659 | A copy in Move snaps to the board it was copied from, so stairs can be pointed (William... | Open |
 | T664 | Our tools: start the job that was asked for, let a returned job be retaken, and list ev... | Open |
-| T679 | A typed minus that didn't go back, a push that switched direction, and measurements wit... | On the board (H934) |
+| T679 | A typed minus that didn't go back, a push that switched direction, and measurements wit... | Open |
 | T680 | ⌘S names the file, a print says where it is, and panels don't overlap (William's notes,... | On the board (H935) |
 | T681 | Undo and redo under the left hand (William's notes, 2026-12-29) | On the board (H936) |
 | T682 | Fingers move the view on Napkin's own page too, as in the tutorial: pinch, two-finger t... | On the board (H938) |

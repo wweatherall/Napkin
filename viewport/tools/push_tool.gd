@@ -182,9 +182,15 @@ func amend_last(txt: String) -> void:
 
 static func _typed_way(typed: float, went: float) -> float:
 	"""I02, H654: a bare typed distance goes the way the pull is going (`went`): into the face (or below a drawing's
-	plane) when that is negative, else out of it, also before the pointer has moved. Minus still means a cut, whichever
-	way the pointer went (the hint's "minus = cut"), so a typed minus never turns into a pull."""
+	plane) when that is negative, else out of it, also before the pointer has moved. Minus still means a cut during
+	a pull, whichever way the pointer went."""
 	return typed if typed < 0.0 or went >= 0.0 else -typed
+
+
+static func _amend_way(typed: float, went: float) -> float:
+	"""H934 (202631): retyping right after a pull follows what was just done (`went`), and a minus goes back the
+	other way, matching Rotate (I170)."""
+	return -typed if went < 0.0 else typed
 
 
 func accepts_idle(ch: String, typed: String) -> bool:
@@ -264,13 +270,14 @@ func _amend_pull(d: float) -> void:
 	var last_op := ctx.document.op(id)
 	# the way the finished pull went (H654): its own distance, or for a fitted end the way the pointer went
 	var went := float(last_op.get("distance", state.get("dist", 0.0)))
-	var new_kind := _changes_kind(last_op, _typed_way(d, went))
+	var next_d := _amend_way(d, went)
+	var new_kind := _changes_kind(last_op, next_d)
 	if not new_kind and not ctx.document.begin_amend(id):
 		state = {}
 		ctx.ui.show_rejection("Only the last action takes a new distance: pull again to set one")
 		return
 	if new_kind: ctx.document.remove([id])
-	commit_push(_typed_way(d, went), {}, false, 1.0, "" if new_kind else id)
+	commit_push(next_d, {}, false, 1.0, "" if new_kind else id)
 
 
 func _changes_kind(op: Dictionary, d: float) -> bool:
@@ -681,6 +688,8 @@ func _push_drag(screen: Vector2) -> void:
 	state["snap"] = ""
 	# push to a point (Q16): over a corner, midpoint or edge of any board, the face goes to that point's level
 	var pt := ctx.pick.point(screen, "", {}, false, {"n": state["n"], "p": state["anchor"]})
+	if not pt.is_empty() and _wrong_way_on_self(pt, s):
+		pt = ctx.pick.point(screen, _on_board(), {}, false, {"n": state["n"], "p": state["anchor"]})
 	ctx.view.hide_marker()
 	if not pt.is_empty():
 		state["dist"] = clean_pointer_distance((pt["point"] - state["anchor"]).dot(state["n"]))
@@ -692,6 +701,15 @@ func _push_drag(screen: Vector2) -> void:
 	_reveal_targets(pt, screen)
 	_preview_push(state["dist"])
 	ctx.ui.refresh_measurements()
+
+
+func _wrong_way_on_self(pt: Dictionary, s: float) -> bool:
+	"""H934 (204737): a snap to an edge or midpoint of the board being pulled itself (such as a fillet's far edge
+	just behind the face) must not reverse a drag that is going the other way."""
+	var own := _on_board()
+	if own == "" or pt.get("body", "") != own or absf(s) < GEOMETRY_TOLERANCE_MM: return false
+	var pd: float = (pt["point"] - state["anchor"]).dot(state["n"])
+	return (s > 0.0 and pd < -GEOMETRY_TOLERANCE_MM) or (s < 0.0 and pd > GEOMETRY_TOLERANCE_MM)
 
 
 const REVEAL_REACH_MM := 3000.0   # how far ahead of the moving end a face behind other boards is still revealed (T378)

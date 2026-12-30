@@ -691,17 +691,18 @@ func _typed_follows_the_pull() -> void:
 	harness._ok("pulled down, 40 typed makes the board 40 mm below the drawing, not above it",
 		made.get("type", "") == "new_board" and absf(float(made.get("distance", 0.0)) + 40.0) < 0.01
 		and box.size() == 6 and absf(box[2] + 40.0) < 0.01 and absf(box[5]) < 0.01, [made, box])
-	# 2. Retyped after it: 25 stays down, -10 (a cut, in minus) stays down too.
+	# 2. Retyped after it: 25 stays down, -10 reverses it (goes back the way it came, H934).
+	var doc = m.doc
 	await harness._type("25\n")
 	await harness._wait_wave()
 	harness._ok("25 typed after a pull down redoes it 25 mm down, as the same action",
-		m.doc.ops.back().get("id", "") == made.id and absf(float(m.doc.ops.back().get("distance", 0.0)) + 25.0) < 0.01,
-		m.doc.ops.back())
+		doc.ops.back().get("id", "") == made.id and absf(float(doc.ops.back().get("distance", 0.0)) + 25.0) < 0.01,
+		doc.ops.back())
 	await harness._type("-10\n")
 	await harness._wait_wave()
-	harness._ok("-10 typed after it stays down (minus is a cut, never a turn)",
-		m.doc.ops.back().get("id", "") == made.id and absf(float(m.doc.ops.back().get("distance", 0.0)) + 10.0) < 0.01,
-		m.doc.ops.back())
+	harness._ok("-10 typed after a pull down reverses it 10 mm up, as the same action (H934)",
+		doc.ops.back().get("id", "") == made.id and absf(float(doc.ops.back().get("distance", 0.0)) - 10.0) < 0.01,
+		doc.ops.back())
 	# 3. Bundle 201158: a board's side pulled out 50, the box shows 50 highlighted; typing replaces it, and -20 shrinks it.
 	await harness._fresh("typed_over", ops)
 	b1 = harness.id("b1")
@@ -711,18 +712,18 @@ func _typed_follows_the_pull() -> void:
 	await harness._drag_to(Vector3(100, -30, 9), 10)
 	await harness._type("50\n")
 	await harness._wait_wave()
-	var stretched: Dictionary = m.doc.ops.back()
-	var count: int = m.doc.ops.size()
+	var stretched: Dictionary = doc.ops.back()
+	var count: int = doc.ops.size()
 	await harness._type("-2")
 	harness._ok("typing over the highlighted number replaces it", m.measure.vcb == "-2" and m.measure.ui_value.text == "-2"
 		and not m.measure.is_selected(), [m.measure.vcb, m.measure.ui_value.text])
 	await harness._type("0\n")
 	await harness._wait_wave()
 	harness._ok("-20 typed over it redoes the pull 20 mm in, as the same action",
-		m.doc.ops.back().get("id", "") == stretched.id and m.doc.ops.size() == count
-		and absf(float(m.doc.ops.back().get("distance", 0.0)) + 20.0) < 0.01 and harness._bbox(b1)[1] == 20.0,
-		[m.doc.ops.back(), harness._bbox(b1)])
-	# 4. During a pull into a face: the side pushed in, 30 typed goes in 30.
+		doc.ops.back().get("id", "") == stretched.id and doc.ops.size() == count
+		and absf(float(doc.ops.back().get("distance", 0.0)) + 20.0) < 0.01 and harness._bbox(b1)[1] == 20.0,
+		[doc.ops.back(), harness._bbox(b1)])
+	# 4. During a pull into a face: the side pushed in, 30 typed goes in 30; -5 right after reverses it to +5 (H934, 202631).
 	await harness._fresh("typed_in", ops)
 	b1 = harness.id("b1")
 	await harness._view(Vector3(100, 50, 9), -35, -30, 0.6)
@@ -731,8 +732,14 @@ func _typed_follows_the_pull() -> void:
 	await harness._drag_to(Vector3(100, 30, 9), 10)
 	await harness._type("30\n")
 	await harness._wait_wave()
-	harness._ok("pushed in, 30 typed moves the side 30 mm in", absf(float(m.doc.ops.back().get("distance", 0.0)) + 30.0) < 0.01
-		and harness._bbox(b1)[1] == 30.0, [m.doc.ops.back(), harness._bbox(b1)])
+	var pushed_in: Dictionary = doc.ops.back()
+	harness._ok("pushed in, 30 typed moves the side 30 mm in", absf(float(pushed_in.get("distance", 0.0)) + 30.0) < 0.01
+		and harness._bbox(b1)[1] == 30.0, [pushed_in, harness._bbox(b1)])
+	await harness._type("-5\n")
+	await harness._wait_wave()
+	harness._ok("-5 typed right after an inward push reverses it 5 mm out, as the same action (H934)",
+		doc.ops.back().get("id", "") == pushed_in.id and absf(float(doc.ops.back().get("distance", 0.0)) - 5.0) < 0.01
+		and absf(harness._bbox(b1)[1] + 5.0) < 0.01, [doc.ops.back(), harness._bbox(b1)])
 	await harness._key(KEY_ESCAPE)
 
 
@@ -1369,7 +1376,7 @@ func _edge_drawing(drawings: Array) -> void:
 func _edge_drawings() -> void:
 	var plane := {"on": {"body": "b1", "normal": [0, 0, 1], "point": [200, 20, 18]}}
 	var rect := {"type": "rect", "id": "r2", "plane": plane, "size": [60, 60]}
-	var doc := m.doc
+	var doc = m.doc
 	var notes := m.rejections
 	var at := Vector3(230, 50, 18)
 	var up := at + Vector3.BACK * 30

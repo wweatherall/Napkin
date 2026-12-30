@@ -757,8 +757,9 @@ class UiCapability extends _Capability:
 		return _measure.vcb
 
 	func format_length(mm: float, down := false) -> String:
-		"""Format a length in mm in the model's display units (I57); `down` rounds toward zero (a limit to type, I71)."""
-		return _measure.format_length(mm, down) if _measure != null else Units.format_length(mm, Units.DEFAULT_SPEC, 0, down)
+		"""Format a length in mm in the model's display units (I57); `down` rounds toward zero (a limit to type, I71).
+		Rounded decimal lengths also show 2 decimals in mm for the measurements box and tip (H934)."""
+		return _measure.format_measurement(mm, down) if _measure != null else Units.format_measurement(mm, Units.DEFAULT_SPEC, 0, down)
 
 	func default_length() -> float:
 		"""A starting length for a tool with none of its own: 1/8" in inch units, else 3 mm (H622)."""

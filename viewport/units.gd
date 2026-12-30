@@ -656,6 +656,28 @@ static func _format_decimal(mm: float, factor: float, suffix: String, prec: Stri
 	return ("~" + result) if approx else result
 
 
+static func _mm_2dec(mm: float) -> String:
+	"""Value in mm to at most 2 decimals, trailing zeros dropped, with no leading '~'."""
+	var steps := roundf(absf(mm) * 100.0 + 1e-9)
+	var s := "%.2f" % (steps / 100.0)
+	while s.ends_with("0"): s = s.left(-1)
+	if s.ends_with("."): s = s.left(-1)
+	return ("-" if (mm < 0.0 and steps > 0.0) else "") + s + " mm"
+
+
+static func format_measurement(mm: float, system_or_spec: String = DEFAULT_SPEC, precision: int = 0, down := false) -> String:
+	"""Format a length for the measurements box and tooltip (I57, H934). When rounding changed the length ('~') in a
+	non-fractional format, also show its value to 2 decimals in mm (trailing zeros dropped) unless that repeats the same
+	mm text. Fractions of an inch keep their own rule."""
+	var base := format_length(mm, system_or_spec, precision, down)
+	if down or base == "" or not base.begins_with("~"): return base
+	var spec := _resolve_spec(system_or_spec, precision)
+	if not spec.ok or spec["format"] in ["ft-in", "in-frac"]: return base
+	var exact_mm := _mm_2dec(mm)
+	if spec["format"] == "mm" and base.substr(1) == exact_mm: return base
+	return "%s (%s)" % [base, exact_mm]
+
+
 static func format_length(mm: float, system_or_spec: String = DEFAULT_SPEC, precision: int = 0, down := false) -> String:
 	"""Format a length in mm for display (I57). Accepts a canonical spec ('ft-in:1/16', 'in-frac:1/16',
 	'in-dec:0.01', 'm:0.001', 'cm:0.1', 'mm:0.1') or legacy ('metric'/'imperial', denom). Prepends '~' when

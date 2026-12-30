@@ -82,6 +82,9 @@ const CHECKS := ["scale_cut_stays_together", "scale_tip_fits", "scale_again_at_z
 	"a_line_from_a_guide_on_the_rim_reaches_the_corner",
 	"a_guide_keeps_the_offset_at_a_crossing",
 	"an_edge_meets_another_boards_face",
+	"minus_goes_back_the_way_it_came",
+	"push_on_filleted_face_keeps_direction",
+	"rounded_measurement_shows_decimals",
 ]
 
 
@@ -4175,3 +4178,140 @@ func an_edge_meets_another_boards_face() -> void:
 	var marker = m.marker
 	harness._ok("205634 an edge piercing a face snaps at the actual intersection", presenter.marker_snap == "intersection"
 		and Geo.g2m(marker.position).distance_to(Vector3(-26.37, -3, 3.9)) < 0.002, presenter.marker_snap)
+
+
+func minus_goes_back_the_way_it_came() -> void:
+	"""H934 (202631): typing -5 right after an inward push did nothing because _typed_way kept minus as inward."""
+	var ops := harness._plank(1, Vector3(0, 0, 0), Vector3(100, 60, 20))
+	var cases := [
+		["left", Vector3(0, 30, 10), Vector3(12, 30, 10), -135.0, -20.0, 0, -5.0, 5.0],
+		["right", Vector3(100, 30, 10), Vector3(88, 30, 10), 45.0, -20.0, 3, 105.0, 95.0],
+		["front", Vector3(50, 0, 10), Vector3(50, 12, 10), -30.0, -20.0, 1, -5.0, 5.0],
+		["back", Vector3(50, 60, 10), Vector3(50, 48, 10), 150.0, -20.0, 4, 65.0, 55.0],
+		["top", Vector3(50, 30, 20), Vector3(50, 30, 10), -30.0, -55.0, 5, 25.0, 15.0],
+		["bottom", Vector3(50, 30, 0), Vector3(50, 30, 8), -30.0, 45.0, 2, -5.0, 5.0],
+	]
+	for c in cases:
+		await _start(ops)
+		var b1 := harness.id("b1")
+		var doc = m.doc
+		await harness._view(Vector3(50, 30, 10), c[3], c[4], 0.45)
+		await m.get_tree().physics_frame
+		await harness._tool("push")
+		await harness._drag_to(c[1], 4); await harness._press()
+		await harness._drag_to(c[2], 4)
+		await harness._type("5\n")
+		await harness._wait_wave()
+		var op_in: Dictionary = doc.ops.back()
+		await harness._type("-5\n")
+		await harness._wait_wave()
+		var op_out: Dictionary = doc.ops.back()
+		var box_out := harness._bbox(b1)
+		await harness._type("-5\n")
+		await harness._wait_wave()
+		var op_back: Dictionary = doc.ops.back()
+		var box_back := harness._bbox(b1)
+		harness._ok("H934 (%s face): -5 after an inward push reverses outward and -5 again reverses inward" % c[0],
+			absf(float(op_in.get("distance", 0.0)) + 5.0) < 0.01
+			and op_out.get("id", "") == op_in.get("id", "")
+			and absf(float(op_out.get("distance", 0.0)) - 5.0) < 0.01
+			and absf(box_out[c[5]] - c[6]) < 0.05
+			and op_back.get("id", "") == op_in.get("id", "")
+			and absf(float(op_back.get("distance", 0.0)) + 5.0) < 0.01
+			and absf(box_back[c[5]] - c[7]) < 0.05,
+			[c[0], op_in.get("distance"), op_out.get("distance"), box_out, op_back.get("distance"), box_back])
+		await harness._key(KEY_ESCAPE)
+
+
+func push_on_filleted_face_keeps_direction() -> void:
+	"""H934 (204737): pulling a filleted board's right face outward drifted near its own bottom fillet midpoint
+	(-1.5 mm behind the face), flipping the pull inward so typing 2.5 cut -2.5 instead."""
+	var ops := harness._plank(1, Vector3(-96.5, -65.0, 4.65), Vector3(13.0, 19.0, 6.0))
+	ops.append({"id": "fl1", "type": "fillet", "radius": 1.5, "targets": [
+		{"a": [-96.5, -65.0, 10.65], "b": [-96.5, -46.0, 10.65], "body": "b1"},
+		{"a": [-96.5, -65.0, 4.65], "b": [-96.5, -46.0, 4.65], "body": "b1"},
+		{"a": [-83.5, -65.0, 10.65], "b": [-83.5, -46.0, 10.65], "body": "b1"},
+		{"a": [-83.5, -65.0, 4.65], "b": [-83.5, -46.0, 4.65], "body": "b1"},
+	]})
+	await _start(ops)
+	var b1 := harness.id("b1")
+	var doc = m.doc
+	var rig = m.camera_rig
+	rig.target = Vector3(-0.09222, 0.00049, 0.06328)
+	rig.yaw = deg_to_rad(-313.4827)
+	rig.pitch = deg_to_rad(-4.8128)
+	rig.dist = 0.1158
+	rig.update_camera()
+	await harness._frames(2)
+	await m.get_tree().physics_frame
+	await harness._tool("push")
+	var click_s: Vector2 = m.cam.unproject_position(Main.m2g(Vector3(-83.5, -60.817, 7.663)))
+	var mid_s: Vector2 = m.cam.unproject_position(Main.m2g(Vector3(-85.0, -55.5, 4.65)))
+	var drag_s: Vector2 = mid_s + Vector2(2.0, -10.0)   # outward along +X, within 14 px of the bottom fillet midpoint
+	var ev0 := InputEventMouseMotion.new(); ev0.position = click_s; ev0.global_position = click_s
+	await harness._deliver([ev0], click_s, 1)
+	await harness._press()
+	var ev1 := InputEventMouseMotion.new(); ev1.position = drag_s; ev1.global_position = drag_s
+	await harness._deliver([ev1], drag_s, 1)
+	var push = m.tools["push"]
+	var drag_dist := float(push.state.get("dist", 0.0))
+	await harness._type("2.5\n")
+	await harness._wait_wave()
+	var committed: Dictionary = doc.ops.back()
+	var box := harness._bbox(b1)
+	harness._ok("H934: outward pull on a filleted face near its fillet midpoint stays outward and 2.5 grows +2.5",
+		drag_dist > 0.0 and absf(float(committed.get("distance", 0.0)) - 2.5) < 0.01
+		and absf(box[3] - (-81.0)) < 0.05, [drag_dist, committed, box])
+	await harness._key(KEY_ESCAPE)
+
+
+func rounded_measurement_shows_decimals() -> void:
+	"""H934 (201707): in mm:1, a rounded distance (~1 mm) also shows its value to 2 decimals in mm in both
+	the measurements box and the tooltip, without overlapping; inch fractions keep their own rule."""
+	await _start(harness._plank(1, Vector3.ZERO, Vector3(100, 46, 15.3)))
+	var measure = m.measure
+	m.set_units("mm:1")
+	await harness._view(Vector3(10, 10, 15.3), -30, -45, 0.1)
+	await m.get_tree().physics_frame
+	await harness._tool("guide")
+	await harness._drag_to(Vector3(0, 10, 15.3), 2); await harness._press()
+	await harness._drag_to(Vector3(1.35, 10, 15.3), 2)
+	await harness._frames(2)
+	var box_r: Rect2 = measure.ui_box.get_global_rect()
+	var val_r: Rect2 = measure.ui_value.get_global_rect()
+	var lbl_r: Rect2 = measure.ui_label.get_global_rect()
+	var tip_r: Rect2 = m.ui_tip.get_global_rect()
+	var vp_r: Rect2 = m.get_viewport().get_visible_rect()
+	if m.shots_dir != "": await harness._shot("guide_rounded")
+	harness._ok("H934: mm:1 guide at 1.35 mm shows ~1 mm (1.35 mm) in box and tip, cleanly laid out",
+		measure.ui_value.text == "~1 mm (1.35 mm)" and "~1 mm (1.35 mm)" in m.ui_tip.text
+		and lbl_r.end.x <= box_r.position.x and val_r.size.x <= box_r.size.x
+		and vp_r.encloses(tip_r) and vp_r.encloses(box_r),
+		[measure.ui_value.text, m.ui_tip.text, lbl_r, box_r, val_r, tip_r])
+	await harness._key(KEY_ESCAPE)
+	# Long pair in Rectangle (two rounded lengths): box grows cleanly without overlapping its label or clipping.
+	await harness._view(Vector3(80, 50, 0), -30, -50, 0.8)
+	await harness._tool("rect")
+	await harness._drag_to(Vector3(0, 0, 0), 2); await harness._press()
+	await harness._drag_to(Vector3(100.35, 50.45, 0), 2)
+	var rect_tool = m.tools["rect"]
+	rect_tool.state["du"] = 100.35
+	rect_tool.state["dv"] = 50.45
+	measure.update()
+	await harness._frames(2)
+	box_r = measure.ui_box.get_global_rect()
+	val_r = measure.ui_value.get_global_rect()
+	lbl_r = measure.ui_label.get_global_rect()
+	if m.shots_dir != "": await harness._shot("rect_rounded_pair")
+	harness._ok("H934: long rounded rectangle pair fits inside the measurements box without overlapping its label",
+		measure.ui_value.text == "~100 mm (100.35 mm), ~50 mm (50.45 mm)"
+		and lbl_r.end.x <= box_r.position.x and val_r.size.x <= box_r.size.x and vp_r.encloses(box_r),
+		[measure.ui_value.text, lbl_r, box_r, val_r])
+	m.set_units("in-frac:1/16")
+	await harness._frames(1)
+	harness._ok("H934: fractions of an inch keep their own rule (no mm decimals appended)",
+		measure.ui_value.text.begins_with("~") and "mm)" not in measure.ui_value.text,
+		measure.ui_value.text)
+	await harness._key(KEY_ESCAPE)
+	m.set_units(Units.TEST_SPEC)
+	await harness.until(func(): return not measure.units_dirty)

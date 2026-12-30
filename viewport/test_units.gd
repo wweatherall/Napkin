@@ -201,6 +201,32 @@ func _init() -> void:
 				rt_bad.append(["spurious ~", spec, mm, shown, typed.mm])
 	check("all %d format/rounding specs round-trip cleanly through evaluate_length" % all_specs.size(), rt_bad.is_empty(), rt_bad.slice(0, 5))
 
+	# --- H934 (201707): rounded measurements show 2-decimal mm (trailing zeros dropped); inch fractions keep their rule ---
+	check("format_measurement mm:1 rounded shows 2-decimal mm with trailing zeros dropped",
+		Units.format_measurement(1.35, "mm:1") == "~1 mm (1.35 mm)"
+		and Units.format_measurement(1.30, "mm:1") == "~1 mm (1.3 mm)"
+		and Units.format_measurement(-1.35, "mm:1") == "~-1 mm (-1.35 mm)"
+		and Units.format_measurement(1.0, "mm:1") == "1 mm"
+		and Units.format_measurement(1.004, "mm:1") == "~1 mm"
+		and Units.format_measurement(0.004, "mm:1") == "~0 mm"
+		and Units.format_measurement(1.35, "mm:1", 0, true) == "~1 mm",
+		[Units.format_measurement(1.35, "mm:1"), Units.format_measurement(1.30, "mm:1"),
+		Units.format_measurement(-1.35, "mm:1"), Units.format_measurement(1.004, "mm:1")])
+	check("format_measurement mm:0.1, mm:0.01, cm, m, in-dec",
+		Units.format_measurement(1.35, "mm:0.1") == "~1.4 mm (1.35 mm)"
+		and Units.format_measurement(1.3, "mm:0.1") == "1.3 mm"
+		and Units.format_measurement(1.354, "mm:0.01") == "~1.35 mm"
+		and Units.format_measurement(13.5, "cm:0.1") == "~1.4 cm (13.5 mm)"
+		and Units.format_measurement(135.0, "m:0.01") == "~0.14 m (135 mm)"
+		and Units.format_measurement(10.0, "in-dec:0.1") == "~0.4\" (10 mm)"
+		and Units.format_measurement(25.4, "in-dec:0.1") == "1\"",
+		[Units.format_measurement(1.35, "mm:0.1"), Units.format_measurement(1.354, "mm:0.01"),
+		Units.format_measurement(13.5, "cm:0.1"), Units.format_measurement(10.0, "in-dec:0.1")])
+	check("format_measurement keeps fractions of an inch on their own rule",
+		Units.format_measurement(10.0, "in-frac:1/16") == "~3/8\""
+		and Units.format_measurement(317.51, "ft-in:1/16") == "~1' 1/2\"",
+		[Units.format_measurement(10.0, "in-frac:1/16"), Units.format_measurement(317.51, "ft-in:1/16")])
+
 	_freecad_agreement()
 	_measure_box_units_lifecycle()
 	_hyphen_style_checks()
