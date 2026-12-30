@@ -585,6 +585,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T676 | Fillets and chamfers that refused, and the wrong reason they gave (William's notes, 202... | Open |
 | T677 | Add and remove edges and faces of a fillet or chamfer after it's made (William's notes,... | Open |
 | T678 | Guides and snaps that missed or went another way (William's notes, 2026-12-29) | Open |
+| T679 | A typed minus that didn't go back, a push that switched direction, and measurements wit... | Open |
 
 ## Tunables
 
