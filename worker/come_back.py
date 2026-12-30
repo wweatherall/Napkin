@@ -16,7 +16,7 @@ from copy import deepcopy
 
 import FreeCAD as App
 
-from common import is_flat
+from common import TOL, is_flat, unit
 
 V = App.Vector
 SKIP = {"Shape", "ExpressionEngine", "Label2", "Visibility", "_ElementMapVersion", "AddSubShape", "PreviewShape",
@@ -228,12 +228,26 @@ def translate(changes, written, edited, ops, new_id):
                 w, h = (pts[1] - pts[0]).Length, (pts[3] - pts[0]).Length
                 if x.cross(y).dot(normal) < 0:      # Napkin's rect turns x into y about the face's normal
                     x, y, w, h = y, x, h, w
+                direction = None
+                if getattr(obj, "UseCustomVector", False):
+                    body = obj.getParentGeoFeatureGroup()
+                    rot = body.getGlobalPlacement().Rotation if body is not None else App.Rotation()
+                    sweep = unit(rot.multVec(V(obj.Direction))) * (-1 if obj.Reversed else 1)
+                    outward = sweep * (-1 if t == "PartDesign::Pocket" else 1)
+                    if outward.dot(normal) <= TOL:
+                        verdicts.append((ch, "flag", "pulled along a direction that doesn't match the face"))
+                        continue
+                    if outward.dot(normal) < 1.0 - 1e-6:
+                        direction = list(outward)
                 rid = new_id("rect")
                 new_ops.append(dict(id=rid, type="rect", plane=dict(on=dict(body=bid, normal=list(normal),
                                                                             point=list(pts[0]))),
                                     x=list(x.normalize()), corner=[0, 0], size=[w, h]))
                 dist = obj.Length.Value * (-1 if t == "PartDesign::Pocket" else 1)
-                new_ops.append(dict(id=new_id("push_pull"), type="push_pull", target=dict(rect=rid), distance=dist))
+                pp = dict(id=new_id("push_pull"), type="push_pull", target=dict(rect=rid), distance=dist)
+                if direction is not None:
+                    pp["direction"] = direction
+                new_ops.append(pp)
                 done.add(sk.Name)
                 verdicts.append((ch, "op", "rect on the face + push_pull"))
             elif t == "PartDesign::Fillet":
@@ -268,8 +282,7 @@ def translate(changes, written, edited, ops, new_id):
 # What `translate` reads of each added feature it turns into an action; a setting here away from its default is one
 # Napkin's action wouldn't make, so the feature is said (flagged), not read without it (H837).
 UNREAD = {
-    "PartDesign::Pad": dict(Reversed=False, Midplane=False, SideType="One side", TaperAngle=0.0, Offset=0.0,
-                            UseCustomVector=False),
+    "PartDesign::Pad": dict(Reversed=False, Midplane=False, SideType="One side", TaperAngle=0.0, Offset=0.0),
     "PartDesign::Hole": dict(Threaded=False, Tapered=False, Reversed=False, Midplane=False,
                              DepthType=("Dimension", "ThroughAll"), HoleCutType=("None", "Countersink", "Counterbore")),
     "PartDesign::Fillet": dict(UseAllEdges=False),
@@ -277,7 +290,7 @@ UNREAD = {
 }
 UNREAD["PartDesign::Pocket"] = UNREAD["PartDesign::Pad"]
 UNREAD_WORDS = {"Reversed": "reversed", "Midplane": "symmetric to its sketch", "SideType": "two-sided",
-                "TaperAngle": "tapered", "Offset": "offset", "UseCustomVector": "pulled along its own direction",
+                "TaperAngle": "tapered", "Offset": "offset",
                 "Threaded": "threaded", "Tapered": "tapered", "DepthType": "made to a face or a shape, not a depth",
                 "HoleCutType": "a cut Napkin's hole has no shape for", "UseAllEdges": "on every edge"}
 
@@ -294,6 +307,11 @@ def _unread(obj):
                                                            else have == want)
         if not ok:
             return UNREAD_WORDS[prop]
+    if t in ("PartDesign::Pad", "PartDesign::Pocket") and getattr(obj, "UseCustomVector", False):
+        if getattr(obj, "AlongSketchNormal", True):
+            return "measured along the sketch normal instead of its custom direction"
+        if V(getattr(obj, "Direction", V())).Length < 1e-9:
+            return "pulled along a zero direction"
     if t == "PartDesign::Hole":
         if obj.DepthType == "Dimension" and obj.DrillPoint != "Flat":
             return "a pointed bottom (Napkin's blind holes are flat)"

@@ -305,7 +305,8 @@ class MoveActions:
                 hole_face = Part.Face(hole_wire)
                 hole_face.Placement = sk.Placement
                 sz = sk.Placement.Rotation.multVec(V(0, 0, 1))
-                cut_dir = sz if pock.Reversed else sz * -1
+                cut_dir = (unit(V(pock.Direction)) * (-1 if pock.Reversed else 1)
+                           if getattr(pock, "UseCustomVector", False) else (sz if pock.Reversed else sz * -1))
                 depth = pock.Length.Value if getattr(pock, "Type", "") != "ThroughAll" else 1000.0
                 tool_solid = hole_face.extrude(cut_dir * depth)
                 if base_shape is not None and base_shape.common(tool_solid).Volume < 1e-3:

@@ -200,7 +200,8 @@ def cuts_of(model, obj):
             if board_bb is None:
                 board_bb = model.world_shape(obj).BoundBox
             sz = sk.Placement.Rotation.multVec(V(0, 0, 1))
-            cut_dir = sz if f.Reversed else sz * -1
+            cut_dir = (unit(V(f.Direction)) * (-1 if f.Reversed else 1)
+                       if getattr(f, "UseCustomVector", False) else (sz if f.Reversed else sz * -1))
             depth = f.Length.Value if getattr(f, "Type", "") != "ThroughAll" else max(board_bb.DiagonalLength, 100.0)
             lp = patterns.get(f.Name)
             offsets = [V()]

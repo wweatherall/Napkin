@@ -578,9 +578,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T650 | While placing a hole, show and type its distances from the two nearest edges, and chang... | Parked |
 | T659 | A copy in Move snaps to the board it was copied from, so stairs can be pointed (William... | Open |
 | T664 | Our tools: start the job that was asked for, let a returned job be retaken, and list ev... | Open |
-| T681 | Undo and redo under the left hand (William's notes, 2026-12-29) | Open |
-| T682 | Fingers move the view on Napkin's own page too, as in the tutorial: pinch, two-finger t... | Open |
-| T683 | Push/Pull along a chosen axis with the usable left-hand keys lit. | On the board (H939) |
 
 ## Tunables
 

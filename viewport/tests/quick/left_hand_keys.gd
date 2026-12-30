@@ -122,6 +122,7 @@ func run() -> void:
 	await fresh_press_counts()
 	await j_gives_way_only_where_it_is_a_place()
 	await locked_axis_is_outlined()
+	await axis_push_lights()
 	await hints_and_tips_name_the_keys()
 	await overlay_is_the_mockup()
 	await places_run_their_actions()
@@ -957,6 +958,197 @@ func left_hand_undo_never_types() -> void:
 
 ## Pictures of the four states (H800): only when the run was given --shots=<dir>. Each is the overlay's own corner of the
 ## window, named <layout>_<mode>_<state>.png (the appearance is the run's: --appearance=light|dark).
+func axis_push_lights() -> void:
+	"""H939 (T683, I174): Push/Pull on angled faces lights only usable world axes, dims tangent axes and S,
+	distinguishes selected, switches, warns on invalid, toggles off, clears on Esc/finish, rotates colours
+	with geometry, handles compound and square faces, works on QWERTY and Dvorak and with left-hand off."""
+	var s2 := sqrt(0.5)
+	var xdir := [s2, -s2, 0.0]
+	var ydir := [s2, s2, 0.0]
+	var origin := [-40.0 * xdir[0] - 20.0 * ydir[0], -40.0 * xdir[1] - 20.0 * ydir[1], 0.0]
+	var diag_ops := [
+		{"id": "r1", "type": "rect", "plane": {"origin": origin, "normal": [0, 0, 1]}, "x": xdir, "size": [80.0, 40.0]},
+		{"id": "nb1", "type": "new_board", "target": {"rect": "r1"}, "distance": 30.0, "body": "b1"},
+	]
+	await harness._fresh("axis_push_lights", diag_ops)
+	await harness._view(Vector3(10, 10, 15), 130, -38, 0.32)
+	await m.get_tree().physics_frame
+	var ui = m.ui
+	var ov = ui.key_overlay
+	var push = m.tools["push"]
+	var status = m.status
+	var measure = m.measure
+	var doc = m.doc
+	var rig = m.camera_rig
+	var face_pt := Vector3(20.0 * s2, 20.0 * s2, 15.0)
+	var save_shot := func(name: String) -> void:
+		if m.shots_dir == "": return
+		ov.refresh()
+		await harness._frames(3)
+		harness.get_viewport().get_texture().get_image().save_png(m.shots_dir.path_join(name))
+
+	# 1. Physical QWERTY & Dvorak on the upright 45° diagonal face (usable: Red=D, Green=A; Blue=W dim; S dim)
+	for entry in [["QWERTY", LeftHand.QWERTY_LABELS], ["Dvorak", LeftHand.DVORAK_LABELS]]:
+		var lname: String = entry[0]
+		var layout: Dictionary = entry[1]
+		_enable_lh(true, layout)
+		_real_overlay()
+		ov.clear_pressed()
+		m.set_tool("push")
+		await harness._click_at(face_pt)
+		ov.refresh()
+		var kw: Dictionary = ov.key_info(KEY_W)
+		var ka: Dictionary = ov.key_info(KEY_A)
+		var ks: Dictionary = ov.key_info(KEY_S)
+		var kd: Dictionary = ov.key_info(KEY_D)
+		_ok("axis_push_lights [%s]: start pull lights D (red) and A (green), dims W (blue) and S" % lname,
+			kd["state"] == "available" and not kd["active"] and kd["sub"] == "Red axis"
+			and ka["state"] == "available" and not ka["active"] and ka["sub"] == "Green axis"
+			and kw["state"] == "faint" and not kw["active"] and kw["sub"] == ""
+			and ks["state"] == "faint" and not ks["active"] and ks["sub"] == ""
+			and kd["label"] == layout[KEY_D] and ka["label"] == layout[KEY_A] and kw["label"] == layout[KEY_W],
+			str([kw, ka, ks, kd]))
+		if lname == "QWERTY":
+			await harness._drag_to(face_pt + Vector3(14, 14, 0), 3)
+			await save_shot.call("axis_push_before.png")
+		# Press D -> Red selected
+		_tap_place(KEY_D, layout)
+		ov.refresh()
+		_ok("axis_push_lights [%s]: D selects red axis" % lname,
+			push.state.get("lock_mode") == "axis" and int(push.state.get("lock", -1)) == 0
+			and ov.key_info(KEY_D)["active"] and ov.key_info(KEY_D)["strong"]
+			and not ov.key_info(KEY_A)["active"] and ov.key_info(KEY_W)["state"] == "faint",
+			str([push.state.get("lock_mode"), push.state.get("lock"), ov.key_info(KEY_D), ov.key_info(KEY_A)]))
+		if lname == "QWERTY":
+			await harness._drag_to(face_pt + Vector3(45, 0, 0), 3)
+			await save_shot.call("axis_push_locked.png")
+		# Press A -> switches to Green selected
+		_tap_place(KEY_A, layout)
+		ov.refresh()
+		_ok("axis_push_lights [%s]: A switches to green axis" % lname,
+			push.state.get("lock_mode") == "axis" and int(push.state.get("lock", -1)) == 1
+			and ov.key_info(KEY_A)["active"] and ov.key_info(KEY_A)["strong"]
+			and not ov.key_info(KEY_D)["active"] and ov.key_info(KEY_W)["state"] == "faint",
+			str([push.state.get("lock_mode"), push.state.get("lock"), ov.key_info(KEY_A), ov.key_info(KEY_D)]))
+		# Press W (invalid/tangent) -> keeps Green, warns with exact message, W stays dim
+		_tap_place(KEY_W, layout)
+		ov.refresh()
+		var blue_msg: String = status.label.text
+		_ok("axis_push_lights [%s]: W keeps green and explains Blue runs along this face" % lname,
+			push.state.get("lock_mode") == "axis" and int(push.state.get("lock", -1)) == 1
+			and blue_msg == "Blue runs along this face. Try red or green."
+			and ov.key_info(KEY_W)["state"] == "faint" and not ov.key_info(KEY_W)["active"],
+			str([push.state.get("lock"), blue_msg, ov.key_info(KEY_W)]))
+		# Press S (dim) -> carries no axis action, keeps Green
+		_tap_place(KEY_S, layout)
+		ov.refresh()
+		_ok("axis_push_lights [%s]: S carries no axis action" % lname,
+			push.state.get("lock_mode") == "axis" and int(push.state.get("lock", -1)) == 1
+			and ov.key_info(KEY_S)["state"] == "faint")
+		# Typing a measurement with letters (e.g. "10 mm" on Dvorak) does not flip axis lock
+		measure.vcb = ""
+		_type_str("10 mm", layout)
+		_ok("axis_push_lights [%s]: typing '10 mm' preserves vcb and lock" % lname,
+			measure.vcb == "10 mm" and int(push.state.get("lock", -1)) == 1,
+			"%s / %s" % [measure.vcb, str(push.state.get("lock"))])
+		measure.vcb = ""
+		# Press A again -> releases back to free perpendicular
+		_tap_place(KEY_A, layout)
+		ov.refresh()
+		_ok("axis_push_lights [%s]: A again releases lock back to free" % lname,
+			push.state.get("lock_mode") == "free" and int(push.state.get("lock", -1)) == -1
+			and not ov.key_info(KEY_A)["active"] and not ov.key_info(KEY_D)["active"]
+			and ov.key_info(KEY_A)["state"] == "available" and ov.key_info(KEY_D)["state"] == "available",
+			str([push.state.get("lock_mode"), push.state.get("lock")]))
+		# Press D then Esc -> cancels and clears lock, returns overlay to idle fly controls
+		_tap_place(KEY_D, layout)
+		_feed(_evt(KEY_ESCAPE, KEY_ESCAPE, true))
+		ov.refresh()
+		_ok("axis_push_lights [%s]: Esc clears lock and returns WASD to idle fly" % lname,
+			not push.busy() and ov.key_info(KEY_W)["sub"] == "Forward" and ov.key_info(KEY_D)["sub"] == "Right",
+			str([push.busy(), ov.key_info(KEY_W), ov.key_info(KEY_D)]))
+		# Idle camera fly still works, and Cmd+Z still works by letter
+		_feed(_evt(KEY_W, _kc_for_label(layout[KEY_W], KEY_W), true, false, false, layout[KEY_W].to_lower()))
+		var flew: bool = rig.is_flying()
+		_feed(_evt(KEY_W, _kc_for_label(layout[KEY_W], KEY_W), false))
+		_ok("axis_push_lights [%s]: idle W still flies camera" % lname, flew)
+		# Start again, press D, commit 10 mm -> finishes and clears lock; Cmd+Z undoes
+		await harness._click_at(face_pt)
+		_tap_place(KEY_D, layout)
+		var ops_before: int = doc.ops.size()
+		await harness._type("10\n")
+		await harness._wait_confirm()
+		ov.refresh()
+		_ok("axis_push_lights [%s]: finishing clears lock and emits direction" % lname,
+			not push.busy() and doc.ops.size() == ops_before + 1
+			and doc.ops.back().get("direction", []) == [1.0, 0.0, 0.0]
+			and ov.key_info(KEY_D)["sub"] == "Right",
+			str([push.busy(), doc.ops.back()]))
+		_feed(_evt(KEY_SLASH if lname == "Dvorak" else KEY_Z, KEY_Z, true, false, true, "z"))
+		await harness._wait_confirm()
+		_ok("axis_push_lights [%s]: Cmd+Z undoes by letter" % lname, doc.ops.size() == ops_before, str(doc.ops.size()))
+
+	# 2. Rotated cases (exchanging colours), compound-angle face, and square face
+	_enable_lh(true, LeftHand.QWERTY_LABELS)
+	_real_overlay()
+	m.set_tool("push")
+	# Rotated X/Z face: Red + Blue lit, Green dim; pressing A says Green runs along this face
+	push.state = {"active": true, "body": "b1", "rect": "", "n": Vector3(s2, 0.0, s2), "anchor": Vector3.ZERO,
+		"tris": PackedVector3Array(), "dist": 0.0, "lock": -1, "lock_mode": "free", "depths": [], "hole": 0.0}
+	ov.refresh()
+	_tap_place(KEY_A, LeftHand.QWERTY_LABELS)
+	_ok("axis_push_lights: rotated X/Z face lights W/D, dims A, and warns on A",
+		ov.key_info(KEY_W)["state"] == "available" and ov.key_info(KEY_D)["state"] == "available"
+		and ov.key_info(KEY_A)["state"] == "faint" and ov.key_info(KEY_S)["state"] == "faint"
+		and status.label.text == "Green runs along this face. Try red or blue.",
+		str([ov.key_info(KEY_W)["state"], ov.key_info(KEY_A)["state"], ov.key_info(KEY_D)["state"], status.label.text]))
+	# Rotated Y/Z face: Green + Blue lit, Red dim; pressing D says Red runs along this face
+	push.state["n"] = Vector3(0.0, s2, s2)
+	ov.refresh()
+	_tap_place(KEY_D, LeftHand.QWERTY_LABELS)
+	_ok("axis_push_lights: rotated Y/Z face lights W/A, dims D, and warns on D",
+		ov.key_info(KEY_W)["state"] == "available" and ov.key_info(KEY_A)["state"] == "available"
+		and ov.key_info(KEY_D)["state"] == "faint" and ov.key_info(KEY_S)["state"] == "faint"
+		and status.label.text == "Red runs along this face. Try green or blue.",
+		str([ov.key_info(KEY_W)["state"], ov.key_info(KEY_A)["state"], ov.key_info(KEY_D)["state"], status.label.text]))
+	# Compound-angle face: W, A, D all lit, S dim
+	push.state["n"] = Vector3(1.0, 1.0, 1.0).normalized()
+	ov.refresh()
+	_ok("axis_push_lights: compound-angle face lights W, A and D and dims S",
+		ov.key_info(KEY_W)["state"] == "available" and ov.key_info(KEY_A)["state"] == "available"
+		and ov.key_info(KEY_D)["state"] == "available" and ov.key_info(KEY_S)["state"] == "faint",
+		str([ov.key_info(KEY_W)["state"], ov.key_info(KEY_A)["state"], ov.key_info(KEY_D)["state"], ov.key_info(KEY_S)["state"]]))
+	# Square face: W, A, D, S all dim and arrow does not lock
+	push.state["n"] = Vector3(0.0, 0.0, 1.0)
+	ov.refresh()
+	_tap_place(KEY_D, LeftHand.QWERTY_LABELS)
+	_ok("axis_push_lights: square face dims all axis keys and keeps free perpendicular",
+		ov.key_info(KEY_W)["state"] == "faint" and ov.key_info(KEY_A)["state"] == "faint"
+		and ov.key_info(KEY_D)["state"] == "faint" and ov.key_info(KEY_S)["state"] == "faint"
+		and push.state.get("lock_mode") == "free",
+		str([ov.key_info(KEY_W)["state"], ov.key_info(KEY_A)["state"], ov.key_info(KEY_D)["state"], push.state.get("lock_mode")]))
+	push.reset()
+
+	# 3. Left-hand off: overlay stays hidden, ordinary arrows still lock/switch/warn/release
+	_enable_lh(false)
+	m.set_tool("push")
+	await harness._click_at(face_pt)
+	_feed(_evt(KEY_RIGHT, KEY_RIGHT, true))
+	var locked_right: bool = push.state.get("lock_mode") == "axis" and int(push.state.get("lock", -1)) == 0
+	_feed(_evt(KEY_LEFT, KEY_LEFT, true))
+	var switched_left: bool = push.state.get("lock_mode") == "axis" and int(push.state.get("lock", -1)) == 1
+	_feed(_evt(KEY_UP, KEY_UP, true))
+	var kept_left: bool = push.state.get("lock_mode") == "axis" and int(push.state.get("lock", -1)) == 1 \
+		and status.label.text == "Blue runs along this face. Try red or green."
+	_feed(_evt(KEY_LEFT, KEY_LEFT, true))
+	var released_left: bool = push.state.get("lock_mode") == "free"
+	_ok("axis_push_lights: left-hand off hides overlay and arrows lock, switch, warn and release",
+		not ov.visible and locked_right and switched_left and kept_left and released_left,
+		str([ov.visible, locked_right, switched_left, kept_left, released_left, status.label.text]))
+	push.reset()
+	m.set_tool("select")
+
+
 func overlay_pictures() -> void:
 	if m.shots_dir == "":
 		return

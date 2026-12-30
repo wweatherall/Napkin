@@ -105,6 +105,11 @@ def _turn_over(old, new):
         along = not by_line and (normal or "X_Axis" in "".join(ref[1]) or getattr(ref[0], "Role", "") == "X_Axis")
         if along if kind == "LinearPattern" else not normal:
             new.Reversed = not old.Reversed
+    elif kind in ("Pad", "Pocket") and getattr(old, "UseCustomVector", False):
+        new.UseCustomVector = True
+        new.AlongSketchNormal = bool(getattr(old, "AlongSketchNormal", False))
+        new.Direction = FLIP.multVec(old.Direction)
+        new.Reversed = old.Reversed
     elif hasattr(old, "Reversed") and not (kind == "Hole" and _drills(old.Profile[0])):
         new.Reversed = not old.Reversed
     if hasattr(old, "SSStopOrigin"):                     # a stopped chamfer's edge, for a later change of its ends

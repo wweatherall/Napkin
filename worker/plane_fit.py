@@ -137,6 +137,7 @@ def _is_straight_pad(pad):
             and getattr(pad, 'Type', '') == 'Length'
             and not getattr(pad, 'Midplane', False)
             and not getattr(pad, 'TaperAngle', 0.0)
+            and not getattr(pad, 'UseCustomVector', False)
             and bool(getattr(pad, 'Profile', None))
             and pad.Profile[0] is not None)
 

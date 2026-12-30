@@ -743,6 +743,9 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T678 | Guides and snaps that missed or went another way (William's notes, 2026-12-29) | Done |
 | T679 | A typed minus that didn't go back, a push that switched direction, and measurements wit... | Done |
 | T680 | ⌘S names the file, a print says where it is, and panels don't overlap (William's notes,... | Done |
+| T681 | Undo and redo under the left hand (William's notes, 2026-12-29) | Done |
+| T682 | Fingers move the view on Napkin's own page too, as in the tutorial: pinch, two-finger t... | Done |
+| T683 | Push/Pull along a chosen axis with the usable left-hand keys lit. | Done |
 
 ## Details
 

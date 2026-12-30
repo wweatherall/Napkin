@@ -135,6 +135,8 @@ func click(screen: Vector2) -> void:
 			state["beyond_edge"] = Profiles.outside_face(ctx.model.triangles(profile.on), state.n, state.get("region", {}), profile)
 		state["active"] = true
 		state["dist"] = 0.0
+		state["lock"] = -1
+		state["lock_mode"] = "free"
 		state["depths"] = depths_behind(state)
 		state["hole"] = _hole_depth()
 		_hover_cache = {}
@@ -301,10 +303,34 @@ func _on_board() -> String:
 	return ctx.model.profile(state.rect).get("on", "") if state.get("rect", "") != "" else state.get("body", "")
 
 
+func _usable_axes(s: Dictionary = state) -> Array[int]:
+	"""Shared axis availability for both input and the left-hand overlay (I174)."""
+	var empty: Array[int] = []
+	if not s.get("active", false) or _curved_drawing():
+		return empty
+	var tol: float = GEOMETRY_TOLERANCE_MM if is_finite(GEOMETRY_TOLERANCE_MM) else Geo.AXIS_TANGENT_TOL
+	return Geo.push_usable_axes(s.get("n", Vector3.ZERO), tol)
+
+
+func _axis_locked(s: Dictionary = state) -> bool:
+	return s.get("lock_mode", "free") == "axis" and int(s.get("lock", -1)) in [0, 1, 2]
+
+
+func _travel_dir(s: Dictionary = state) -> Vector3:
+	"""Unit travel direction for positive distance (outward from the face): face normal when free,
+	or the locked world axis oriented so `dir.dot(s.n) > 0` (I174)."""
+	var n: Vector3 = s["n"]
+	if not _axis_locked(s):
+		return n
+	var v := Geo.axis_vector(int(s["lock"]))
+	return v if v.dot(n) >= 0.0 else -v
+
+
 func _pulls_shape(d: float) -> bool:
 	"""A pull of `d` is a shape's (a drawing, or a hole's floor on its way out past the hole's face), not a whole face's."""
+	var normal_d: float = d * _travel_dir().dot(state.n) if _axis_locked() else d
 	return state.get("rect", "") != "" or state.has("region") \
-		or (state.get("hole", 0.0) > 0.0 and d > state.hole + GEOMETRY_TOLERANCE_MM)
+		or (state.get("hole", 0.0) > 0.0 and normal_d > state.hole + GEOMETRY_TOLERANCE_MM)
 
 
 func _makes_piece(d: float) -> bool:
@@ -438,13 +464,20 @@ func tip() -> String:
 		var share := "" if state.get("curved", false) else " · /2 halfway"
 		var tab := "" if state.get("tie_only", false) else " · Tab " + ("Touch" if conform else "Conform")
 		return "%s%s%s%s" % [("Conform to %s" if conform else "Touch %s") % lbl, share, tab, pull]
-	var snap: String = "to " + state["snap"] if state.get("active", false) and state.get("snap", "") != "" else ""
+	var parts: Array[String] = []
+	if state.get("active", false) and state.get("snap", "") != "":
+		parts.append("to " + state["snap"])
 	if state.get("active", false) and state.get("unlinked_end", false):
-		snap = (snap + " · " if snap != "" else "") + "not linked: " + state.unlinked
+		parts.append("not linked: " + state.unlinked)
+	if _axis_locked():
+		parts.append(axis_lock_label(state))
+	if _pulling_off_face():
+		parts.append(_pull_words())
+	if not parts.is_empty():
+		return " · ".join(parts)
 	if flip and not state.get("active", false):
 		return "" if _whole_face_joins(hover) or _new_board_on() else "Next pull: " + _pull_words()
-	if not _pulling_off_face(): return snap
-	return _pull_words() if snap == "" else snap + " · " + _pull_words()
+	return ""
 
 
 func _pull_words() -> String:
@@ -481,19 +514,19 @@ func _curved_drawing() -> bool:
 	return state.get("rect", "") != "" and ctx.model.on_curve(state.rect)
 
 
-func depths_behind(pulled: Dictionary) -> Array:
+func depths_behind(pulled: Dictionary, travel := Vector3.ZERO) -> Array:
 	"""How far behind the pushed face each face of the same board lies (the back face, a pocket's floor), as
-	negative push distances, deepest last. Measured straight through the board, so hidden faces count here."""
+	negative push distances, deepest last. Measured straight through the board along `travel` (default: face normal)."""
 	if pulled.get("beyond_edge", false): return []
 	var bid: String = pulled["body"] if pulled.get("rect", "") == "" else ctx.model.profile(pulled["rect"]).on
 	var tris: PackedVector3Array = ctx.model.triangles(bid)
-	var n: Vector3 = pulled["n"]
-	var from: Vector3 = pulled["anchor"] - n * 0.01
+	var dir: Vector3 = travel.normalized() if travel.length_squared() > 0.5 else pulled["n"]
+	var from: Vector3 = pulled["anchor"] - dir * 0.01
 	var found := {}
 	for i in range(0, tris.size(), 3):
-		var hit = Geometry3D.ray_intersects_triangle(from, -n, tris[i], tris[i + 1], tris[i + 2])
+		var hit = Geometry3D.ray_intersects_triangle(from, -dir, tris[i], tris[i + 1], tris[i + 2])
 		if hit == null: continue
-		var t: float = clean_pointer_distance((hit - pulled["anchor"]).dot(-n))
+		var t: float = clean_pointer_distance((hit - pulled["anchor"]).dot(-dir))
 		if t >= GEOMETRY_TOLERANCE_MM: found[-t] = true
 	var out := found.keys()
 	out.sort()
@@ -507,12 +540,13 @@ func _snap_to_face_behind(screen: Vector2) -> void:
 	the whole thickness, so the first part of a push in follows the cursor."""
 	var depths: Array = state.get("depths", [])
 	if depths.is_empty() or state["dist"] >= 0.0: return
-	var screen_at := func(d: float) -> Vector2: return ctx.pick.project(state["anchor"] + state["n"] * d).screen
+	var dir := _travel_dir()
+	var screen_at := func(d: float) -> Vector2: return ctx.pick.project(state["anchor"] + dir * d).screen
 	var here: Vector2 = screen_at.call(state["dist"])
 	var stops := [0.0] + depths                  # the start, then the faces behind, nearest first
 	for k in depths.size():
 		var c: float = depths[k]
-		var at: Vector3 = state["anchor"] + state["n"] * c
+		var at: Vector3 = state["anchor"] + dir * c
 		var p: Vector2 = screen_at.call(c)
 		var radius := ctx.pick.snap_radius()
 		radius = minf(radius, 0.5 * p.distance_to(screen_at.call(stops[k])))
@@ -677,25 +711,29 @@ func coplanar_region(bid: String, n: Vector3, p: Vector3) -> PackedVector3Array:
 
 func _push_drag(screen: Vector2) -> void:
 	var ray := ctx.pick.ray(screen)
-	var n: Vector3 = state.n
+	var dir := _travel_dir()
 	var d: Vector3 = ray.direction
 	var w0: Vector3 = state.anchor - ray.origin
-	var bb := n.dot(d); var cc := d.dot(d); var dd := n.dot(w0); var ee := d.dot(w0)
-	var den := n.dot(n) * cc - bb * bb
-	if absf(den) < 1e-9: return
-	var s := (bb * ee - cc * dd) / den
-	state["dist"] = roundf(s)
+	var bb := dir.dot(d); var cc := d.dot(d); var dd := dir.dot(w0); var ee := d.dot(w0)
+	var den := dir.dot(dir) * cc - bb * bb
+	var parallel := absf(den) < 1e-9
+	# An end-on view gives no drag sign. Keep point snaps available in that view.
+	var travel := 0.0 if parallel else (bb * ee - cc * dd) / den
+	if not parallel:
+		state["dist"] = roundf(travel)
 	state["snap"] = ""
 	# push to a point (Q16): over a corner, midpoint or edge of any board, the face goes to that point's level
 	var pt := ctx.pick.point(screen, "", {}, false, {"n": state["n"], "p": state["anchor"]})
-	if not pt.is_empty() and _wrong_way_on_self(pt, s):
+	if not pt.is_empty() and _wrong_way_on_self(pt, travel):
 		pt = ctx.pick.point(screen, _on_board(), {}, false, {"n": state["n"], "p": state["anchor"]})
 	ctx.view.hide_marker()
 	if not pt.is_empty():
-		state["dist"] = clean_pointer_distance((pt["point"] - state["anchor"]).dot(state["n"]))
+		var proj: float = (pt["point"] - state["anchor"]).dot(state["n"])
+		var denom: float = dir.dot(state["n"])
+		state["dist"] = clean_pointer_distance(proj / denom if absf(denom) > 1e-9 else proj)
 		state["snap"] = pt["kind"]
 		ctx.view.marker({"hit": true, "point": pt["point"], "snap": pt["kind"]})
-	else:
+	elif not parallel:
 		_snap_to_face_behind(screen)
 	_edge_inference(pt, screen)
 	_reveal_targets(pt, screen)
@@ -720,9 +758,9 @@ func _reveal_targets(pt: Dictionary, screen: Vector2) -> void:
 	nearest parallel face under the pointer or straight ahead of the moving end. Push/Pull only says where it works
 	and what it keeps (the board it works on, whatever its snap chose); the view finds what's in the way. The snap
 	rules don't change: picks pass through a faded board, so a corner or face behind it is found the ordinary way."""
-	var n: Vector3 = state["n"]
-	var ahead := n if state["dist"] >= 0.0 else -n
-	var end: Vector3 = state["anchor"] + n * state["dist"]
+	var dir := _travel_dir()
+	var ahead := dir if state["dist"] >= 0.0 else -dir
+	var end: Vector3 = state["anchor"] + dir * state["dist"]
 	var ray := ctx.pick.ray(screen)
 	var lines := PackedVector3Array([ray.origin, ray.origin + ray.direction * REVEAL_REACH_MM * 30.0,
 		end, end + ahead * REVEAL_REACH_MM])
@@ -732,7 +770,7 @@ func _reveal_targets(pt: Dictionary, screen: Vector2) -> void:
 	if state.has("edge_fit"): keep.append(state.edge_fit.get("target_body", ""))
 	var points := PackedVector3Array([end])
 	if pt.has("point"): points.append(pt.point)  # the snap may be well away from the moving end
-	ctx.view.reveal_behind(points, lines, keep, n)
+	ctx.view.reveal_behind(points, lines, keep, dir)
 
 
 static func _vec(a: Array) -> Vector3:
@@ -795,6 +833,12 @@ static func _in_line(tris: PackedVector3Array, points: PackedVector3Array, dir: 
 	return out
 
 
+func _clear_edge_inference() -> void:
+	for k in ["edge_fit", "tie_only", "unlinked", "unlinked_end", "edge_body", "edge_label", "edge_face_idx", "edge_target_tris"]:
+		state.erase(k)
+	ctx.view.clear_face_highlight()
+
+
 func _edge_inference(pt: Dictionary, screen: Vector2) -> void:
 	"""The other board's face a push meets (I117, I40). The mouse picks target, face and depth; Tab toggles Touch /
 	Conform (or Keep shape / Conform to far face). A whole stock face becomes a `fit`; a drawn shape on a board
@@ -802,9 +846,10 @@ func _edge_inference(pt: Dictionary, screen: Vector2) -> void:
 	var prev_body: String = state.get("edge_body", "")
 	var raw_dist: float = state.get("dist", 0.0)
 	var keep_conform := bool(state.get("conform", false))
-	for k in ["edge_fit", "tie_only", "unlinked", "unlinked_end", "edge_body", "edge_label", "edge_face_idx", "edge_target_tris"]:
-		state.erase(k)
-	ctx.view.clear_face_highlight()
+	_clear_edge_inference()
+	if _axis_locked():
+		state.erase("conform")
+		return
 	var body: String = pt.get("body", "")
 	if pt.get("kind", "") not in ["on edge", "midpoint", "endpoint"]:
 		var hit := ctx.pick.hit(screen)
@@ -903,8 +948,8 @@ func _apply_edge_mode() -> void:
 
 
 func key(e: InputEventKey) -> bool:
-	"""Push/Pull (I117, A61): ⌥ Option only switches Join / Separate piece; Tab toggles Touch / Conform
-	(or Keep shape / Conform to far face)."""
+	"""Push/Pull (I117, A61, I174): ⌥ Option switches Join / Separate piece; Tab toggles Touch / Conform
+	(or Keep shape / Conform to far face); arrows lock/switch/release a usable world axis on angled faces."""
 	if _way(): return _way().key(e)
 	if e.keycode == KEY_ALT:
 		var pulling := _pulling_off_face()
@@ -924,18 +969,49 @@ func key(e: InputEventKey) -> bool:
 		ctx.ui.refresh_measurements()
 		ctx.ui.refresh_tip(ctx.pick.cursor())
 		return true
+	if state.get("active", false) and ARROW_AXES.has(e.keycode) \
+			and not e.ctrl_pressed and not e.meta_pressed and not e.alt_pressed:
+		var ax: int = ARROW_AXES[e.keycode]
+		var usable := _usable_axes()
+		if usable.is_empty():
+			return false
+		if not (ax in usable):
+			var names: Array[String] = []
+			for u in usable:
+				names.append(AXIS_LOCK_AXES[u])
+			ctx.ui.show_status("%s runs along this face. Try %s." % [AXIS_LOCK_AXES[ax].capitalize(), " or ".join(names)])
+			return true
+		if _axis_locked() and int(state.get("lock", -1)) == ax:
+			state["lock"] = -1
+			state["lock_mode"] = "free"
+			ctx.view.clear_guides()
+		else:
+			state["lock"] = ax
+			state["lock_mode"] = "axis"
+			_clear_edge_inference()
+			state.erase("conform")
+			axis_lock_guides(state.anchor, state)
+		state["depths"] = depths_behind(state, _travel_dir())
+		state.erase("_preview_key")
+		_push_drag(ctx.pick.cursor())
+		if not state.has("_preview_key"):
+			_preview_push(state["dist"])
+			ctx.ui.refresh_measurements()
+		ctx.ui.refresh_tip(ctx.pick.cursor())
+		return true
 	return false
 
 
-func _push_shape(d: float) -> PackedVector3Array:
-	var pr := _push_prism(d)
-	pr.append_array(_push_extras(d))
+func _push_shape(d: float, edge_fit = null) -> PackedVector3Array:
+	var pr := _push_prism(d, edge_fit)
+	pr.append_array(_push_extras(d, edge_fit))
 	return pr
 
 
-func _push_prism(d: float) -> PackedVector3Array:
+func _push_prism(d: float, edge_fit = null) -> PackedVector3Array:
 	"""What the push makes: a prism of d, or, conformed to a flat/curved surface (I117), each point run to it."""
-	if state.get("edge_fit", {}).get("fit_mode", 0) == 1:
+	var ef: Dictionary = state.get("edge_fit", {}) if edge_fit == null else edge_fit
+	if not _axis_locked() and ef.get("fit_mode", 0) == 1:
 		var push: Vector3 = -state.n if d < 0.0 else state.n
 		if state.get("curved", false):
 			var tris: PackedVector3Array = state.edge_target_tris
@@ -946,12 +1022,13 @@ func _push_prism(d: float) -> PackedVector3Array:
 		var pp: Vector3 = state.edge_plane_point; var pn: Vector3 = state.edge_normal
 		var denom := pn.dot(push)
 		return Geo.prism_by(state["tris"], func(p: Vector3) -> Vector3: return push * (pn.dot(pp - p) / denom))
-	return Geo.prism(state["tris"], state["n"], d)
+	return Geo.prism(state["tris"], _travel_dir(), d)
 
 
-func _push_extras(d: float) -> PackedVector3Array:
-	if d > 0.0 and state.get("rect", "") == "" and not state.has("region") and not _makes_piece(d) \
-			and state.get("edge_fit", {}).is_empty():
+func _push_extras(d: float, edge_fit = null) -> PackedVector3Array:
+	var ef: Dictionary = state.get("edge_fit", {}) if edge_fit == null else edge_fit
+	if not _axis_locked() and d > 0.0 and state.get("rect", "") == "" and not state.has("region") and not _makes_piece(d) \
+			and ef.is_empty():
 		return _fillet_follow_tris(d)
 	return PackedVector3Array()
 
@@ -1073,7 +1150,7 @@ func _followers_env() -> Dictionary:
 
 func _push_followers(d: float) -> Dictionary:
 	var bid := String(state.get("body", ""))
-	if bid == "" or state.get("rect", "") != "" or state.has("region") or _makes_piece(d): return {}
+	if bid == "" or _axis_locked() or state.get("rect", "") != "" or state.has("region") or _makes_piece(d): return {}
 	var env := _followers_env()
 	if ctx.selection.outside_push_scope(bid): env.erase("mirror_links")    # this side of the pair alone
 	return Followers.evaluate_push(bid, state.anchor, state.n, d, env)
@@ -1081,7 +1158,7 @@ func _push_followers(d: float) -> Dictionary:
 
 func _preview_push(d: float) -> void:
 	var ef: Dictionary = state.get("edge_fit", {})
-	var preview_key := [d, ctx.ui.new_board(), ef.get("target_body", ""), state.get("edge_face_idx", -1), ef.get("fit_mode", 0), state.get("conform", false), state.get("far_face", false)]
+	var preview_key := [d, ctx.ui.new_board(), ef.get("target_body", ""), state.get("edge_face_idx", -1), ef.get("fit_mode", 0), state.get("conform", false), state.get("far_face", false), state.get("lock_mode", "free"), int(state.get("lock", -1))]
 	if state.get("_preview_key") == preview_key:
 		return
 	state["_preview_key"] = preview_key
@@ -1133,8 +1210,9 @@ func _finish_push() -> void:
 func keys_now() -> Dictionary:
 	if _way(): return _way().keys_now()
 	var opt := ("Join" if _separate_now() else "Separate") if (_pulling_off_face() or (not state.get("active", false) and not _whole_face_joins(hover) and not _new_board_on())) else ""
-	return {"axes": false, "tab": "Next fit" if state.has("edge_fit") and not state.get("tie_only", false) else "", "again": false,
-		"tape": can_tape(), "option": opt}
+	return {"axes": _usable_axes() if state.get("active", false) else false,
+		"tab": "Next fit" if state.has("edge_fit") and not state.get("tie_only", false) else "",
+		"again": false, "tape": can_tape(), "option": opt}
 
 
 func can_tape() -> bool:
@@ -1181,7 +1259,9 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 	var on := ""
 	var new_id := ""
 	var off_face := false   # a pull off a face: the way it's made starts the next one (I123)
-	if not edge_fit.is_empty() and state["rect"] == "" and not state.has("region") and factor == 1.0 and state.get("hole", 0.0) == 0.0 \
+	var locked := _axis_locked()
+	var travel := _travel_dir()
+	if not locked and not edge_fit.is_empty() and state["rect"] == "" and not state.has("region") and factor == 1.0 and state.get("hole", 0.0) == 0.0 \
 			and not state.get("tie_only", false):
 		on = state["body"]
 		var src := ctx.model.stock_frame(on)
@@ -1244,26 +1324,28 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 					for other in ctx.selection.linked_copies(on):
 						copies[other] = ctx.document.next_id("b")
 					if not copies.is_empty(): op["copies"] = copies
-			if not edge_fit.is_empty() and factor != 1.0:
+			if not locked and not edge_fit.is_empty() and factor != 1.0:
 				# a separate piece a share of the way: tied like a joined pull, not fitted (T345)
 				op["to_face"] = edge_fit.face.merged({"body": edge_fit.target_body, "factor": factor})
-			elif not edge_fit.is_empty(): op["fit"] = edge_fit.duplicate(true)
-		elif edge_fit.is_empty() and not outside and not state.has("region") and state.rect == "" and not ctx.model.stock_frame(on).get("fitted", true) and ctx.model.stock_frame(on).get("rectangular", true):
+			elif not locked and not edge_fit.is_empty(): op["fit"] = edge_fit.duplicate(true)
+			if locked: op["direction"] = Geo.dir3(travel)
+		elif not locked and edge_fit.is_empty() and not outside and not state.has("region") and state.rect == "" and not ctx.model.stock_frame(on).get("fitted", true) and ctx.model.stock_frame(on).get("rectangular", true):
 			op = {"type": "resize_stock", "target": target, "distance": d}
 		else:
 			op = {"type": "push_pull", "target": target, "distance": d}
+			if locked: op["direction"] = Geo.dir3(travel)
 			if outside: op["outside"] = true
 			if d < 0:
 				var reach := ctx.selection.cut_reach(on)
 				if not reach.is_empty(): op["reach"] = reach
 			var depths: Array = state.get("depths", [])
 			# a share of the way (÷2) stays linked even when it happens to equal the board's thickness (T345)
-			if d < 0 and factor == 1.0 and not depths.is_empty() and absf(d - float(depths.back())) < 0.01:
+			if not locked and d < 0 and factor == 1.0 and not depths.is_empty() and absf(d - float(depths.back())) < 0.01:
 				op["through"] = true        # to the opposite face: FreeCAD keeps it through if the board changes (I24)
-			if snapped_to_floor and d < 0 and on != "" and (state.rect != "" or state.has("region")) \
+			if not locked and snapped_to_floor and d < 0 and on != "" and (state.rect != "" or state.has("region")) \
 					and not op.has("through"):
 				op["to_face"] = Geo.face_ref("", state.n, state.anchor + state.n * d)
-			if not edge_fit.is_empty() and on != "" and not op.has("through"):
+			if not locked and not edge_fit.is_empty() and on != "" and not op.has("through"):
 				# the end is tied to that board's face, never to whatever else lies on its plane (T334, H600)
 				op["to_face"] = edge_fit.face.merged({"body": edge_fit.target_body})
 				if factor != 1.0: op["to_face"]["factor"] = factor      # ÷2: halfway, still linked (T345)
@@ -1271,11 +1353,11 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 	if not plan.get("rejection", "").is_empty():
 		_reject_push(plan.rejection)
 		return
-	var pr := _push_shape(d)
+	var pr := _push_shape(d, {} if locked else edge_fit)
 	var piece := {"tris": pr, "style": _push_style(d), "line_color": Palette.DRAFT_EDGE,
 		"body_id": new_id, "replace": false}
 	var is_new := new_id != ""
-	var wave := {"origin": state.anchor + state.n * d, "tris": pr if is_new or not ctx.model.has_body(on) else ctx.model.triangles(on),
+	var wave := {"origin": state.anchor + travel * d, "tris": pr if is_new or not ctx.model.has_body(on) else ctx.model.triangles(on),
 		"is_new": is_new, "bodies": [new_id if is_new else on], "attach": "drafts" if is_new else "confirmed"}
 	var pieces := [piece]
 	if (not is_new or op.get("share_piece", false) or op.has("copies")) and edge_fit.is_empty() \

@@ -256,6 +256,7 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         op.update(target={"face": {"body": bid, "normal": [0, 0, 1], "point": [50, 25, 18]}},
                   distance=-5 if include_optional else "5")
         if include_optional:
+            op.pop("direction", None)     # Custom direction conflicts with to_face; exercised in its own sample below.
             op.update(outside=False, through=False, to_face={"normal": [0, 0, 2], "point": [50, 25, 13]}, reach=[bid])
             other = _make_board(m, "pushed_tape", origin_x=250.0)
             op["tape"] = {"a": {"point": [0, 0, 0], "body": other}, "b": {"point": [5, 0, 0], "body": other}, "along": [1, 0, 0]}
@@ -283,6 +284,7 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         op.pop("group", None)             # The legacy group has its own sample below.
         op.pop("support", None)           # This drawing is on the ground.
         op.pop("to_face", None)           # A share of the way to a face can't go with a fit: own sample below (T345).
+        op.pop("direction", None)         # Custom direction can't go with a fit: own sample below (I174).
         if include_optional:
             op["outside"] = False         # Assembly and fit are exercised on the ordinary new-board path.
             op["copies"] = {}             # On the ground there's no row: the piece lands once (A73, H665).
@@ -603,6 +605,39 @@ for op_type, contract in sorted(contracts.items()):
                 shared_err = repr(e)
             check("new_board: op with to_face succeeds and reads it",
                   not shared_err and "to_face" in shared_op.read_keys(), shared_err)
+            # I174: custom world-space travel direction on an angled profile
+            rid = _next_tag("nb_dir")
+            m.apply({"id": rid, "type": "rect",
+                     "plane": {"origin": [600.0, 0.0, 0.0], "normal": [0.707107, 0.707107, 0.0]},
+                     "size": [20.0, 20.0]})
+            dir_op = AuditedDict({"id": _next_tag("nb_dir_b"), "type": "new_board", "target": {"rect": rid},
+                                  "distance": 10.0, "body": _next_tag("nb_dir_body"), "direction": [1.0, 0.0, 0.0]})
+            try:
+                m.apply(dir_op)
+                dir_err = ""
+            except Exception as e:
+                dir_err = repr(e)
+            check("new_board: op with direction succeeds and reads it",
+                  not dir_err and "direction" in dir_op.read_keys(), dir_err)
+        if op_type == "push_pull":        # I174: directional extrusion along a custom world axis
+            rid = _next_tag("pp_dir_base")
+            bid = _next_tag("pp_dir_b")
+            m.apply({"id": rid, "type": "rect",
+                     "plane": {"origin": [700.0, 0.0, 0.0], "normal": [0.707107, 0.707107, 0.0]},
+                     "size": [40.0, 40.0]})
+            m.apply({"id": _next_tag("nb_pp_dir"), "type": "new_board", "target": {"rect": rid},
+                     "distance": 20.0, "body": bid})
+            dir_pp = AuditedDict({"id": _next_tag("pp_dir"), "type": "push_pull",
+                                  "target": {"face": {"body": bid, "normal": [0.707107, 0.707107, 0.0],
+                                                      "point": [700.0 + 14.142, 14.142, 20.0]}},
+                                  "distance": 10.0, "direction": [1.0, 0.0, 0.0]})
+            try:
+                m.apply(dir_pp)
+                dir_pp_err = ""
+            except Exception as e:
+                dir_pp_err = repr(e)
+            check("push_pull: op with direction succeeds and reads it",
+                  not dir_pp_err and "direction" in dir_pp.read_keys(), dir_pp_err)
 
         # 3. Missing each required field is rejected
         for req_name in sorted(required):

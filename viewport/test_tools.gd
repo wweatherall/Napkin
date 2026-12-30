@@ -66,6 +66,8 @@ func _go() -> void:
 	_check_rect_plane_locks()
 	_check_face_and_plane_refs()
 	_check_push_followers()
+	_check_push_usable_axes()
+	_check_push_axis_lock_clears_fit()
 	_check_move_variants()
 	print("  %s holds %s; the registry lists %s" % [Registry.DIR, Array(DirAccess.get_files_at(Registry.DIR)).filter(
 			func(f): return not f.ends_with(".uid")), Array(ResourceLoader.list_directory(Registry.DIR))])
@@ -185,7 +187,123 @@ func _check_face_and_plane_refs() -> void:
 	check("project_on_plane removes normal offset", proj.distance_to(Vector3(10, 20, 30)) < 1e-5, proj)
 
 
+func _check_push_usable_axes() -> void:
+	const Geo := preload("res://tool_geometry.gd")
+	var s2 := sqrt(0.5)
+	check("Geo.push_usable_axes: upright diagonal face offers red and green only",
+		Geo.push_usable_axes(Vector3(s2, s2, 0.0)) == [0, 1])
+	check("Geo.push_usable_axes: reversed upright diagonal face offers red and green only",
+		Geo.push_usable_axes(Vector3(-s2, -s2, 0.0)) == [0, 1])
+	check("Geo.push_usable_axes: rotated X/Z face offers red and blue only",
+		Geo.push_usable_axes(Vector3(s2, 0.0, s2)) == [0, 2])
+	check("Geo.push_usable_axes: rotated Y/Z face offers green and blue only",
+		Geo.push_usable_axes(Vector3(0.0, s2, s2)) == [1, 2])
+	check("Geo.push_usable_axes: compound angle offers all three axes",
+		Geo.push_usable_axes(Vector3(1.0, 1.0, 1.0).normalized()) == [0, 1, 2])
+	check("Geo.push_usable_axes: square faces offer no redundant constraint",
+		Geo.push_usable_axes(Vector3(0.0, 0.0, 1.0)).is_empty()
+		and Geo.push_usable_axes(Vector3(-1.0, 0.0, 0.0)).is_empty()
+		and Geo.push_usable_axes(Vector3(0.0, 1.0, 0.0)).is_empty())
+	check("Geo.push_usable_axes: near-tangent axis within tolerance excluded, outside included",
+		Geo.push_usable_axes(Vector3(0.0005, 0.0, 1.0).normalized()).is_empty()
+		and Geo.push_usable_axes(Vector3(0.005, 0.0, 1.0).normalized()) == [0, 2])
+	check("Geo.push_usable_axes: zero normal returns empty",
+		Geo.push_usable_axes(Vector3.ZERO).is_empty())
+
+
+class _AxisFitStub:
+	var body_tris := {}
+	var stock_frames := {}
+	var body_fillets := {}
+	var rects := {}
+	var op := {}
+	var draft := PackedVector3Array()
+	var ray_dir := Vector3(-1, 0, 0)
+	var snap_point := {}
+	var face_hit := {}
+	var ties
+	var selection_view
+	var in_wood = null
+	func add_action(_kind, fields, prediction) -> Dictionary:
+		op = fields
+		draft = prediction.pieces[0].tris
+		return {"id": "p1"}
+	func clear_guides() -> void: pass
+	func clear_dashed() -> void: pass
+	func clear_reveal() -> void: pass
+	func active_fits() -> Array: return []
+	func attached_descendants(_ids) -> Array: return []
+	func mirror_links(_ids) -> Array: return []
+	func ray(_screen) -> Dictionary:
+		var d := ray_dir.normalized()
+		return {"origin": Vector3(10, 0, 0) - d * 100.0, "direction": d}
+	func point(_screen, _id, _plane, _rects, _not_on) -> Dictionary: return snap_point
+	func pick(_screen) -> Dictionary: return face_hit
+	func outside_push_scope(_body) -> bool: return false
+	func draw_guides(_ref, _axis, _plane) -> void: pass
+	func clear_face_highlight() -> void: pass
+	func face_highlight(_tris) -> void: pass
+	func update() -> void: pass
+	func reveal(_points, _lines, _keep, _facing) -> Array: return []
+	func linked_push_geometry(_body, _tris) -> Array[PackedVector3Array]: return []
+
+
+func _check_push_axis_lock_clears_fit() -> void:
+	"""H939: locking an axis after Conform fit clears edge_fit, updates snapped distance, and sweeps draft corners
+	along the locked axis even when the view ray runs parallel to that axis."""
+	var Push := preload("res://tools/push_tool.gd")
+	var press := func(tool, code: Key) -> bool:
+		var ev := InputEventKey.new()
+		ev.keycode = code
+		ev.pressed = true
+		return tool.key(ev)
+	var s2 := sqrt(0.5)
+	var n := Vector3(1, 1, 0).normalized()
+	var tris := PackedVector3Array([Vector3.ZERO, Vector3(0, 0, 5), Vector3(-4, 4, 0)])
+	for mode in [
+		{"name": "parallel view with point snap", "dir": Vector3(-1, 0, 0), "pt": {"kind": "endpoint", "body": "stop", "point": Vector3(10, 0, 0), "normal": -Vector3.RIGHT}, "hit": {}, "expect_d": 10.0},
+		{"name": "oblique view with point snap", "dir": Vector3(-1, -0.1, 0), "pt": {"kind": "endpoint", "body": "stop", "point": Vector3(10, 0, 0), "normal": -Vector3.RIGHT}, "hit": {}, "expect_d": 10.0},
+		{"name": "parallel view with face hit only", "dir": Vector3(-1, 0, 0), "pt": {}, "hit": {"body": "stop", "point": Vector3(10, 0, 0), "normal": -Vector3.RIGHT}, "expect_d": 14.142135},
+	]:
+		var stub := _AxisFitStub.new()
+		stub.ties = stub
+		stub.selection_view = stub
+		stub.ray_dir = mode.dir
+		stub.snap_point = mode.pt
+		stub.face_hit = mode.hit
+		stub.body_tris = {"stock": tris, "stop": PackedVector3Array([Vector3(10, 0, 0), Vector3(10, 0, 5), Vector3(10, 5, 0)])}
+		stub.stock_frames = {
+			"stock": {"axes": [[0, 0, 1], [s2, -s2, 0], [s2, s2, 0]], "sizes": [5, 6, 40], "rectangular": false, "fitted": false},
+			"stop": {"rectangular": false, "label": "Stop", "planar_faces": [{"point": [10, 0, 0], "normal": [-1, 0, 0]}]},
+		}
+		var tool = Push.new()
+		tool.setup_context(ToolContext.new({
+			"doc": stub, "profiles": stub, "cuts": stub, "pres": stub, "infer": stub,
+			"sel": stub, "measure": stub, "guides": stub,
+			"refresh_tip": func(_s: Vector2) -> void: pass,
+			"show_status": func(_t: String) -> void: pass,
+		}))
+		tool.state = {"active": true, "body": "stock", "rect": "", "n": n, "tris": tris, "anchor": Vector3.ZERO, "dist": 0.0}
+		tool.mouse_moved(Vector2.ZERO)
+		var conformed: bool = tool.state.has("edge_fit") and press.call(tool, KEY_TAB) and tool.state.edge_fit.fit_mode == 1
+		press.call(tool, KEY_RIGHT)
+		var preview: PackedVector3Array = tool._push_prism(tool.state.dist)
+		var cleared: bool = not tool.state.has("edge_fit") and not tool.state.get("conform", false)
+		var dist_ok: bool = absf(float(tool.state.dist) - float(mode.expect_d)) < 0.01
+		var preview_ok: bool = preview[3].is_equal_approx(Vector3.RIGHT * float(tool.state.dist))
+		tool.typed("10")
+		var commit_ok: bool = stub.op.get("type", "") == "push_pull" and stub.op.get("direction", []) == [1.0, 0.0, 0.0] \
+			and is_equal_approx(float(stub.op.get("distance", 0.0)), 10.0) and stub.draft[3].is_equal_approx(Vector3(10, 0, 0))
+		check("Push axis lock clears Conform fit and sweeps draft along axis (%s)" % mode.name,
+			conformed and cleared and dist_ok and preview_ok and commit_ok,
+			[conformed, cleared, tool.state.get("dist"), preview[3], stub.op, stub.draft[3] if stub.draft.size() > 3 else Vector3.ZERO])
+		stub.ties = null
+		stub.selection_view = null
+		tool.ways.clear()
+
+
 func _check_push_followers() -> void:
+
 	var Followers := preload("res://followers.gd")
 	var box_tris := func(lo: Vector3, hi: Vector3) -> PackedVector3Array:
 		return PackedVector3Array([lo, Vector3(hi.x, lo.y, lo.z), hi, lo, hi, Vector3(lo.x, hi.y, hi.z)])

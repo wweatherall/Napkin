@@ -416,3 +416,4 @@ One line per version, written by tools/number_protocol.py at merge (H643).
 - 138 (H917): H917: make_assembly accepts assembly, the open parent group. Its direct boards, rows and child groups can be grouped inside it.
 - 139 (H931): A refused fillet or chamfer can return blocked_targets, indices into the requested targets to highlight for retry.
 - 140 (H932): Properties can ask for a fillet or chamfer’s input mesh and picked edges, and change_edges replaces its picks in place.
+- 141 (H939): H939: `push_pull` and `new_board` accept optional `direction: UnitVec3` for directional extrusion along a chosen world axis (I174).

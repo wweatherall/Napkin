@@ -9,6 +9,7 @@ extends RefCounted
 ## The window's triangles wind clockwise seen from outside, the other way from FreeCAD's: outward is (c - a) x (b - a).
 
 const PLANE_MM := 0.01          # a face whose corners leave its plane by more than this is curved (`flat`, T282)
+const AXIS_TANGENT_TOL := 1e-3  # |normal · axis| <= tol treats a world axis as tangent to a planar face (I174)
 
 
 static func m2g(p: Vector3) -> Vector3:
@@ -228,6 +229,20 @@ static func prism_rim(prism_tris: PackedVector3Array, face: int) -> PackedVector
 
 static func axis_vector(ax: int) -> Vector3:
 	return [Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)][ax]
+
+
+static func push_usable_axes(normal: Vector3, tol := AXIS_TANGENT_TOL) -> Array[int]:
+	"""World axes (0=red, 1=green, 2=blue) that cross a planar face of `normal`, or [] when the face is already
+	axis-aligned (its only through axis already matches ordinary perpendicular Push/Pull; I174)."""
+	var empty: Array[int] = []
+	if normal.length_squared() < 1e-12:
+		return empty
+	var n := normal.normalized()
+	var through: Array[int] = []
+	for i in 3:
+		if absf(n[i]) > tol:
+			through.append(i)
+	return through if through.size() > 1 else empty
 
 
 static func reflect_point(q: Vector3, p: Vector3, n: Vector3) -> Vector3:

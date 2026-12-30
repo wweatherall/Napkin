@@ -126,7 +126,9 @@ func key_info(phys: int) -> Dictionary:
 	if LeftHand.is_fly_key(phys):
 		var axis: int = place["lock_axis"]
 		var locked: bool = _now["lock_mode"] == "perp" if axis < 0 else _now["lock_mode"] in ["axis", "plane"] and _now["lock_ax"] == axis
-		if mid and not does.get("axes", false): return _key(lbl, "", "", COL_FAINT, locked, locked)
+		var axes = does.get("axes", false)
+		var avail: bool = (axis in axes) if axes is Array else bool(axes)
+		if mid and not avail: return _key(lbl, "", "", COL_FAINT, locked, locked)
 		if mid:
 			var bg: Color = COL_AVAIL if axis < 0 else Color([Palette.AXIS_X, Palette.AXIS_Y, Palette.AXIS_Z][axis], 0.88)
 			return _key(lbl, place["lock_label"], FLY_ICONS[phys], bg, locked or down, locked or down)

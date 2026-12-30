@@ -29,6 +29,7 @@ CONTRACTS = [
             "to_face": {"required": False, "kind": "TieFace", "nullable": True},
             "reach": {"required": False, "kind": "[string]"},
             "tape": {"required": False, "kind": "TapeMeasure"},     # H620: the pull's length follows a tape reading
+            "direction": {"required": False, "kind": "UnitDirection"},  # I174: custom world-space outward travel axis
             # The handler reads these only to reject obsolete modes when truthy.
             "body": {"required": False, "kind": "any"},
             "edge_fit": {"required": False, "kind": "any"},
@@ -80,6 +81,23 @@ class PushActions:
     def _has_expr(obj, prop):
         return any(path.lstrip(".") == prop for path, _ in getattr(obj, "ExpressionEngine", []))
 
+    @staticmethod
+    def _resolve_push_direction(op, n):
+        """Optional custom world-space outward travel direction (I174): must cross the face on its outward side.
+        Returns a unit world vector when tilted from `n`, or None for ordinary perpendicular Push/Pull."""
+        raw = op.get("direction")
+        if raw is None:
+            return None
+        d = unit(vec(raw))
+        dot = d.dot(unit(n))
+        if abs(dot) <= TOL:
+            raise OpError("Push/Pull direction runs along this face")
+        if dot < 0:
+            raise OpError("Push/Pull direction must point to the outward side of the face; use a negative distance to cut inward")
+        if dot > 1.0 - 1e-6:
+            return None
+        return d
+
     # ---------- operations ----------
     @staticmethod
     def _pd_pocket_dir(pock):
@@ -87,6 +105,8 @@ class PushActions:
         if not prof or prof[0] is None:
             return None, None
         sk = prof[0]
+        if getattr(pock, "UseCustomVector", False):
+            return sk, unit(V(pock.Direction)) * (-1 if pock.Reversed else 1)
         sz = unit(sk.Placement.Rotation.multVec(V(0, 0, 1)))
         return sk, (sz if pock.Reversed else sz * -1)
 
@@ -417,6 +437,9 @@ class PushActions:
             raise OpError("to_face on a new board needs the board whose face it is")
         self.tie_factor(to_face)
         world_face, n, on, pl, loose, geom = self._resolve_push_target(tgt)
+        custom_dir = self._resolve_push_direction(op, n)
+        if custom_dir is not None and (fit or to_face is not None):
+            raise OpError("a custom Push/Pull direction can't be combined with fit or to_face")
         if self.touch_of(pl, tgt) is not None:
             raise OpError("a drawing on a curved face pulls in or out of that board; a separate piece can't sit on it",
                           about=[on] if on else [])
@@ -471,7 +494,8 @@ class PushActions:
             if loose and pl is not None:
                 add_props(base, RectId=tgt["rect"], OnBody=on)
                 self._remove_loose_drawing(pl)
-        pad = self.pd_pad(c, base, abs(d), "Push", reversed_dir=(d < 0), oid=oid)
+        local_dir = unit(fr.dir(custom_dir * (1 if d > 0 else -1))) if custom_dir is not None else None
+        pad = self.pd_pad(c, base, abs(d), "Push", reversed_dir=(d < 0), oid=oid, direction=local_dir)
         if to_face is not None:
             # A separate piece tied like a joined pull (H600): its own Pad's end keeps its share of the way (T345)
             factor = self.tie_factor(to_face)
@@ -951,10 +975,12 @@ class PushActions:
         to_face = op.get("to_face")
         if to_face is not None and op.get("through"):
             raise OpError("to_face is only for a pull or a blind cut")
+        if to_face is not None and op.get("direction") is not None:
+            raise OpError("to_face can't be combined with a custom Push/Pull direction")
         share = self.tie_factor(to_face) != 1.0    # refuse a share that can't be kept before anything is built (T345)
         if share and op.get("outside"):
             raise OpError("A share of the way to a face works on a board itself, not from outside its row or component")
-        if not op.get("outside") and "face" in tgt and "region" not in tgt:
+        if op.get("direction") is None and not op.get("outside") and "face" in tgt and "region" not in tgt:
             import plane_fit
             board = self.body(tgt["face"]["body"])
             c, fr = self.edit_frame(board)
@@ -994,9 +1020,12 @@ class PushActions:
                 g.removeObject(pl)
         self.doc.removeObject(pl.Name)
 
-    def _try_join_pd_run(self, c, world_face, fr, pl, loose, geom, d, oid, through, tied_to, local_n, cut_dir):
+    def _try_join_pd_run(self, c, world_face, fr, pl, loose, geom, d, oid, through, tied_to, local_n, cut_dir,
+                         custom_dir=None):
         """Combine consecutive same-plane, same-depth, non-overlapping Pockets (or non-base Pads) into one sketch (A22b)."""
         tip = c.Tip
+        if custom_dir is not None or getattr(tip, "UseCustomVector", False):
+            return None
         if d < 0:
             if tip.TypeId != "PartDesign::Pocket":
                 return None
@@ -1114,13 +1143,15 @@ class PushActions:
         if not prof or prof[0] is None:
             return None, None
         sk = prof[0]
+        if getattr(feat, "UseCustomVector", False):
+            return sk, unit(V(feat.Direction)) * (-1 if feat.Reversed else 1)
         sz = unit(sk.Placement.Rotation.multVec(V(0, 0, 1)))
         if feat.TypeId == "PartDesign::Pocket":
             return sk, (sz if feat.Reversed else sz * -1)
         return sk, (sz * -1 if feat.Reversed else sz)
 
     def _push_partdesign(self, op, target, c, fr, world_face, n, on, pl, loose, geom, *,
-                         after_pattern=False, distance=None):
+                         after_pattern=False, distance=None, custom_dir=None):
         d = float(op["distance"]) if distance is None else distance
         tgt = op["target"]
         oid = op["id"]
@@ -1130,7 +1161,8 @@ class PushActions:
         on_pattern = source_row is not None and c.Tip == source_row
         before = (source_row.BaseFeature if on_pattern else c.Tip).Shape.copy()
         local_n = unit(fr.dir(n))
-        cut_dir = unit(fr.dir(n * d))
+        travel_world = custom_dir if custom_dir is not None else n
+        cut_dir = unit(fr.dir(travel_world * d))
         factor = self.tie_factor(to_face)     # T345: ÷2 goes half the way to the tied face
         floor_feat = None
         if to_face is not None and factor == 1.0:    # a share is of another board's face, never a floor (T59)
@@ -1148,9 +1180,12 @@ class PushActions:
         if factor != 1.0:
             self._share_untied = False
         touch = self.touch_of(pl, tgt)         # H806: a drawing on the plane touching a curved face
+        if touch is not None and custom_dir is not None:
+            raise OpError("a drawing on a curved face pulls perpendicular to its tangent plane")
         feat = None
         if not after_pattern and touch is None:
-            feat = self._try_join_pd_run(c, world_face, fr, pl, loose, geom, d, oid, through, tied_to, local_n, cut_dir)
+            feat = self._try_join_pd_run(c, world_face, fr, pl, loose, geom, d, oid, through, tied_to, local_n, cut_dir,
+                                         custom_dir=custom_dir)
         if feat is None:
             sk_label = "Cut sketch" if d < 0 else "Push sketch"
             if pl is not None and geom[0] != "poly":
@@ -1184,9 +1219,10 @@ class PushActions:
             if d < 0:
                 rev = cut_dir.dot(sz) > 0
                 feat = self.pd_pocket(c, sk, abs(d), "Cut", through=through and not after_pattern,
-                                      reversed_dir=rev, oid=oid, tied_to=tied_to, after_pattern=after_pattern)
+                                      reversed_dir=rev, oid=oid, tied_to=tied_to, after_pattern=after_pattern,
+                                      direction=cut_dir if custom_dir is not None else None)
                 if through and after_pattern:
-                    self.follow_through_pocket(feat, target, n * -1, abs(d))
+                    self.follow_through_pocket(feat, target, travel_world * -1, abs(d))
                 if floor_feat is not None:
                     self.follow_pocket_floor(feat, sk, floor_feat, cut_dir)
                 elif stop is not None:
@@ -1195,7 +1231,8 @@ class PushActions:
                     self.reach_surface(feat, *curved, fr.shape(world_face), local_n, fr.pt(touch), cut=True, through=through)
             else:
                 rev = cut_dir.dot(sz) < 0
-                feat = self.pd_pad(c, sk, abs(d), "Push", reversed_dir=rev, oid=oid, after_pattern=after_pattern)
+                feat = self.pd_pad(c, sk, abs(d), "Push", reversed_dir=rev, oid=oid, after_pattern=after_pattern,
+                                   direction=cut_dir if custom_dir is not None else None)
                 if stop is not None:
                     self.tie_to_face(feat, on, stop, to_face, d)
                 if curved is not None:
@@ -1306,28 +1343,31 @@ class PushActions:
                 raise OpError("the cut overlaps another component in the row", about=[target.BodyId, board.BodyId])
         return depth
 
-    def _push_outside(self, op, target, world_face, normal, profile, loose):
+    def _push_outside(self, op, target, world_face, normal, profile, loose, custom_dir=None):
         scope = self._push_outside_scope(target.BodyId)
         frame = self._outside_frame(scope)
         base = self._outside_input(scope, frame)
         self.doc.recompute()
         before = self._native_world_shape(base)
         distance = float(op["distance"])
-        direction = normal if distance > 0 else -normal
+        travel = custom_dir if custom_dir is not None else normal
+        direction = travel if distance > 0 else -travel
         if distance < 0 and is_row(scope):
             distance = -self._row_cut_depth(scope, target, world_face, direction, -distance, reach=op.get("reach"))
         side = self.mirror_frame(target)             # a mirrored side's tool is made on the original's side
         site = self.mirror_site(target) or frame
         along = side.dir(direction)
+        face_normal = side.dir(normal if distance > 0 else -normal)
         tool_face = side.shape(world_face) if side.steps else world_face
-        pose = self._board_pose(tool_face, along, None, None, {})
+        pose = self._board_pose(tool_face, face_normal, None, None, {})
         sketch = self.doc.addObject("Sketcher::SketchObject", "OutsideProfile")
         set_label(sketch, "Row cut sketch" if distance < 0 else "Row pull sketch")
         sketch.Placement = pose
         self._add_face_wires_to_sketch(sketch, tool_face)
         self.follow_frame(sketch, site, pose)
         tool = self.extrusion(sketch, along, distance, "Row cut tool" if distance < 0 else "Row pull tool")
-        tool.DirMode = "Normal"
+        if custom_dir is None:
+            tool.DirMode = "Normal"
         if op.get("through") and distance < 0:
             self.follow_through(tool, target, direction, abs(distance))
         elif op.get("to_face") is not None:
@@ -1381,11 +1421,14 @@ class PushActions:
         for feature in features:
             sketch = feature.Profile[0]
             cut = feature.TypeId == "PartDesign::Pocket"
+            custom = (body.getGlobalPlacement().Rotation.multVec(
+                unit(V(feature.Direction)) * (-1 if feature.Reversed else 1))
+                if getattr(feature, "UseCustomVector", False) else None)
             pushes.append(dict(sketch=sketch, pose=sketch.getGlobalPlacement(), cut=cut,
                                reversed_dir=bool(feature.Reversed) != cut, depth=feature.Length.Value,
                                reverse=feature.Length2.Value if str(feature.SideType) == "Two sides" else 0,
                                through=getattr(feature, "SSThrough", False), oid=feature.SSOp,
-                               floor=getattr(feature, "SSTiedTo", "")))
+                               floor=getattr(feature, "SSTiedTo", ""), custom_dir=custom))
         if features:
             body.Tip = pattern
         for feature, push in reversed(list(zip(features, pushes))):
@@ -1405,15 +1448,18 @@ class PushActions:
                 continue
             body.addObject(sketch)
             sketch.Placement = placement.inverse().multiply(push["pose"])
+            local_custom = (placement.Rotation.inverted().multVec(push["custom_dir"])
+                            if push.get("custom_dir") is not None else None)
             if push["cut"]:
                 feature = self.pd_pocket(body, sketch, push["depth"], "Outside cut", through=push["through"],
-                                         reversed_dir=not push["reversed_dir"], oid=push["oid"], tied_to=push["floor"])
+                                         reversed_dir=not push["reversed_dir"], oid=push["oid"], tied_to=push["floor"],
+                                         direction=local_custom)
                 if (floor := restored.get(push["floor"])) is not None:
-                    direction = sketch.Placement.Rotation.multVec(V(0, 0, -1 if push["reversed_dir"] else 1))
+                    direction = local_custom or sketch.Placement.Rotation.multVec(V(0, 0, -1 if push["reversed_dir"] else 1))
                     self.follow_pocket_floor(feature, sketch, floor, direction)
             else:
                 feature = self.pd_pad(body, sketch, push["depth"], "Outside pull",
-                                      reversed_dir=push["reversed_dir"], oid=push["oid"])
+                                      reversed_dir=push["reversed_dir"], oid=push["oid"], direction=local_custom)
             restored[push["oid"]] = feature
 
     def restore_post_pattern_pushes(self, row, pushes, companions):
@@ -1425,10 +1471,12 @@ class PushActions:
         for push in pushes:
             sketch = push["sketch"]
             self.follow_frame(sketch, row, push["pose"])
-            direction = push["pose"].Rotation.multVec(V(0, 0, -1 if push["reversed_dir"] else 1))
+            custom = push.get("custom_dir")
+            direction = custom if custom is not None else push["pose"].Rotation.multVec(V(0, 0, -1 if push["reversed_dir"] else 1))
             tool = self.extrusion(sketch, direction, push["depth"], "Outside tool")
-            tool.DirMode = "Normal"
-            tool.Reversed = push["reversed_dir"]
+            if custom is None:
+                tool.DirMode = "Normal"
+                tool.Reversed = push["reversed_dir"]
             tool.LengthRev = push["reverse"]
             if push["through"]:
                 self.follow_through(tool, self.body(row.SSSource), direction, push["depth"], push["reverse"])
@@ -1499,7 +1547,7 @@ class PushActions:
         master.Visibility = False
         return master
 
-    def _push_shared_cut(self, op, world_face, normal, drawing, loose, geom, targets):
+    def _push_shared_cut(self, op, world_face, normal, drawing, loose, geom, targets, custom_dir=None):
         """One native profile, one Pocket in each affected definition, and one journal op."""
         depth = abs(float(op["distance"]))
         master = self._shared_cut_sketch(op, world_face, geom, drawing, loose, targets[0].BodyId)
@@ -1524,7 +1572,7 @@ class PushActions:
             binder.Support = [(master, [""])]
             binder.Placement = placement.inverse().multiply(master.Placement)
             start_normal = binder.Placement.Rotation.multVec(V(0, 0, 1))
-            cut_dir = unit(frame.dir(-normal))
+            cut_dir = unit(frame.dir(-(custom_dir or normal)))
             through = bool(op.get("through")) and target == targets[0]
             floor = None
             if to_face := op.get("to_face"):
@@ -1532,7 +1580,8 @@ class PushActions:
                                                 frame.pt(vec(to_face["point"])))
             tied_to = (getattr(floor, "SSOp", "") or floor.Name) if floor is not None else ""
             pocket = self.pd_pocket(body, binder, depth, "Cut", through=through,
-                                    reversed_dir=cut_dir.dot(start_normal) > 0, oid=op["id"], tied_to=tied_to)
+                                    reversed_dir=cut_dir.dot(start_normal) > 0, oid=op["id"], tied_to=tied_to,
+                                    direction=cut_dir if custom_dir is not None else None)
             if floor is not None:
                 self.follow_pocket_floor(pocket, binder, floor, cut_dir)
             pockets.append((pocket, before))
@@ -1600,50 +1649,53 @@ class PushActions:
             raise
         if not on:
             raise OpError("use new_board to create a board")
+        custom_dir = self._resolve_push_direction(op, n)
+        travel = custom_dir if custom_dir is not None else n
 
         # draw-on-face edit: the feature lands in the target board's own frame
         target_ref = self.board(on)
         target = target_ref.obj
         if d < 0 and op["type"] == "push_pull" and not target_ref.features.before_pattern and not outside:
-            targets = self._component_cut_members(target, world_face, n * d, reach=reach)
+            targets = self._component_cut_members(target, world_face, travel * d, reach=reach)
             if len(targets) > 1:
                 definitions = {self.board(member).definition.Name for member in targets}
                 if len(definitions) == len(targets):
                     if unwrapped is not None:
                         unwrapped[0].Tip = unwrapped[2]
                         self.doc.recompute()
-                    return self._push_shared_cut(op, world_face, n, pl, loose, geom, targets)
+                    return self._push_shared_cut(op, world_face, n, pl, loose, geom, targets, custom_dir=custom_dir)
         if outside and target_ref.outside_mode != "after_pattern":
             if unwrapped is not None:
                 unwrapped[0].Tip = unwrapped[2]
                 self.doc.recompute()
             if d < 0 and target_ref.outside_scope == target and "held" not in tgt:
-                targets = self._component_cut_members(target, world_face, n * d, upstream=False, reach=reach)
+                targets = self._component_cut_members(target, world_face, travel * d, upstream=False, reach=reach)
                 if len(targets) > 1 and all(self.board(member).outside_scope == member for member in targets):
                     changed = []
                     for member in targets:
-                        changed.extend(self._push_outside(op, member, world_face, n, pl, loose and member == target))
+                        changed.extend(self._push_outside(op, member, world_face, n, pl, loose and member == target,
+                                                          custom_dir=custom_dir))
                     return changed
-            return self._push_outside(op, target, world_face, n, pl, loose)
+            return self._push_outside(op, target, world_face, n, pl, loose, custom_dir=custom_dir)
         c, fr, pattern = target_ref.feature_target(outside=outside)
         face_shift = None
         if "face" in tgt and "region" not in tgt:
             local_pt = fr.pt(vec(tgt["face"]["point"]))
             local_n = unit(fr.dir(n))
-            face_shift = (local_pt, local_n, local_n * d)
+            face_shift = (local_pt, local_n, unit(fr.dir(travel)) * d)
             self._dressup_face_shifts[c.Name] = face_shift
         if pattern is not None and outside:
             fr = Frame()
             fr.into(self._parent_placement(c).multiply(c.Placement))
             if d < 0:
-                d = -self._row_cut_depth(pattern, target, world_face, -n, -d, reach=reach)
+                d = -self._row_cut_depth(pattern, target, world_face, -travel, -d, reach=reach)
             if "face" in tgt and "region" not in tgt:
                 local_pt = fr.pt(vec(tgt["face"]["point"]))
                 local_n = unit(fr.dir(n))
-                face_shift = (local_pt, local_n, local_n * d)
+                face_shift = (local_pt, local_n, unit(fr.dir(travel)) * d)
                 self._dressup_face_shifts[c.Name] = face_shift
             changed = self._push_partdesign(op, target, c, fr, world_face, n, on, pl, loose, geom,
-                                            after_pattern=True, distance=d)
+                                            after_pattern=True, distance=d, custom_dir=custom_dir)
             if unwrapped is not None:
                 self.replay_dressup_stack(c, on, unwrapped[3], face_shift=face_shift)
             return changed
@@ -1652,14 +1704,14 @@ class PushActions:
             if unwrapped is None and c.Tip != pattern:
                 # FreeCAD inserts new features immediately after the current Body Tip.
                 c.Tip = pattern.BaseFeature
-            changed = self._push_partdesign(op, target, c, fr, world_face, n, on, pl, loose, geom)
+            changed = self._push_partdesign(op, target, c, fr, world_face, n, on, pl, loose, geom, custom_dir=custom_dir)
             new_base = self.replay_dressup_stack(c, on, unwrapped[3], face_shift=face_shift) if unwrapped is not None else c.Tip
             pattern.BaseFeature = new_base
             self.set_tip(c, outside_tip)
             return changed
         if c.Tip is None:
             raise OpError(f"'{on}' has no solid yet", about=[on])
-        changed = self._push_partdesign(op, target, c, fr, world_face, n, on, pl, loose, geom)
+        changed = self._push_partdesign(op, target, c, fr, world_face, n, on, pl, loose, geom, custom_dir=custom_dir)
         if unwrapped is not None:
             self.replay_dressup_stack(c, on, unwrapped[3], face_shift=face_shift)
         return changed

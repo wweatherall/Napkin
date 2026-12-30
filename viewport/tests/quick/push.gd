@@ -2,6 +2,7 @@ extends RefCounted
 ## UI scenario; shared input, timing and assertions live in harness.gd.
 
 const Main := preload("res://main.gd")
+const Geo := preload("res://tool_geometry.gd")
 const Harness := preload("res://tests/harness.gd")
 const Presenter := preload("res://presenter.gd")
 var harness: Harness
@@ -129,6 +130,7 @@ func run() -> void:
 	await _check_separate_icon_and_selection()
 	await _tab_conforms()
 	await _edge_drawings()
+	await _axis_push_end_to_end()
 
 
 func _last_pull_starts_the_next() -> void:
@@ -1463,3 +1465,171 @@ func _edge_drawings() -> void:
 	var chain: Dictionary = doc.ops.back()
 	harness._ok("a continuous Line chain can leave the face and pull as a board", chain.type == "new_board"
 		and doc.ops.size() == 7 and doc.ops[2].plane.has("on") and not chain.has("support"), [doc.ops, notes.reject_note])
+
+
+func _axis_push_end_to_end() -> void:
+	"""H939 (T683, I174): Push/Pull along a locked axis on a 45° face — draft preview matches FreeCAD vertices,
+	typed & retyped distances agree, pocket avoids overcut, whole face sweeps instead of resize_stock, switching
+	lock after a snap updates distance and clears stale fits, reversed normal orients outward, undo/redo preserves."""
+	var s2 := sqrt(0.5)
+	var xdir := [s2, -s2, 0.0]
+	var ydir := [s2, s2, 0.0]
+	var origin := [-40.0 * xdir[0] - 20.0 * ydir[0], -40.0 * xdir[1] - 20.0 * ydir[1], 0.0]
+	var p0 := Vector3(20.0 * s2, 20.0 * s2, 0.0) + Vector3(s2, -s2, 0.0) * -10.0 + Vector3(0, 0, 7.0)
+	var fx := [-s2, s2, 0.0]
+	var fn := [s2, s2, 0.0]
+	var base_ops := [
+		{"id": "r1", "type": "rect", "plane": {"origin": origin, "normal": [0, 0, 1]}, "x": xdir, "size": [80.0, 40.0]},
+		{"id": "nb1", "type": "new_board", "target": {"rect": "r1"}, "distance": 30.0, "body": "b1"},
+		{"id": "r2", "type": "rect", "plane": {"on": {"body": "b1", "normal": fn, "point": [p0.x, p0.y, p0.z]}},
+			"x": fx, "size": [16.0, 12.0]},
+	]
+	await harness._fresh("axis_push", base_ops)
+	var doc = m.doc
+	var pres = m.pres
+	var push = m.tools["push"]
+	pres.profiles.rebuild_rect_drafts(doc.ops, doc.consumed_rects())
+	await harness._view(Vector3(10, 10, 15), 130, -22, 0.35)
+	await m.get_tree().physics_frame
+	push.set_variant("separate")
+	var patch_mid := p0 + Vector3(-s2, s2, 0.0) * 8.0 + Vector3(0, 0, 6.0)
+	var expected_sep_verts := func(dist: float) -> Array:
+		var corners := [p0, p0 + Vector3(-s2, s2, 0.0) * 16.0,
+			p0 + Vector3(-s2, s2, 0.0) * 16.0 + Vector3(0, 0, 12.0), p0 + Vector3(0, 0, 12.0)]
+		var out := []
+		for c in corners:
+			out.append(c)
+			out.append(c + Vector3(dist, 0.0, 0.0))
+		return out
+	var max_vert_err := func(verts: PackedVector3Array, expected: Array) -> float:
+		var worst := 0.0
+		for e in expected:
+			var best := INF
+			for v in verts:
+				best = minf(best, v.distance_to(e))
+			worst = maxf(worst, best)
+		return worst
+
+	# 1. Separate piece along Red: draft vertices and confirmed FreeCAD vertices both match vector sweep
+	await harness._key(KEY_P)
+	await harness._click_at(patch_mid)
+	await harness._key(KEY_RIGHT)
+	var red_tip: String = push.tip()
+	doc.test_delay_ms = 300
+	await harness._type("10\n")
+	var sep_op: Dictionary = doc.ops.back()
+	var draft_v := PackedVector3Array()
+	for v in _draft_vertices(sep_op.id):
+		draft_v.append(Geo.g2m(v))
+	doc.test_delay_ms = 0
+	await harness._wait_wave()
+	var sep_id: String = sep_op.get("body", "")
+	var fc_v: PackedVector3Array = pres.body_tris.get(sep_id, PackedVector3Array())
+	var exp10: Array = expected_sep_verts.call(10.0)
+	var draft_err: float = max_vert_err.call(draft_v, exp10)
+	var fc_err: float = max_vert_err.call(fc_v, exp10)
+	harness._ok("axis push separate piece: draft and confirmed FreeCAD vertices match +10 mm Red sweep",
+		sep_op.type == "new_board" and sep_op.get("direction") == [1.0, 0.0, 0.0]
+		and "red axis (locked)" in red_tip and draft_err < 0.05 and fc_err < 0.05,
+		[sep_op, red_tip, draft_err, fc_err])
+
+	# 2. Retype distance right after commit preserves locked Red direction
+	await harness._type("15\n")
+	await harness._wait_wave()
+	var amended: Dictionary = doc.ops.back()
+	var fc_v15: PackedVector3Array = pres.body_tris.get(amended.get("body", ""), PackedVector3Array())
+	var err15: float = max_vert_err.call(fc_v15, expected_sep_verts.call(15.0))
+	harness._ok("axis push retype preserves direction and extends to 15 mm along Red",
+		amended.get("direction") == [1.0, 0.0, 0.0] and is_equal_approx(float(amended.distance), 15.0)
+		and err15 < 0.05, [amended, err15])
+
+	# 3. Undo and redo preserve directional solid
+	m.undo()
+	await harness._wait_wave()
+	m.redo()
+	await harness._wait_wave()
+	var fc_redo: PackedVector3Array = pres.body_tris.get(amended.get("body", ""), PackedVector3Array())
+	harness._ok("axis push undo/redo restores exact directional vertices",
+		max_vert_err.call(fc_redo, expected_sep_verts.call(15.0)) < 0.05)
+
+	# 4. Inward pocket along Red (-12 mm): cuts slanted pocket without overcut
+	m.undo()
+	await harness._wait_wave()
+	var b1_id := harness.id("b1")
+	var vol_before: float = harness._bodies()[b1_id].volume_mm3
+	await harness._key(KEY_P)
+	await harness._click_at(patch_mid)
+	await harness._key(KEY_RIGHT)
+	await harness._type("-12\n")
+	await harness._wait_wave()
+	var pock_op: Dictionary = doc.ops.back()
+	var expected_cut_vol: float = 16.0 * 12.0 * 12.0 * s2
+	var vol_after: float = harness._bodies()[b1_id].volume_mm3
+	harness._ok("axis push pocket cuts slanted volume along Red (16*12*12*cos45)",
+		pock_op.type == "push_pull" and pock_op.get("direction") == [1.0, 0.0, 0.0]
+		and is_equal_approx(float(pock_op.distance), -12.0)
+		and absf((vol_before - vol_after) - expected_cut_vol) < 0.5,
+		[pock_op, vol_before - vol_after, expected_cut_vol])
+
+	# 5. Whole face on rotated rectangular stock sweeps (push_pull + direction, NOT resize_stock)
+	await harness._fresh("axis_push_whole", base_ops.slice(0, 2))
+	await harness._view(Vector3(10, 10, 15), 130, -22, 0.35)
+	await m.get_tree().physics_frame
+	b1_id = harness.id("b1")
+	vol_before = harness._bodies()[b1_id].volume_mm3
+	var whole_pt := Vector3(20.0 * s2, 20.0 * s2, 15.0)
+	await harness._key(KEY_P)
+	await harness._click_at(whole_pt)
+	await harness._key(KEY_RIGHT)
+	await harness._type("10\n")
+	await harness._wait_wave()
+	var whole_op: Dictionary = doc.ops.back()
+	var expected_whole_add: float = 80.0 * 30.0 * 10.0 * s2
+	harness._ok("axis push whole face on rotated stock emits directional push_pull (not resize_stock)",
+		whole_op.type == "push_pull" and whole_op.get("direction") == [1.0, 0.0, 0.0]
+		and absf((harness._bodies()[b1_id].volume_mm3 - vol_before) - expected_whole_add) < 1.0,
+		[whole_op, harness._bodies()[b1_id].volume_mm3 - vol_before, expected_whole_add])
+
+	# 6. Snap to a point on a second board, then switch lock without moving cursor
+	var post_ops := base_ops.slice(0, 2) + [
+		{"id": "r_post", "type": "rect", "plane": {"origin": [60.0, 10.0, 0.0], "normal": [0, 0, 1]}, "size": [15.0, 15.0]},
+		{"id": "nb_post", "type": "new_board", "target": {"rect": "r_post"}, "distance": 30.0, "body": "b2"},
+	]
+	await harness._fresh("axis_push_snap", post_ops)
+	await harness._view(Vector3(30, 15, 15), 130, -22, 0.45)
+	await m.get_tree().physics_frame
+	var snap_corner := Vector3(60.0, 10.0, 30.0)
+	var face_start := Vector3(20.0 * s2, 20.0 * s2, 15.0)
+	await harness._key(KEY_P)
+	await harness._click_at(face_start)
+	await harness._drag_to(snap_corner, 4)
+	var free_dist: float = float(push.state.get("dist", 0.0))
+	var expected_proj: float = (snap_corner - push.state.anchor).dot(push.state.n)
+	await harness._key(KEY_RIGHT)
+	var red_dist: float = float(push.state.get("dist", 0.0))
+	var no_fit_on_lock: bool = not push.state.has("edge_fit")
+	await harness._key(KEY_LEFT)
+	var green_dist: float = float(push.state.get("dist", 0.0))
+	await harness._key(KEY_LEFT)
+	var back_free_dist: float = float(push.state.get("dist", 0.0))
+	harness._ok("switching lock after a point snap updates travel distance immediately and clears edge_fit",
+		no_fit_on_lock and absf(red_dist - expected_proj / s2) < 0.05
+		and absf(green_dist - expected_proj / s2) < 0.05
+		and absf(back_free_dist - free_dist) < 0.05,
+		[free_dist, expected_proj, red_dist, green_dist, back_free_dist, no_fit_on_lock])
+	await harness._key(KEY_ESCAPE)
+
+	# 7. Reversed normal 45° face: outward Red lock sends direction [-1, 0, 0]
+	await harness._view(Vector3(-10, -10, 15), -50, -22, 0.35)
+	await m.get_tree().physics_frame
+	var back_face_pt := Vector3(-20.0 * s2, -20.0 * s2, 15.0)
+	await harness._key(KEY_P)
+	await harness._click_at(back_face_pt)
+	await harness._key(KEY_RIGHT)
+	await harness._type("10\n")
+	await harness._wait_wave()
+	var rev_op: Dictionary = doc.ops.back()
+	harness._ok("axis push on reversed-normal 45° face orients Red outward as [-1, 0, 0]",
+		rev_op.type == "push_pull" and rev_op.get("direction") == [-1.0, 0.0, 0.0]
+		and is_equal_approx(float(rev_op.distance), 10.0), rev_op)
+	push.set_variant("separate")

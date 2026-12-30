@@ -107,6 +107,7 @@ CONTRACTS = [
             "to_face": {"required": False, "kind": "TieFace", "nullable": True},
             "tape": {"required": False, "kind": "TapeMeasure"},     # H620: the pull's length follows a tape reading
             "ties": {"required": False, "kind": "TieSwitches"},     # H699: what the new board ties to (I125)
+            "direction": {"required": False, "kind": "UnitDirection"},  # I174: custom world-space outward travel axis
         },
         "refers_to": ["target.rect", "target.face.body", "target.region.lines[]", "assembly", "support", "fit.target_body",
                       "to_face.body", "tape.a.body", "tape.b.body"],
@@ -1041,13 +1042,19 @@ class Model(*action_mixins()):
         body.Tip = lp
         lp.Visibility = True
 
-    def pd_pad(self, body, profile, length, label, *, reversed_dir=False, oid="", after_pattern=False):
+    def pd_pad(self, body, profile, length, label, *, reversed_dir=False, oid="", after_pattern=False, direction=None):
         lp = self.under_row(body, after_pattern)
         pad = body.newObject("PartDesign::Pad", "Pad")
         set_label(pad, label)
         pad.Profile = profile
         pad.Length = abs(length)
-        pad.Reversed = bool(reversed_dir)
+        if direction is not None:
+            pad.UseCustomVector = True
+            pad.AlongSketchNormal = False
+            pad.Direction = unit(direction)
+            pad.Reversed = False
+        else:
+            pad.Reversed = bool(reversed_dir)
         pad.Refine = True
         profile.Visibility = False
         if oid:
@@ -1055,7 +1062,8 @@ class Model(*action_mixins()):
         self.seat_feature(body, pad, lp)
         return pad
 
-    def pd_pocket(self, body, profile, length, label, *, through=False, reversed_dir=False, oid="", tied_to="", after_pattern=False):
+    def pd_pocket(self, body, profile, length, label, *, through=False, reversed_dir=False, oid="", tied_to="",
+                  after_pattern=False, direction=None):
         lp = self.under_row(body, after_pattern)
         pock = body.newObject("PartDesign::Pocket", "Pocket")
         set_label(pock, label)
@@ -1069,7 +1077,13 @@ class Model(*action_mixins()):
         else:
             pock.Type = 0  # Length
             pock.Length = abs(length)
-        pock.Reversed = bool(reversed_dir)
+        if direction is not None:
+            pock.UseCustomVector = True
+            pock.AlongSketchNormal = False
+            pock.Direction = unit(direction)
+            pock.Reversed = False
+        else:
+            pock.Reversed = bool(reversed_dir)
         pock.Refine = True
         profile.Visibility = False
         add_props(pock, SSOp=oid, SSOps=oid, SSTiedTo=tied_to, **({"SSThrough": True} if through else {}))

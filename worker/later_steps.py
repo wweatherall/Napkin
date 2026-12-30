@@ -49,10 +49,16 @@ class Step:
         if self.sketch:
             self.place, self.outline = App.Placement(sketch.Placement), sketch.Shape
         self.fit_end = _fit_end_local(feat)
-        self.length = self.reach = None
+        self.length = self.reach = self.face_n = None
         if self.sketch and feat.TypeId in PULLS:
             way = -1 if bool(feat.Reversed) != (feat.TypeId == "PartDesign::Pocket") else 1
-            self.reach = unit(self.place.Rotation.multVec(V(0, 0, way)))
+            self.face_n = unit(self.place.Rotation.multVec(V(0, 0, way)))
+            if getattr(feat, "UseCustomVector", False):
+                self.reach = unit(V(feat.Direction)) * (-1 if feat.Reversed else 1)
+                if self.face_n.dot(self.reach) < 0:
+                    self.face_n = self.face_n * -1
+            else:
+                self.reach = self.face_n
             if str(getattr(feat, "Type", "Length")) == "Length":
                 self.length = feat.Length.Value
 
@@ -228,15 +234,22 @@ def find_face(model, target, local_point, local_normal, *, before=None, world_be
 
 # ---------- how a pull's faces moved ----------
 class Moved:
-    """A face of a pull that moved: `face` as it was, and either `turn` (the whole pull went somewhere, a Placement) or
-    `by` along its `normal`. `sides`: the pull's other faces; `start`: how far back along `normal` the pull reached."""
+    """A face of a pull that moved: `face` as it was, and `turn` (the whole pull went somewhere, a Placement),
+    `shift` (the face translated by a vector, e.g. a directional pull's end), or `by` along its `normal`.
+    `sides`: the pull's other faces; `start`: how far back along `normal` the pull reached."""
 
-    def __init__(self, face, normal, *, turn=None, by=0.0, sides=(), start=0.0, inside=False):
-        self.face, self.normal, self.turn, self.by = face, normal, turn, by
+    def __init__(self, face, normal, *, turn=None, by=0.0, shift=None, sides=(), start=0.0, inside=False):
+        self.face, self.normal, self.turn, self.by, self.shift = face, normal, turn, by, shift
         self.sides, self.start, self.inside = sides, start, inside
 
+    def translation(self):
+        """Pure translation vector of this face, or None when it moved via a whole-pull Placement `turn`."""
+        if self.turn is not None:
+            return None
+        return self.shift if self.shift is not None else self.normal * self.by
+
     def motion(self):
-        return self.turn if self.turn is not None else App.Placement(self.normal * self.by, App.Rotation())
+        return self.turn if self.turn is not None else App.Placement(self.translation(), App.Rotation())
 
 
 def _profile_face(outline):
@@ -279,19 +292,25 @@ def _moved_faces(old, new):
     if outline is None:
         return []
     depth = old.reach * (old.length if old.length is not None else old.shape.BoundBox.DiagonalLength)
-    n = old.reach
+    n = old.face_n if old.face_n is not None else old.reach
+    custom = abs(old.reach.dot(n) - 1.0) > 1e-6
     end = outline.copy()
     end.translate(depth)
-    # (face, outward normal, how far it moved along it, inside the solid)
-    faces = [(f, n * -1, (new.place.Base - old.place.Base).dot(n) * -1, True) for f in outline.Faces]
+    # (face, outward normal, how far it moved along it, inside the solid, is moving end)
+    faces = [(f, n * -1, (new.place.Base - old.place.Base).dot(n) * -1, True, False) for f in outline.Faces]
+    end_shift = None
     if old.length is not None and new.length is not None:
-        far = lambda s: s.place.Base.dot(n) + s.length
-        faces += [(f, n, far(new) - far(old), False) for f in end.Faces]
+        if custom:
+            end_shift = (new.place.Base - old.place.Base) + new.reach * new.length - old.reach * old.length
+            faces += [(f, n, end_shift.dot(n), False, True) for f in end.Faces]
+        else:
+            far = lambda s: s.place.Base.dot(n) + s.length
+            faces += [(f, n, far(new) - far(old), False, True) for f in end.Faces]
     for i, edge in enumerate(a):
         if not _is_line(edge):
             continue
         p, q = _ends(edge)
-        out = unit((q - p).cross(n))
+        out = unit((q - p).cross(old.reach))
         if any(f.isInside((p + q) * 0.5 + out * 1e-3, 1e-6, True) for f in outline.Faces):   # one drawing, several cuts
             out = out * -1
         by = 0.0
@@ -301,12 +320,21 @@ def _moved_faces(old, new):
             r, s = _ends(b[i])
             if abs(unit(s - r).dot(out)) < 1e-6:
                 by = (r - p).dot(out)
-        faces.append((edge.extrude(depth), out, by, False))
+        faces.append((edge.extrude(depth), out, by, False, False))
     if placed and not redrawn and not stretched:
-        return [Moved(f, out, turn=turn, inside=inside) for f, out, _, inside in faces]
+        return [Moved(f, out, turn=turn, inside=inside) for f, out, _, inside, _ in faces]
     found = []
-    for f, out, by, inside in faces:
-        if abs(by) > 1e-7:
+    for f, out, by, inside, is_end in faces:
+        if custom and is_end and end_shift is not None:
+            if turn.Rotation.Angle > 1e-9:
+                end_turn = App.Placement(new.reach * new.length, App.Rotation()).multiply(turn).multiply(
+                    App.Placement(old.reach * -old.length, App.Rotation()))
+                found.append(Moved(f, out, turn=end_turn, inside=False))
+            elif end_shift.Length > 1e-7:
+                points = [v.Point.dot(out) for g, *_ in faces for v in g.Vertexes]
+                found.append(Moved(f, out, shift=end_shift, sides=[g for g, *_ in faces if g is not f],
+                                   start=min(points), inside=False))
+        elif abs(by) > 1e-7:
             points = [v.Point.dot(out) for g, *_ in faces for v in g.Vertexes]
             found.append(Moved(f, out, by=by, sides=[g for g, *_ in faces if g is not f], start=min(points), inside=inside))
     return found
@@ -360,7 +388,8 @@ def _ride(outline, place, moved, solid, hole=False):
                 _overlap(f, profile) for f in solid.Faces if _flat_on(f, n, at))):
             return best.motion()
     for m in moved:                         # on a side, drawn from the end that moved
-        if m.turn is not None or m.inside or abs(m.normal.dot(n)) > 1e-6:
+        delta = m.translation()
+        if delta is None or delta.Length <= 1e-7 or m.inside or abs(delta.dot(n)) > 1e-6 * delta.Length:
             continue
         edge = m.face.Vertexes[0].Point.dot(m.normal)
         on_end = [e for e in outline.Edges if _is_line(e)
@@ -388,9 +417,9 @@ def _shift(point, moved):
         return went
     spot = Part.Vertex(point)
     on = [m for m in moved if m.face.distToShape(spot)[0] <= EDGE_TOL]
-    whole = next((m for m in on if m.turn is not None), None)
+    whole = next((m for m in on if m.turn is not None or m.shift is not None), None)
     if whole is not None:
-        return whole.turn.multVec(point) - point
+        return whole.motion().multVec(point) - point
     gone, across = V(), []
     for m in on:                            # the one place on all the faces it is on
         free = V(m.normal)
@@ -588,11 +617,11 @@ def _settle_body(model, body, chain, before):
         return False
     moved, edited, touched = rode
     if moved:
-        ends = [m for m in _split(moved)[1] if m.turn is None and not m.inside]
+        ends = [m for m in _split(moved)[1] if m.translation() is not None and not m.inside]
         m = ends[0] if ends else None       # what was put on one copy, from outside its row, is told (outside.py)
-        if m and all((o.normal * o.by - m.normal * m.by).Length <= TOL and _flat_on(o.face, m.normal, m.face.Vertexes[0].Point)
+        if m and all((o.translation() - m.translation()).Length <= TOL and _flat_on(o.face, m.normal, m.face.Vertexes[0].Point)
                      for o in ends[1:]):
-            model._dressup_face_shifts[body.Name] = (m.face.Vertexes[0].Point, m.normal, m.normal * m.by)
+            model._dressup_face_shifts[body.Name] = (m.face.Vertexes[0].Point, m.normal, m.translation())
         touched = _carry_drawings(model, body, moved) or touched
     if touched:
         model.doc.recompute()
@@ -627,8 +656,9 @@ def _stretch_drawing(sketch, moved):
             spot = Part.Vertex(place.multVec(sketch.getPoint(g, pos)))
             step = V()
             for m in _split(moved)[1]:
-                if m.turn is None and not m.inside and abs(m.by) > 1e-7 and m.face.distToShape(spot)[0] <= EDGE_TOL:
-                    step = step + m.normal * m.by
+                delta = m.translation()
+                if delta is not None and not m.inside and delta.Length > 1e-7 and m.face.distToShape(spot)[0] <= EDGE_TOL:
+                    step = step + delta
             if step.Length > 1e-7:
                 moves[(g, pos)] = back.multVec(step)
     if not moves:

@@ -44,10 +44,14 @@ def run(ctx):
             model = ctx.S.model
             shape = model.world_shape(model.body(board))
             native_area = (shape.Volume - 200000) / depth
-            sketch = next(o for o in ctx.S.doc.Objects if getattr(o, "SSLineId", "") == arc["id"])
-            return [ok(st, 4),
-                    ("saved as one fully constrained sketch arc", sketch.FullyConstrained
-                     and abs(sketch.Geometry[0].Radius - radius) < 1e-8, sketch.Geometry),
+            sketch = next((o for o in ctx.S.doc.Objects if getattr(o, "SSLineId", "") == arc["id"]), None)
+            arc_check = (("saved as one fully constrained sketch arc",
+                          sketch is not None and sketch.FullyConstrained
+                          and abs(sketch.Geometry[0].Radius - radius) < 1e-8,
+                          sketch.Geometry if sketch is not None else None)
+                         if depth > 0 else
+                         ("cut retires covered face arc", sketch is None, sketch))
+            return [ok(st, 4), arc_check,
                     ("solid has exact arc-bounded volume", abs(native_area - area) < 0.002, native_area),
                     ("prediction agrees within native_region bound",
                      abs(native_area - prediction["area"]) <= max(0.001, 400 * 0.2, 10000 * 0.005), prediction["area"]),
