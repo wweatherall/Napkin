@@ -46,6 +46,7 @@ func _tap_place(phys: int, layout: Dictionary, shift := false, meta := false) ->
 
 func _kc_for_label(lbl: String, fallback: int) -> int:
 	match lbl:
+		"`": return KEY_QUOTELEFT
 		"'": return KEY_APOSTROPHE
 		",": return KEY_COMMA
 		".": return KEY_PERIOD
@@ -126,6 +127,8 @@ func run() -> void:
 	await places_run_their_actions()
 	await s_is_down_and_guide_locks()
 	await real_click_under_the_overlay()
+	await left_hand_undo_and_redo()
+	await left_hand_undo_never_types()
 	await overlay_pictures()
 	await flight_frame_time()
 
@@ -762,6 +765,194 @@ func real_click_under_the_overlay() -> void:
 	await harness._click_at(Vector3(100, 100, 100))
 	_ok("real_click: a real click picks the board with the overlay on", m.sel.selection == ["b1"], str(m.sel.selection))
 	_ok("real_click: the overlay ignores the mouse", m.ui.key_overlay.mouse_filter == Control.MOUSE_FILTER_IGNORE)
+
+
+func _clear_menu_dedup(menus, tags := ["undo", "redo"]) -> void:
+	"""Clear menus.run()'s 150 ms double-fire window before a distinct simulated press."""
+	for tag in tags:
+		menus.menu_last.erase(tag)
+
+
+func left_hand_undo_and_redo() -> void:
+	await harness._fresh("lh_undo", _make_box_ops())
+	var doc = m.doc
+	var menus = m.menus
+	var ov = m.ui.key_overlay
+	var before: int = doc.ops.size()
+	var top_id: String = doc.ops.back().id if before > 0 else ""
+	_ok("left_hand_undo: setup has two ops", before == 2 and top_id != "", "%d (%s)" % [before, top_id])
+	# Mode off: plain and Shift backtick do nothing
+	_enable_lh(false)
+	_clear_menu_dedup(menus)
+	_feed(_evt(KEY_QUOTELEFT, KEY_QUOTELEFT, true, false, false, "`"))
+	_feed(_evt(KEY_QUOTELEFT, KEY_QUOTELEFT, false, false, false, ""))
+	_feed(_evt(KEY_QUOTELEFT, KEY_QUOTELEFT, true, true, false, "~"))
+	_feed(_evt(KEY_QUOTELEFT, KEY_QUOTELEFT, false, true, false, ""))
+	_ok("left_hand_undo: mode off does nothing", doc.ops.size() == before and doc.ops.back().id == top_id, str(doc.ops.size()))
+	# Mode on across layouts: plain undoes, Shift redoes, overlay shows Undo/Redo
+	for entry in [["QWERTY", LeftHand.QWERTY_LABELS], ["Dvorak", LeftHand.DVORAK_LABELS], ["AZERTY", LeftHand.AZERTY_LABELS]]:
+		var lname: String = entry[0]
+		var layout: Dictionary = entry[1]
+		_enable_lh(true, layout)
+		_overlay_state("select")
+		_ok("left_hand_undo [%s]: overlay shows Undo" % lname, ov.key_info(KEY_QUOTELEFT)["sub"] == "Undo" and ov.key_info(KEY_QUOTELEFT)["icon"] == "undo")
+		_overlay_state("select", false, true)
+		_ok("left_hand_undo [%s]: overlay shows Redo with Shift" % lname, ov.key_info(KEY_QUOTELEFT)["sub"] == "Redo" and ov.key_info(KEY_QUOTELEFT)["icon"] == "redo")
+		_overlay_state("move", true)
+		_ok("left_hand_undo [%s]: overlay shows Undo mid-action" % lname, ov.key_info(KEY_QUOTELEFT)["sub"] == "Undo" and ov.key_info(KEY_QUOTELEFT)["icon"] == "undo")
+		_overlay_state("move", true, true)
+		_ok("left_hand_undo [%s]: overlay shows Redo mid-action with Shift" % lname, ov.key_info(KEY_QUOTELEFT)["sub"] == "Redo" and ov.key_info(KEY_QUOTELEFT)["icon"] == "redo")
+		_real_overlay()
+		var before_undo: int = doc.ops.size()
+		_clear_menu_dedup(menus, ["undo"])
+		_tap_place(KEY_QUOTELEFT, layout)
+		var after_undo: int = doc.ops.size()
+		_ok("left_hand_undo [%s]: plain backtick undoes from known state" % lname,
+			before_undo == before and after_undo == before - 1 and doc.ops.back().id != top_id,
+			"%d -> %d (cur=%s)" % [before_undo, after_undo, doc.model_history_tree.current])
+		await harness._wait_confirm()
+		var before_redo: int = doc.ops.size()
+		_clear_menu_dedup(menus, ["redo"])
+		_tap_place(KEY_QUOTELEFT, layout, true)
+		var after_redo: int = doc.ops.size()
+		_ok("left_hand_undo [%s]: Shift+backtick redoes from undone state" % lname,
+			before_redo == before - 1 and after_redo == before and doc.ops.back().id == top_id,
+			"%d -> %d (cur=%s)" % [before_redo, after_redo, doc.model_history_tree.current])
+		await harness._wait_confirm()
+	# Real shortcut deduplication in menus.run() stays intact (< 150 ms suppresses duplicate)
+	_enable_lh(true, LeftHand.DVORAK_LABELS)
+	_clear_menu_dedup(menus, ["undo"])
+	_tap_place(KEY_QUOTELEFT, LeftHand.DVORAK_LABELS)
+	var after_first_undo: int = doc.ops.size()
+	_tap_place(KEY_QUOTELEFT, LeftHand.DVORAK_LABELS)
+	_ok("left_hand_undo: real shortcut deduplication suppresses duplicate within 150 ms",
+		after_first_undo == before - 1 and doc.ops.size() == before - 1, "%d -> %d" % [after_first_undo, doc.ops.size()])
+	await harness._wait_confirm()
+	var before_dedup_redo: int = doc.ops.size()
+	_clear_menu_dedup(menus, ["redo"])
+	_tap_place(KEY_QUOTELEFT, LeftHand.DVORAK_LABELS, true)
+	_ok("left_hand_undo: redo restores after dedup check",
+		before_dedup_redo == before - 1 and doc.ops.size() == before and doc.ops.back().id == top_id,
+		"%d -> %d" % [before_dedup_redo, doc.ops.size()])
+	await harness._wait_confirm()
+	# Cmd+Z and Shift+Cmd+Z keep working from known states
+	var before_cmd_undo: int = doc.ops.size()
+	_clear_menu_dedup(menus, ["undo"])
+	_feed(_evt(KEY_SLASH, KEY_Z, true, false, true, "z"))
+	_feed(_evt(KEY_SLASH, KEY_Z, false, false, true, ""))
+	_ok("left_hand_undo: Cmd+Z still undoes",
+		before_cmd_undo == before and doc.ops.size() == before - 1 and doc.ops.back().id != top_id,
+		"%d -> %d (cur=%s)" % [before_cmd_undo, doc.ops.size(), doc.model_history_tree.current])
+	await harness._wait_confirm()
+	var before_cmd_redo: int = doc.ops.size()
+	_clear_menu_dedup(menus, ["redo"])
+	_feed(_evt(KEY_SLASH, KEY_Z, true, true, true, "Z"))
+	_feed(_evt(KEY_SLASH, KEY_Z, false, true, true, ""))
+	_ok("left_hand_undo: Shift+Cmd+Z still redoes",
+		before_cmd_redo == before - 1 and doc.ops.size() == before and doc.ops.back().id == top_id,
+		"%d -> %d (cur=%s)" % [before_cmd_redo, doc.ops.size(), doc.model_history_tree.current])
+	await harness._wait_confirm()
+	# Mid-action: does what Cmd+Z / Shift+Cmd+Z does (real undo/redo)
+	m.set_tool("move")
+	var mv = m.tools["move"]
+	mv.state = {"active": true, "body": "b1", "ref": Vector3.ZERO, "dest": Vector3(10, 0, 0), "vec": Vector3(10, 0, 0), "lock": -1, "lock_mode": "free", "tris": PackedVector3Array(), "unit": {"id": "b1", "kind": "board", "bodies": ["b1"]}}
+	var mid_before: int = doc.ops.size()
+	_clear_menu_dedup(menus, ["undo"])
+	_tap_place(KEY_QUOTELEFT, LeftHand.DVORAK_LABELS)
+	_ok("left_hand_undo: mid-action plain backtick undoes like Cmd+Z",
+		mid_before == before and doc.ops.size() == before - 1, "%d -> %d" % [mid_before, doc.ops.size()])
+	await harness._wait_confirm()
+	var mid_before_redo: int = doc.ops.size()
+	_clear_menu_dedup(menus, ["redo"])
+	_tap_place(KEY_QUOTELEFT, LeftHand.DVORAK_LABELS, true)
+	_ok("left_hand_undo: mid-action Shift+backtick redoes like Shift+Cmd+Z",
+		mid_before_redo == before - 1 and doc.ops.size() == before and doc.ops.back().id == top_id,
+		"%d -> %d" % [mid_before_redo, doc.ops.size()])
+	await harness._wait_confirm()
+	mv.state = {}
+	m.set_tool("select")
+
+
+func left_hand_undo_never_types() -> void:
+	await harness._fresh("lh_undo_type", _make_box_ops())
+	_enable_lh(true, LeftHand.DVORAK_LABELS)
+	var doc = m.doc
+	var menus = m.menus
+	var measure = m.measure
+	var ov = m.ui.key_overlay
+	var before: int = doc.ops.size()
+	var top_id: String = doc.ops.back().id if before > 0 else ""
+	# Measurements box mid-action with text already typed: undoes/redoes and never appends to vcb
+	m.set_tool("move")
+	var mv = m.tools["move"]
+	mv.state = {"active": true, "body": "b1", "ref": Vector3.ZERO, "dest": Vector3(10, 0, 0), "vec": Vector3(10, 0, 0), "lock": -1, "lock_mode": "free", "tris": PackedVector3Array(), "unit": {"id": "b1", "kind": "board", "bodies": ["b1"]}}
+	measure.vcb = "12"
+	measure.typing = true
+	_clear_menu_dedup(menus, ["undo"])
+	await harness._deliver([_evt(KEY_QUOTELEFT, KEY_QUOTELEFT, true, false, false, "`"), _evt(KEY_QUOTELEFT, KEY_QUOTELEFT, false, false, false, "")], null, 1)
+	_ok("left_hand_undo_never_types: never appends to vcb mid-action",
+		measure.vcb == "12" and doc.ops.size() == before - 1, "vcb=%s ops=%d" % [measure.vcb, doc.ops.size()])
+	await harness._wait_confirm()
+	var before_vcb_redo: int = doc.ops.size()
+	_clear_menu_dedup(menus, ["redo"])
+	await harness._deliver([_evt(KEY_QUOTELEFT, KEY_QUOTELEFT, true, true, false, "~"), _evt(KEY_QUOTELEFT, KEY_QUOTELEFT, false, true, false, "")], null, 1)
+	_ok("left_hand_undo_never_types: Shift+backtick never appends to vcb mid-action",
+		measure.vcb == "12" and before_vcb_redo == before - 1 and doc.ops.size() == before, "vcb=%s ops=%d" % [measure.vcb, doc.ops.size()])
+	await harness._wait_confirm()
+	# Empty measurements box on accepts_idle tool (Polygon): undoes and never types into vcb
+	measure.vcb = ""
+	mv.state = {}
+	m.set_tool("polygon")
+	measure.vcb = ""
+	measure.typing = true
+	_clear_menu_dedup(menus, ["undo"])
+	await harness._deliver([_evt(KEY_QUOTELEFT, KEY_QUOTELEFT, true, false, false, "`"), _evt(KEY_QUOTELEFT, KEY_QUOTELEFT, false, false, false, "")], null, 1)
+	_ok("left_hand_undo_never_types: never types into empty box on accepts_idle tool",
+		measure.vcb == "" and doc.ops.size() == before - 1, "vcb=%s ops=%d" % [measure.vcb, doc.ops.size()])
+	await harness._wait_confirm()
+	_clear_menu_dedup(menus, ["redo"])
+	await harness._deliver([_evt(KEY_QUOTELEFT, KEY_QUOTELEFT, true, true, false, "~"), _evt(KEY_QUOTELEFT, KEY_QUOTELEFT, false, true, false, "")], null, 1)
+	await harness._wait_confirm()
+	measure.typing = false
+	m.set_tool("select")
+	# Focused dialog LineEdit: receives typed text normally, does NOT undo model, does NOT light overlay
+	var dlg := PanelContainer.new()
+	var field := LineEdit.new()
+	dlg.add_child(field)
+	m.ui.root.add_child(dlg)
+	field.grab_focus()
+	await harness._frames(1)
+	_clear_menu_dedup(menus)
+	await harness._deliver([_evt(KEY_QUOTELEFT, KEY_QUOTELEFT, true, false, false, "`")], null, 1)
+	var lit_in_field: bool = ov.key_info(KEY_QUOTELEFT)["active"]
+	await harness._deliver([_evt(KEY_QUOTELEFT, KEY_QUOTELEFT, false, false, false, "")], null, 1)
+	await harness._deliver([_evt(KEY_QUOTELEFT, KEY_QUOTELEFT, true, true, false, "~"), _evt(KEY_QUOTELEFT, KEY_QUOTELEFT, false, true, false, "")], null, 1)
+	_ok("left_hand_undo_never_types: focused dialog LineEdit takes key without undoing or lighting overlay",
+		field.text == "`~" and doc.ops.size() == before and doc.ops.back().id == top_id and not lit_in_field and measure.vcb == "",
+		"text=%s ops=%d lit=%s vcb=%s" % [field.text, doc.ops.size(), str(lit_in_field), measure.vcb])
+	# Even a dead-key / non-character press (unicode=0) while dialog LineEdit has focus must not undo
+	_clear_menu_dedup(menus)
+	await harness._deliver([_evt(KEY_QUOTELEFT, KEY_QUOTELEFT, true, false, false, ""), _evt(KEY_QUOTELEFT, KEY_QUOTELEFT, false, false, false, "")], null, 1)
+	_ok("left_hand_undo_never_types: dead-key press in focused dialog LineEdit does not undo",
+		doc.ops.size() == before and doc.ops.back().id == top_id, "ops=%d" % doc.ops.size())
+	dlg.queue_free()
+	await harness._frames(1)
+	# Focused dialog TextEdit (like Feedback dialog note editor): takes key without undoing or lighting overlay
+	var dlg2 := PanelContainer.new()
+	var note := TextEdit.new()
+	dlg2.add_child(note)
+	m.ui.root.add_child(dlg2)
+	note.grab_focus()
+	await harness._frames(1)
+	_clear_menu_dedup(menus)
+	await harness._deliver([_evt(KEY_QUOTELEFT, KEY_QUOTELEFT, true, false, false, "`")], null, 1)
+	var lit_in_note: bool = ov.key_info(KEY_QUOTELEFT)["active"]
+	await harness._deliver([_evt(KEY_QUOTELEFT, KEY_QUOTELEFT, false, false, false, "")], null, 1)
+	_ok("left_hand_undo_never_types: focused dialog TextEdit takes key without undoing or lighting overlay",
+		note.text == "`" and doc.ops.size() == before and doc.ops.back().id == top_id and not lit_in_note and measure.vcb == "",
+		"text=%s ops=%d lit=%s vcb=%s" % [note.text, doc.ops.size(), str(lit_in_note), measure.vcb])
+	dlg2.queue_free()
+	await harness._frames(1)
 
 
 ## Pictures of the four states (H800): only when the run was given --shots=<dir>. Each is the overlay's own corner of the

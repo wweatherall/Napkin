@@ -190,7 +190,7 @@ func press(e: InputEventKey) -> void:
 			_idle_size_ms = int(clock.call())
 			return
 		clear_idle_size()
-	if LeftHand.keys_enabled and not cmd and not e.alt_pressed:
+	if LeftHand.keys_enabled and not cmd and not e.alt_pressed and not m._keys_elsewhere():
 		if _press_left_hand(e):
 			return
 	match e.keycode:
@@ -251,17 +251,21 @@ func press(e: InputEventKey) -> void:
 
 func _press_left_hand(e: InputEventKey) -> bool:
 	"""Handle a non-modifier key press in left-hand mode. Returns true when consumed."""
-	var box = m.measure
+	var box = _measure if _measure != null else m.measure
 	var t = m.tools[m.tool]
 	var phys := LeftHand.physical_of(e)
 	var ch := char(e.unicode) if e.unicode > 0 else ""
+	var place := LeftHand.place_of(phys)
+	# The undo/redo place never types into the measurements box; it does what Cmd+Z / Shift+Cmd+Z does, idle or mid-action.
+	if place.get("kind", "") == "undo":
+		_run_menu.call("redo" if e.shift_pressed else "undo")
+		return true
 	# While the measurements box already has text, every character goes to it as today.
 	if box.vcb != "":
 		return false
 	# Special keys (Esc, Enter, Delete, Backspace, Tab, Space, arrows) stay unchanged.
 	if e.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_DELETE, KEY_BACKSPACE, KEY_TAB, KEY_SPACE, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]:
 		return false
-	var place := LeftHand.place_of(phys)
 	var mid := is_mid_action()
 	# W, A, S, D: lock mid-action, fly when idle.
 	if LeftHand.is_fly_key(phys):

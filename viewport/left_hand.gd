@@ -19,6 +19,7 @@ static var _layout_version := 0
 # Single source of truth for every mapped left-hand place.
 # Swapping two tools is a one-line change of `phys` (or `id`/`label`/`icon`).
 const PLACES := [
+	{"phys": KEY_QUOTELEFT, "kind": "undo", "id": "undo", "label": "Undo", "icon": "undo", "shift_kind": "redo", "shift_label": "Redo", "shift_icon": "redo"},
 	{"phys": KEY_Q, "kind": "tool", "id": "move", "label": "Move", "icon": "move", "priority": true, "again_label": "Mirror", "again_icon": "move_mirror"},
 	{"phys": KEY_E, "kind": "tool", "id": "push", "label": "Push/Pull", "icon": "push", "priority": true},
 	{"phys": KEY_R, "kind": "tool", "id": "rect", "label": "Rectangle", "icon": "rect", "priority": true, "again_label": "Rotated", "again_icon": "rect_rotated"},
@@ -40,16 +41,19 @@ const FLY_KEYS := [KEY_W, KEY_A, KEY_S, KEY_D]
 
 # Layout presets for tests (never read the host Mac's layout in tests).
 const QWERTY_LABELS := {
+	KEY_QUOTELEFT: "`",
 	KEY_Q: "Q", KEY_W: "W", KEY_E: "E", KEY_R: "R", KEY_T: "T",
 	KEY_A: "A", KEY_S: "S", KEY_D: "D", KEY_F: "F", KEY_G: "G",
 	KEY_Z: "Z", KEY_X: "X", KEY_C: "C", KEY_V: "V", KEY_B: "B",
 }
 const DVORAK_LABELS := {
+	KEY_QUOTELEFT: "`",
 	KEY_Q: "'", KEY_W: ",", KEY_E: ".", KEY_R: "P", KEY_T: "Y",
 	KEY_A: "A", KEY_S: "O", KEY_D: "E", KEY_F: "U", KEY_G: "I",
 	KEY_Z: ";", KEY_X: "Q", KEY_C: "J", KEY_V: "K", KEY_B: "X",
 }
 const AZERTY_LABELS := {
+	KEY_QUOTELEFT: "`",
 	KEY_Q: "A", KEY_W: "Z", KEY_E: "E", KEY_R: "R", KEY_T: "T",
 	KEY_A: "Q", KEY_S: "S", KEY_D: "D", KEY_F: "F", KEY_G: "G",
 	KEY_Z: "W", KEY_X: "X", KEY_C: "C", KEY_V: "V", KEY_B: "B",

@@ -18,12 +18,13 @@ const RADIUS := 6.0
 const LABEL_SIZE := 10                  # one size for every label, so none looks shrunk
 
 const ROWS := [
+	[KEY_QUOTELEFT],
 	[["tab", "tab", 78.0], KEY_Q, KEY_W, KEY_E, KEY_R, KEY_T],
 	[["caps", "caps", 91.0], KEY_A, KEY_S, KEY_D, KEY_F, KEY_G],
 	[["shift", "shift", 117.0], KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B],
 ]                                       # rows() adds the bottom one, which differs from computer to computer
 const TOTAL_W := 432.0
-const TOTAL_H := 4.0 * KEY_SIZE + 3.0 * GAP
+const TOTAL_H := 5.0 * KEY_SIZE + 4.0 * GAP
 
 const COL_AVAIL := Color(0.30, 0.31, 0.34, 0.90)
 const COL_LIGHT := Color(0.46, 0.48, 0.52, 0.86)     # Line, Circle, Fillet, Rotate: the lighter charcoal (the mock-up)
@@ -131,6 +132,9 @@ func key_info(phys: int) -> Dictionary:
 			return _key(lbl, place["lock_label"], FLY_ICONS[phys], bg, locked or down, locked or down)
 		if shift: return _key(lbl, place["shift_label"], FLY_SHIFT_ICONS[phys], COL_AVAIL, locked or down, locked or down)
 		return _key(lbl, place["label"], FLY_ICONS[phys], COL_AVAIL, locked or down, locked or down)
+	if place["kind"] == "undo":
+		var sh := _shift()
+		return _key(lbl, place["shift_label"] if sh else place["label"], place["shift_icon"] if sh else place["icon"], COL_AVAIL, down, down)
 	if shift:
 		return _key(lbl, place["shift_label"], place["shift_icon"], COL_AVAIL, down) if place.has("shift_kind") else _key(lbl)
 	var picked: bool = place["kind"] == "tool" and place["id"] == _now["tool"]
