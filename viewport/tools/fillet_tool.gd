@@ -610,20 +610,84 @@ func _on_profile(fe: Dictionary, info: Dictionary, from_edge: Vector3, normal: V
 	return not (y < 0.05 and normal.dot(info.faces[ri].normal) > 0.995) and not (x < 0.05 and normal.dot(info.faces[1 - ri].normal) > 0.995)
 
 
-func _pick(screen: Vector2) -> Dictionary:
+# Change edges in Properties uses the same face and edge picking on the step's input mesh.
+var _edit_body := ""
+var _edge_picks := {}
+var _original_picks := {}
+
+
+func begin_edge_edit(body: String, picked: Array) -> int:
+	_edit_body = body
+	for pair in picked:
+		var a := Vector3(pair[0][0], pair[0][1], pair[0][2])
+		var b := Vector3(pair[1][0], pair[1][1], pair[1][2])
+		var edge: Dictionary = ctx.model.whole_edge({"body": body, "a": a, "b": b})
+		_edge_picks[Geo.edge_key(edge.a, edge.b)] = edge
+	_original_picks = _edge_picks.duplicate()
+	return _mark_edges()
+
+
+func _mark_edges() -> int:
+	var lines := PackedVector3Array()
+	for edge in _edge_picks.values(): lines.append_array(ctx.model.edge_segments(edge))
+	ctx.view.clear_see_through()
+	if not lines.is_empty(): ctx.view.see_through(lines, Palette.FILLET_AMBER)
+	return _edge_picks.size()
+
+
+func edit_edge_at(screen: Vector2, click: bool) -> int:
+	var p := _pick(screen, _edit_body)
+	var edges := {}
+	if p.has("edge"):
+		var edge: Dictionary = p.edge
+		edges[Geo.edge_key(edge.a, edge.b)] = edge
+	elif click and p.has("face"):
+		for segment in _refs(_edit_body, ctx.model.face_edges(p.face)):
+			var edge: Dictionary = ctx.model.whole_edge(segment)
+			edges[Geo.edge_key(edge.a, edge.b)] = edge
+	if click:
+		if edges.keys().all(func(key): return _edge_picks.has(key)):
+			for key in edges: _edge_picks.erase(key)
+		else:
+			_edge_picks.merge(edges)
+		ctx.view.clear_preview()
+		return _mark_edges()
+	if p.has("face"):
+		ctx.view.preview(ctx.model.face_triangles(p.face), "hover")
+	elif p.has("edge"):
+		ctx.view.preview(PackedVector3Array(), "hover", ctx.model.edge_segments(p.edge), Palette.FILLET_BLUE)
+	else:
+		ctx.view.clear_preview()
+	return _edge_picks.size()
+
+
+func end_edge_edit() -> Array:
+	var targets := []
+	if _edge_picks.keys().any(func(key): return not _original_picks.has(key)) or _edge_picks.size() != _original_picks.size():
+		for edge in _edge_picks.values():
+			targets.append({"body": _edit_body, "a": Geo.arr3(edge.a), "b": Geo.arr3(edge.b)})
+	_edge_picks.clear()
+	_original_picks.clear()
+	_edit_body = ""
+	ctx.view.clear_preview()
+	ctx.view.clear_see_through()
+	return targets
+
+
+func _pick(screen: Vector2, only := "") -> Dictionary:
 	"""What a click here adds: {"edge": ref} or {"face": ref} (and the board), or {}. An edge is taken from just outside
 	its board too, where the pointer is over nothing or another board behind it (H880)."""
 	var hit := ctx.pick.hit_board(screen)
 	var body: String = hit.get("body", "")
 	var edge := {}
-	if not _can_take(body): body = ""
+	if not _can_take(body) or (only != "" and body != only): body = ""
 	else:
-		var existing := _existing_edge_at(body, hit)
+		var existing := _existing_edge_at(body, hit) if only == "" else {}
 		if not existing.is_empty(): return {"edge": existing, "body": body}
 		edge = ctx.pick.board_edge(screen, body)
 	if edge.is_empty():
 		var beside: String = ctx.pick.point(screen, "").get("body", "")
-		if beside != body and _can_take(beside): edge = ctx.pick.board_edge(screen, beside)
+		if beside != body and _can_take(beside) and (only == "" or beside == only): edge = ctx.pick.board_edge(screen, beside)
 	if not edge.is_empty(): return {"edge": ctx.model.whole_edge(edge), "body": edge.body}     # a curve's piece means its whole edge (T282)
 	if body == "": return {}
 	var face := ctx.model.face_at(body, hit.normal, hit.point, hit.get("tri", -1))

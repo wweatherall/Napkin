@@ -739,6 +739,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T674 | Fewer tools on a phone: the ones the tutorial uses, and the rest behind More (William, ... | Done |
 | T675 | Union, cuts and drawings that failed while William made a printed part (William's notes... | Done |
 | T676 | Fillets and chamfers that refused, and the wrong reason they gave (William's notes, 202... | Done |
+| T677 | Add and remove edges and faces of a fillet or chamfer after it's made (William's notes,... | Done |
 
 ## Details
 

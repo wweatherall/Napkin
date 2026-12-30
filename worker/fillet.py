@@ -21,6 +21,7 @@ FreeCAD's Chamfer cannot consume that face exactly (H522). Stopped cuts (H717) u
  other board's frame, so moving that board updates the Pocket in the same undo transaction."""
 from collections import namedtuple
 from contextlib import contextmanager
+from copy import copy
 import json
 import math
 from time import monotonic
@@ -41,6 +42,18 @@ CONTRACTS = [{
     "fields": {
         "body": {"kind": "nonempty string", "description": "The board, as Properties shows it."},
         "of": {"kind": "nonempty string", "description": "The op that made the fillet, chamfer, edge profile or hole step."},
+    },
+    "refers_to": ["body"],
+    "creates": ["id"],
+    "tool": "viewport/property_panel.gd",
+}, {
+    "type": "change_edges",
+    "fields": {
+        "body": {"required": True, "kind": "nonempty string", "description": "The board in Properties."},
+        "object": {"required": True, "kind": "nonempty string", "description": "The step's FreeCAD name."},
+        "of": {"required": False, "kind": "[string]", "description": "The ops that made the step."},
+        "targets": {"required": True, "kind": "[EdgeRef]",
+                    "description": "All its edges on the board immediately before the step, in world mm."},
     },
     "refers_to": ["body"],
     "creates": ["id"],
@@ -886,6 +899,69 @@ class FilletActions:
                 self._cut_board_edges(op, c, fr, bid, refs, label, cut)
             self.note_edited(changed, op, bid, c, board)
         return changed
+
+    def edge_step(self, op):
+        """The native step and the frame of the copy picked in Properties (T677)."""
+        board = self.body(op["body"])
+        body, fr = self.edit_frame(board)
+        feat = self._step_to_delete(board_shape_chain(body), op)
+        if (feat is None or feat.TypeId not in ("PartDesign::Fillet", "PartDesign::Chamfer")
+                or getattr(feat, "SSChamferToPoint", False) or not feat.Base or not feat.Base[0]
+                or feat.Base[0].Shape.isNull()):
+            raise OpError("Choose a fillet or chamfer with a board to cut in Properties.")
+        return board, body, fr, feat
+
+    def op_change_edges(self, op):
+        """Keep the step, its size and its place in the chain. Later steps still follow their old geometry."""
+        bid, refs = op["body"], op["targets"]
+        if not refs:
+            raise OpError("Keep at least one edge. Delete removes the step.")
+        if any(ref["body"] != bid for ref in refs):
+            raise OpError("Choose edges on the same board as the step.")
+        board, body, fr, feat = self.edge_step(op)
+        base = feat.Base[0]
+        pairs = []
+        names = self.fillet_edges(base.Shape, refs, fr, pairs=pairs)
+        cut = shape_of_feature(feat)
+        label = board_label(bid)
+        swapped = self._swapped_edges(cut, base.Shape, list(feat.Base[1]), names)
+        if swapped:
+            some = "an edge" if len(swapped) == 1 else f"{len(swapped)} edges"
+            raise OpError(f"This chamfer's two sizes would be swapped on {some} you added. "
+                          "Use the Chamfer tool there instead.", about=[bid],
+                          blocked_targets=[i for i, ref in enumerate(refs) if any(r is ref and n in swapped for n, r in pairs)])
+        if not cut.fits(self, base.Shape, names):
+            raise self._edge_error(op, cut, base.Shape, names, label, bid, pairs)
+        held = self.hold_blind_holes(body, feat)
+        feat.Base = (base, names)
+        self.doc.recompute()
+        if not made(feat) or not feat.Shape.isValid():
+            raise OpError(cut.unmade(label), about=[bid])
+        # settle() must re-find the new picks on this step, and the old picks on every step after it.
+        # The original Step belongs to the shared cache. Keep its old shape for the later steps.
+        before = list(self._held_steps.get(body.Name, []))
+        for i, old in enumerate(before):
+            if old.name == feat.Name:
+                before[i] = copy(old)
+                before[i].edges = names
+                self._held_steps[body.Name] = before
+                break
+        self.move_blind_holes(held, feat, label, bid)
+        changed = []
+        self.add_edited(changed, bid, body, board)
+        return changed
+
+    def _swapped_edges(self, cut, shape, old, names):
+        """The added edges whose two chamfer sizes one step can't put the way round its own edges have them: a step has
+        one FlipDirection, and `op_chamfer` makes a second step for the edges that need the other."""
+        if cut.what != "chamfer" or cut.even:
+            return []
+        known = next((n for n in old if self.chamfer_faces(shape, shape.getElement(n))), None)
+        if known is None:
+            return []
+        flip = self.chamfer_groups(shape, [known], False).get(cut.freecad_flip) is None     # the step's own `flip`
+        added = [n for n in names if n not in old and self.chamfer_faces(shape, shape.getElement(n))]
+        return self.chamfer_groups(shape, added, flip).get(not cut.freecad_flip, [])
 
     def _edge_error(self, op, cut, shape, names, label, bid, pairs):
         """Carry the original picks back to the view, including every piece of a curved edge."""

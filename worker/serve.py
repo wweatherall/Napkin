@@ -34,7 +34,7 @@ from protocol_spec import MESSAGES, MessageCheck
 # (tools/number_protocol.py) changes it. A job that changes a message adds docs/protocol-pending/<job>.md (one line:
 # what changed) and never touches the number; until it merges its version is the base plus one per pending file.
 # Reported in hello; the window refuses a worker older than its MIN_PROTOCOL (worker_process.gd).
-PROTOCOL_BASE = 139
+PROTOCOL_BASE = 140
 PROTOCOL_PENDING_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "protocol-pending")
 PROTOCOL_VERSION = PROTOCOL_BASE + (len([n for n in os.listdir(PROTOCOL_PENDING_DIR) if n.endswith(".md")])
                                     if os.path.isdir(PROTOCOL_PENDING_DIR) else 0)
@@ -682,10 +682,15 @@ def on_inspect_properties(w, conn, req, t0):    # the Properties panel's snapsho
     w.claim_or_refuse(conn, model, "Model is open in another window")
     s = w.session_for(model)
     from object_properties import inspect
-    return {"ok": True, "cmd": "inspect_properties", "seq": reply_seq(req), "model": model,
+    resp = {"ok": True, "cmd": "inspect_properties", "seq": reply_seq(req), "model": model,
             "request_id": req["request_id"],
             "properties": inspect(s.model, req["body"], req.get("group"), applied=s.applied,
-                                  frames=s.frame_cache)}, None
+                                  frames=s.frame_cache)}
+    if req.get("edge_step"):
+        from export import edge_preview
+        step = dict(req["edge_step"], body=req["body"])
+        return {**resp, "edge_preview": edge_preview(s.model, step, req["outdir"])}, None
+    return resp, None
 
 
 @model_handler

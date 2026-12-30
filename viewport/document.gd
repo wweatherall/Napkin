@@ -56,7 +56,7 @@ const OP_PREFIXES := {
 	"new_board": "nb", "untie": "ut", "push_pull": "pp", "resize_stock": "rs", "loft": "lf", "sweep": "sw", "revolve": "rv",
 	"mirror": "m", "move": "mv", "make_unique": "mu", "make_component": "mc", "detach": "dt", "make_assembly": "as", "ungroup": "ug", "array_number": "an", "array_spacing": "av", "fillet": "fl", "chamfer": "ch", "profile_cut": "pc", "profile_add": "pa", "solid": "sb", "rotate": "rt", "hole": "hl", "scale": "sc", "edit_drawing": "ed",
 	"set_material": "sm", "turn_grain": "tg", "hide": "hd", "delete": "del", "set_board_tip": "st",
-	"board_apply_step": "ap", "bake": "bk", "delete_step": "ds",
+	"board_apply_step": "ap", "bake": "bk", "delete_step": "ds", "change_edges": "ce",
 }
 
 const ModelHistoryTree := preload("res://model_history_tree.gd")
@@ -1447,6 +1447,7 @@ func _op_touches(op: Dictionary) -> Array:
 			if prof is Dictionary and prof.has("rect"): return _rect_body(prof["rect"])
 		"revolve":
 			if op.has("into"): return [op["into"]]
+		"change_edges": return [op["body"]]
 		"hole": return [op["face"]["body"]]
 		"solid": return op.get("targets", [])
 		"move", "rotate": return op.get("targets", []) + ([op["cut"]["body"]] if op.has("cut") else [])

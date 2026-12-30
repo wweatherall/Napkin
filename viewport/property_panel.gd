@@ -33,8 +33,15 @@ var branch_label: Callable
 var _branch_steps := HFlowContainer.new()   # undone steps, at the foot of the panel: an undo never moves the boxes (H880)
 var _branch_box: VBoxContainer
 const BRANCH_STEPS_TALL := 90.0      # tunable [Undone steps height]: px; more of them than fit in this scroll (H880)
+var edge_buttons := HBoxContainer.new()
+var edge_done_button := Button.new()
+var edge_cancel_button := Button.new()
+
 signal refresh_requested
 signal edit_requested(change: Dictionary)
+signal edge_edit_requested(step: Dictionary)
+signal edge_done
+signal edge_cancel
 signal outline_requested(body: String, object: String)      # Edit outline on a step (H864): its FreeCAD name
 signal select_requested(action: String, body: String)
 signal history_steps_changed(board: String, keys: Array)
@@ -140,6 +147,14 @@ func _ready() -> void:
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.text = "Select one piece to inspect its properties."
 	column.add_child(status)
+	edge_buttons.hide()
+	column.add_child(edge_buttons)
+	edge_done_button.text = "Done"
+	edge_done_button.pressed.connect(func(): edge_done.emit())
+	edge_buttons.add_child(edge_done_button)
+	edge_cancel_button.text = "Cancel"
+	edge_cancel_button.pressed.connect(func(): edge_cancel.emit())
+	edge_buttons.add_child(edge_cancel_button)
 	piece_header = VBoxContainer.new()
 	piece_header.visible = false
 	column.add_child(piece_header)
@@ -299,6 +314,17 @@ func message(text: String, nothing := false) -> void:
 	status.text = text
 	for child in fields.get_children(): child.queue_free()
 	_native_built = false
+
+func show_edge_edit(step: Dictionary, count: int) -> void:
+	edge_buttons.show()
+	edge_done_button.disabled = count <= 0
+	status.text = "%s  %s" % [step.title, step.size_text]
+	if count < 0:
+		status.text += "\nReading edges…"
+	else:
+		status.text += "\n%d edge%s · Click an edge or face to add it. Click again to remove it." % [count, "" if count == 1 else "s"]
+		if count == 0: status.text += "\nKeep at least one edge. Delete removes the step."
+
 
 func display(snapshot: Dictionary) -> void:
 	fit(true)
@@ -1601,13 +1627,13 @@ func _add_section(section: Dictionary, open: bool) -> void:
 	values_box.add_child(box)
 	var body := VBoxContainer.new()
 	var title := str(section.get("title", ""))
+	var brief := _fill(str(section.get("summary", "")), section.get("summary_mm", []))
 	if section.get("fold", false):           # shapes drawn on the board fold behind their name in an array's panel
 		var toggle := Button.new()
 		toggle.name = "fold"
 		toggle.toggle_mode = true
 		toggle.flat = true
 		toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var brief := _fill(str(section.get("summary", "")), section.get("summary_mm", []))
 		var label_for := func(on: bool) -> String: return ("▾ " if on else "▸ ") + title + ("  " + brief if brief != "" else "")
 		toggle.button_pressed = open
 		toggle.text = label_for.call(open)
@@ -1632,7 +1658,19 @@ func _add_section(section: Dictionary, open: bool) -> void:
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		note.add_theme_font_size_override("font_size", 11)
 		note.add_theme_color_override("font_color", CALCULATED)
-		(body if section.get("fold", false) else box).add_child(note)
+		if section.has("edge_step"):
+			var line := HBoxContainer.new()
+			body.add_child(line)
+			note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			line.add_child(note)
+			var change := Button.new()
+			change.name = "ChangeEdges"
+			change.text = "Change edges…"
+			var step: Dictionary = section.edge_step.merged({"body": data.body, "title": title, "size_text": brief})
+			change.pressed.connect(func(): edge_edit_requested.emit(step))
+			line.add_child(change)
+		else:
+			(body if section.get("fold", false) else box).add_child(note)
 	box.add_child(body)
 	var affected: Array = section.get("affected", [] if section.key == "position" else data.summary.get("affected", []))
 	for entry in section.get("fields", []): _add_value(entry, body, affected)

@@ -10,6 +10,7 @@ from quantity import UnitMismatch, from_freecad
 from board_kinds import BoardRef, is_assembly, is_row, row_answers, row_host, single_board_tip
 from common import OpError, TOL, V, exact_box, rotation_from, unit
 from edge_shapes import shape_of_feature
+from fillet import feature_ops
 from naming import ModelNames, _profile
 from revolve import sphere_feature
 from sitting import check_sunk, holder, sunk
@@ -777,6 +778,8 @@ class PanelValues:
                     csum, cmm = '{0}', [sz]
                 sections.append(dict(key=key, title='Chamfer', note=note, fold=True, summary=csum, summary_mm=cmm,
                                      fields=cfields))
+            if base_edges and not getattr(feat, 'SSChamferToPoint', False):
+                sections[-1]["edge_step"] = dict(feature=feat.Name, made_by=feature_ops(feat))
         holes = [o for o in getattr(definition, 'Group', []) if o.TypeId == 'PartDesign::Hole' and not getattr(o, 'SSOutsideTarget', '')]
         for idx, feat in enumerate(holes, 1):
             sections.append(self.drilled(feat, f'hole{idx}'))

@@ -42,7 +42,7 @@ OWN = {"push_pull": "cut or pull", "revolve": "turned cut", "fillet": "rounding"
        "profile_cut": "edge profile", "profile_add": "edge profile"}          # a one-copy edit in words
 
 # Actions that leave a row's or component's make-up alone: FreeCAD carries the edges through them itself.
-IN_PLACE = {"edit_drawing", "push_pull", "resize_stock", "revolve", "fillet", "chamfer", "hole", "profile_cut", "profile_add", "bake", "loft", "sweep",
+IN_PLACE = {"change_edges", "edit_drawing", "push_pull", "resize_stock", "revolve", "fillet", "chamfer", "hole", "profile_cut", "profile_add", "bake", "loft", "sweep",
             "set_material", "turn_grain", "hide", "rename", "rect", "circle", "polygon", "line", "arc", "curve", "guide",
             "delete_guides", "probe", "set_board_tip", "fit", "unfit", "untie"}
 

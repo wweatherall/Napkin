@@ -299,6 +299,15 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         if include_optional:
             op["outside"] = False         # A board on its own has no outside: 99_outside_edits_*.py covers the rest.
             _add_stops(m, op)
+    elif op_type == "change_edges":
+        bid = _make_board(m, "edited")
+        fid = _next_tag("fl_edit")
+        edge = dict(body=bid, a=[0, 0, 18], b=[100, 0, 18])
+        m.apply(dict(id=fid, type="fillet", radius=2, targets=[edge]))
+        op.update(body=bid, object=m.definition(m.body(bid)).Tip.Name,
+                  targets=[edge, dict(body=bid, a=[0, 100, 18], b=[100, 100, 18])])
+        if include_optional:
+            op["of"] = [fid]
     elif op_type == "bake":               # T415: a board's fillet becomes an ordinary step
         bid = _make_board(m, "baked")
         fid = _next_tag("fl_bake")

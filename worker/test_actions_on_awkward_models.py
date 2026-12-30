@@ -328,6 +328,10 @@ RECIPES = [
         dict(id="x", type="revolve", kind="profile", body="x_rv", axis=dict(point=[300, 300, 0], direction=[0, 1, 0]),
              profile=dict(drawing=["x_r"], normal=Z, areas=[[310, 310, 0]]))]),
     ("edit_drawing", "edit the outline", _redrawn),
+    ("change_edges", "add the far edge to a rounding", lambda s: [
+        dict(id="x_f", type="fillet", targets=[s.edge()], radius=2),
+        dict(id="x", type="change_edges", body=s.bid, object="Fillet", of=["x_f"],
+             targets=[s.edge(), dict(body=s.bid, a=s.at(0, s.depth), b=s.at(1, s.depth))])]),
     ("delete_step", "delete the last step", _step_deleted),
     ("delete_step", "delete a cut under a rounding", lambda s: [
         rect_on("x_r", s), dict(id="x_c", type="push_pull", target=dict(rect="x_r"), distance=-5),

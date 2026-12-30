@@ -96,6 +96,7 @@ func _samples() -> Dictionary:
 		"sweep": {"profile": {"rect": id.call("dc")}, "path": [id.call("dr")], "body": m.doc.next_id("b")},
 		"edit_drawing": {"body": b1, "object": "Pad", "plane": {"origin": [0, 0, 0], "x": [1, 0, 0], "y": [0, 1, 0]},
 			"geometry": [{"kind": "circle", "centre": [30, 30], "radius": 10}]},
+		"change_edges": {"body": b1, "object": "Fillet_missing", "of": [], "targets": [edge]},
 		"delete_step": {"body": b1, "object": "Pocket_missing", "of": []},
 		"scale": {"targets": [b1], "anchor": [0, 0, 0], "factors": [1.5, 1, 1]},
 		"revolve": {"kind": "profile", "profile": {"drawing": [id.call("dc")], "normal": [0, 0, 1], "areas": [[110, 100, 0]]},

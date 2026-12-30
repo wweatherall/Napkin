@@ -19,6 +19,7 @@ func _init(p) -> void:
 
 
 func reset() -> void:
+	_edge_base.clear()
 	for f in _boards: _boards[f]["node"].queue_free()
 	_boards.clear(); clear_states(); shown_key = ""
 	pres.free_regions({}); pres.free_draft_regions({})
@@ -176,6 +177,32 @@ func apply_palette() -> void:
 		var mat := edges.mesh.surface_get_material(0)
 		if mat is ShaderMaterial:
 			mat.set_shader_parameter("color", Palette.BOARD_EDGE)
+
+
+var _edge_base := {}     # the board and confirmed mesh to restore when leaving Change edges
+
+
+func show_edge_base(bid: String, mesh: String) -> bool:
+	"""Swap the board's drawing and picking mesh together, without recording a history state."""
+	if not _shown_files.has(bid) or not _edge_base.is_empty(): return false
+	for board in pres.sel.shown_boards:
+		if board.id != bid: continue
+		_edge_base = {"body": bid, "mesh": mesh, "confirmed": _shown_files[bid]}
+		_boards[mesh] = _build_board(pres.document.out_dir, board.merged({"mesh": mesh}, true))
+		_show_boards(_shown_files.merged({bid: mesh}, true))
+		return true
+	return false
+
+
+func restore_edge_base() -> void:
+	if _edge_base.is_empty(): return
+	var saved := _edge_base
+	_edge_base = {}
+	if _shown_files.get(saved.body) == saved.mesh:
+		_show_boards(_shown_files.merged({saved.body: saved.confirmed}, true))
+	if _boards.has(saved.mesh):
+		_boards[saved.mesh].node.queue_free()
+		_boards.erase(saved.mesh)
 
 
 func _show_boards(files: Dictionary) -> void:

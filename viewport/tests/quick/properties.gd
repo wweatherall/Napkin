@@ -318,6 +318,7 @@ func run() -> void:
 	await _board_history()
 	await _h599_shape_and_loose_drawings()
 	await _joined_pieces()
+	await _change_edges()
 
 	# T62: Properties "Pick face…" can tie a board to a circular board's planar face and updates when target moves.
 	var cyl_scene := harness._plank(1, Vector3.ZERO, Vector3(40, 40, 20))
@@ -1477,3 +1478,73 @@ func _joined_pieces() -> void:
 	await harness._wait_confirm()
 	harness._ok("H898 one undo takes it back", is_equal_approx(hub_wide.call(), 12.0), hub_wide.call())
 	panel.hide()
+
+
+func _open_edge_edit(panel) -> bool:
+	var button: Button = panel.values_box.find_child("ChangeEdges", true, false)
+	harness._ok("T677 the step offers Change edges", button != null)
+	if button == null: return false
+	button.pressed.emit()
+	return await harness._wait_until(func(): return panel.edge_buttons.visible and not panel.edge_done_button.disabled,
+		10000, "T677 the step's input board is ready", panel.status.text)
+
+
+func _change_edges() -> void:
+	var scene := harness._plank(1, Vector3.ZERO, Vector3(100, 60, 20))
+	scene.append({"id": "ch1", "type": "chamfer", "size": 2,
+		"targets": [{"body": "b1", "a": [0, 0, 20], "b": [100, 0, 20]}]})
+	await harness._fresh("change_edges", scene)
+	await harness._view(Vector3(50, 30, 10), -20, -45, 0.35)
+	m.set_tool("select")
+	var panel = m.properties_panel
+	var document = m.doc
+	panel.show()
+	await _select("b1")
+	var volume: float = harness._bodies().b1.volume_mm3
+	if not await _open_edge_edit(panel): return
+	var face := Vector3(50, 30, 20)
+	await harness._click(face)
+	await harness._shot("change_edges")
+	harness._ok("T677 a face includes its already marked edge once", panel.status.text.contains("4 edges"), panel.status.text)
+	await harness._click(face)
+	harness._ok("T677 taking out the last edge offers Delete and disables Done",
+		panel.edge_done_button.disabled and panel.status.text.contains("Delete removes the step"), panel.status.text)
+	await harness._key(KEY_ESCAPE)
+	await harness._wait_properties()
+	harness._ok("T677 Escape restores the chamfer", not panel.edge_buttons.visible and document.ops.size() == scene.size())
+	if not await _open_edge_edit(panel): return
+	await harness._click(face)
+	panel.edge_cancel_button.pressed.emit()
+	await harness._wait_properties()
+	harness._ok("T677 Cancel leaves the journal alone", document.ops.size() == scene.size())
+	if not await _open_edge_edit(panel): return
+	await harness._click(face)
+	await harness._click(Vector3(50, 0, 20))
+	harness._ok("T677 a single click removes one edge from the face", panel.status.text.contains("3 edges"), panel.status.text)
+	panel.edge_done_button.pressed.emit()
+	await _settle()
+	harness._ok("T677 Done edits the original step once", document.ops.size() == scene.size() + 1
+		and document.ops.back().get("type") == "change_edges" and document.ops.back().targets.size() == 3, document.ops)
+	await harness._key_cmd(KEY_Z)
+	await _settle()
+	var steps: Array = panel.data.summary.values.filter(func(v): return v.key == "chamfer1")
+	harness._ok("T677 one Undo restores the old picks", document.ops.size() == scene.size()
+		and steps.size() == 1 and steps[0].note == "1 edge" and is_equal_approx(harness._bodies().b1.volume_mm3, volume), steps)
+
+	var rejections = m.rejections
+	scene.back().size = 12
+	await harness._fresh("change_edges_refusal", scene)
+	await harness._view(Vector3(50, 30, 10), -20, -45, 0.35)
+	m.set_tool("select")
+	panel.show()
+	await _select("b1")
+	volume = harness._bodies().b1.volume_mm3
+	if not await _open_edge_edit(panel): return
+	await harness._click(Vector3(50, 0, 0))
+	harness._ok("T677 the second edge shares the chamfer's face", panel.status.text.contains("2 edges"), panel.status.text)
+	panel.edge_done_button.pressed.emit()
+	await harness._wait_wave()
+	await harness._wait_properties()
+	harness._ok("T677 a refusal explains the clash and keeps the old chamfer",
+		rejections.reject_note.contains("together") and document.ops.size() == scene.size()
+		and is_equal_approx(harness._bodies().b1.volume_mm3, volume), rejections.reject_note)

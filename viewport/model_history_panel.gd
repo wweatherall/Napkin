@@ -519,7 +519,7 @@ const ACTIONS := {
 	"make_assembly": "Grouped", "ungroup": "Ungrouped", "array_number": "Resized array of", "array_spacing": "Changed spacing of",
 	"set_material": "Painted", "turn_grain": "Turned grain on", "hide": "Hid", "delete": "Deleted",
 	"rename": "Renamed", "property_edit": "Edited", "fit": "Fitted", "unfit": "Unfitted", "untie": "Untied", "set_board_tip": "Showed",
-	"bake": "Baked in", "board_apply_step": "Applied step to", "delete_step": "Deleted step from",
+	"bake": "Baked in", "board_apply_step": "Applied step to", "delete_step": "Deleted step from", "change_edges": "Changed edges on",
 	"solid_union": "Joined", "solid_subtract": "Subtracted", "solid_intersect": "Intersected", "solid_trim": "Trimmed",
 }
 const DRAWINGS := ["rect", "circle", "polygon", "line", "arc", "curve"]

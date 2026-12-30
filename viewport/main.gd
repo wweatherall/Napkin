@@ -290,6 +290,9 @@ func _ready() -> void:
 	doc.op_added.connect(pres.history_pictures.capture_history_action)
 	doc.op_added.connect(pres.profiles.region_pushed)
 	properties = PropertiesController.new(doc, sel, ui.properties_panel, pres.ties)
+	properties.edge_editor = tools["fillet"]
+	properties.show_edge_base = pres.board_view.show_edge_base
+	properties.restore_edge_base = pres.board_view.restore_edge_base
 	properties.rotation_prediction = tools["rotate"].property_prediction
 	properties.triangles = func(id: String) -> PackedVector3Array: return pres.body_tris.get(id, PackedVector3Array())
 	properties.light_tokens = pres.light_tokens
@@ -651,6 +654,7 @@ func end_pull_tape(tape := {}) -> void:
 
 
 func set_tool(t: String, from_shortcut := false) -> void:
+	if properties != null: properties.cancel_edges()
 	menus.reset_trim()
 	tools["guide"].tape_for = {}
 	measure.length_pending = {}
@@ -690,6 +694,7 @@ func _arm_tape() -> void:
 
 
 func tool_move(screen: Vector2) -> void:
+	if properties.edge_input(screen, false): return
 	if not measure.length_pending.is_empty(): return
 	frames.start("hover")
 	tools[tool].mouse_moved(screen)
@@ -708,6 +713,7 @@ func _press_tool(press: Callable, screen: Vector2) -> void:
 
 
 func tool_click(screen: Vector2) -> void:
+	if properties.edge_input(screen, true): return
 	for k in tools:          # a click elsewhere ends retyping any other tool's last action
 		if k != tool: tools[k].forget_last()
 	var before := [sel.context, doc.ops.size(), sel.selection.duplicate()]
@@ -926,7 +932,7 @@ func _history_affected(op: Dictionary) -> Array:
 			for member in sel.members_of(id):
 				if not made.has(member): made.append(member)
 		if kind in ["push_pull", "resize_stock", "fillet", "chamfer", "profile_cut", "profile_add",
-				"hole", "property_edit", "edit_drawing", "delete_step", "set_material", "turn_grain"] and not op.get("outside", false):
+				"hole", "property_edit", "edit_drawing", "delete_step", "change_edges", "set_material", "turn_grain"] and not op.get("outside", false):
 			for sibling in sel.siblings_of(id):
 				if not made.has(sibling): made.append(sibling)
 	return made
@@ -1290,6 +1296,9 @@ func _input(e: InputEvent) -> void:
 		keys.spoil_ctrl_tap()          # Ctrl with a click or a scroll isn't Ctrl tapped alone
 	feedback.record_input(e)
 	if feedback.is_open(): return
+	if e is InputEventKey and e.pressed and properties.edge_key(e):
+		get_viewport().set_input_as_handled()
+		return
 	if keys.before_gui(e): get_viewport().set_input_as_handled()     # Tab / Option to the tool first (I40)
 
 
@@ -1324,6 +1333,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if camera_rig.dist != distance_before:
 			feedback.record_zoom(e, distance_before, camera_rig.dist)
 		return
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and properties.edge_input(e.position, e.pressed): return
 	if menus.trim_panel_open():
 		var click: bool = e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed
 		if click or e is InputEventMouseMotion:

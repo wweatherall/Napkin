@@ -12,6 +12,12 @@ const StepDeletion := preload("res://step_deletion.gd")
 
 signal rotation_drafted
 
+var edge_editor
+var show_edge_base: Callable
+var restore_edge_base: Callable
+var _edge_step := {}
+var _edge_ready := false
+
 var rotation_prediction: Callable
 var triangles: Callable         # T280: the presenter's mesh of a board in model mm, for a Number edit's draft
 var light_tokens: Callable      # H626: the presenter's `light_tokens(lights)`, the formula cell's references lit in the model
@@ -35,6 +41,10 @@ func _init(document: Document, selection: Selection, panel: PropertyPanel, ties 
 	_ties = ties
 	_panel.refresh_requested.connect(request)
 	_panel.edit_requested.connect(_edit)
+	_panel.edge_edit_requested.connect(_change_edges)
+	_panel.edge_done.connect(_done_edges)
+	_panel.edge_cancel.connect(cancel_edges)
+	_panel.visibility_changed.connect(func(): if not _panel.visible: _leave_edges())
 	_panel.tokens_lit.connect(func(lights: Array): if light_tokens.is_valid(): light_tokens.call(lights))
 	_panel.select_requested.connect(_select_from_panel)
 	_panel.scrub_requested.connect(_scrub_board)
@@ -49,6 +59,7 @@ func _init(document: Document, selection: Selection, panel: PropertyPanel, ties 
 
 
 func invalidate() -> void:
+	_leave_edges()
 	_snapshot_seq = -1
 	_document.requests.drop("inspect_properties")
 
@@ -77,6 +88,7 @@ func _on_selection_changed() -> void:
 
 
 func _on_sync_started() -> void:
+	_leave_edges()
 	_snapshot_seq = -1
 	if _panel.visible: _panel.message("Waiting for FreeCAD…")
 
@@ -86,6 +98,7 @@ func _on_op_added(op: Dictionary) -> void:
 
 
 func request() -> void:
+	_leave_edges()
 	if not _panel.visible: return
 	_document.requests.drop("inspect_properties")
 	_snapshot_seq = -1
@@ -155,6 +168,72 @@ func _on_reply(resp: Dictionary, counts: bool, group: String) -> void:
 				by.append(t.merged({"board_label": _document.board_name(bid)}))
 			if not by.is_empty(): snapshot["followed_by"] = by
 	_panel.display(snapshot)
+
+
+func _change_edges(step: Dictionary) -> void:
+	if not has_current_snapshot() or _document.busy(): return
+	_edge_step = step
+	_panel.release_history()
+	_panel.message("")
+	_panel.show_edge_edit(step, -1)
+	var fields := StepDeletion.fields(step)
+	_document.requests.ask("inspect_properties", {"body": step.body, "edge_step": fields, "outdir": _document.out_dir}, _on_edge_base)
+
+
+func _on_edge_base(resp: Dictionary, counts: bool) -> void:
+	if _edge_step.is_empty(): return
+	if not counts or not resp.get("ok", false) or not resp.has("edge_preview") \
+			or not show_edge_base.call(_edge_step.body, resp.edge_preview.mesh):
+		_leave_edges()
+		_panel.message(str(resp.get("error", "Could not show this step's edges. Refresh Properties to try again.")))
+		return
+	_edge_ready = true
+	var count: int = edge_editor.begin_edge_edit(_edge_step.body, resp.edge_preview.picked)
+	_panel.show_edge_edit(_edge_step, count)
+
+
+func edge_input(screen: Vector2, click: bool) -> bool:
+	if _edge_step.is_empty(): return false
+	if _edge_ready:
+		var count: int = edge_editor.edit_edge_at(screen, click)
+		if click: _panel.show_edge_edit(_edge_step, count)
+	return true
+
+
+func edge_key(e: InputEventKey) -> bool:
+	if _edge_step.is_empty(): return false
+	if e.keycode == KEY_ESCAPE:
+		cancel_edges()
+		return true
+	return e.keycode in [KEY_DELETE, KEY_BACKSPACE]
+
+
+func _leave_edges() -> Array:
+	if _edge_step.is_empty(): return []
+	_edge_step = {}
+	_panel.edge_buttons.hide()
+	_document.requests.drop("inspect_properties")
+	if not _edge_ready: return []
+	_edge_ready = false
+	var targets: Array = edge_editor.end_edge_edit()
+	restore_edge_base.call()
+	return targets
+
+
+func cancel_edges() -> void:
+	if _edge_step.is_empty(): return
+	_leave_edges()
+	request()
+
+
+func _done_edges() -> void:
+	if not _edge_ready or _panel.edge_done_button.disabled: return
+	var change := StepDeletion.fields(_edge_step)
+	var targets := _leave_edges()
+	if targets.is_empty():
+		request()
+		return
+	_edit(change.merged({"type": "change_edges", "targets": targets}))
 
 
 func _edit(change: Dictionary) -> void:

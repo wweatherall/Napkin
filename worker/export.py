@@ -17,7 +17,7 @@ import weakref
 import materials as wood
 from outside import is_outside_edit
 from board_kinds import BoardRef, is_board, is_outside_feature, is_row_host, repeated_by, row_answers
-from common import HERE, MESH_SAG, V, edge_sag, exact_box, is_flat, is_line, mesh_sag, unit
+from common import HERE, MESH_SAG, OpError, V, edge_sag, exact_box, is_flat, is_line, mesh_sag, unit
 from naming import rolled_back
 from scale_base import factors_of, scale_step
 
@@ -480,7 +480,20 @@ def _pi32(values):
     return struct.pack("<II", 30, len(values)) + struct.pack(f"<{len(values)}i", *values)
 
 
-def _mesh_bytes(ws, *, corners=True):
+def edge_preview(model, op, outdir):
+    """The step's input mesh and one segment of each picked edge, in the same world frame."""
+    board, _, _, feat = model.edge_step(op)
+    _, base, names = model._edge_link(feat)
+    ws = to_world(model, board, base.Shape)
+    picked = []
+    data = _mesh_bytes(ws, marks=(set(names), picked))
+    if not picked or len(picked) != len(set(names)):
+        raise OpError("Some of this step’s edges could not be shown. Check the step in FreeCAD.")
+    mesh = _write_mesh(os.path.join(outdir, "meshes"), "edge-edit", data)
+    return dict(mesh=mesh, picked=picked)
+
+
+def _mesh_bytes(ws, *, corners=True, marks=None):
     """Triangles, normals, edge segments and corners (model mm). A board's file (`corners`) then says which FreeCAD
     face and edge each piece belongs to (T282), so a click on a curved face or edge can pick all of it: face runs
     (how many triangles each face has, in triangle order) and edge runs (how many segments each edge has, in segment
@@ -501,7 +514,7 @@ def _mesh_bytes(ws, *, corners=True):
     # bookkeeping, not an edge of the wood: it isn't drawn (H848). It keeps its place in the runs with no segments.
     seams = {e.hashCode() for f in ws.Faces if not is_flat(f)
              for e in f.Edges if e.isSeam(f)}
-    for e in ws.Edges:
+    for index, e in enumerate(ws.Edges, 1):
         if e.Degenerated or e.hashCode() in seams:
             # A fillet's corner where it closes to a point (three rounded edges meeting) has an edge with no 3D curve:
             # discretize() makes up points for it, far from the board, which the window drew as stray dots (H647).
@@ -512,6 +525,8 @@ def _mesh_bytes(ws, *, corners=True):
             pts = e.discretize(Deflection=edge_sag(e))
         for i in range(len(pts) - 1):
             edges += (pts[i], pts[i + 1])
+        if marks and len(pts) >= 2 and f"Edge{index}" in marks[0]:
+            marks[1].append([list(pts[0]), list(pts[1])])
         edge_runs.append(max(len(pts) - 1, 0))
     data = _pv3(pos) + _pv3(nor) + _pv3(edges) + _pv3([v.Point for v in ws.Vertexes] if corners else [])
     if not corners:
